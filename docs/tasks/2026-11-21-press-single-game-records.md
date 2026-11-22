@@ -125,3 +125,35 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
     after 2026-11-14 did not bump it either. Lead's call.
   - No interview or news dry run; worker integration tests not run (no Docker).
 - **Git state:** branch `work/single-game-records`; rebased on `main` at `e63ff87e`; checks pass (above).
+
+## Verifier result (Verifier fills)
+
+- **Ran:** (2026-11-22, own detached worktree at `3f82b2d3`; no code edits.) db build; typecheck db, web, discord:
+  ok. web test:unit 785/785; discord 1003/1003; db `contract.test.js` 49/49 + `queries/__tests__/news.test.js`
+  58/58; db test script 254/254. Prettier: the 16 changed files pass (`pnpm format:check` fails only on files
+  outside the diff). Eslint per changed file, branch against `main`: increases only in `dot-notation` and
+  `no-non-null-assertion`, rules these files already break; no new rule. Diff: every path is in "May edit"
+  (`queries/news.ts` is an existing file with a new query added). Main is 4 docs commits ahead, no overlap.
+- **Got (own recompute, before I read the Report):** my own SQL on live (read-only transaction), not the
+  branch's code: unpivot of `player_match_stats`, club members by the player-page rule minus AI goalies, strictly
+  earlier games, every title and mode. Games 3460, 3459, 3458, 3457:
+  - 3460 Stick Menace: PIM 52, club record new, old 25 (SCOOT BOY 42, 2026-01-04, a 6s game).
+  - 3460 Stick Menace: penalties drawn 5, personal best, old 3 (club best 7: no club record).
+  - 3458 Stick Menace: PIM 20, personal best, old 19.
+  - 3457, 3459: none (3459 is a DNF, so no sheet game).
+  - Same 3 lines with DNF games counted, and with goalie rows counted for skater stats.
+  - Then the branch's own `listNewsSingleGameRowsSql` (rendered offline, run read-only by psql) into the branch's
+    `applyStandouts`: the same 3 lines, with the same old values and old nights.
+  - Extra: the 25 latest games, both ways: 5 standouts (the 3 above, 3451 HenryTheBobJr takeaways 10 club record
+    tied, 3442 silkyjoker85 interceptions 4 personal best). My SQL also shows 5 personal-best ties; correct to leave
+    out (the task asks for "new or tied" only for club records). 0 mismatches.
+- **Compared with claim:** Report lines for 3460 and 3458 match exactly; 3456 (Report) and 3459 (mine) both have
+  none. 0 wrong standouts (tolerance 0). Check counts match the Report.
+- **Not run by the Verifier:** the 5 dry-run scrum questions. They need the full sheet from the live database
+  (`next dev` on a tunnel) and a paid model call; the step that reads the live database password was denied in
+  this session, so I did not try another way. The "4 of 5 lead with the PIM record" rule rests on the Report
+  (5 of 5, quoted) and on the operator gate.
+- **Notes for the Lead:** records mix 3s and 6s games and every title; review rule 10 says highs count only the
+  same mode. No effect on these games (every cited old mark is a 6s game), but a later 3s game can hold a "club
+  record". Operator's call, not a defect of this task.
+- **Verdict:** pass with notes
