@@ -1,6 +1,6 @@
 # Task: Single-game records and personal bests on the fact sheet; reporters lead with them
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Queries (`packages/db/src/news/`, `packages/db/src/queries/`) + Web (`apps/web/src/lib/news/`) + Discord
   (`apps/discord/src/press/`, `apps/discord/src/news/` prompt rules)
 - **Risk:** medium (public bot text; claims "club record" numbers: a Verifier checks them)
@@ -62,4 +62,66 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
 - 2026-11-21 23:55 Lead3: written from the operator's request and the 11-21 scrum. Read only: game 3460 lines; top
   single-game PIM 52 / 30 / 28.
 - 2026-11-22 00:02 Lead3: operator "D1 D2 yes" → Ready.
-- Resume: a task agent takes it (P2).
+- 2026-11-22 00:06 task agent: State Running; branch `work/single-game-records`, worktree `.claude/worktrees/single-game-records`.
+- 2026-11-22 00:10 task agent: live read-only check: the 30 (2026-09-12) and 28 PIM belong to drop-ins (l Vanna l, Piwit Legend), so under D1 the members' old PIM record is 25 (SCOOT BOY 42, night 2026-01-04), not 30. "Done when" unchanged.
+- 2026-11-22 00:12 task agent: contract `standouts` + parser + test; query `listNewsSingleGameRows` (in `queries/news.ts`) + SQL-shape test.
+- 2026-11-22 00:14 task agent: `apps/web/src/lib/news/standouts.ts` (+ test), wired in `load-facts.ts`; ranking in `rank-facts.ts` (+ test).
+- 2026-11-22 00:15 task agent: rules: scrum + interview `STANDOUT_RULE` (17), news rule 40, review rule 10 (+ tests). Commit `ae39351c`.
+- 2026-11-22 00:17 task agent: fact sheets of 3460, 3458, 3457, 3456 from this branch (next dev on live, read-only tunnel); own SQL recompute: 3 standouts, 0 mismatches.
+- 2026-11-22 00:18 task agent: 5 dry-run scrum questions for Stick Menace on 3460 (real model calls, nothing posted or stored): 5 of 5 lead with the 52 PIM.
+- 2026-11-22 00:21 task agent: checks pass; Report written; State Verify.
+- Resume: Verifier recomputes the standouts (Report has the rule and the expected lines); then the operator gate (the 5 questions below).
+
+## Report (task agent fills when state = Verify)
+
+- **What changed (visible effect):**
+  - Fact sheet: every player line has `standouts` (contract `NewsStandout`): kind `club record` / `club record tied` /
+    `personal best`, `stat`, `value`, `old`, `oldHolder` (club record only; a member not at press level out, else null),
+    `oldNight` (YYYY-MM-DD the old best was first set), `scope` in words ("most penalty minutes in one game by a club
+    member since the site began tracking games (NHL 26, January 2026)"). Stats: goals, assists, points, shots, hits,
+    pim, takeaways, interceptions, blockedShots, penaltiesDrawn (skater rows), saves (goalie rows).
+  - The rule (for the Verifier): history = every `player_match_stats` row of a club member (`MEMBER_CONDITION`: pinned,
+    EA member list any title, member archive; AI goalies out) in a match with result WIN/LOSS/OTL, every title and
+    mode, strictly before the game (played_at, then id). Club record: value > 0 and value >= the best earlier row of
+    the same role (equal = tied). Else personal best: 2+ earlier rows of the player in that role, value >= 2, value >
+    his own best. One standout per stat. A game that ended early: only goals, assists, points. Guests get none.
+  - Ranked facts: club record 90, tied 65, personal best 55 (goals/assists/points/saves) or 45; above a 14-game point
+    streak (57); the same-stat season/career high is dropped. Fact text never uses the word "record" (see Not done).
+  - Writers: scrum and interview `STANDOUT_RULE` (rule 17, after rule 16): a standout leads (after a desk topic), with
+    value, old best and scope; never "all-time"/"ever"/"franchise"; PIM never assumed good or bad; no "fight",
+    "fought", "gloves", "scrap" unless the player's answer or a confirmed background fact says it. News: rule 40, same
+    content, and it says "the most ... in one game since ..." instead of "record". Review rule 10 accepts
+    `standouts` and flags an unsupported single-game best or fight.
+- **How it was checked (commands, numbers):**
+  - Sheets from this branch: `next dev` in the worktree on the live DB through an SSH tunnel with
+    `default_transaction_read_only=on`, `GET /internal/news/game/<id>`. Tunnel and server stopped, URL file deleted.
+  - 3460: Stick Menace `club record pim 52, old 25, Scoot, 2026-01-04` and `personal best penaltiesDrawn 5, old 3,
+2026-05-06` (club best before was 7). Top ranked fact = the 52 PIM (90), then the point streak (57). Raz, Silky,
+    Beev: none. okc13362 (guest) and Matteo Lehmann (AI goalie) not on the sheet lines.
+  - 3458: Stick Menace `personal best pim 20, old 19, 2026-05-26`. 3457, 3456: no standouts.
+  - Own SQL recompute (unpivot of `player_match_stats`, members, counted matches, same role, strictly earlier):
+    exactly these 3 lines for the 4 games; 0 mismatches. (Not the independent Verifier.)
+  - Dry run (`askQuestion`, Opus, heat normal, question 1, 5 reporters, about 0.38 USD, nothing posted or stored):
+    5 of 5 lead with the 52 PIM and the old mark 25; 0 say "fight". Barlow: "52 penalty minutes. That is the most in one
+    game by a club member since the site began tracking games, and the old mark was 25. The club still won 4-1 over
+    Toxic Walrus. How did the night get to 52, and how did the room handle that much time with you off the ice?"
+    Voss: "...Walk me through it: what was going on out there that added up to that number?" Mercer: "...No spin, just
+    the story: how does a 52-minute night happen, and was any of it a choice?" Halberd: "...You also drew 5 penalties,
+    a personal best. How do you read that split in a 4-1 win?" Vale: "...Walk me through the chaos. What was happening
+    out there to pile up that many?"
+  - Checks: db build ok; typecheck db, web, discord ok; web test:unit 785/785; discord 1003/1003; db
+    `contract.test.js` + `queries/__tests__/news.test.js` 107/107; db test script 254/254; prettier ok on every changed
+    file (`pnpm format:check` is red on 40 other files, the same 40 on `main`); eslint on added lines: only
+    `no-non-null-assertion` (tests) and `dot-notation` (`o['key']` in the parser), the patterns these files already use.
+- **Tried, no gain:** `pnpm format` rewrote 40 unrelated files (old drift); reverted, not committed.
+- **Not done:**
+  - The task's Evidence line says "old 30": under D1 the old record is 25 (30 and 28 were drop-ins). Lead/operator: note.
+  - News code check (`apps/discord/src/news/fact-check.ts`, not in my paths): the "record" claim passes only with
+    `newRecords`, and `mentions` allows only `records` holders. So rule 40 tells news writers to use the scope words,
+    not "record", and to name an old holder only when he is in `people`. Follow-up task if the news should say
+    "club record": let `standouts` support the claim and the holder name there. Scrum and interview questions do not
+    run that check.
+  - `NEWS_RULES_VERSION` (`packages/db/src/news/rules-version.ts`, not in my paths) not bumped; earlier prompt changes
+    after 2026-11-14 did not bump it either. Lead's call.
+  - No interview or news dry run; worker integration tests not run (no Docker).
+- **Git state:** branch `work/single-game-records`; rebased on `main` at `5c7bcfb6`; checks pass (above).
