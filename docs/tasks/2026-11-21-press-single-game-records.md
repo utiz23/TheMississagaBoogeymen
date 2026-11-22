@@ -124,4 +124,4 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
   - `NEWS_RULES_VERSION` (`packages/db/src/news/rules-version.ts`, not in my paths) not bumped; earlier prompt changes
     after 2026-11-14 did not bump it either. Lead's call.
   - No interview or news dry run; worker integration tests not run (no Docker).
-- **Git state:** branch `work/single-game-records`; rebased on `main` at `5c7bcfb6`; checks pass (above).
+- **Git state:** branch `work/single-game-records`; rebased on `main` at `e63ff87e`; checks pass (above).
