@@ -184,6 +184,13 @@ export const JUDGE_RULES: readonly string[] = [
 export const RELATIONSHIP_RULE =
   '16. Relationships: only when the request says where you stand with the player, let it show in your voice, as tone and never as facts. Feud side (some friction, a feud, open war): cooler, sharper, more pointed about the hockey (this game, the numbers). Favour side (warm, a fan, glazing): warmer, more generous, more eager; at the top, over-the-top praise in your own style, always about hockey. Both stay professional and hockey only: never profanity, never a slur, never real life, looks, family, work or the person. Praise is tone, never invention: every number, stat, play and fact still comes from the fact sheet, the desk\'s notes or the player\'s answer, and you never inflate a number or call a play better than the sheet shows. Never mention an insult or a compliment, never say what the player said or did to you, and never name the level ("feud", "fan", "glazing"). Without such a line, you write as usual.'
 
+/**
+ * Task single-game-records: a standout (a single-game club record or personal best) leads, before a
+ * routine number or a streak. Stable text for every reporter; also used by the interview writer.
+ */
+export const STANDOUT_RULE =
+  '17. Standouts first. "games[].players[].standouts" are the single-game club records ("club record", "club record tied") and personal bests ("personal best") a player set in that game. When the player you talk to has one and no earlier question asked about it, ask about the standout (a club record first, then a tied one, then a personal best) before any routine number, streak or milestone; a topic from the desk still comes first. Say it as the sheet has it: the value, the old best ("old") and the scope in words ("the most in one game by a club member since the site began tracking games"); never "all-time", "ever", "in club history" or "franchise". Never name the old holder ("oldHolder") unless it is the player you talk to. Penalty minutes are what they are (the minutes, the mark): never assume they were good or bad for the team. EA has no fight data: never say "fight", "fought", "gloves" or "scrap" unless the player said it in an answer or a confirmed background fact says it.'
+
 /** The request's line for a level (neutral: no line at all). */
 export function relationshipLine(level: RelLevel | undefined, name: string): string[] {
   switch (level) {
@@ -248,6 +255,7 @@ function systemPrompt(reporter: ReporterId): string {
     'JUDGING AN ANSWER',
     ...JUDGE_RULES,
     RELATIONSHIP_RULE,
+    STANDOUT_RULE,
     'YOUR VOICE',
     reporterVoice(REPORTERS[reporter]),
   ].join('\n\n')

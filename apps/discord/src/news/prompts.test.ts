@@ -1186,3 +1186,18 @@ void test('CF2: no Club Finals state, no block and an unchanged prompt', () => {
     plain,
   )
 })
+
+void test('system and review prompts: single-game standouts lead, with their scope words, never a fight (task single-game-records)', () => {
+  const s = buildSystemPrompt(all)
+  assert.ok(s.includes('STANDOUTS'))
+  assert.ok(s.includes('40. Single-game standouts ("games[].players[].standouts")'))
+  assert.ok(s.includes('A standout comes before a routine number or a streak'))
+  // The news code check keeps the word "record" for "newRecords".
+  assert.ok(s.includes('Never call it a "record", a "club record" or "a new record"'))
+  assert.ok(s.includes('never assumed good or bad for the team'))
+  assert.ok(s.includes('EA has no fight data'))
+  const p = buildReviewPrompt({ facts: oct12Facts(), text: 'Some text.', criticized: [] })
+  assert.ok(p.includes('"newRecords", "standouts") do not show'))
+  assert.ok(p.includes('that no "standouts" entry shows'))
+  assert.ok(p.includes('a fight ("fight", "fought", "gloves", "scrap")'))
+})

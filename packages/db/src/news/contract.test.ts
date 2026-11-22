@@ -73,6 +73,7 @@ function sample(): NewsFactsResponse {
               approaching: [],
               streaks: [],
               seasonTotals: null,
+              standouts: [],
             },
             {
               playerId: 9,
@@ -96,6 +97,7 @@ function sample(): NewsFactsResponse {
               approaching: [],
               streaks: [],
               seasonTotals: null,
+              standouts: [],
             },
           ],
           aiGoalieInNet: false,
@@ -925,6 +927,46 @@ void test('contract: records, new records and season totals round-trip; missing 
   const bad = clone(s) as unknown as { facts: { records: Record<string, unknown>[] } }
   bad.facts.records[0]!['stat'] = 'hits'
   assert.throws(() => parseNewsFactsResponse(bad), /records\[0\]\.stat/)
+})
+
+void test('contract: single-game standouts round-trip; missing reads as none; bad ones throw', () => {
+  const s = sample()
+  s.facts.games[0]!.players[0]!.standouts = [
+    {
+      kind: 'club record',
+      stat: 'pim',
+      value: 52,
+      old: 25,
+      oldHolder: 'Scoot',
+      oldNight: '2026-01-04',
+      scope:
+        'most PIM in one game by a club member since the site began tracking games (NHL 26, January 2026)',
+    },
+    {
+      kind: 'personal best',
+      stat: 'penaltiesDrawn',
+      value: 5,
+      old: 4,
+      oldHolder: null,
+      oldNight: '2026-10-02',
+      scope:
+        'his most penalties drawn in one game since the site began tracking games (NHL 26, January 2026)',
+    },
+  ]
+  assert.deepEqual(parseNewsFactsResponse(clone(s)), s)
+  const old = clone(s) as unknown as {
+    facts: { games: { players: Record<string, unknown>[] }[] }
+  }
+  delete old.facts.games[0]!.players[0]!['standouts']
+  assert.deepEqual(parseNewsFactsResponse(old).facts.games[0]!.players[0]!.standouts, [])
+  const bad = clone(s) as unknown as {
+    facts: { games: { players: { standouts: Record<string, unknown>[] }[] }[] }
+  }
+  bad.facts.games[0]!.players[0]!.standouts[0]!['stat'] = 'plusMinus'
+  assert.throws(() => parseNewsFactsResponse(bad), /standouts\[0\]\.stat/)
+  const badNight = clone(s) as unknown as typeof bad
+  badNight.facts.games[0]!.players[0]!.standouts[1]!['oldNight'] = 'January 4'
+  assert.throws(() => parseNewsFactsResponse(badNight), /standouts\[1\]\.oldNight/)
 })
 
 void test('contract: chemistry round-trips; missing reads as none; a pair is two names (C2.6)', () => {

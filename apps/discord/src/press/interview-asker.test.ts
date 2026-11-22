@@ -12,6 +12,7 @@ import {
   type OfferedAnswer,
 } from './interview-asker.ts'
 import { interviewModel } from './interview-fakes.ts'
+import { STANDOUT_RULE } from './asker.ts'
 
 const res = oct12Response('night')
 const noRecord = () => Promise.resolve()
@@ -180,6 +181,8 @@ void test('question writer: "Go easy" gets no takes and the no-criticism review 
   assert.match(write.user, /his faceoffs/)
   assert.match(write.system, /INTERVIEW RULES/)
   assert.match(write.system, /Hockey only/)
+  // Task single-game-records: a standout leads (after the desk's topic).
+  assert.ok(write.system.includes(STANDOUT_RULE))
   const review = m.reqs.find((r) => r.purpose === 'review')!
   assert.match(review.user, /any criticism of Skater B, even mild, is a problem/)
 })

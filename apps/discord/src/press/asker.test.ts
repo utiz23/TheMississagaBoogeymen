@@ -11,6 +11,7 @@ import {
   FALLBACK_QUESTION,
   JUDGEMENT_SCHEMA,
   JUDGE_RULES,
+  STANDOUT_RULE,
   askQuestion,
   judgeAnswer,
   type AskContext,
@@ -912,4 +913,22 @@ void test('judge: "quality" is rated; strong counts only for a usable answer; a 
   assert.equal((await run('usable', null)).out.strong, false)
   assert.equal((await run('joke', 'strong')).out.strong, false)
   assert.equal((await run('unusable', 'strong')).out.strong, false)
+})
+
+void test('askQuestion: the standout rule is in the system prompt (task single-game-records)', async () => {
+  const { call, reqs } = fakeCall([q('Skater A, why?'), REVIEW_OK])
+  await askQuestion(call, ctx(), recorder().record)
+  const system = reqs[0]!.system
+  assert.ok(system.includes(STANDOUT_RULE))
+  assert.match(STANDOUT_RULE, /^17\. Standouts first\. "games\[\]\.players\[\]\.standouts"/)
+  // Before a routine number or a streak; the desk's topic still first.
+  assert.match(
+    STANDOUT_RULE,
+    /before any routine number, streak or milestone; a topic from the desk still comes first/,
+  )
+  assert.match(STANDOUT_RULE, /never assume they were good or bad for the team/)
+  assert.match(STANDOUT_RULE, /EA has no fight data: never say "fight"/)
+  assert.match(STANDOUT_RULE, /never "all-time", "ever", "in club history" or "franchise"/)
+  // The relationship rule stays 16; the standout rule follows it.
+  assert.ok(system.indexOf('16. Relationships') < system.indexOf('17. Standouts first'))
 })

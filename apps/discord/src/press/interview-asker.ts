@@ -30,6 +30,7 @@ import { MAX_WRITES, writeChecked, type ModelCall } from '../news/writer.ts'
 import {
   ASK_MAX_WRITES,
   RELATIONSHIP_RULE,
+  STANDOUT_RULE,
   SCRUM_RULES,
   benchLines,
   relationshipLine,
@@ -103,6 +104,7 @@ function systemPrompt(reporter: ReporterId): string {
     ...INTERVIEW_RULES,
     ...SCRUM_RULES.slice(2),
     RELATIONSHIP_RULE,
+    STANDOUT_RULE,
     'YOUR VOICE',
     reporterVoice(REPORTERS[reporter]),
   ].join('\n\n')
@@ -405,6 +407,7 @@ function articleSystemPrompt(reporter: ReporterId): string {
     ...ARTICLE_RULES,
     ...SCRUM_RULES.slice(2),
     RELATIONSHIP_RULE,
+    STANDOUT_RULE,
     'YOUR VOICE',
     reporterVoice(REPORTERS[reporter]),
   ].join('\n\n')

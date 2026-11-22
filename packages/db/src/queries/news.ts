@@ -2324,6 +2324,90 @@ export async function listNewsClubRecordLines(): Promise<NewsClubRecordLine[]> {
   }))
 }
 
+/** One club member's stored game row for the single-game standouts (task single-game-records). */
+export interface NewsSingleGameRow {
+  playerId: number
+  matchId: number
+  /** The game's night (YYYY-MM-DD). */
+  night: string
+  gameTitleName: string
+  isGoalie: boolean
+  goals: number
+  assists: number
+  shots: number
+  hits: number
+  pim: number
+  takeaways: number
+  interceptions: number
+  blockedShots: number
+  penaltiesDrawn: number
+  saves: number | null
+}
+
+/**
+ * Every stored game row of a club member (D1, operator 2026-11-22: the
+ * member-only rule of the player pages, `MEMBER_CONDITION`; AI goalies out,
+ * so drop-ins and AI goalies never hold a club record) in a counted match
+ * (WIN, LOSS, OTL), every title and mode, up to and including `lastMatchId`
+ * (played_at, then id), oldest first. The history of the single-game club
+ * records and personal bests.
+ */
+export function listNewsSingleGameRowsSql(args: { lastMatchId: number }): SQL {
+  return sql`
+    select pms.player_id, pms.match_id, to_char(${nightKeySql('m')}, 'YYYY-MM-DD') as night,
+      gt.name as game_title_name, pms.is_goalie, pms.goals, pms.assists, pms.shots, pms.hits,
+      pms.pim, pms.takeaways, pms.interceptions, pms.blocked_shots, pms.penalties_drawn, pms.saves
+    from player_match_stats pms
+    join players p on p.id = pms.player_id
+    join matches m on m.id = pms.match_id
+    join game_titles gt on gt.id = m.game_title_id
+    join matches l on l.id = ${args.lastMatchId}
+    where m.result in ('WIN', 'LOSS', 'OTL')
+      and p.ai_goalie_side is null
+      and ${MEMBER_CONDITION}
+      and (m.played_at, m.id) <= (l.played_at, l.id)
+    order by m.played_at, m.id, pms.player_id`
+}
+
+export async function listNewsSingleGameRows(args: {
+  lastMatchId: number
+}): Promise<NewsSingleGameRow[]> {
+  const rows = await db.execute<{
+    player_id: Numeric
+    match_id: Numeric
+    night: string
+    game_title_name: string
+    is_goalie: boolean
+    goals: Numeric
+    assists: Numeric
+    shots: Numeric
+    hits: Numeric
+    pim: Numeric
+    takeaways: Numeric
+    interceptions: Numeric
+    blocked_shots: Numeric
+    penalties_drawn: Numeric
+    saves: Numeric | null
+  }>(listNewsSingleGameRowsSql(args))
+  return rows.map((r) => ({
+    playerId: Number(r.player_id),
+    matchId: Number(r.match_id),
+    night: r.night,
+    gameTitleName: r.game_title_name,
+    isGoalie: r.is_goalie,
+    goals: Number(r.goals),
+    assists: Number(r.assists),
+    shots: Number(r.shots),
+    hits: Number(r.hits),
+    pim: Number(r.pim),
+    takeaways: Number(r.takeaways),
+    interceptions: Number(r.interceptions),
+    blockedShots: Number(r.blocked_shots),
+    penaltiesDrawn: Number(r.penalties_drawn),
+    saves: num(r.saves),
+  }))
+}
+
 /**
  * Counted card events (same rule as the unlock poster) of the given players in
  * a title, from the first game's end to `afterMinutes` after the last game's

@@ -38,6 +38,7 @@ const {
   listNewsPlayersWithOtherSeasonsSql,
   listNewsTitleSeasonTotalsSql,
   listNewsClubRecordLinesSql,
+  listNewsSingleGameRowsSql,
   stancesForThreadsSql,
   predictionScorecardsSql,
   recentReporterSummariesSql,
@@ -965,6 +966,34 @@ void test('club record lines: stored games per title, else the reviewed club arc
   // Never the player-card totals of other clubs or EA's member totals.
   assert.doesNotMatch(s, /historical_player_season_stats|ea_member_season_stats/)
   assert.deepEqual(q.params, [])
+})
+
+void test('single-game rows: club members only (D1), counted matches, every title, up to the last sheet game', () => {
+  const q = dialect.sqlToQuery(listNewsSingleGameRowsSql({ lastMatchId: 3460 }))
+  const s = flat(q.sql)
+  assert.match(
+    s,
+    /pms\.pim, pms\.takeaways, pms\.interceptions, pms\.blocked_shots, pms\.penalties_drawn, pms\.saves from player_match_stats pms/,
+  )
+  assert.match(s, /join game_titles gt on gt\.id = m\.game_title_id join matches l on l\.id = \$1/)
+  // Counted results only (no DNF), AI goalies out, the member-only rule of the player pages.
+  assert.match(
+    s,
+    /where m\.result in \('WIN', 'LOSS', 'OTL'\) and p\.ai_goalie_side is null and \(/,
+  )
+  assert.match(s, /exists \(select 1 from ea_member_season_stats e where e\.player_id = p\.id\)/)
+  assert.match(
+    s,
+    /exists \(select 1 from historical_club_member_season_stats h where h\.player_id = p\.id\)/,
+  )
+  assert.match(s, /p\.pinned_to_roster/)
+  assert.match(
+    s,
+    /and \(m\.played_at, m\.id\) <= \(l\.played_at, l\.id\) order by m\.played_at, m\.id, pms\.player_id$/,
+  )
+  // Every title: no title filter.
+  assert.doesNotMatch(s, /game_title_id = \$/)
+  assert.deepEqual(q.params, [3460])
 })
 
 void test('stances for threads: the given keys, oldest first; stances of deleted or test items left out (C2.8)', () => {

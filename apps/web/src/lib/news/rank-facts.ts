@@ -7,6 +7,9 @@
 //
 // Weights (Claude's call; documented here, pinned by tests):
 //   100  a new club record
+//    90  a single-game club record; 65 a tied one (task single-game-records)
+//    55  a single-game personal best in goals, assists, points or saves (45
+//        in another stat); it replaces a season or career high of that stat
 //    60  result panic; 65 a big upset
 //    55  result blip; a title milestone at a multiple of 100 (else 45)
 //    50  result turnaround; biggest win / worst loss of the season
@@ -31,10 +34,12 @@ import type {
   NewsFacts,
   NewsGameFacts,
   NewsPlayerLine,
+  NewsStandout,
   NewsTopFact,
   NormLabelKey,
   PlayerNormStat,
 } from '@eanhl/db/news'
+import { STANDOUT_STAT_WORDS } from './standouts.ts'
 
 /** Readable names of the team label keys (C2 fix B). */
 const TEAM_STAT_NAME: Record<NormLabelKey, string> = {
@@ -71,6 +76,10 @@ export function runningKey(id: string): string | null {
 
 const RESULT_WEIGHT = { panic: 60, blip: 55, turnaround: 50, slide: 45, rolling: 40 } as const
 export const WEIGHT_NEW_RECORD = 100
+export const WEIGHT_SINGLE_GAME_RECORD = 90
+export const WEIGHT_SINGLE_GAME_RECORD_TIED = 65
+export const WEIGHT_PERSONAL_BEST = 55
+export const WEIGHT_PERSONAL_BEST_OTHER = 45
 export const WEIGHT_BLOWOUT_BASE = 40
 export const WEIGHT_BLOWOUT_PER_GOAL = 3
 export const WEIGHT_BLOWOUT_MAX = 75
@@ -111,7 +120,38 @@ function lineValue(p: NewsPlayerLine, k: PlayerNormStat): number | null {
   return k === 'points' ? p.points : p[k]
 }
 
-function playerFacts(g: NewsGameFacts, p: NewsPlayerLine, push: Push, titleName: string): void {
+/**
+ * A standout as a ranked fact. Words from the sheet only, and never the word
+ * "record" (the news fact check keeps that word for "newRecords"): the scope
+ * says what it is. The old holder only when the sheet may name him here (a
+ * person on the sheet).
+ */
+function standoutText(who: string, vs: string, st: NewsStandout, people: Set<string>): string {
+  const words = STANDOUT_STAT_WORDS[st.stat]
+  const value = `${s(st.value)} ${words}`
+  const by = st.oldHolder !== null && people.has(st.oldHolder) ? ` by ${st.oldHolder}` : ''
+  if (st.kind === 'personal best') {
+    return `${who}: ${value}${vs} — ${st.scope}; the old best was ${s(st.old)} on ${st.oldNight}`
+  }
+  const tied = st.kind === 'club record tied' ? 'ties the ' : 'the '
+  return `${who}: ${value}${vs} — ${tied}${st.scope}; the old mark was ${s(st.old)}${by} on ${st.oldNight}`
+}
+
+function standoutWeight(st: NewsStandout): number {
+  if (st.kind === 'club record') return WEIGHT_SINGLE_GAME_RECORD
+  if (st.kind === 'club record tied') return WEIGHT_SINGLE_GAME_RECORD_TIED
+  return ['goals', 'assists', 'points', 'saves'].includes(st.stat)
+    ? WEIGHT_PERSONAL_BEST
+    : WEIGHT_PERSONAL_BEST_OTHER
+}
+
+function playerFacts(
+  g: NewsGameFacts,
+  p: NewsPlayerLine,
+  push: Push,
+  titleName: string,
+  people: Set<string>,
+): void {
   const id = (part: string) => `g${s(g.matchId)}:p${s(p.playerId)}:${part}`
   const who = p.name
   const vs = ` vs ${g.opponentName}`
@@ -158,8 +198,13 @@ function playerFacts(g: NewsGameFacts, p: NewsPlayerLine, push: Push, titleName:
   if (p.goals >= 3)
     push(id('hat-trick'), `${who}: hat trick (${statText('goals', p.goals)})${vs}`, 45, who)
   if (p.points >= 5) push(id('points'), `${who}: ${statText('points', p.points)}${vs}`, 45, who)
+  for (const st of p.standouts) {
+    push(id(`standout:${st.stat}`), standoutText(who, vs, st, people), standoutWeight(st), who)
+  }
   for (const b of p.bests) {
     const k = b.split(' ').pop() as PlayerNormStat
+    // A standout of the same stat is the bigger story (one fact per story).
+    if (p.standouts.some((st) => st.stat === k)) continue
     const v = lineValue(p, k)
     push(
       id(b),
@@ -336,7 +381,8 @@ function gameFacts(facts: NewsFacts, g: NewsGameFacts, push: Push): void {
       null,
     )
   }
-  for (const p of g.players) playerFacts(g, p, push, facts.gameTitleName)
+  const people = new Set(facts.people.map((x) => x.name))
+  for (const p of g.players) playerFacts(g, p, push, facts.gameTitleName, people)
 }
 
 /**

@@ -421,3 +421,82 @@ void test('rankFacts: a hat trick or 5 points is a fact even when typical for a 
   assert.ok(top.some((f) => f.text.startsWith('Orlov: hat trick (3 goals)') && f.weight === 45))
   assert.ok(top.some((f) => f.text.startsWith('Silky: 5 points') && f.weight === 45))
 })
+
+void test('rankFacts: a single-game club record leads ahead of a long point streak; it replaces the same-stat high; no "record" word', () => {
+  const g = game({
+    opponentName: 'Toxic Walrus',
+    players: [
+      line({
+        playerId: 3,
+        name: 'Menace',
+        assists: 1,
+        pim: 52,
+        hits: 4,
+        bests: ['career high hits'],
+        streaks: [{ kind: 'points', games: 14, status: 'extended' }],
+        standouts: [
+          {
+            kind: 'club record',
+            stat: 'pim',
+            value: 52,
+            old: 25,
+            oldHolder: 'Scoot',
+            oldNight: '2026-01-04',
+            scope:
+              'most penalty minutes in one game by a club member since the site began tracking games (NHL 26, January 2026)',
+          },
+          {
+            kind: 'club record tied',
+            stat: 'hits',
+            value: 4,
+            old: 4,
+            oldHolder: 'Menace',
+            oldNight: '2026-02-01',
+            scope:
+              'most hits in one game by a club member since the site began tracking games (NHL 26, January 2026)',
+          },
+          {
+            kind: 'personal best',
+            stat: 'penaltiesDrawn',
+            value: 5,
+            old: 4,
+            oldHolder: null,
+            oldNight: '2026-05-26',
+            scope:
+              "the player's most penalties drawn in one game since the site began tracking games (NHL 26, January 2026)",
+          },
+        ],
+      }),
+    ],
+  })
+  const f = sheet([g], { people: [{ playerId: 3, name: 'Menace', pressLevel: 'full' }] })
+  const top = rankFacts(f)
+  assert.deepEqual(top[0], {
+    id: 'g501:p3:standout:pim',
+    text: 'Menace: 52 penalty minutes vs Toxic Walrus — the most penalty minutes in one game by a club member since the site began tracking games (NHL 26, January 2026); the old mark was 25 on 2026-01-04',
+    weight: 90,
+    subject: 'Menace',
+  })
+  assert.deepEqual(
+    top.slice(1, 3).map((x) => [x.id, x.weight]),
+    [
+      ['g501:p3:standout:hits', 65],
+      ['g501:p3:streak:points:extended', 57],
+    ],
+  )
+  // The holder is named only when he is a person on the sheet.
+  assert.match(top[1]!.text, /ties the most hits .*; the old mark was 4 by Menace on 2026-02-01$/)
+  assert.ok(
+    top.some(
+      (x) =>
+        x.id === 'g501:p3:standout:penaltiesDrawn' &&
+        x.weight === 45 &&
+        x.text.endsWith('; the old best was 4 on 2026-05-26'),
+    ),
+  )
+  // The career high of the same stat is not a second fact.
+  assert.ok(!top.some((x) => x.id.endsWith('career high hits')))
+  assert.ok(!top.some((x) => /record/i.test(x.text)))
+  const parsed = parseNewsFactsResponse({ facts: { ...f, topFacts: top }, forbiddenNames: [] })
+  assert.deepEqual(parsed.facts.topFacts, top)
+})

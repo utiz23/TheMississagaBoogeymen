@@ -72,6 +72,73 @@ export interface NewsPlayerLine {
    * from an older web app.
    */
   seasonTotals: NewsSeasonTotals | null
+  /**
+   * Single-game records and personal bests this game set (task
+   * single-game-records). Numbers and the old night may be quoted. [] from an
+   * older web app.
+   */
+  standouts: NewsStandout[]
+}
+
+/**
+ * The stats with single-game standouts. `saves` only for a goalie line; the
+ * others only for a skater line. A game that ended early has only goals,
+ * assists and points (C2.10).
+ */
+export const STANDOUT_STATS = [
+  'goals',
+  'assists',
+  'points',
+  'shots',
+  'hits',
+  'pim',
+  'takeaways',
+  'interceptions',
+  'blockedShots',
+  'penaltiesDrawn',
+  'saves',
+] as const
+export type StandoutStat = (typeof STANDOUT_STATS)[number]
+/** Only these count when the game ended early. */
+export const ENDED_EARLY_STANDOUT_STATS: readonly StandoutStat[] = ['goals', 'assists', 'points']
+
+/**
+ * `club record`: more than any club member had in one stored game before this
+ * one; `club record tied`: as many as the best; `personal best`: more than in
+ * any of the player's own earlier stored games (D2: from his 3rd stored game
+ * in that role on, and only for a value of 2 or more). One standout per stat:
+ * a club record replaces the personal best.
+ */
+export const STANDOUT_KINDS = ['club record', 'club record tied', 'personal best'] as const
+export type StandoutKind = (typeof STANDOUT_KINDS)[number]
+export const PERSONAL_BEST_MIN_VALUE = 2
+/** Earlier stored games (in that role) a player needs before a personal best counts (D2: the 3rd game on). */
+export const PERSONAL_BEST_MIN_EARLIER_GAMES = 2
+
+/**
+ * A single-game standout (task single-game-records). The history = every
+ * stored game row (`player_match_stats`) of a club member (D1: the member-only
+ * rule of the player pages; AI goalies and drop-ins never hold or break a club
+ * record) in a counted match (win, loss, overtime loss), every title and
+ * every mode, strictly before this game (played_at, then id); skater stats
+ * from skater rows, saves from goalie rows. Older titles have only season
+ * totals, so `scope` always says since when games are tracked.
+ */
+export interface NewsStandout {
+  kind: StandoutKind
+  stat: StandoutStat
+  value: number
+  /** The best before this game: the club's (a club record) or the player's own (a personal best). */
+  old: number
+  /**
+   * Club record: who held the old record (the first to set it; the sheet name
+   * of a member not at press level out), else null. Personal best: null.
+   */
+  oldHolder: string | null
+  /** The night (YYYY-MM-DD) the old best was first set. */
+  oldNight: string
+  /** In words: "most PIM in one game by a club member since the site began tracking games (NHL 26, January 2026)". */
+  scope: string
 }
 
 export interface NewsSeasonTotals {
@@ -250,7 +317,7 @@ export interface NewsApproaching {
 /** The C2 fields of a player line with nothing in them (older web apps, builders, fixtures). */
 export function emptyPlayerExtras(): Pick<
   NewsPlayerLine,
-  'norm' | 'bests' | 'form' | 'firsts' | 'approaching' | 'streaks' | 'seasonTotals'
+  'norm' | 'bests' | 'form' | 'firsts' | 'approaching' | 'streaks' | 'seasonTotals' | 'standouts'
 > {
   return {
     norm: null,
@@ -260,6 +327,7 @@ export function emptyPlayerExtras(): Pick<
     approaching: [],
     streaks: [],
     seasonTotals: null,
+    standouts: [],
   }
 }
 
@@ -842,6 +910,23 @@ function parsePlayerLine(v: unknown, path: string): NewsPlayerLine {
     seasonTotals: opt(o, 'seasonTotals', null, () =>
       nullable(o['seasonTotals'], `${path}.seasonTotals`, parseSeasonTotals),
     ),
+    // Task single-game-records; missing (an older web app) reads as none.
+    standouts: opt(o, 'standouts', [], () =>
+      arr(o['standouts'], `${path}.standouts`, parseStandout),
+    ),
+  }
+}
+
+function parseStandout(v: unknown, path: string): NewsStandout {
+  const o = obj(v, path)
+  return {
+    kind: oneOf(o['kind'], `${path}.kind`, STANDOUT_KINDS),
+    stat: oneOf(o['stat'], `${path}.stat`, STANDOUT_STATS),
+    value: nonNegInt(o['value'], `${path}.value`),
+    old: nonNegInt(o['old'], `${path}.old`),
+    oldHolder: nullable(o['oldHolder'], `${path}.oldHolder`, str),
+    oldNight: night(o['oldNight'], `${path}.oldNight`),
+    scope: str(o['scope'], `${path}.scope`),
   }
 }
 

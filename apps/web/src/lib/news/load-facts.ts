@@ -23,6 +23,7 @@ import {
   listNewsPlayersWithOtherSeasons,
   listNewsTitleSeasonTotals,
   listNewsClubRecordLines,
+  listNewsSingleGameRows,
   listNewsProfiles,
   listPlayerTitleTotals,
   listRecentNightSummaries,
@@ -75,6 +76,7 @@ import {
   threadGameFromRow,
 } from './threads'
 import { applyNewRecords, buildRecords, publicRecords, type SeasonLineInput } from './records'
+import { applyStandouts } from './standouts'
 import {
   applyPlayerFacts,
   playerGameFromRow,
@@ -306,6 +308,7 @@ async function loadSheet(
     earlierSeasons,
     seasonLines,
     titleSeasons,
+    singleGameRows,
   ] = await Promise.all([
     listTitleResultsUpTo(gameTitleId, last.match.id),
     listPlayerTitleTotals({
@@ -335,6 +338,8 @@ async function loadSheet(
     // Club records (C2.4): earlier titles' season lines, this title before the sheet.
     clubSeasonLines(),
     listNewsTitleSeasonTotals({ gameTitleId, beforeMatchId: first.match.id }),
+    // Single-game standouts (task single-game-records): every member row up to the sheet's last game.
+    listNewsSingleGameRows({ lastMatchId: last.match.id }),
   ])
   const normed = applyNorms(
     games,
@@ -400,10 +405,12 @@ async function loadSheet(
     current?.releaseOrder ?? null,
     (id) => holderOf.get(id) ?? null,
   )
-  const withRecords = applyChemistry(
-    applyNewRecords(withContext, records, gameTitleName),
-    history,
-    gameTitleId,
+  // Single-game club records and personal bests (task single-game-records):
+  // an old holder is named like a season-record holder, else null.
+  const withRecords = applyStandouts(
+    applyChemistry(applyNewRecords(withContext, records, gameTitleName), history, gameTitleId),
+    singleGameRows,
+    (id) => holderOf.get(id)?.name ?? null,
   )
 
   // Open threads (C2.8): derived from the title's games and the named
