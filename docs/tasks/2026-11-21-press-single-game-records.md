@@ -1,6 +1,6 @@
 # Task: Single-game records and personal bests on the fact sheet; reporters lead with them
 
-- **State:** Verify (re-check after D6 b)
+- **State:** Verify passed (re-check after D6 b: pass); waits for the operator's OK on merge
 - **Lane:** Queries (`packages/db/src/news/`, `packages/db/src/queries/`) + Web (`apps/web/src/lib/news/`) + Discord
   (`apps/discord/src/press/`, `apps/discord/src/news/` prompt rules)
 - **Risk:** medium (public bot text; claims "club record" numbers: a Verifier checks them)
@@ -77,11 +77,13 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
 - 2026-11-22 00:21 task agent: checks pass; Report written; State Verify.
 - 2026-11-22 16:12 Lead3: operator "D6 b" → Running again (split by mode). The task agent's chat had closed.
 - 2026-11-25 02:33 Lead3: operator "do it yourself". Rebased on `main` (`4f5151e4`).
-- 2026-11-25 02:55 Lead3: D6 b done (commit `9e310d86`): rows carry `gameMode`; a game compares with earlier games of
+- 2026-11-25 02:39 Lead3: D6 b done (commit `9e310d86`): rows carry `gameMode`; a game compares with earlier games of
   its mode; scope "in one 6s game ... since the site began tracking 6s games (NHL 26, January 2026)"; no mode = no
   standouts; writer rules name the mode. 3 new tests. Checks pass. Live check (read only): 30 latest games, branch
   logic = own recompute, 7 lines, 0 mismatches. State Verify.
-- Resume: Verifier re-checks the mode split (Report "D6 b" part); then the operator OK on merge.
+- 2026-11-25 02:58 Lead3: Verifier re-check (own SQL, own worktree): pass, 0 wrong standouts. Fixed my count of 3s games
+  in the window (5, not 6).
+- Resume: operator OK on merge; at merge the Lead raises `NEWS_RULES_VERSION`; deploy web, then press and news.
 
 ## Report (task agent fills when state = Verify)
 
@@ -151,7 +153,7 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
     `queries/__tests__/news.test.js` 107/107; db test script 254/254; prettier ok on changed files; eslint: no new
     rule (`standouts.ts` clean; the test file uses the same `!` pattern).
   - Live (read only): the branch's `listNewsSingleGameRowsSql` (rendered offline, run in a read-only transaction) →
-    1,283 member rows up to 3468 → the branch's `applyStandouts` for the 30 latest counted games (24 6s, 6 3s;
+    1,283 member rows up to 3468 → the branch's `applyStandouts` for the 30 latest counted games (25 6s, 5 3s;
     `endedEarly` false for all). A separate Python recompute of the same rule from the same rows gives the same 7
     lines, 0 mismatches:
     - 3460 Stick Menace: club record PIM 52, old 25 (SCOOT BOY 42, 2026-01-04), 6s; personal best penalties drawn 5,
@@ -198,3 +200,21 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
   same mode. No effect on these games (every cited old mark is a 6s game), but a later 3s game can hold a "club
   record". Operator's call, not a defect of this task.
 - **Verdict:** pass with notes
+
+**Re-check after D6 b (2026-11-25, own detached worktree at `12e505df`, no code edits)**
+
+- **Ran:** db build; typecheck db, web, discord ok; web test:unit 788/788; discord 1003/1003; db `contract.test.js` +
+  `queries/__tests__/news.test.js` 107/107; prettier on the 15 changed code files pass. Not run: eslint, the db test
+  script. Diff: every path in "May edit".
+- **Code read of `9e310d86`:** the query adds `m.game_mode`; `applyStandouts` keeps only rows of the game's mode and
+  cuts "earlier" inside that list; no mode = no standouts; personal bests count only games of that mode; the scope
+  names the mode and its first game; writer rules 17 and 40 say "same mode only". Matches D6 b.
+- **Got (own SQL on live, read-only, before reading the Report):** 3460 and the 30 latest counted games (5 are 3s:
+  3443, 3444, 3445, 3446, 3462). Exactly 7 standouts, the same game, player, stat, kind, value and old value as the
+  Report. 3460: Stick Menace PIM 52, 6s club record, old 25 (SCOOT BOY 42). First game per mode: 6s January 2026,
+  3s April 2026 (both NHL 26), so the scope words are right. (My dates are UTC; one day off the Report's local night.)
+- **Not run:** no new dry-run questions; the live fact-sheet route was not called; the branch's own query not
+  rendered (independent SQL only).
+- **Notes:** 1 personal-best tie in the window, correctly left out. Every live counted game has a mode, so "no mode"
+  has no live effect. News `fact-check.ts` "club record" wording and `NEWS_RULES_VERSION` stay open.
+- **Verdict:** pass
