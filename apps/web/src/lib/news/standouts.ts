@@ -11,8 +11,11 @@
 // - A personal best only from the player's 3rd stored game in that role on,
 //   and only for a value of 2 or more.
 // - Skater stats compare skater rows; saves compare goalie rows. Every title
-//   and every mode count; older titles have only season totals, so the scope
-//   names the first stored game.
+//   counts; older titles have only season totals, so the scope names the
+//   first stored game.
+// - Same mode only (operator D6 b, 2026-11-22): a 3s game compares with 3s
+//   games, a 6s game with 6s games; the scope words name the mode and the
+//   first stored game of that mode. A game without a mode gets no standouts.
 // - A game that ended early has only goals, assists and points (C2.10).
 // - One standout per stat: a club record (new or tied) replaces the personal best.
 import {
@@ -64,7 +67,8 @@ function valueOf(row: NewsSingleGameRow, stat: StandoutStat): number | null {
 
 /**
  * Since when the site has game rows: "NHL 26, January 2026" (the first row's
- * title and the month of its night). Null without rows.
+ * title and the month of its night). Null without rows. The caller passes the
+ * rows of one mode.
  */
 export function trackingStart(rows: readonly NewsSingleGameRow[]): string | null {
   const first = rows[0]
@@ -93,26 +97,28 @@ function bestOf(
  * Each game's player lines with their `standouts`. `nameOf` gives the old
  * holder's sheet name (a member not at press level out), else null. Rows must
  * be oldest first (`listNewsSingleGameRows` order); a sheet game compares
- * with every row of an earlier match, also earlier games of the same sheet.
+ * with every row of an earlier match of the same mode (D6 b), also earlier
+ * games of the same sheet.
  */
 export function applyStandouts(
   games: readonly NewsGameFacts[],
   rows: readonly NewsSingleGameRow[],
   nameOf: (playerId: number) => string | null,
 ): NewsGameFacts[] {
-  const since = trackingStart(rows)
-  // The position of each match in the history (its first row).
-  const firstIndex = new Map<number, number>()
-  rows.forEach((r, i) => {
-    if (!firstIndex.has(r.matchId)) firstIndex.set(r.matchId, i)
+  const none = (game: NewsGameFacts): NewsGameFacts => ({
+    ...game,
+    players: game.players.map((p) => ({ ...p, standouts: [] })),
   })
   return games.map((game) => {
-    const at = firstIndex.get(game.matchId)
-    if (at === undefined || since === null) {
-      return { ...game, players: game.players.map((p) => ({ ...p, standouts: [] })) }
-    }
-    const earlier = rows.slice(0, at)
-    const scope = `since the site began tracking games (${since})`
+    // The game's mode is the mode of its stored rows.
+    const mode = rows.find((r) => r.matchId === game.matchId)?.gameMode ?? null
+    if (mode === null) return none(game)
+    const moded = rows.filter((r) => r.gameMode === mode)
+    const since = trackingStart(moded)
+    const at = moded.findIndex((r) => r.matchId === game.matchId)
+    if (since === null || at < 0) return none(game)
+    const earlier = moded.slice(0, at)
+    const scope = `since the site began tracking ${mode} games (${since})`
     return {
       ...game,
       players: game.players.map((line) => {
@@ -137,7 +143,7 @@ export function applyStandouts(
               old: club.value,
               oldHolder: nameOf(club.row.playerId),
               oldNight: club.row.night,
-              scope: `most ${words} in one game by a club member ${scope}`,
+              scope: `most ${words} in one ${mode} game by a club member ${scope}`,
             })
             continue
           }
@@ -153,7 +159,7 @@ export function applyStandouts(
               old: mine.value,
               oldHolder: null,
               oldNight: mine.row.night,
-              scope: `the player's most ${words} in one game ${scope}`,
+              scope: `the player's most ${words} in one ${mode} game ${scope}`,
             })
           }
         }

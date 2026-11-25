@@ -443,7 +443,7 @@ void test('rankFacts: a single-game club record leads ahead of a long point stre
             oldHolder: 'Scoot',
             oldNight: '2026-01-04',
             scope:
-              'most penalty minutes in one game by a club member since the site began tracking games (NHL 26, January 2026)',
+              'most penalty minutes in one 6s game by a club member since the site began tracking 6s games (NHL 26, January 2026)',
           },
           {
             kind: 'club record tied',
@@ -453,7 +453,7 @@ void test('rankFacts: a single-game club record leads ahead of a long point stre
             oldHolder: 'Menace',
             oldNight: '2026-02-01',
             scope:
-              'most hits in one game by a club member since the site began tracking games (NHL 26, January 2026)',
+              'most hits in one 6s game by a club member since the site began tracking 6s games (NHL 26, January 2026)',
           },
           {
             kind: 'personal best',
@@ -463,7 +463,7 @@ void test('rankFacts: a single-game club record leads ahead of a long point stre
             oldHolder: null,
             oldNight: '2026-05-26',
             scope:
-              "the player's most penalties drawn in one game since the site began tracking games (NHL 26, January 2026)",
+              "the player's most penalties drawn in one 6s game since the site began tracking 6s games (NHL 26, January 2026)",
           },
         ],
       }),
@@ -473,7 +473,7 @@ void test('rankFacts: a single-game club record leads ahead of a long point stre
   const top = rankFacts(f)
   assert.deepEqual(top[0], {
     id: 'g501:p3:standout:pim',
-    text: 'Menace: 52 penalty minutes vs Toxic Walrus — the most penalty minutes in one game by a club member since the site began tracking games (NHL 26, January 2026); the old mark was 25 on 2026-01-04',
+    text: 'Menace: 52 penalty minutes vs Toxic Walrus — the most penalty minutes in one 6s game by a club member since the site began tracking 6s games (NHL 26, January 2026); the old mark was 25 on 2026-01-04',
     weight: 90,
     subject: 'Menace',
   })

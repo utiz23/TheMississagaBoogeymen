@@ -940,7 +940,7 @@ void test('contract: single-game standouts round-trip; missing reads as none; ba
       oldHolder: 'Scoot',
       oldNight: '2026-01-04',
       scope:
-        'most PIM in one game by a club member since the site began tracking games (NHL 26, January 2026)',
+        'most PIM in one 6s game by a club member since the site began tracking 6s games (NHL 26, January 2026)',
     },
     {
       kind: 'personal best',
@@ -950,7 +950,7 @@ void test('contract: single-game standouts round-trip; missing reads as none; ba
       oldHolder: null,
       oldNight: '2026-10-02',
       scope:
-        'his most penalties drawn in one game since the site began tracking games (NHL 26, January 2026)',
+        'his most penalties drawn in one 6s game since the site began tracking 6s games (NHL 26, January 2026)',
     },
   ]
   assert.deepEqual(parseNewsFactsResponse(clone(s)), s)

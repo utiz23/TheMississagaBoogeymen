@@ -991,8 +991,10 @@ void test('single-game rows: club members only (D1), counted matches, every titl
     s,
     /and \(m\.played_at, m\.id\) <= \(l\.played_at, l\.id\) order by m\.played_at, m\.id, pms\.player_id$/,
   )
-  // Every title: no title filter.
+  // Every title: no title filter. The mode comes with each row (D6 b: the caller compares same mode only).
+  assert.match(s, /gt\.name as game_title_name, m\.game_mode, pms\.is_goalie/)
   assert.doesNotMatch(s, /game_title_id = \$/)
+  assert.doesNotMatch(s, /m\.game_mode =/)
   assert.deepEqual(q.params, [3460])
 })
 

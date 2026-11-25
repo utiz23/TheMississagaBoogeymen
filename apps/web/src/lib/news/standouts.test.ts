@@ -10,6 +10,7 @@ const row = (
 ): NewsSingleGameRow => ({
   night: `2026-01-${String(nextNight++).padStart(2, '0')}`,
   gameTitleName: 'NHL 26',
+  gameMode: '6s',
   isGoalie: false,
   goals: 0,
   assists: 0,
@@ -32,7 +33,7 @@ const names = new Map([
   [3, 'Menace'],
 ])
 const nameOf = (id: number) => names.get(id) ?? null
-const SCOPE = 'since the site began tracking games (NHL 26, January 2026)'
+const SCOPE = 'since the site began tracking 6s games (NHL 26, January 2026)'
 
 void test('trackingStart: the first row title and the month of its night', () => {
   assert.equal(
@@ -60,7 +61,7 @@ void test('applyStandouts: a new club record (the 52 PIM case) with the old hold
       old: 25,
       oldHolder: 'Scoot',
       oldNight: '2026-01-04',
-      scope: `most penalty minutes in one game by a club member ${SCOPE}`,
+      scope: `most penalty minutes in one 6s game by a club member ${SCOPE}`,
     },
     // 5 penalties drawn beat the club's best (his own 4): a club record, not a personal best.
     {
@@ -70,7 +71,7 @@ void test('applyStandouts: a new club record (the 52 PIM case) with the old hold
       old: 4,
       oldHolder: 'Menace',
       oldNight: '2026-05-26',
-      scope: `most penalties drawn in one game by a club member ${SCOPE}`,
+      scope: `most penalties drawn in one 6s game by a club member ${SCOPE}`,
     },
   ])
 })
@@ -107,7 +108,7 @@ void test('applyStandouts: a personal best needs 2 earlier games in the role (D2
       old: 2,
       oldHolder: null,
       oldNight: '2026-02-08',
-      scope: `the player's most shots in one game ${SCOPE}`,
+      scope: `the player's most shots in one 6s game ${SCOPE}`,
     },
   ])
   // 1 goal and 1 point beat his 0 but are under 2: no personal best.
@@ -190,6 +191,74 @@ void test('applyStandouts: the first stored game sets no record; a line without 
   )
   assert.deepEqual(
     applyStandouts([game(99, [line(3, 'Menace')])], rows, nameOf)[0]!.players[0]!.standouts,
+    [],
+  )
+})
+
+void test('applyStandouts: same mode only (D6 b): a 6s game ignores 3s rows, a 3s game ignores 6s rows; scope names the mode', () => {
+  const rows = [
+    row({ playerId: 1, matchId: 1, night: '2026-01-04', pim: 25, shots: 5 }),
+    row({ playerId: 5, matchId: 2, night: '2026-04-11', gameMode: '3s', pim: 40, shots: 2 }),
+    row({ playerId: 3, matchId: 3, night: '2026-05-01', gameMode: '3s', pim: 12, shots: 3 }),
+    row({ playerId: 3, matchId: 4, night: '2026-11-21', pim: 30, shots: 1 }),
+  ]
+  const out = applyStandouts(
+    [game(3, [line(3, 'Menace')]), game(4, [line(3, 'Menace')])],
+    rows,
+    nameOf,
+  )
+  // 3s game 3: 3 shots beat the 3s best (2; the 6s 5 does not count); 12 PIM is under the 3s mark 40 (the 6s 25 does not count).
+  assert.deepEqual(out[0]!.players[0]!.standouts, [
+    {
+      kind: 'club record',
+      stat: 'shots',
+      value: 3,
+      old: 2,
+      oldHolder: null,
+      oldNight: '2026-04-11',
+      scope:
+        'most shots in one 3s game by a club member since the site began tracking 3s games (NHL 26, April 2026)',
+    },
+  ])
+  // 6s game 4: 30 PIM beats the 6s mark 25 (the 3s 40 does not count); 1 shot is no record.
+  assert.deepEqual(out[1]!.players[0]!.standouts, [
+    {
+      kind: 'club record',
+      stat: 'pim',
+      value: 30,
+      old: 25,
+      oldHolder: 'Scoot',
+      oldNight: '2026-01-04',
+      scope: `most penalty minutes in one 6s game by a club member ${SCOPE}`,
+    },
+  ])
+})
+
+void test('applyStandouts: the first game of a mode sets no record, and personal bests count games of that mode only', () => {
+  const rows = [
+    row({ playerId: 3, matchId: 1, hits: 1 }),
+    row({ playerId: 3, matchId: 2, hits: 2 }),
+    row({ playerId: 3, matchId: 3, hits: 3 }),
+    row({ playerId: 1, matchId: 4, gameMode: '3s', hits: 9 }),
+    row({ playerId: 3, matchId: 4, gameMode: '3s', hits: 4 }),
+  ]
+  // His first 3s game: the 3 earlier 6s games do not make it his 3rd; 4 hits < the 3s game's 9 for no club record.
+  // And in a 3s game without earlier 3s rows, nothing is a club record.
+  assert.deepEqual(
+    applyStandouts([game(4, [line(1, 'Scoot'), line(3, 'Menace')])], rows, nameOf)[0]!.players.map(
+      (p) => p.standouts,
+    ),
+    [[], []],
+  )
+})
+
+void test('applyStandouts: a game without a mode gets no standouts', () => {
+  const rows = [
+    row({ playerId: 1, matchId: 1, pim: 4 }),
+    row({ playerId: 3, matchId: 2, gameMode: null, pim: 50 }),
+  ]
+  assert.deepEqual(
+    applyStandouts([game(2, [line(3, 'Menace')])], rows, nameOf)[0]!.players[0]!.standouts,
     [],
   )
 })

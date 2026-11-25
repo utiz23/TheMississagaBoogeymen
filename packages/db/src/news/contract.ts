@@ -106,8 +106,9 @@ export const ENDED_EARLY_STANDOUT_STATS: readonly StandoutStat[] = ['goals', 'as
  * `club record`: more than any club member had in one stored game before this
  * one; `club record tied`: as many as the best; `personal best`: more than in
  * any of the player's own earlier stored games (D2: from his 3rd stored game
- * in that role on, and only for a value of 2 or more). One standout per stat:
- * a club record replaces the personal best.
+ * in that role on, and only for a value of 2 or more). Same mode only (D6 b:
+ * 3s with 3s, 6s with 6s). One standout per stat: a club record replaces the
+ * personal best.
  */
 export const STANDOUT_KINDS = ['club record', 'club record tied', 'personal best'] as const
 export type StandoutKind = (typeof STANDOUT_KINDS)[number]
@@ -119,10 +120,11 @@ export const PERSONAL_BEST_MIN_EARLIER_GAMES = 2
  * A single-game standout (task single-game-records). The history = every
  * stored game row (`player_match_stats`) of a club member (D1: the member-only
  * rule of the player pages; AI goalies and drop-ins never hold or break a club
- * record) in a counted match (win, loss, overtime loss), every title and
- * every mode, strictly before this game (played_at, then id); skater stats
- * from skater rows, saves from goalie rows. Older titles have only season
- * totals, so `scope` always says since when games are tracked.
+ * record) in a counted match (win, loss, overtime loss) of the same mode as
+ * this game (D6 b, operator 2026-11-22: 3s with 3s, 6s with 6s), every title,
+ * strictly before this game (played_at, then id); skater stats from skater
+ * rows, saves from goalie rows. Older titles have only season totals, so
+ * `scope` always names the mode and since when its games are tracked.
  */
 export interface NewsStandout {
   kind: StandoutKind
@@ -137,7 +139,7 @@ export interface NewsStandout {
   oldHolder: string | null
   /** The night (YYYY-MM-DD) the old best was first set. */
   oldNight: string
-  /** In words: "most PIM in one game by a club member since the site began tracking games (NHL 26, January 2026)". */
+  /** In words: "most penalty minutes in one 6s game by a club member since the site began tracking 6s games (NHL 26, January 2026)". */
   scope: string
 }
 

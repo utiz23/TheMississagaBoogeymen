@@ -2331,6 +2331,8 @@ export interface NewsSingleGameRow {
   /** The game's night (YYYY-MM-DD). */
   night: string
   gameTitleName: string
+  /** The game's mode; D6 b (operator 2026-11-22): a game compares only with games of the same mode. */
+  gameMode: '3s' | '6s' | null
   isGoalie: boolean
   goals: number
   assists: number
@@ -2349,13 +2351,14 @@ export interface NewsSingleGameRow {
  * member-only rule of the player pages, `MEMBER_CONDITION`; AI goalies out,
  * so drop-ins and AI goalies never hold a club record) in a counted match
  * (WIN, LOSS, OTL), every title and mode, up to and including `lastMatchId`
- * (played_at, then id), oldest first. The history of the single-game club
- * records and personal bests.
+ * (played_at, then id), oldest first, with the game's mode (the caller splits
+ * by mode, D6 b). The history of the single-game club records and personal
+ * bests.
  */
 export function listNewsSingleGameRowsSql(args: { lastMatchId: number }): SQL {
   return sql`
     select pms.player_id, pms.match_id, to_char(${nightKeySql('m')}, 'YYYY-MM-DD') as night,
-      gt.name as game_title_name, pms.is_goalie, pms.goals, pms.assists, pms.shots, pms.hits,
+      gt.name as game_title_name, m.game_mode, pms.is_goalie, pms.goals, pms.assists, pms.shots, pms.hits,
       pms.pim, pms.takeaways, pms.interceptions, pms.blocked_shots, pms.penalties_drawn, pms.saves
     from player_match_stats pms
     join players p on p.id = pms.player_id
@@ -2377,6 +2380,7 @@ export async function listNewsSingleGameRows(args: {
     match_id: Numeric
     night: string
     game_title_name: string
+    game_mode: string | null
     is_goalie: boolean
     goals: Numeric
     assists: Numeric
@@ -2394,6 +2398,7 @@ export async function listNewsSingleGameRows(args: {
     matchId: Number(r.match_id),
     night: r.night,
     gameTitleName: r.game_title_name,
+    gameMode: r.game_mode === '3s' || r.game_mode === '6s' ? r.game_mode : null,
     isGoalie: r.is_goalie,
     goals: Number(r.goals),
     assists: Number(r.assists),
