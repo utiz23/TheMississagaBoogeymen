@@ -1,6 +1,6 @@
 # Task: Single-game records and personal bests on the fact sheet; reporters lead with them
 
-- **State:** Verify
+- **State:** Verify (re-check after D6 b)
 - **Lane:** Queries (`packages/db/src/news/`, `packages/db/src/queries/`) + Web (`apps/web/src/lib/news/`) + Discord
   (`apps/discord/src/press/`, `apps/discord/src/news/` prompt rules)
 - **Risk:** medium (public bot text; claims "club record" numbers: a Verifier checks them)
@@ -36,6 +36,11 @@ milestones, but no single-game record and no personal best, so a routine streak 
   any title, member archive, pinned); **AI goalies out**. Drop-ins never hold or break a club record.
 - **D2:** a personal best only from a player's **3rd stored game** on, and only for a value of **2 or more**.
 
+## Operator answer (2026-11-22 16:12, "D6 b")
+
+- **D6:** records and personal bests compare **the same mode only** (3s with 3s, 6s with 6s); the scope words
+  name the mode.
+
 ## Paths (draft; the task agent may not go wider)
 
 - **May edit:** `packages/db/src/news/contract.ts` (+ test), a new query in `packages/db/src/queries/` (+ test),
@@ -70,7 +75,13 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
 - 2026-11-22 00:17 task agent: fact sheets of 3460, 3458, 3457, 3456 from this branch (next dev on live, read-only tunnel); own SQL recompute: 3 standouts, 0 mismatches.
 - 2026-11-22 00:18 task agent: 5 dry-run scrum questions for Stick Menace on 3460 (real model calls, nothing posted or stored): 5 of 5 lead with the 52 PIM.
 - 2026-11-22 00:21 task agent: checks pass; Report written; State Verify.
-- Resume: Verifier recomputes the standouts (Report has the rule and the expected lines); then the operator gate (the 5 questions below).
+- 2026-11-22 16:12 Lead3: operator "D6 b" → Running again (split by mode). The task agent's chat had closed.
+- 2026-11-25 02:33 Lead3: operator "do it yourself". Rebased on `main` (`4f5151e4`).
+- 2026-11-25 02:55 Lead3: D6 b done (commit `9e310d86`): rows carry `gameMode`; a game compares with earlier games of
+  its mode; scope "in one 6s game ... since the site began tracking 6s games (NHL 26, January 2026)"; no mode = no
+  standouts; writer rules name the mode. 3 new tests. Checks pass. Live check (read only): 30 latest games, branch
+  logic = own recompute, 7 lines, 0 mismatches. State Verify.
+- Resume: Verifier re-checks the mode split (Report "D6 b" part); then the operator OK on merge.
 
 ## Report (task agent fills when state = Verify)
 
@@ -125,6 +136,36 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
     after 2026-11-14 did not bump it either. Lead's call.
   - No interview or news dry run; worker integration tests not run (no Docker).
 - **Git state:** branch `work/single-game-records`; rebased on `main` at `e63ff87e`; checks pass (above).
+
+- **D6 b re-work (2026-11-25, Lead3, commit `9e310d86`):**
+  - Rule change: the history of a game is the rows of earlier counted games **of the same mode**
+    (`matches.game_mode`, from the query's new `gameMode` column); `trackingStart` and the scope use the first row of
+    that mode: 6s "NHL 26, January 2026", 3s "NHL 26, April 2026". Scope words: club record "most <stat> in one <mode>
+    game by a club member since the site began tracking <mode> games (<start>)"; personal best "the player's most
+    <stat> in one <mode> game since ...". Personal bests also count only the player's games of that mode (D2's 3rd
+    game is the 3rd game in that mode). A game without a mode: no standouts (live: every counted game has a mode).
+  - Writers: scrum/interview `STANDOUT_RULE` and news rule 40 say standouts count only games of the same mode and give
+    the example with "6s".
+  - Checks: db build; typecheck db, web, discord ok; web test:unit 788/788 (3 new: 6s ignores 3s and the reverse,
+    first game of a mode / personal best per mode, no mode); discord 1003/1003; db `contract.test.js` +
+    `queries/__tests__/news.test.js` 107/107; db test script 254/254; prettier ok on changed files; eslint: no new
+    rule (`standouts.ts` clean; the test file uses the same `!` pattern).
+  - Live (read only): the branch's `listNewsSingleGameRowsSql` (rendered offline, run in a read-only transaction) →
+    1,283 member rows up to 3468 → the branch's `applyStandouts` for the 30 latest counted games (24 6s, 6 3s;
+    `endedEarly` false for all). A separate Python recompute of the same rule from the same rows gives the same 7
+    lines, 0 mismatches:
+    - 3460 Stick Menace: club record PIM 52, old 25 (SCOOT BOY 42, 2026-01-04), 6s; personal best penalties drawn 5,
+      old 3 (2026-05-06), 6s.
+    - 3458 Stick Menace: personal best PIM 20, old 19 (2026-05-26), 6s.
+    - 3451 HenryTheBobJr: club record tied takeaways 10 (his own 10, 2026-09-12), 6s.
+    - 3445 HenryTheBobJr: club record tied interceptions 4 (Ordinary_Samich, 2026-11-09), **3s** (new: hidden before
+      by 6s games).
+    - 3443 HenryTheBobJr: personal best takeaways 8, old 7 (2026-11-09), **3s** (new).
+    - 3442 silkyjoker85: personal best interceptions 4, old 3 (2026-03-08), 6s.
+  - Not done: no new dry-run questions (the rule change is the word "6s" in the scope and one sentence; the 5
+    samples from 11-22 stay the operator's evidence). The news "club record" follow-up and `NEWS_RULES_VERSION` stay
+    as in "Not done" above.
+  - Git state: `work/single-game-records` at `9e310d86` + this docs commit, on `main` `4f5151e4`.
 
 ## Verifier result (Verifier fills)
 
