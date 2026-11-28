@@ -1,6 +1,6 @@
 # Task: Pretend player contracts, part A (data, GM approval, site pages)
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Database (`0088`) + Queries + Web
 - **Risk:** medium (a new table and migration; public text about teammates)
 - **Slug:** contracts-a (branch `work/contracts-a`, worktree `.claude/worktrees/contracts-a`)
@@ -109,15 +109,63 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   picks will update "Where it shows" here.
 - 2026-11-28 Lead3: operator picks: H2 (+H4/H5 states), C1a, C2a, no. 9 tab, /contracts, admin; declined 7, 8.
 - 2026-11-28 Lead3: operator "start part A"; task agent launched (does not wait for the records merge: no shared paths).
-- Resume: task agent works to Verify; then the Lead applies 0088 to live (operator's OK) for the preview.
+- 2026-11-28 17:17 task agent: built on `work/contracts-a`. Lead's fix applied during the work: the public contract
+  read had leaked `gm_note`, `why` and `replaced_at`. Now `PublicContractRow` is an explicit type without them, the
+  public SQL has its own column list, the row is built field by field, and tests read the SQL text and the row keys.
+  Only the admin page reads the GM note and the "why".
+- 2026-11-28 17:17 task agent: state Verify. Not done: screenshots and the card-back fit check (need 0088 on live
+  and a dev server). Rebased: branch is on the `main` tip (`b2c691be`).
+- Resume: the Lead applies 0088 to live (operator's OK), runs the preview steps in the Report, then merges.
 
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):**
+  - Migration `packages/db/migrations/0088_player_contracts.sql`: table `player_contracts` (idempotent, hand-written,
+    nothing seeded), two partial unique indexes (one approved deal, one open proposal per player). Schema
+    `player-contracts.ts`; queries `contracts.ts` (public reads: approved deals of members, no AI goalies, no private
+    columns; admin reads and three writes in transactions).
+  - `apps/web/src/lib/contracts/`: the proposal rule (pure; `why` text built from the numbers it used), years left by
+    title order, formats ("2-way deal", `$850K`), form parsing, admin rows, page views.
+  - `/admin/contracts` (admin only, link on the admin hub): every current member with the site's proposal and why,
+    the current deal, "Approve", "Edit and approve", "Propose again", history of replaced deals. Actions: admin check
+    first; only current members; "Approve" approves the deal the GM saw (refuses if it changed).
+  - `/contracts` (linked from `/roster` only): team total, counts, share bar, one row per approved deal.
+  - Player hero: contract band H2 (contract year orange, H4 "no approved deal", H5 free agent red). An AI goalie or a
+    failed read shows no band.
+  - Card front C1a: cap-hit tag at the bottom of the portrait. Card back C2a: CONTRACT panel between the ledger and
+    BADGES; full panel on a skater ledger of 3 rows, 2 lines for a goalie ledger. Only the player page's hero card
+    carries a contract (list cards and the depth chart are not changed; `depth-chart.tsx` is outside "May edit").
+  - Skater table on `/roster`: CONTRACTS tab (cap hit, type, term, left, $ / PT). Current rows only; All Time rows read
+    "—"; free agents read "—" (no current cap hit).
+  - Rule: under 40 club games in all titles: under 15 games = entry-level, 2 years; 15 to 39 = 2-way deal, 1 year;
+    cap $775K + $25K per 5 games ($775K to $950K). 40 or more: one-way; rank by average game score among members who
+    played the current title (same score as the game page): first $10M, last $1M, even steps of $25K; years = 1 + one
+    per further 40 games (1 to 5). No game this title: $1M, no rank.
 - **How it was checked (commands, numbers):**
-- **Tried, no gain:**
+  - `pnpm --filter @eanhl/db build`: ok. `node --test packages/db/dist/queries/__tests__/contracts.test.js`: 7 pass.
+  - `pnpm --filter web typecheck`: ok. `pnpm --filter web test:unit`: 838 pass, 0 fail (new: years left, proposal and
+    why, form, view privacy, admin rows, admin actions with fakes, card fields, table tab).
+  - Prettier clean on all changed files (`pnpm format:check` still lists 8 old files outside this task).
+  - ESLint on changed non-test files: no new errors (the old errors in `roster/[id]/page.tsx` and `profile-hero.tsx`
+    are the same as on `main`). New test files have the same non-null-assertion style errors as old test files.
+  - Migration: every create is `IF NOT EXISTS`, checks are drop-then-add, no INSERT. Lead's read needed (no scratch DB).
+  - Privacy: public SQL text has no `gm_note`, `why`, `replaced_at`, `'proposed'` or `'replaced'`; test checks the row keys.
+- **Tried, no gain:** none.
 - **Not done:**
-- **Git state:**
+  - No screenshots, no `next dev` run (needs 0088 on live; no database from this machine).
+  - The card-back full panel (about 77 px by my sums) is not measured against the real 85 px gap. If it does not fit a
+    skater card, change `contractPanelMode` in `card-model.ts` to return `compact`.
+  - Beev's deal is not made (GM does it on the admin page after the deploy).
+  - Proposed deals for each member: not computable here (needs club game counts and scores from the database). The
+    admin page shows them. For six ranked members the rule gives $10M, $8.2M, $6.4M, $4.6M, $2.8M, $1M by rank.
+  - Part B (bots, news) not touched.
+- **Preview steps for the Lead:** (1) apply `0088` to live with psql (operator's OK); (2) `next dev` on the read-only
+  tunnel: the admin page works but its buttons write, so they fail on the read-only tunnel; (3) open `/admin/contracts`:
+  read the proposal and the "why" for each member; (4) screenshots of `/roster` (CONTRACTS tab and the Contracts link),
+  `/contracts` (empty state), `/roster/8` (H4 band, no tag, no panel); (5) after the deploy the operator approves a deal
+  and makes Beev's GM deal (two-way, 1 year, $850K); then screenshots of `/roster/8` (band, card front tag, card back
+  panel, skater and goalie), `/roster`, `/contracts`; (6) check the card back panel fits (compare the 85 px gap).
+- **Git state:** branch `work/contracts-a`, worktree `.claude/worktrees/contracts-a`, based on `main` `b2c691be`, not pushed.
 
 ## Verifier result (Verifier fills)
 
