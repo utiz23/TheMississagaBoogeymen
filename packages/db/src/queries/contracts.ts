@@ -37,8 +37,23 @@ export interface ContractRow {
   replacedAt: Date | null
 }
 
-/** An approved deal plus the member it belongs to (public pages). */
-export interface PublicContractRow extends ContractRow {
+/**
+ * An approved deal plus the member it belongs to (public pages). It is an explicit type, not an
+ * extension of `ContractRow`: it has no `gmNote`, no `why` and no `replacedAt`. Those stay on the
+ * admin page. The public SQL does not select them either.
+ */
+export interface PublicContractRow {
+  id: number
+  playerId: number
+  contractType: ContractType
+  /** Whole dollars. */
+  capHit: number
+  lengthYears: number
+  signedTitleId: number
+  signedTitleName: string
+  signedTitleOrder: number | null
+  proposedBy: ContractProposer
+  approvedAt: Date | null
   gamertag: string
   jerseyNumber: number | null
 }
@@ -89,12 +104,17 @@ const CONTRACT_COLUMNS = sql`c.id, c.player_id, c.contract_type, c.cap_hit, c.le
   c.signed_title_id, gt.name as signed_title_name, gt.release_order as signed_title_order,
   c.status, c.proposed_by, c.why, c.gm_note, c.created_at, c.approved_at, c.replaced_at`
 
+/** The columns a public page may read: no `gm_note`, no `why`, no `replaced_at`. */
+const PUBLIC_CONTRACT_COLUMNS = sql`c.id, c.player_id, c.contract_type, c.cap_hit, c.length_years,
+  c.signed_title_id, gt.name as signed_title_name, gt.release_order as signed_title_order,
+  c.proposed_by, c.approved_at`
+
 /**
  * The SQL behind the public reads, split out so a test can read it without a database. Approved
  * deals only, for team members who are not AI goalies; one player when `playerId` is given.
  */
 export function approvedContractsQuery(playerId?: number) {
-  return sql`select ${CONTRACT_COLUMNS}, p.gamertag, pp.jersey_number
+  return sql`select ${PUBLIC_CONTRACT_COLUMNS}, p.gamertag, pp.jersey_number
     from player_contracts c
     join players p on p.id = c.player_id
     join game_titles gt on gt.id = c.signed_title_id
@@ -106,9 +126,35 @@ export function approvedContractsQuery(playerId?: number) {
     order by c.cap_hit desc, lower(p.gamertag)`
 }
 
-function publicFromRaw(r: RawContract): PublicContractRow {
+type RawPublicContract = Pick<
+  RawContract,
+  | 'id'
+  | 'player_id'
+  | 'contract_type'
+  | 'cap_hit'
+  | 'length_years'
+  | 'signed_title_id'
+  | 'signed_title_name'
+  | 'signed_title_order'
+  | 'proposed_by'
+  | 'approved_at'
+  | 'gamertag'
+  | 'jersey_number'
+>
+
+/** Field by field on purpose: a private column can never ride along by a spread. */
+export function publicContractFromRow(r: RawPublicContract): PublicContractRow {
   return {
-    ...contractFromRow(r),
+    id: Number(r.id),
+    playerId: Number(r.player_id),
+    contractType: r.contract_type,
+    capHit: Number(r.cap_hit),
+    lengthYears: Number(r.length_years),
+    signedTitleId: Number(r.signed_title_id),
+    signedTitleName: r.signed_title_name,
+    signedTitleOrder: r.signed_title_order === null ? null : Number(r.signed_title_order),
+    proposedBy: r.proposed_by,
+    approvedAt: toDate(r.approved_at),
     gamertag: r.gamertag ?? '',
     jerseyNumber:
       r.jersey_number === null || r.jersey_number === undefined ? null : Number(r.jersey_number),
@@ -117,15 +163,15 @@ function publicFromRaw(r: RawContract): PublicContractRow {
 
 /** Every approved deal of a team member (no guests, no AI goalies), biggest cap hit first. */
 export async function listApprovedContracts(): Promise<PublicContractRow[]> {
-  const rows = await db.execute<RawContract>(approvedContractsQuery())
-  return rows.map(publicFromRaw)
+  const rows = await db.execute<RawPublicContract>(approvedContractsQuery())
+  return rows.map(publicContractFromRow)
 }
 
 /** One member's approved deal, or null (no deal, a guest, an AI goalie). */
 export async function getApprovedContract(playerId: number): Promise<PublicContractRow | null> {
-  const rows = await db.execute<RawContract>(approvedContractsQuery(playerId))
+  const rows = await db.execute<RawPublicContract>(approvedContractsQuery(playerId))
   const first = rows[0]
-  return first === undefined ? null : publicFromRaw(first)
+  return first === undefined ? null : publicContractFromRow(first)
 }
 
 /**

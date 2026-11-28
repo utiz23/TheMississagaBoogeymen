@@ -17,7 +17,8 @@ import { PgDialect, getTableConfig } from 'drizzle-orm/pg-core'
 
 process.env.DATABASE_URL = 'postgresql://contracts-test:unused@127.0.0.1:1/unused'
 
-const { approvedContractsQuery, contractFromRow } = await import('../contracts.js')
+const { approvedContractsQuery, contractFromRow, publicContractFromRow } =
+  await import('../contracts.js')
 const { playerContracts } = await import('../../schema/index.js')
 
 const flat = (s: string) => s.replace(/\s+/g, ' ')
@@ -86,4 +87,43 @@ void test('schema: one approved and one open proposal per player, checks match t
   for (const m of sql.matchAll(/CREATE (UNIQUE )?INDEX (IF NOT EXISTS )?/g)) {
     assert.ok(m[2] !== undefined, 'index without IF NOT EXISTS')
   }
+})
+
+void test('public read: the SQL selects no private column (no gm_note, no why, no replaced_at)', () => {
+  for (const q of [approvedContractsQuery(), approvedContractsQuery(8)]) {
+    const s = flat(new PgDialect().sqlToQuery(q).sql)
+    assert.doesNotMatch(s, /gm_note/)
+    assert.doesNotMatch(s, /\bwhy\b/)
+    assert.doesNotMatch(s, /replaced_at/)
+  }
+})
+
+void test('public row: built field by field, even from a raw row that carries private columns', () => {
+  const raw = {
+    id: 5,
+    player_id: 8,
+    contract_type: 'two-way' as const,
+    cap_hit: 850000,
+    length_years: 1,
+    signed_title_id: 3,
+    signed_title_name: 'NHL 27',
+    signed_title_order: 27,
+    proposed_by: 'gm' as const,
+    approved_at: '2026-11-28T20:00:00Z',
+    gamertag: 'Ordinary_Samich',
+    jersey_number: null,
+    // A careless caller could hand these over; they must not come out.
+    gm_note: 'private',
+    why: 'private too',
+    replaced_at: null,
+    status: 'approved',
+  }
+  const row = publicContractFromRow(raw)
+  const keys = Object.keys(row)
+  for (const bad of ['gmNote', 'gm_note', 'why', 'replacedAt', 'replaced_at', 'status']) {
+    assert.ok(!keys.includes(bad), `public row has ${bad}`)
+  }
+  assert.ok(!JSON.stringify(row).includes('private'))
+  assert.equal(row.capHit, 850000)
+  assert.equal(row.gamertag, 'Ordinary_Samich')
 })
