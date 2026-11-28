@@ -48,6 +48,11 @@ const TOOLS = [
     note: 'Club-vote trophies and championship banners.',
   },
   {
+    href: '/admin/contracts',
+    label: 'Contracts',
+    note: 'Approve or change the pretend player deals.',
+  },
+  {
     href: '/admin/news',
     label: 'News desk',
     note: 'On/off, spending, delete items, press levels.',
