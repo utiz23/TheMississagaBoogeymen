@@ -14,6 +14,8 @@ import {
   PositionPill,
 } from '@/components/roster/hero-pills'
 import { ArchetypePillFlagship } from '@/components/ui/archetype-pill'
+import { ContractBand } from '@/components/contracts/contract-band'
+import type { PlayerContractState } from '@/lib/contracts/view'
 import { formatPositionFull, formatRecord, formatSavePct, headingName } from '@/lib/format'
 import { formatCareerTitleRange } from '@/lib/title-resolver'
 import './profile-hero.css'
@@ -100,6 +102,8 @@ interface Props {
   portrait: ReactNode
   /** EDIT PROFILE, for the player's own member or an admin; null for everyone else. */
   editor?: ReactNode
+  /** The pretend contract band (task contracts-a). Omitted or `hidden` = no band. */
+  contract?: PlayerContractState
 }
 
 export function ProfileHero({
@@ -112,6 +116,7 @@ export function ProfileHero({
   gameMode,
   portrait,
   editor = null,
+  contract = { kind: 'hidden' },
 }: Props) {
   const { player, currentEaSeason } = overview
   const positionEntries = buildPositionEntries(currentEaSeason)
@@ -224,6 +229,8 @@ export function ProfileHero({
                   <p>{player.bio}</p>
                 </div>
               )}
+
+              <ContractBand state={contract} />
 
               {showRoleSelector && (
                 <nav className="ph-role-tabs" aria-label="Role">

@@ -50,6 +50,7 @@ import { formatDataDay } from '@/lib/format'
 import { getViewer } from '@/lib/auth'
 import { canEditPlayerCard } from '@/lib/card-permissions'
 import { ProfileEditor } from '@/components/roster/profile-editor'
+import { loadPlayerContract } from '@/lib/contracts/load'
 
 export const revalidate = 3600
 
@@ -270,6 +271,10 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         ? 'skater'
         : overview.primaryRole
 
+  // Pretend contract (task contracts-a): only an approved deal of a member (not an AI goalie).
+  // A failed read hides the band, the tag and the panel; it never takes the page down.
+  const contract = await loadPlayerContract(id)
+
   const heroCard = cardFromProfile({
     player: overview.player,
     season: overview.currentEaSeason,
@@ -277,6 +282,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
     career: careerSeasons,
     role: selectedRole,
     progress: cardProgress,
+    contract: contract.kind === 'deal' ? contract.view : null,
   })
 
   // Card locker (spec Part 3): built here so its dates format once, on the server.
@@ -341,6 +347,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             hasSkaterData={hasSkaterData}
             hasGoalieData={hasGoalieData}
             gameMode={gameMode}
+            contract={contract}
             portrait={<HeroCard card={heroCard} locker={lockerView} />}
             editor={
               canEditCard ? (
