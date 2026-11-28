@@ -63,7 +63,25 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 
 - 2026-11-28 Lead3: written. Read only: members 12 (Benson) and 13 (Joseph) are EA members of earlier titles, not
   NHL 27; `listRosterMenuMembers` filters on `e.game_title_id = <current>`.
-- Resume: task agent starts (P2).
+- 2026-11-28 task agent: causes of "clunky" found (read `nav-menu.tsx`, `nav-links.tsx`, `nav-drawer.tsx`,
+  `top-nav.tsx`; probed https://boogeymen.app at 1280x800 with Playwright, read only):
+  1. Opens at once on hover, no open delay. Sweeping the mouse across the bar opens the Stats menu (probe: Stats
+     `aria-expanded=true` after a plain sweep to the right). Menus flash open and shut.
+  2. Close grace is 180 ms. A short pause or a diagonal move to the panel can close it.
+  3. A click on the ▾ while the menu is open from hover only "pins" it: nothing changes on screen, so the click
+     looks dead (probe: still `true` after the click). A pinned menu never closes when the mouse goes to the other
+     pill: both menus were open at once (probe: Stats and Roster `true`).
+  4. Hit targets are small. The ▾ button is 26 x 35.5 px; menu rows are 39.5 px tall (target 44).
+  5. No motion at all: the panel uses the `hidden` attribute, so it pops in and out.
+  6. No height limit. The panel is 383 px with 7 members; with every member (about 12 or more) it can leave
+     the window, and it has no scroll.
+  7. No arrow keys. Only Tab moves through the rows; ArrowDown on the ▾ does nothing.
+  8. The ▾ does not turn when open, so open or closed is hard to see.
+  9. The Roster list comes from `listRosterMenuMembers(defaultTitleId)`: only EA members of NHL 27 and pinned
+     players. Benson (12) and Joseph (13) are not in it. The mobile drawer has no member list at all.
+  Not a cause: there is no gap under the pill (panel top equals pill bottom, the 10 px `pt-2.5` is inside the
+  hover box).
+- Resume: write the open/close logic with tests, then the query, then the components.
 
 ## Report (task agent fills when state = Verify)
 
