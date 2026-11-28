@@ -17,7 +17,7 @@ import { PgDialect, getTableConfig } from 'drizzle-orm/pg-core'
 
 process.env.DATABASE_URL = 'postgresql://contracts-test:unused@127.0.0.1:1/unused'
 
-const { approvedContractsQuery, contractFromRow, publicContractFromRow } =
+const { approvedContractsQuery, contractFromRow, publicContractFromRow, contractPlayerQuery } =
   await import('../contracts.js')
 const { playerContracts } = await import('../../schema/index.js')
 
@@ -80,7 +80,8 @@ void test('schema: one approved and one open proposal per player, checks match t
     'utf8',
   )
   for (const c of cfg.checks) assert.ok(sql.includes(c.name), `migration lacks check ${c.name}`)
-  for (const n of names) assert.ok(n !== undefined && sql.includes(n), `migration lacks index ${n}`)
+  for (const n of names)
+    assert.ok(n !== undefined && sql.includes(n), `migration lacks index ${String(n)}`)
   // Idempotent: every create says IF NOT EXISTS and nothing seeds a deal.
   assert.match(sql, /CREATE TABLE IF NOT EXISTS "player_contracts"/)
   assert.ok(!/INSERT INTO/i.test(sql))
@@ -126,4 +127,13 @@ void test('public row: built field by field, even from a raw row that carries pr
   assert.ok(!JSON.stringify(row).includes('private'))
   assert.equal(row.capHit, 850000)
   assert.equal(row.gamertag, 'Ordinary_Samich')
+})
+
+void test('eligibility: a team member who is not an AI goalie', () => {
+  const q = new PgDialect().sqlToQuery(contractPlayerQuery(8))
+  const s = flat(q.sql)
+  assert.match(s, /p\.id = \$1/)
+  assert.match(s, /p\.ai_goalie_side is null/)
+  assert.match(s, /p\.pinned_to_roster/)
+  assert.deepEqual(q.params, [8])
 })

@@ -58,15 +58,17 @@ export interface PublicContractRow {
   jerseyNumber: number | null
 }
 
+// A type alias, not an interface: `db.execute<T>` needs T to fit `Record<string, unknown>`.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 type RawContract = {
-  id: number
-  player_id: number
+  id: number | string
+  player_id: number | string
   contract_type: ContractType
-  cap_hit: number
-  length_years: number
-  signed_title_id: number
+  cap_hit: number | string
+  length_years: number | string
+  signed_title_id: number | string
   signed_title_name: string
-  signed_title_order: number | null
+  signed_title_order: number | string | null
   status: ContractStatus
   proposed_by: ContractProposer
   why: string | null
@@ -75,7 +77,7 @@ type RawContract = {
   approved_at: Date | string | null
   replaced_at: Date | string | null
   gamertag?: string
-  jersey_number?: number | null
+  jersey_number?: number | string | null
 }
 
 const toDate = (v: Date | string | null): Date | null => (v === null ? null : new Date(v))
@@ -161,6 +163,11 @@ export function publicContractFromRow(r: RawPublicContract): PublicContractRow {
   }
 }
 
+function insertedId(row: { id: number } | undefined): number {
+  if (row === undefined) throw new Error('player_contracts insert returned no row')
+  return row.id
+}
+
 /** Every approved deal of a team member (no guests, no AI goalies), biggest cap hit first. */
 export async function listApprovedContracts(): Promise<PublicContractRow[]> {
   const rows = await db.execute<RawPublicContract>(approvedContractsQuery())
@@ -172,6 +179,16 @@ export async function getApprovedContract(playerId: number): Promise<PublicContr
   const rows = await db.execute<RawPublicContract>(approvedContractsQuery(playerId))
   const first = rows[0]
   return first === undefined ? null : publicContractFromRow(first)
+}
+
+/** Can this player have a deal at all: a team member who is not an AI goalie. */
+export function contractPlayerQuery(playerId: number) {
+  return sql`select p.id from players p
+    where p.id = ${playerId} and p.ai_goalie_side is null and ${MEMBER_CONDITION}`
+}
+
+export async function isContractPlayer(playerId: number): Promise<boolean> {
+  return (await db.execute<{ id: number }>(contractPlayerQuery(playerId))).length > 0
 }
 
 /**
@@ -216,7 +233,7 @@ export async function getContractStatInputs(
   if (playerIds.length === 0) return { totalGames: new Map(), titleRows: [] }
   const ids = [...playerIds]
   const [counts, titleRows] = await Promise.all([
-    db.execute<{ player_id: number; games: string | number }>(
+    db.execute<{ player_id: number | string; games: string | number }>(
       sql`select pms.player_id, count(*) as games
         from player_match_stats pms
         where pms.player_id in (${sql.join(
@@ -283,7 +300,7 @@ export async function saveContractProposal(args: {
         createdAt: args.now,
       })
       .returning({ id: playerContracts.id })
-    return row!.id
+    return insertedId(row)
   })
 }
 
@@ -352,6 +369,6 @@ export async function saveGmContract(args: {
         approvedAt: args.now,
       })
       .returning({ id: playerContracts.id })
-    return row!.id
+    return insertedId(row)
   })
 }
