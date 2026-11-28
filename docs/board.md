@@ -4,7 +4,7 @@
 
 Only the Lead edits this file. One line per open task. Guide: `docs/operations/workflow-v2.md`.
 Template: `docs/tasks/TEMPLATE.md`. Operator's live page: `docs/decisions.md`.
-Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. Updated 2026-11-25 02:58 CST by Lead3 (records: Verifier passed D6 b). Fully done tasks leave the board; their files stay in `docs/tasks/`.
+Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. Updated 2026-11-28 16:17 CST by Lead3 (contracts A and B Ready: D7 c, D8 b, D9 a). Fully done tasks leave the board; their files stay in `docs/tasks/`.
 
 ## Open tasks
 
@@ -35,6 +35,8 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Single-game records + personal bests on the fact sheet](tasks/2026-11-21-press-single-game-records.md)   | Queries/Web/Discord     | medium      | Verify passed (D6 b re-check: pass, 0 wrong standouts)          | operator OK on merge; then deploy web, press, news                                       |
 | [Argument mode: aggressive reporters rebut pushback](tasks/2026-11-22-press-argument-mode.md)             | Discord                 | medium      | Ready                                                           | a task agent takes it (P2)                                                               |
 | [/gm ask, interview, note, heat for the Chel role](tasks/2026-11-22-press-gm-for-chel.md)                 | Discord                 | medium      | Ready                                                           | a task agent takes it (P2)                                                               |
+| [Pretend contracts A: data, GM approval, site pages](tasks/2026-11-28-web-contracts-a.md)                 | Database/Queries/Web    | medium      | Ready (after the records merge)                                 | a task agent takes it (P2); migration 0088 needs the operator's OK                       |
+| [Pretend contracts B: bots and news use them](tasks/2026-11-28-discord-contracts-b.md)                    | Queries/Web/Discord     | medium      | Ready (after part A is deployed)                                | a task agent takes it (P2)                                                               |
 
 ## Branches and worktrees from before v2
 

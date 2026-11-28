@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-11-22 16:12 CST** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-11-28 16:17 CST** (Lead3). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -12,25 +12,26 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 2. Right now
 
-| What                                            | State                                                                                                                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Game Score page                                 | LIVE since 21:21 at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                  |
-| Argument mode                                   | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                    |
-| /gm for the Chel role                           | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                    |
-| Records task                                    | Ready: 3s and 6s records kept apart (your D6 b); the Verifier passed it. Say "merge and deploy" (site, then press bots and news desk).                                    |
-| Interview fix                                   | LIVE since 00:00: a GM topic is question 1. Mike offered interview 5 (Lyle Bergstrom, 52 PIM game) at 00:01.                                                              |
-| Press bots                                      | LIVE in the game channel (typed answers, own threads, panel scrums, interviews, replies, bench, test scrums)                                                              |
-| T9 relationships + T10 Talk fix                 | LIVE since 2026-11-14                                                                                                                                                     |
-| E1 live events                                  | LIVE since 14:12, Tailscale only (port 3100). Waits for the engine's sender (E2).                                                                                         |
-| Worker watchdog                                 | LIVE since 14:12: a stuck worker restarts itself within 15 minutes; EA requests stop after 30 s                                                                           |
-| Press Box L1                                    | LIVE since 14:01 at `/admin/press-box` (sign in first). The board is empty until relationships build up on game nights.                                                   |
-| Press Box L2 (player dossiers + AI profiles)    | LIVE since 14:55 at `/admin/press-box/players`. "Write" makes an AI profile (about $0.05).                                                                                |
-| Press Box L3 (storylines + takes editor)        | LIVE since 18:54 at `/admin/press-box/storylines` (the takes editor moved here from /admin/news).                                                                         |
-| Press Box L4 (reporter editor)                  | LIVE since 19:36 at `/admin/press-box/reporters`. All 4 Press Box parts are live.                                                                                         |
-| /gm ask fix                                     | LIVE since 19:27: your text is a private brief by default; word for word only with `exact`. Yoma's old request is closed.                                                 |
-| Player background                               | LIVE: B1 (blank fact sheets, your editor) and B2 (17:12). **The switch is OFF**: turn it on in the Press Box overview when you want the bots to ask background questions. |
-| News Desk name + Press Box in your account menu | LIVE since 14:15                                                                                                                                                          |
-| Backup hardening                                | LIVE since 03:42 (lock proven; this week's weekly copy made); I check the 11-15 03:00 run                                                                                 |
+| What                                            | State                                                                                                                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Game Score page                                 | LIVE since 21:21 at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                                                           |
+| Argument mode                                   | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                                                             |
+| /gm for the Chel role                           | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                                                             |
+| Records task                                    | Ready: 3s and 6s records kept apart (your D6 b); the Verifier passed it. Say "merge and deploy" (site, then press bots and news desk).                                                                             |
+| Pretend contracts                               | Ready in 2 parts (your D7 c, D8 b, D9 a). A: the site proposes deals, you approve them at `/admin/contracts`, they show on the roster and `/contracts`. B: bots and news use them. Starts after the records merge. |
+| Interview fix                                   | LIVE since 00:00: a GM topic is question 1. Mike offered interview 5 (Lyle Bergstrom, 52 PIM game) at 00:01.                                                                                                       |
+| Press bots                                      | LIVE in the game channel (typed answers, own threads, panel scrums, interviews, replies, bench, test scrums)                                                                                                       |
+| T9 relationships + T10 Talk fix                 | LIVE since 2026-11-14                                                                                                                                                                                              |
+| E1 live events                                  | LIVE since 14:12, Tailscale only (port 3100). Waits for the engine's sender (E2).                                                                                                                                  |
+| Worker watchdog                                 | LIVE since 14:12: a stuck worker restarts itself within 15 minutes; EA requests stop after 30 s                                                                                                                    |
+| Press Box L1                                    | LIVE since 14:01 at `/admin/press-box` (sign in first). The board is empty until relationships build up on game nights.                                                                                            |
+| Press Box L2 (player dossiers + AI profiles)    | LIVE since 14:55 at `/admin/press-box/players`. "Write" makes an AI profile (about $0.05).                                                                                                                         |
+| Press Box L3 (storylines + takes editor)        | LIVE since 18:54 at `/admin/press-box/storylines` (the takes editor moved here from /admin/news).                                                                                                                  |
+| Press Box L4 (reporter editor)                  | LIVE since 19:36 at `/admin/press-box/reporters`. All 4 Press Box parts are live.                                                                                                                                  |
+| /gm ask fix                                     | LIVE since 19:27: your text is a private brief by default; word for word only with `exact`. Yoma's old request is closed.                                                                                          |
+| Player background                               | LIVE: B1 (blank fact sheets, your editor) and B2 (17:12). **The switch is OFF**: turn it on in the Press Box overview when you want the bots to ask background questions.                                          |
+| News Desk name + Press Box in your account menu | LIVE since 14:15                                                                                                                                                                                                   |
+| Backup hardening                                | LIVE since 03:42 (lock proven; this week's weekly copy made); I check the 11-15 03:00 run                                                                                                                          |
 
 ## 3. Your to-dos (only you can do these)
 
@@ -67,6 +68,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-28 16:17 · "7 c, 8 b, 9 a" → pretend contracts (teammates' idea; "new guy" = Beev): the site proposes, the GM approves; each new NHL title runs deals down a year (0 = free agent); bots and news use them. Tasks contracts A + B Ready.
 - 2026-11-22 16:12 · "D6 b" → single-game records and personal bests compare the same mode only (3s / 6s). The 5 sample questions were shown (all lead with the 52 PIM).
 - 2026-11-22 00:25 · "D3 D4 D5 a" → argument mode Ready: Dex Mercer + Gord Pettibone rebut pushback from any "full" player, up to 2 rebuttals; interviews up to 2 follow-ups.
 - 2026-11-22 00:23 · "also enable the gm commands for everyone with chel role" → ask, interview, note + heat for Chel; testscrum GM-only. Task Ready (Lead defaults: `exact` GM-only, non-GM actions logged).
