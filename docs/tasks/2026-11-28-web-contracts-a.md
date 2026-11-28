@@ -1,6 +1,6 @@
 # Task: Pretend player contracts, part A (data, GM approval, site pages)
 
-- **State:** Ready (starts after the records task merges)
+- **State:** Running
 - **Lane:** Database (`0088`) + Queries + Web
 - **Risk:** medium (a new table and migration; public text about teammates)
 - **Slug:** contracts-a (branch `work/contracts-a`, worktree `.claude/worktrees/contracts-a`)
@@ -108,7 +108,8 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   the roster ledger). Hero and player-card options in design task `2026-11-28-design-contracts-hero-card.md`; the
   picks will update "Where it shows" here.
 - 2026-11-28 Lead3: operator picks: H2 (+H4/H5 states), C1a, C2a, no. 9 tab, /contracts, admin; declined 7, 8.
-- Resume: a task-agent chat (P2) after the records merge, or the operator's "do it yourself".
+- 2026-11-28 Lead3: operator "start part A"; task agent launched (does not wait for the records merge: no shared paths).
+- Resume: task agent works to Verify; then the Lead applies 0088 to live (operator's OK) for the preview.
 
 ## Report (task agent fills when state = Verify)
 
