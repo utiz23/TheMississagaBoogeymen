@@ -6,6 +6,7 @@ import { playerPath } from '@eanhl/db/lib/player-slug'
 import type { RosterMenuMember } from '@eanhl/db/queries'
 import { NAV_MENU_HEADING, NavMenu, NavMenuChevron, navMenuItemClass } from './nav-menu'
 import { NavPendingCue } from './nav-pending-cue'
+import { groupRosterMenu } from './roster-menu-groups'
 
 /**
  * The site's five destinations. Shared with the mobile drawer (`nav-drawer`)
@@ -50,6 +51,13 @@ export const STATS_SECTIONS = [
 
 const PILL_TEXT = 'font-condensed text-[13px] font-bold uppercase tracking-[0.15em]'
 
+/**
+ * The ▾ half of a split pill. The `after` box grows the touch and click area
+ * to about 47 x 34 px without changing the pill's size.
+ */
+const CHEVRON_BUTTON =
+  'relative flex items-center self-stretch py-2 pl-1.5 pr-3.5 after:absolute after:-inset-y-1.5 after:left-0 after:-right-1'
+
 function pillTone(active: boolean): string {
   return active ? 'bg-accent text-white' : 'text-fg-3 hover:bg-surface-raised hover:text-fg-1'
 }
@@ -61,12 +69,14 @@ function pillTone(active: boolean): string {
  * space the brand and the right-hand controls happen to leave.
  *
  * Stats and Roster are split pills: the label opens the page, the ▾ (or a
- * resting mouse) opens a drop-down — Stats' sections, or the current team's
- * player pages (`members`, from top-nav.tsx).
+ * resting mouse) opens a drop-down — Stats' sections, or every team member's
+ * player page (`members`, from top-nav.tsx): this season's players first, then
+ * past members.
  */
 export function NavLinks({ members }: { members: RosterMenuMember[] }) {
   const pathname = usePathname()
   const title = useSearchParams().get('title')
+  const groups = groupRosterMenu(members)
 
   return (
     <nav
@@ -100,7 +110,7 @@ export function NavLinks({ members }: { members: RosterMenuMember[] }) {
               className={`flex items-center rounded-xs transition-colors ${pillTone(active)}`}
               lead={pageLink}
               buttonLabel="Stats sections"
-              buttonClassName="flex items-center self-stretch py-2 pl-1 pr-3"
+              buttonClassName={CHEVRON_BUTTON}
               button={<NavMenuChevron />}
             >
               <p className={NAV_MENU_HEADING}>Jump to</p>
@@ -126,7 +136,7 @@ export function NavLinks({ members }: { members: RosterMenuMember[] }) {
               className={`flex items-center rounded-xs transition-colors ${pillTone(active)}`}
               lead={pageLink}
               buttonLabel="Team members"
-              buttonClassName="flex items-center self-stretch py-2 pl-1 pr-3"
+              buttonClassName={CHEVRON_BUTTON}
               button={<NavMenuChevron />}
             >
               <Link
@@ -137,29 +147,34 @@ export function NavLinks({ members }: { members: RosterMenuMember[] }) {
               >
                 Full roster
               </Link>
-              {members.length > 0 && (
-                <>
-                  <div aria-hidden className="mx-4 my-1.5 border-t border-border" />
-                  <p className={NAV_MENU_HEADING}>Team</p>
-                  {members.map((m) => {
-                    const memberHref = playerPath(m)
-                    const current = pathname === memberHref
-                    return (
-                      <Link
-                        prefetch
-                        key={m.id}
-                        href={buildHref(memberHref, title)}
-                        aria-current={current ? 'page' : undefined}
-                        className={navMenuItemClass(current)}
-                      >
-                        <span className="w-7 shrink-0 text-right text-fg-5">
-                          {m.jerseyNumber === null ? '' : `#${String(m.jerseyNumber)}`}
-                        </span>
-                        {m.gamertag}
-                      </Link>
-                    )
-                  })}
-                </>
+              {[
+                { heading: 'This season', list: groups.current },
+                { heading: 'Past members', list: groups.past },
+              ].map(({ heading, list }) =>
+                list.length === 0 ? null : (
+                  <div key={heading}>
+                    <div aria-hidden className="mx-4 my-1.5 border-t border-border" />
+                    <p className={NAV_MENU_HEADING}>{heading}</p>
+                    {list.map((m) => {
+                      const memberHref = playerPath(m)
+                      const current = pathname === memberHref
+                      return (
+                        <Link
+                          prefetch
+                          key={m.id}
+                          href={buildHref(memberHref, title)}
+                          aria-current={current ? 'page' : undefined}
+                          className={navMenuItemClass(current)}
+                        >
+                          <span className="w-7 shrink-0 text-right text-fg-5">
+                            {m.jerseyNumber === null ? '' : `#${String(m.jerseyNumber)}`}
+                          </span>
+                          {m.gamertag}
+                        </Link>
+                      )
+                    })}
+                  </div>
+                ),
               )}
             </NavMenu>
           )
@@ -185,7 +200,7 @@ export function NavLinksFallback() {
         href === '/stats' || href === '/roster' ? (
           <span key={label} className={`flex items-center rounded-xs text-fg-3 ${PILL_TEXT}`}>
             <span className="py-2 pl-4 pr-1">{label}</span>
-            <span className="flex items-center py-2 pl-1 pr-3">
+            <span className="flex items-center py-2 pl-1.5 pr-3.5">
               <NavMenuChevron />
             </span>
           </span>

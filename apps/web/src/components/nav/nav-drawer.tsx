@@ -3,13 +3,17 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { GameTitle } from '@eanhl/db'
+import { playerPath } from '@eanhl/db/lib/player-slug'
+import type { RosterMenuMember } from '@eanhl/db/queries'
 import { GameTitleSwitcher } from './game-title-switcher'
 import { NavAccount } from './nav-account'
 import { NAV_LINKS, buildHref, isActive } from './nav-links'
+import { NAV_MENU_HEADING, NavMenuChevron, navMenuItemClass } from './nav-menu'
 import { NavPendingCue } from './nav-pending-cue'
+import { groupRosterMenu } from './roster-menu-groups'
 
 /**
  * Mobile navigation: burger in the bar, slide-in panel from the right. Replaces
@@ -30,12 +34,19 @@ import { NavPendingCue } from './nav-pending-cue'
 export function NavDrawer({
   titles,
   defaultSlug,
+  members,
 }: {
   titles: GameTitle[]
   /** The no-`?title=` title, chosen server-side by the shared title policy. */
   defaultSlug: string | null
+  /** Every team member with a player page (the same list as the Roster menu). */
+  members: RosterMenuMember[]
 }) {
   const [open, setOpen] = useState(false)
+  // The Roster row's member list folds out under it. Starts folded.
+  const [rosterOpen, setRosterOpen] = useState(false)
+  const rosterListId = useId()
+  const groups = groupRosterMenu(members)
   // Portals need a DOM; there is none during SSR. The drawer starts closed, so
   // deferring the overlay to after mount costs nothing visible.
   const [mounted, setMounted] = useState(false)
@@ -167,10 +178,13 @@ export function NavDrawer({
           </button>
         </div>
 
-        <nav aria-label="Main" className="mt-7 flex flex-col gap-0.5">
+        <nav
+          aria-label="Main"
+          className="mt-7 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain"
+        >
           {NAV_LINKS.map(({ href, label }, index) => {
             const active = isActive(pathname, href)
-            return (
+            const link = (
               <Link
                 prefetch
                 key={href}
@@ -180,6 +194,7 @@ export function NavDrawer({
                 className={[
                   'flex items-center gap-3.5 border-l-[3px] px-3 py-3.5 transition-colors',
                   'font-condensed text-[22px] font-extrabold uppercase tracking-[0.1em]',
+                  href === '/roster' && members.length > 0 ? 'min-w-0 flex-1' : '',
                   active
                     ? 'border-accent text-fg-1'
                     : 'border-transparent text-fg-3 hover:text-fg-1',
@@ -196,11 +211,62 @@ export function NavDrawer({
                 <NavPendingCue />
               </Link>
             )
+            if (href !== '/roster' || members.length === 0) return link
+            return (
+              <div key={href}>
+                <div className="flex items-stretch">
+                  {link}
+                  <button
+                    type="button"
+                    aria-expanded={rosterOpen}
+                    aria-controls={rosterListId}
+                    aria-label="Team members"
+                    onClick={() => {
+                      setRosterOpen((value) => !value)
+                    }}
+                    className="group grid h-auto w-11 shrink-0 place-items-center text-fg-3 transition-colors hover:text-fg-1"
+                  >
+                    <NavMenuChevron />
+                  </button>
+                </div>
+                <div id={rosterListId} hidden={!rosterOpen} className="pb-2 pl-3">
+                  {[
+                    { heading: 'This season', list: groups.current },
+                    { heading: 'Past members', list: groups.past },
+                  ].map(({ heading, list }) =>
+                    list.length === 0 ? null : (
+                      <div key={heading}>
+                        <p className={`${NAV_MENU_HEADING} px-3`}>{heading}</p>
+                        {list.map((m) => {
+                          const memberHref = playerPath(m)
+                          const current = pathname === memberHref
+                          return (
+                            <Link
+                              prefetch
+                              key={m.id}
+                              href={buildHref(memberHref, title)}
+                              onClick={close}
+                              aria-current={current ? 'page' : undefined}
+                              className={navMenuItemClass(current)}
+                            >
+                              <span className="w-7 shrink-0 text-right text-fg-5">
+                                {m.jerseyNumber === null ? '' : `#${String(m.jerseyNumber)}`}
+                              </span>
+                              {m.gamertag}
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    ),
+                  )}
+                </div>
+              </div>
+            )
           })}
         </nav>
 
         {/* Prototype's drawer CTA box (13px padding, 14px/800, 0.15em): LOG IN or YOUR ACCOUNT. */}
-        <div className="mt-auto flex flex-col gap-3.5">
+        <div className="mt-auto flex shrink-0 flex-col gap-3.5 pt-4">
           <NavAccount variant="drawer" onNavigate={() => setOpen(false)} />
           <GameTitleSwitcher titles={titles} defaultSlug={defaultSlug} />
         </div>

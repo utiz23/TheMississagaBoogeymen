@@ -37,7 +37,10 @@ async function fetchTitleSwitcher(): Promise<{
   }
 }
 
-/** The Roster menu's team list (the default title's members); empty on failure. */
+/**
+ * The Roster menu's list: every team member with a player page, this default
+ * title's players first. Empty on failure.
+ */
 async function fetchRosterMenu(defaultId: number | null): Promise<RosterMenuMember[]> {
   if (defaultId === null) return []
   try {
@@ -106,7 +109,7 @@ export async function TopNav() {
           {/* Prototype's SIGN IN CTA box: 9px/20px, 13px/800, 0.15em, 2px radius. */}
           <NavAccount variant="bar" />
           <Suspense fallback={<NavDrawerFallback />}>
-            <NavDrawer titles={titles} defaultSlug={defaultSlug} />
+            <NavDrawer titles={titles} defaultSlug={defaultSlug} members={members} />
           </Suspense>
         </div>
       </div>

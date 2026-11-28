@@ -1,31 +1,49 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  createMenuController,
+  isMenuArrowKey,
+  nextMenuIndex,
+  type MenuController,
+  type MenuMode,
+} from './nav-menu-logic'
 
-/** How long the pointer may be off a hover-opened menu before it closes. */
-const HOVER_CLOSE_MS = 180
+/** The menu that is open now. A menu opening closes it, so only one shows. */
+let openMenu: MenuController | null = null
+
+/** What can take focus in a panel: its links and buttons, in page order. */
+const ITEM_SELECTOR = 'a[href], button:not([disabled])'
 
 /**
  * A drop-down for the desktop bar: a button that shows or hides a panel of
  * links under it. Disclosure pattern (button + `aria-expanded`), not an ARIA
- * `menu` — the items are ordinary links and buttons, reached with Tab.
+ * `menu` — the items are ordinary links and buttons.
  *
- * Closes on Escape (focus goes back to the button), on a click or tap outside,
- * when Tab moves focus out of it, when a link in it is chosen, and on any route
- * change. Reads only the pathname, not search params, so it needs no Suspense
- * boundary of its own.
+ * Open and close rules live in nav-menu-logic.ts (tested there). In short:
+ *  - Mouse: resting on the box for 100 ms opens it; leaving closes it after
+ *    250 ms, and coming back in that time cancels the close. A click on the
+ *    ▾ keeps it open after the mouse leaves; a second click closes it.
+ *  - Touch: tap the ▾ to open, tap it again or tap outside to close.
+ *  - Keyboard: Enter or Space on the ▾, or ArrowDown / ArrowUp, opens it.
+ *    Arrow keys, Home and End move between the rows. Escape closes it and
+ *    puts focus back on the ▾. Tab moves on in page order, and Tab out of the
+ *    box closes it.
+ *  - Also closes on a click outside, when a link in it is chosen, on any
+ *    route change, and when another menu opens.
  *
  * `lead` renders before the button inside the same box — the nav's Stats and
  * Roster pills put their page link there, so the label still navigates in one
- * click and only the ▾ opens the panel. With `openOnHover`, a mouse resting on
- * the box opens it too; clicking the ▾ then keeps it open after the mouse
- * leaves. Touch and keyboard use the button only.
+ * click and only the ▾ opens the panel. Reads only the pathname, not search
+ * params, so it needs no Suspense boundary of its own.
  *
  * The panel is `absolute`, so the bar's `backdrop-blur-sm` — which captures
  * `position: fixed` descendants (see nav-drawer.tsx) — does not affect it. Its
- * top padding is transparent, so the mouse can cross from box to panel
- * without leaving the menu.
+ * top padding is transparent and part of the box, so the mouse can cross from
+ * pill to panel without leaving the menu. A long panel scrolls inside itself.
+ * Closed, the panel is `hidden`, so its links are not prefetched until the
+ * first time it opens.
  */
 export function NavMenu({
   className,
@@ -51,40 +69,75 @@ export function NavMenu({
   button: ReactNode
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<MenuMode>('closed')
+  const [menu] = useState(() => createMenuController({ onChange: setMode }))
+  const open = mode !== 'closed'
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  // True while the panel is open only because the mouse is over the box.
-  const byHover = useRef(false)
-  const closeTimer = useRef<number | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  // Where focus goes once an arrow key has opened the panel.
+  const focusAfterOpen = useRef<'first' | 'last' | null>(null)
   const panelId = useId()
   const pathname = usePathname()
 
-  const cancelClose = () => {
-    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
-    closeTimer.current = null
-  }
-  const close = () => {
-    cancelClose()
-    byHover.current = false
-    setOpen(false)
-  }
+  const items = () =>
+    panelRef.current ? [...panelRef.current.querySelectorAll<HTMLElement>(ITEM_SELECTOR)] : []
 
   useEffect(() => {
-    close()
-  }, [pathname])
+    menu.close()
+  }, [menu, pathname])
 
-  useEffect(() => cancelClose, [])
+  useEffect(
+    () => () => {
+      menu.dispose()
+    },
+    [menu],
+  )
+
+  // One menu open at a time: opening this one closes the one that was open.
+  useEffect(() => {
+    if (!open) {
+      if (openMenu === menu) openMenu = null
+      return
+    }
+    if (openMenu && openMenu !== menu) openMenu.close()
+    openMenu = menu
+    return () => {
+      if (openMenu === menu) openMenu = null
+    }
+  }, [open, menu])
+
+  // A short fade and slide on the way in (not with reduced motion). Runs
+  // before paint, so the panel never shows one frame at full strength.
+  useLayoutEffect(() => {
+    if (!open) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    boxRef.current?.animate(
+      [
+        { opacity: 0, transform: 'translateY(-4px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 120, easing: 'ease-out' },
+    )
+  }, [open])
+
+  useEffect(() => {
+    if (!open || focusAfterOpen.current === null) return
+    const rows = items()
+    rows[focusAfterOpen.current === 'first' ? 0 : rows.length - 1]?.focus()
+    focusAfterOpen.current = null
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     const onPointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && rootRef.current?.contains(event.target)) return
-      close()
+      menu.close()
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      close()
+      menu.close()
       buttonRef.current?.focus()
     }
     document.addEventListener('pointerdown', onPointerDown)
@@ -93,31 +146,49 @@ export function NavMenu({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [open, menu])
 
   return (
     <div
       ref={rootRef}
       className={`relative ${className ?? ''}`}
       onPointerEnter={(event) => {
-        if (!openOnHover || event.pointerType !== 'mouse') return
-        cancelClose()
-        if (!open) {
-          byHover.current = true
-          setOpen(true)
-        }
+        if (openOnHover && event.pointerType === 'mouse') menu.pointerEnter()
       }}
       onPointerLeave={(event) => {
-        if (!openOnHover || event.pointerType !== 'mouse' || !byHover.current) return
-        cancelClose()
-        closeTimer.current = window.setTimeout(close, HOVER_CLOSE_MS)
+        if (openOnHover && event.pointerType === 'mouse') menu.pointerLeave()
+      }}
+      onKeyDown={(event) => {
+        if (!isMenuArrowKey(event.key)) return
+        const target = event.target
+        const onButton = target === buttonRef.current
+        const inPanel = target instanceof Node && !!panelRef.current?.contains(target)
+        if (!onButton && !inPanel) return
+        if (!open) {
+          // Only the vertical arrows open it (Home and End keep their meaning).
+          if (!onButton || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+          event.preventDefault()
+          focusAfterOpen.current = event.key === 'ArrowUp' ? 'last' : 'first'
+          menu.openPinned()
+          return
+        }
+        event.preventDefault()
+        // Keyboard use means the user wants it to stay, whatever the mouse does.
+        if (mode === 'hover') menu.openPinned()
+        const rows = items()
+        const next = nextMenuIndex(
+          rows.findIndex((row) => row === document.activeElement),
+          rows.length,
+          event.key,
+        )
+        rows[next]?.focus()
       }}
       onBlur={(event) => {
         // Only a focus move to somewhere else on the page closes it. A null
         // `relatedTarget` is a click on a non-focusable spot, which the
         // pointerdown handler above already judges (inside: stay open).
         const next = event.relatedTarget
-        if (next instanceof Node && !event.currentTarget.contains(next)) close()
+        if (next instanceof Node && !event.currentTarget.contains(next)) menu.close()
       }}
     >
       {lead}
@@ -129,28 +200,25 @@ export function NavMenu({
         aria-label={buttonLabel}
         title={buttonTitle}
         onClick={() => {
-          if (open && byHover.current) {
-            // Opened by hover: the click pins it open rather than closing it.
-            byHover.current = false
-            cancelClose()
-            return
-          }
-          if (open) close()
-          else setOpen(true)
+          menu.toggle()
         }}
-        className={buttonClassName}
+        className={`group ${buttonClassName}`}
       >
         {button}
       </button>
       <div
+        ref={panelRef}
         id={panelId}
         hidden={!open}
         onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a')) close()
+          if (event.target instanceof Element && event.target.closest('a')) menu.close()
         }}
         className={`absolute top-full z-10 pt-2.5 ${align === 'left' ? 'left-0' : 'right-0'}`}
       >
-        <div className="min-w-[220px] rounded-xs border border-border bg-background py-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.6)]">
+        <div
+          ref={boxRef}
+          className="max-h-[70dvh] min-w-[220px] overflow-y-auto overscroll-contain rounded-xs border border-border bg-background py-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.6)]"
+        >
           {children}
         </div>
       </div>
@@ -161,7 +229,7 @@ export function NavMenu({
 /** One row in a `NavMenu` panel. The drawer's active marker: a 3px accent rule. */
 export function navMenuItemClass(active: boolean): string {
   return [
-    'flex w-full items-center gap-2 border-l-[3px] px-4 py-2.5 text-left transition-colors',
+    'flex min-h-11 w-full items-center gap-2 border-l-[3px] px-4 py-2 text-left transition-colors',
     'font-condensed text-[13px] font-bold uppercase tracking-[0.15em]',
     active
       ? 'border-accent bg-surface-raised text-fg-1'
@@ -173,10 +241,14 @@ export function navMenuItemClass(active: boolean): string {
 export const NAV_MENU_HEADING =
   'px-4 pb-2 pt-1.5 font-condensed text-[11px] font-bold uppercase tracking-[0.2em] text-fg-5'
 
-/** The ▾ on a `NavMenu` button. */
+/** The ▾ on a `NavMenu` button. It turns over while the menu is open. */
 export function NavMenuChevron() {
   return (
-    <svg aria-hidden viewBox="0 0 10 6" className="h-[6px] w-[10px] shrink-0 fill-current">
+    <svg
+      aria-hidden
+      viewBox="0 0 10 6"
+      className="h-[6px] w-[10px] shrink-0 fill-current transition-transform duration-150 group-aria-expanded:rotate-180 motion-reduce:transition-none"
+    >
       <path d="M0 0h10L5 6z" />
     </svg>
   )
