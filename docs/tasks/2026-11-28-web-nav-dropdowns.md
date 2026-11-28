@@ -1,6 +1,6 @@
 # Task: Smoother top-menu dropdowns; the Roster menu lists every member
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Web (`apps/web/src/components/nav/`) + Queries (`club-members.ts`, one query)
 - **Risk:** low (menu behaviour and one read query; no data change)
 - **Slug:** nav-dropdowns (branch `work/nav-dropdowns`, worktree `.claude/worktrees/nav-dropdowns`)
@@ -79,17 +79,62 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   8. The ▾ does not turn when open, so open or closed is hard to see.
   9. The Roster list comes from `listRosterMenuMembers(defaultTitleId)`: only EA members of NHL 27 and pinned
      players. Benson (12) and Joseph (13) are not in it. The mobile drawer has no member list at all.
-  Not a cause: there is no gap under the pill (panel top equals pill bottom, the 10 px `pt-2.5` is inside the
-  hover box).
-- Resume: write the open/close logic with tests, then the query, then the components.
+     Not a cause: there is no gap under the pill (panel top equals pill bottom, the 10 px `pt-2.5` is inside the
+     hover box).
+- 2026-11-28 task agent: done. Commits f620700e (causes), 9fb2a8e1 (query), 5f878ea2 (menus). Rebased on `main`.
+- Resume: Lead runs the preview recipe below for the screenshots, then the operator tries the menus.
 
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):**
+  - Roster menu now lists every member with a page: "This season" (current title members and pinned players), then
+    "Past members" (everyone else by `MEMBER_CONDITION`, AI goalies out). A-Z inside each group, jersey numbers as
+    before. Benson (12) and Joseph (13) land under "Past members" by the SQL (not seen on live data, see below).
+  - Dropdowns: open after a 100 ms rest (a mouse that only crosses the bar opens nothing); close after 250 ms
+    grace, and coming back in time cancels the close; only one menu open at a time; a click on the arrow pins the
+    menu, a second click closes it; the arrow turns over while open; 120 ms fade and slide on open (none with
+    `prefers-reduced-motion`); rows 44 px tall; arrow hit area about 47 x 34 px (was 26 x 35.5); panel scrolls
+    inside itself at 70% of the window height; ArrowDown/ArrowUp open and move, Home/End jump, Escape closes and
+    returns focus; tap opens and closes on touch.
+  - Phone drawer: Roster row has a fold-out arrow with the same two groups. The drawer link list scrolls
+    inside itself and the footer (Log in, title switcher) stays in view.
+  - `navMenuItemClass` (shared by the account menu) now gives rows `min-h-11` too.
+  - Files: `nav-menu.tsx`, `nav-menu-logic.ts` (+ test), `nav-links.tsx`, `nav-drawer.tsx`, `top-nav.tsx`,
+    `roster-menu-groups.ts` (+ test), `club-members.ts` (+ db test `roster-menu-members.test.ts`).
 - **How it was checked (commands, numbers):**
-- **Tried, no gain:**
+  - `pnpm --filter @eanhl/db build`, `pnpm --filter @eanhl/db typecheck`, `pnpm --filter web typecheck`: clean.
+  - `cd apps/web && node --test "src/**/*.test.ts"`: 789 pass, 0 fail (12 new: `nav-menu-logic.test.ts` 10,
+    `roster-menu-groups.test.ts` 2).
+  - `node --test packages/db/dist/queries/__tests__/roster-menu-members.test.js`: 3 pass (SQL text: WHERE is the
+    shared member rule, no title filter in WHERE, current first then A-Z, AI goalies out). It reads SQL text; it
+    does not run the query.
+  - prettier on all changed files: clean. eslint on changed files: only errors that `main` has too (drawer line
+    "void expression" in `NavAccount onNavigate`, `@next/next/no-img-element` rule missing, `Number()` calls in
+    `club-members.ts`); none new.
+  - Behaviour probe with Playwright against a local `next dev` with a dummy closed-port `DATABASE_URL` (no DB, no
+    `.env`, port 3107, stopped after): sweep across bar opens nothing; hover opens at about 100 to 200 ms, not at
+    60 ms; leave and return within 150 ms keeps it open; click pins and survives mouse leave; hovering Roster closes
+    pinned Stats; ArrowDown opens and focuses the first row, wraps both ways, End works; Escape closes and focus is
+    on the arrow; touch tap (also on the extended hit area above the pill) opens, tap again closes, tap outside
+    closes; `animate()` called once normally, 0 times with reduced motion; row height 44 px. With 14 fake members
+    (temporary local edit, reverted, not committed) the panel is 420 px at a 600 px window, headings "This season" and
+    "Past members" show, and the drawer list scrolls with the footer visible.
+  - Not run: `pnpm --filter web build` (forbidden), db tests that need Docker, the live-database preview.
+- **Tried, no gain:** nothing dropped. Kept the panel `hidden` when closed (not `visibility`), because a hidden
+  panel's links are not prefetched until it first opens; a visible-but-transparent panel would prefetch every
+  member page on every page load. Cost: the first open triggers up to 15 prefetch requests, once per 5 minutes.
 - **Not done:**
-- **Git state:**
+  - Screenshots on the live database wait for the Lead (needs the read-only DB URL). Lead recipe, from the worktree
+    `/home/michal/projects/eanhl-team-website/.claude/worktrees/nav-dropdowns`: set `DATABASE_URL` to the
+    read-only tunnel URL (`...?default_transaction_read_only=on`, per `docs/operations/workflow-v2.md`), then
+    `cd apps/web && DATABASE_URL="$RO_URL" npx next dev -p 3107`, open `http://localhost:3107/`, hover Roster
+    (desktop, 1280 px wide) and check Benson and DaQuarius McBum under "Past members"; at 390 px wide open the
+    burger and the Roster arrow. Count check: rows in the menu (minus "Full roster") should equal
+    `select count(*) from players p where p.ai_goalie_side is null and <MEMBER_CONDITION>` on the live DB.
+    Do not run `pnpm --filter web build` in that checkout while it is up.
+  - Jersey numbers for past members show only if they have a profile row (same as before).
+- **Git state:** branch `work/nav-dropdowns`, worktree `.claude/worktrees/nav-dropdowns`, rebased on `main`
+  (339b03b5), nothing pushed. Needs a `web` deploy after merge (the operator's OK).
 
 ## Verifier result (Verifier fills)
 
