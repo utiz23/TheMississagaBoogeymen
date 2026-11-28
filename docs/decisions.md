@@ -70,6 +70,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-28 · "I like h2 ... c1a and c2a" + "8 declined, 9 approved. All numbers other then 7-8 and those we fleshed out are approved" → contracts A shows: hero band H2, card front tag C1a, card back panel C2a, skater-table CONTRACTS tab, /contracts, /admin/contracts. Card size must not change.
 - 2026-11-28 17:05 · "no. 7 refused" → no payroll cell in the roster ledger. "navbar dropdowns are clunky" + "add all player pages ... benson and joeseph" → task nav-dropdowns. "flesh out the hero component and the player card" → design task. "launch agents" → both run as agents, not in the Lead chat.
 - 2026-11-28 16:17 · "7 c, 8 b, 9 a" → pretend contracts (teammates' idea; "new guy" = Beev): the site proposes, the GM approves; each new NHL title runs deals down a year (0 = free agent); bots and news use them. Tasks contracts A + B Ready.
 - 2026-11-22 16:12 · "D6 b" → single-game records and personal bests compare the same mode only (3s / 6s). The 5 sample questions were shown (all lead with the 52 PIM).

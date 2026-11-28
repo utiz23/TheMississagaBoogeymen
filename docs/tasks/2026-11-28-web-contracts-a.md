@@ -50,9 +50,13 @@ title) is `2026-11-28-discord-contracts-b.md`.
    - **Player card back: C2a** (`card-back.tsx`): a CONTRACT panel in the empty space between the season ledger and
      BADGES (about 85 px free on the live card): cap hit, type, term, "Pretend · set by the GM". The card size must
      not change; if the panel does not fit (for example a goalie ledger), it shrinks to 2 lines; nothing else is cut.
-   - A new page `/contracts` (every approved deal, the team total, years left), linked from `/roster` only (no top-nav
-     link). Still open (operator to say): the depth-chart strip (no. 8) and the skater-table CONTRACTS tab (no. 9).
-     Refused: the roster-ledger payroll cell (no. 7).
+   - **Skater table: no. 9** (approved): a CONTRACTS category tab in the existing skater table on `/roster` (cap hit,
+     type, term, years left, "$ / PT" = cap hit ÷ points). This is also the roster's contract column (no. 2).
+   - **`/contracts`: no. 3** (approved): every approved deal, the team total, years left; linked from `/roster` only
+     (no top-nav link).
+   - **Admin: no. 4** (approved), see item 6.
+   - Mockups 1, 5 and 6 are replaced by H2 (the hero band works at phone width too). No. 10 (news) is part B.
+   - **Declined:** no. 7 (roster-ledger payroll cell), no. 8 (depth-chart cap-hit strip).
    - Guests and AI goalies never get a contract (the member-only rule, `PlayerLink`).
 6. **Admin page** `/admin/contracts` (admin only, as the other admin pages): every member with the proposal, the
    current deal, buttons "Approve", "Edit and approve", "Propose again"; a short history of replaced deals.
@@ -63,7 +67,11 @@ title) is `2026-11-28-discord-contracts-b.md`.
   at 0045), `packages/db/src/schema/player-contracts.ts` + the schema index export, `packages/db/src/queries/contracts.ts`
   (+ test) + the queries index export, `apps/web/src/lib/contracts/` (+ tests), `apps/web/src/app/admin/contracts/`,
   the link list in `apps/web/src/app/admin/page.tsx`, `apps/web/src/app/contracts/`, `apps/web/src/components/contracts/`,
-  `apps/web/src/app/roster/page.tsx`, `apps/web/src/app/roster/[id]/` (the contract line only), this task file.
+  `apps/web/src/app/roster/page.tsx`, `apps/web/src/app/roster/[id]/` (passing the contract down only),
+  `apps/web/src/components/roster/profile-hero.tsx` + `profile-hero.css` (H2 band only),
+  `apps/web/src/components/cards/card-front.tsx`, `card-back.tsx`, `card-model.ts`, `card-adapters.ts` (+ tests; C1a
+  and C2a only; the card size must not change), `apps/web/src/components/stats/` (the skater table's CONTRACTS tab
+  only), this task file.
 - **Shared paths needed (Lead OK required):** none
 - **Must not touch:** the worker, the score formula, `apps/discord/`, the news contract (part B), everything else.
 
@@ -99,6 +107,7 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-11-28 17:05 Lead3: mockups on https://claude.ai/artifact/PXc1663APcL4p26qi2JmiU. Operator refused no. 7 (payroll cell in
   the roster ledger). Hero and player-card options in design task `2026-11-28-design-contracts-hero-card.md`; the
   picks will update "Where it shows" here.
+- 2026-11-28 Lead3: operator picks: H2 (+H4/H5 states), C1a, C2a, no. 9 tab, /contracts, admin; declined 7, 8.
 - Resume: a task-agent chat (P2) after the records merge, or the operator's "do it yourself".
 
 ## Report (task agent fills when state = Verify)
