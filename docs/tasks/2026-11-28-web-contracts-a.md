@@ -86,6 +86,9 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-11-28 16:17 Lead3: written from the teammates' idea and the operator's "7 c, 8 b, 9 a". Read only: Beev =
   Ordinary_Samich (player 8, first game 2026-01-31, 129 counted games); `game_titles.release_order` exists; last
   migration file 0087 (0086 reserved for the period import P1).
+- 2026-11-28 17:05 Lead3: mockups on https://claude.ai/artifact/PXc1663APcL4p26qi2JmiU. Operator refused no. 7 (payroll cell in
+  the roster ledger). Hero and player-card options in design task `2026-11-28-design-contracts-hero-card.md`; the
+  picks will update "Where it shows" here.
 - Resume: a task-agent chat (P2) after the records merge, or the operator's "do it yourself".
 
 ## Report (task agent fills when state = Verify)

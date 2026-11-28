@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-11-28 16:17 CST** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-11-28 17:05 CST** (Lead3). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -19,6 +19,8 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | /gm for the Chel role                           | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                                                             |
 | Records task                                    | Ready: 3s and 6s records kept apart (your D6 b); the Verifier passed it. Say "merge and deploy" (site, then press bots and news desk).                                                                             |
 | Pretend contracts                               | Ready in 2 parts (your D7 c, D8 b, D9 a). A: the site proposes deals, you approve them at `/admin/contracts`, they show on the roster and `/contracts`. B: bots and news use them. Starts after the records merge. |
+| Contracts design options                        | A design agent adds hero and player-card options to the mockup canvas. Then you pick.                                                                                                                              |
+| Nav dropdowns                                   | A task agent makes the Stats/Roster menus smoother and lists every member (Benson, Joseph) in the Roster menu. You try it on the preview.                                                                          |
 | Interview fix                                   | LIVE since 00:00: a GM topic is question 1. Mike offered interview 5 (Lyle Bergstrom, 52 PIM game) at 00:01.                                                                                                       |
 | Press bots                                      | LIVE in the game channel (typed answers, own threads, panel scrums, interviews, replies, bench, test scrums)                                                                                                       |
 | T9 relationships + T10 Talk fix                 | LIVE since 2026-11-14                                                                                                                                                                                              |
@@ -68,6 +70,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-28 17:05 · "no. 7 refused" → no payroll cell in the roster ledger. "navbar dropdowns are clunky" + "add all player pages ... benson and joeseph" → task nav-dropdowns. "flesh out the hero component and the player card" → design task. "launch agents" → both run as agents, not in the Lead chat.
 - 2026-11-28 16:17 · "7 c, 8 b, 9 a" → pretend contracts (teammates' idea; "new guy" = Beev): the site proposes, the GM approves; each new NHL title runs deals down a year (0 = free agent); bots and news use them. Tasks contracts A + B Ready.
 - 2026-11-22 16:12 · "D6 b" → single-game records and personal bests compare the same mode only (3s / 6s). The 5 sample questions were shown (all lead with the 52 PIM).
 - 2026-11-22 00:25 · "D3 D4 D5 a" → argument mode Ready: Dex Mercer + Gord Pettibone rebut pushback from any "full" player, up to 2 rebuttals; interviews up to 2 follow-ups.
