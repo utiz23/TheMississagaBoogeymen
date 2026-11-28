@@ -82,6 +82,9 @@ operator decision is needed; a live write, deploy or anything irreversible comes
      Not a cause: there is no gap under the pill (panel top equals pill bottom, the 10 px `pt-2.5` is inside the
      hover box).
 - 2026-11-28 task agent: done. Commits f620700e (causes), 9fb2a8e1 (query), 5f878ea2 (menus). Rebased on `main`.
+- 2026-11-28 task agent: operator follow-up "team listed in numerical order": members inside each group now sort by
+  jersey number, lowest first; no number last, A-Z by gamertag (`compareRosterMenuMembers` in
+  `roster-menu-groups.ts`, used by the Roster menu and the phone drawer). Query unchanged.
 - Resume: Lead runs the preview recipe below for the screenshots, then the operator tries the menus.
 
 ## Report (task agent fills when state = Verify)
@@ -98,6 +101,8 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     returns focus; tap opens and closes on touch.
   - Phone drawer: Roster row has a fold-out arrow with the same two groups. The drawer link list scrolls
     inside itself and the footer (Log in, title switcher) stays in view.
+  - Order inside each group (operator follow-up): jersey number, lowest first; players without a number last,
+    A-Z by gamertag. Tests: `roster-menu-groups.test.ts` (3 tests); web `test:unit` 790 pass.
   - `navMenuItemClass` (shared by the account menu) now gives rows `min-h-11` too.
   - Files: `nav-menu.tsx`, `nav-menu-logic.ts` (+ test), `nav-links.tsx`, `nav-drawer.tsx`, `top-nav.tsx`,
     `roster-menu-groups.ts` (+ test), `club-members.ts` (+ db test `roster-menu-members.test.ts`).
