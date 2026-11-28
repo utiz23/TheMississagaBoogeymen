@@ -35,6 +35,22 @@ export interface BaseDisplayRow {
   gamesPlayed: number | null
 }
 
+/**
+ * One member's approved pretend deal as the skater table's CONTRACTS tab reads it (task
+ * contracts-a). Built from an approved public deal only: no GM note, no proposal text.
+ */
+export interface TableContract {
+  capHit: number
+  capText: string
+  /** `entry-level` | `two-way` | `one-way`; orders the TYPE column. */
+  contractType: 'entry-level' | 'two-way' | 'one-way'
+  typeText: string
+  lengthYears: number
+  termText: string
+  yearsLeft: number
+  state: 'active' | 'contract-year' | 'free-agent'
+}
+
 /** Every numeric field is nullable so an unavailable value can never be mistaken for 0. */
 export interface SkaterDisplayRow extends BaseDisplayRow {
   position: string | null
@@ -61,6 +77,8 @@ export interface SkaterDisplayRow extends BaseDisplayRow {
   gpCoverage?: CareerCoverage
   /** Position views: LW / RW from 6s screenshots only (3s has no wing split). */
   wingSplit6sOnly?: boolean
+  /** CONTRACTS tab: the member's approved deal; absent or null = no approved deal ("—"). */
+  contract?: TableContract | null
 }
 
 export interface GoalieDisplayRow extends BaseDisplayRow {

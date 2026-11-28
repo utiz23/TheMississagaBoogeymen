@@ -41,6 +41,8 @@ import { SkaterStatsTable } from '@/components/stats/skater-stats-table'
 import type { PositionData } from '@/components/stats/stats-table/position-adapters'
 import { GoalieStatsTable } from '@/components/stats/goalie-stats-table'
 import { TitleSelector, ModeFilter, EmptyState } from '@/components/title-selector'
+import { loadPublicContracts } from '@/lib/contracts/load'
+import { toTableContracts } from '@/lib/contracts/view'
 import { deriveRosterSections, loadRosterData, settle } from '@/lib/roster-load'
 import { liveSource, careerSource, ARCHIVE_CLUB_MEMBER_SOURCE } from '@/lib/stats-sources'
 import { resolveTitleFromSlug } from '@/lib/title-resolver'
@@ -357,6 +359,10 @@ async function ActiveRoster({
     // Soft-fail: names render without the jersey/position line.
   }
 
+  // Approved pretend deals for the skater table's CONTRACTS tab (task contracts-a). A failed read
+  // or an empty table simply leaves the tab out.
+  const tableContracts = toTableContracts((await loadPublicContracts()).views)
+
   const source = liveSource(gameMode)
   const modeText = gameMode === null ? '' : `${gameMode} `
 
@@ -413,6 +419,7 @@ async function ActiveRoster({
             : {})}
           expandedFailed={expandedSkaters?.status === 'error'}
           positions={positions}
+          contracts={tableContracts}
         />
       </section>
       <section>
@@ -592,13 +599,20 @@ function SummaryCell({
 
 function PageHeader({ gameTitle }: { gameTitle: { name: string } }) {
   return (
-    <div className="flex items-baseline gap-3">
+    <div className="flex flex-wrap items-baseline gap-3">
       <h1 className="font-condensed text-2xl font-semibold uppercase tracking-widest text-zinc-50">
         Roster
       </h1>
       <span className="font-condensed text-sm uppercase tracking-wider text-zinc-500">
         {gameTitle.name}
       </span>
+      <Link
+        prefetch
+        href="/contracts"
+        className="ml-auto font-condensed text-xs font-semibold uppercase tracking-wider text-zinc-500 transition-colors hover:text-zinc-300"
+      >
+        Contracts <span aria-hidden>→</span>
+      </Link>
     </div>
   )
 }

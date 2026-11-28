@@ -7,8 +7,9 @@ import { toSkaterDisplayRow, type SkaterInputRow } from './stats-table/row-adapt
 import { positionSubsets, type PositionData } from './stats-table/position-adapters.ts'
 import { StatsTableShell } from './stats-table/stats-table-shell.tsx'
 import type { PlayerMeta } from './stats-table/player-label.ts'
-import type { StatsSource } from './stats-table/types.ts'
-import { SKATER_VIEWS } from './stats-table/views.ts'
+import type { SkaterDisplayRow, StatsSource, TableContract } from './stats-table/types.ts'
+import { CONTRACT_VIEW, SKATER_VIEWS } from './stats-table/views.ts'
+import type { SubsetData } from './stats-table/stats-table-shell.tsx'
 
 export type { PlayerMeta }
 
@@ -34,6 +35,24 @@ interface SkaterStatsTableProps {
   emptyMessage?: string
   /** Per-position rows: adds the Position pills (All · C · LW · RW · W · D). */
   positions?: PositionData
+  /**
+   * Approved pretend deals keyed by playerId (task contracts-a). Given and non-empty: the table
+   * gets a CONTRACTS tab. Applies to the current season rows only; All Time rows show "—".
+   */
+  contracts?: Record<number, TableContract>
+}
+
+function attach(row: SkaterDisplayRow, byId: ReadonlyMap<number, TableContract>): SkaterDisplayRow {
+  const deal = row.playerId === null ? undefined : byId.get(row.playerId)
+  return deal === undefined ? row : { ...row, contract: deal }
+}
+
+function attachSubset(
+  data: SubsetData<SkaterDisplayRow> | undefined,
+  byId: ReadonlyMap<number, TableContract>,
+): SubsetData<SkaterDisplayRow> | undefined {
+  if (data === undefined || 'unavailable' in data) return data
+  return { ...data, rows: data.rows.map((r) => attach(r, byId)) }
 }
 
 export function SkaterStatsTable(props: SkaterStatsTableProps) {
@@ -48,10 +67,18 @@ export function SkaterStatsTable(props: SkaterStatsTableProps) {
   )
   const hasExpanded = expandedById !== undefined && expandedById.size > 0
 
-  const currentRows = useMemo(
-    () => rows.map((r) => toSkaterDisplayRow(r, expandedById)),
-    [rows, expandedById],
+  const contractsById = useMemo(
+    () =>
+      props.contracts === undefined || Object.keys(props.contracts).length === 0
+        ? undefined
+        : new Map(Object.entries(props.contracts).map(([id, v]) => [Number(id), v] as const)),
+    [props.contracts],
   )
+
+  const currentRows = useMemo(() => {
+    const base = rows.map((r) => toSkaterDisplayRow(r, expandedById))
+    return contractsById === undefined ? base : base.map((r) => attach(r, contractsById))
+  }, [rows, expandedById, contractsById])
   const allTime = useMemo(
     () =>
       allTimeRows !== undefined && allTimeRows.length > 0
@@ -60,17 +87,27 @@ export function SkaterStatsTable(props: SkaterStatsTableProps) {
     [allTimeRows],
   )
 
-  const subsets = useMemo(
-    () => (positions === undefined ? undefined : positionSubsets(positions)),
-    [positions],
-  )
+  const subsets = useMemo(() => {
+    if (positions === undefined) return undefined
+    const base = positionSubsets(positions)
+    if (contractsById === undefined) return base
+    return {
+      ...base,
+      options: base.options.map((o) => {
+        const current = attachSubset(o.current, contractsById)
+        return { ...o, ...(current !== undefined ? { current } : {}) }
+      }),
+    }
+  }, [positions, contractsById])
+
+  const views = contractsById === undefined ? SKATER_VIEWS : [...SKATER_VIEWS, CONTRACT_VIEW]
 
   return (
     <StatsTableShell
       role="skaters"
       title={props.title}
       metrics={SKATER_METRICS}
-      views={SKATER_VIEWS}
+      views={views}
       current={{
         rows: currentRows,
         hasExpanded,

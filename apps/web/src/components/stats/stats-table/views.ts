@@ -101,6 +101,17 @@ export const GOALIE_CATEGORIES: Category[] = [
 ]
 
 export const SKATER_VIEWS: ViewSpec[] = buildViews(SKATER_CATEGORIES, 'pts')
+
+/**
+ * The CONTRACTS tab (pretend deals; task contracts-a). Not in `SKATER_CATEGORIES`, so the grouped
+ * "All stats" view never shows it; the skater table appends it only when it was given deals.
+ */
+export const CONTRACT_VIEW: ViewSpec = {
+  id: 'contracts',
+  label: 'Contracts',
+  defaultSort: 'ct_ppt',
+  keys: ['ct_cap', 'ct_type', 'ct_term', 'ct_left', 'ct_ppt'],
+}
 export const GOALIE_VIEWS: ViewSpec[] = buildViews(GOALIE_CATEGORIES, 'svp')
 
 export interface ResolvedView {

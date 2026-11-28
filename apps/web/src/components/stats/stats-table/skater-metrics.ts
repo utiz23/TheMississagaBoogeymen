@@ -1,4 +1,5 @@
-import { parseSupplied, fmtSuppliedPct, ratio } from './format.ts'
+import { formatPerPoint } from '../../../lib/contracts/format.ts'
+import { parseSupplied, fmtSuppliedPct, ratio, DASH } from './format.ts'
 import type { Metric, MetricMap } from './metrics.ts'
 import { gpCoverageAnnotation, toiCoverageAnnotation } from './notes.ts'
 import type { SkaterDisplayRow as R, SkaterExpanded } from './types.ts'
@@ -179,5 +180,65 @@ export const SKATER_METRICS: MetricMap<R> = {
     value: (r) => ratio(r.toiSeconds, r.toiCoverageGp ?? r.gamesPlayed),
     format: 'mmss',
     annotate: (r) => toiCoverageAnnotation(r.toiCoverage),
+  },
+
+  // CONTRACTS tab (pretend deals, approved only). Values for sorting, text for display.
+  ct_cap: {
+    key: 'ct_cap',
+    label: 'CAP HIT',
+    full: 'Pretend cap hit, set by the GM',
+    value: (r) => r.contract?.capHit ?? null,
+    format: 'int',
+    text: (r) => r.contract?.capText ?? DASH,
+  },
+  ct_type: {
+    key: 'ct_type',
+    label: 'TYPE',
+    full: 'Pretend contract type: entry-level, 2-way deal or one-way',
+    value: (r) =>
+      r.contract === null || r.contract === undefined
+        ? null
+        : { 'entry-level': 1, 'two-way': 2, 'one-way': 3 }[r.contract.contractType],
+    format: 'int',
+    text: (r) => r.contract?.typeText ?? DASH,
+  },
+  ct_term: {
+    key: 'ct_term',
+    label: 'TERM',
+    full: 'Length of the pretend deal',
+    value: (r) => r.contract?.lengthYears ?? null,
+    format: 'int',
+    text: (r) => r.contract?.termText ?? DASH,
+  },
+  ct_left: {
+    key: 'ct_left',
+    label: 'LEFT',
+    full: 'Years left on the deal: CY = contract year (last year), FA = free agent. A new NHL title runs every deal down one year.',
+    value: (r) => r.contract?.yearsLeft ?? null,
+    format: 'int',
+    sortAsc: true,
+    text: (r) =>
+      r.contract === null || r.contract === undefined
+        ? DASH
+        : r.contract.state === 'free-agent'
+          ? 'FA'
+          : r.contract.state === 'contract-year'
+            ? 'CY'
+            : String(r.contract.yearsLeft),
+  },
+  ct_ppt: {
+    key: 'ct_ppt',
+    label: '$ / PT',
+    full: 'Cap hit divided by points: what each point costs (a fun value stat). Lower is better value.',
+    value: (r) =>
+      r.contract === null || r.contract === undefined || r.points === null || r.points <= 0
+        ? null
+        : r.contract.capHit / r.points,
+    format: 'int',
+    sortAsc: true,
+    text: (r) =>
+      r.contract === null || r.contract === undefined
+        ? DASH
+        : (formatPerPoint(r.contract.capHit, r.points) ?? DASH),
   },
 }
