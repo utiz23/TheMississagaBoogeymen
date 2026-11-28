@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-11-28 17:05 CST** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-11-28 16:53 CST** (Lead3). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -20,7 +20,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | Records task                                    | Ready: 3s and 6s records kept apart (your D6 b); the Verifier passed it. Say "merge and deploy" (site, then press bots and news desk).                                                                             |
 | Pretend contracts                               | Ready in 2 parts (your D7 c, D8 b, D9 a). A: the site proposes deals, you approve them at `/admin/contracts`, they show on the roster and `/contracts`. B: bots and news use them. Starts after the records merge. |
 | Contracts design options                        | A design agent adds hero and player-card options to the mockup canvas. Then you pick.                                                                                                                              |
-| Nav dropdowns                                   | A task agent makes the Stats/Roster menus smoother and lists every member (Benson, Joseph) in the Roster menu. You try it on the preview.                                                                          |
+| Nav dropdowns                                   | LIVE since 16:52: smoother Stats/Roster menus; Roster menu lists all 15 members (This season / Past members, jersey order).                                                                                        |
 | Interview fix                                   | LIVE since 00:00: a GM topic is question 1. Mike offered interview 5 (Lyle Bergstrom, 52 PIM game) at 00:01.                                                                                                       |
 | Press bots                                      | LIVE in the game channel (typed answers, own threads, panel scrums, interviews, replies, bench, test scrums)                                                                                                       |
 | T9 relationships + T10 Talk fix                 | LIVE since 2026-11-14                                                                                                                                                                                              |
@@ -64,12 +64,14 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 6. Done recently
 
+- 2026-11-28: nav dropdowns live (smoother menus; every member in the Roster menu, jersey order).
 - 2026-11-21: Game Score page live (`/game-score`) · Club Finals off the home page · CF4 dropped.
 - 2026-11-09: no badge posts · goalie stars fix (A + .900) · news desk live, feed in time order, cap
   $60 · game posts after one worker pass · bot test channel off · workflow v2 adopted.
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-28 16:51 · "merge and deploy nav" → nav dropdowns merged and live (also "have the team listed in numerical order": jersey order).
 - 2026-11-28 · "I like h2 ... c1a and c2a" + "8 declined, 9 approved. All numbers other then 7-8 and those we fleshed out are approved" → contracts A shows: hero band H2, card front tag C1a, card back panel C2a, skater-table CONTRACTS tab, /contracts, /admin/contracts. Card size must not change.
 - 2026-11-28 17:05 · "no. 7 refused" → no payroll cell in the roster ledger. "navbar dropdowns are clunky" + "add all player pages ... benson and joeseph" → task nav-dropdowns. "flesh out the hero component and the player card" → design task. "launch agents" → both run as agents, not in the Lead chat.
 - 2026-11-28 16:17 · "7 c, 8 b, 9 a" → pretend contracts (teammates' idea; "new guy" = Beev): the site proposes, the GM approves; each new NHL title runs deals down a year (0 = free agent); bots and news use them. Tasks contracts A + B Ready.

@@ -4,7 +4,7 @@
 
 Only the Lead edits this file. One line per open task. Guide: `docs/operations/workflow-v2.md`.
 Template: `docs/tasks/TEMPLATE.md`. Operator's live page: `docs/decisions.md`.
-Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. Updated 2026-11-28 17:05 CST by Lead3 (nav dropdowns + contracts design agents started). Fully done tasks leave the board; their files stay in `docs/tasks/`.
+Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. Updated 2026-11-28 16:53 CST by Lead3 (nav dropdowns deployed). Fully done tasks leave the board; their files stay in `docs/tasks/`.
 
 ## Open tasks
 
@@ -38,7 +38,6 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Pretend contracts A: data, GM approval, site pages](tasks/2026-11-28-web-contracts-a.md)                 | Database/Queries/Web    | medium      | Ready (after the records merge)                                 | a task agent takes it (P2); migration 0088 needs the operator's OK                       |
 | [Pretend contracts B: bots and news use them](tasks/2026-11-28-discord-contracts-b.md)                    | Queries/Web/Discord     | medium      | Ready (after part A is deployed)                                | a task agent takes it (P2)                                                               |
 | [Contracts mockups: hero + player card options](tasks/2026-11-28-design-contracts-hero-card.md)           | Design (canvas)         | low         | Verify: 5 hero + 2 card boards on the canvas; no. 7 removed     | operator picks options                                                                   |
-| [Smoother nav dropdowns; Roster menu lists every member](tasks/2026-11-28-web-nav-dropdowns.md)           | Web/Queries             | low         | Verify (preview on live data: 15 members, jersey order)         | operator tries the menus on the preview; then merge + deploy web                         |
 
 ## Branches and worktrees from before v2
 

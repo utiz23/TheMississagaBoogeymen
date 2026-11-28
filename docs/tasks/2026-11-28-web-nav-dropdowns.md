@@ -1,6 +1,6 @@
 # Task: Smoother top-menu dropdowns; the Roster menu lists every member
 
-- **State:** Verify
+- **State:** Deployed 2026-11-28 16:52 (`web` at `83e7bd46`; rollback `:rollback-he-2026-11-28-pre-nav`)
 - **Lane:** Web (`apps/web/src/components/nav/`) + Queries (`club-members.ts`, one query)
 - **Risk:** low (menu behaviour and one read query; no data change)
 - **Slug:** nav-dropdowns (branch `work/nav-dropdowns`, worktree `.claude/worktrees/nav-dropdowns`)
@@ -85,7 +85,9 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-11-28 task agent: operator follow-up "team listed in numerical order": members inside each group now sort by
   jersey number, lowest first; no number last, A-Z by gamertag (`compareRosterMenuMembers` in
   `roster-menu-groups.ts`, used by the Roster menu and the phone drawer). Query unchanged.
-- Resume: Lead runs the preview recipe below for the screenshots, then the operator tries the menus.
+- 2026-11-28 16:52 Lead3: preview on live data (read-only tunnel): Roster menu 7 this season + 8 past = 15 = members query;
+  Benson #32 and Joseph #44 under Past members; jersey order. Operator "merge and deploy nav". Rebased on `main`; checks
+  pass (web 790/790). Merged ff `83e7bd46`; rollback tag, build, `up -d --no-deps web`; pages 200 on HE and public.
 
 ## Report (task agent fills when state = Verify)
 
