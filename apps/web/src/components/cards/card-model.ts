@@ -31,6 +31,74 @@ export interface CardFront {
   theme: CardThemeKey
   /** Featured badge (footer slot), or null when none is earned. */
   badge: BadgeLevelRef | null
+  /**
+   * The member's approved pretend contract (task contracts-a), or null / absent when there is no
+   * approved deal: then the front has no tag and the back has no panel. Only the player page's
+   * hero card carries it.
+   */
+  contract?: CardContract | null
+}
+
+/** Where a deal stands: drives the tag colour (grey, amber in a contract year, red for a free agent). */
+export type CardContractState = 'active' | 'contract-year' | 'free-agent'
+
+/** What the approved deal looks like on the card (C1a front tag, C2a back panel). */
+export interface CardContract {
+  state: CardContractState
+  /** Front tag: "$850K · CY", "$1.2M", or "FA" for a free agent. */
+  tagText: string
+  capText: string
+  /** "2-way deal" (sentence case; the card makes it capitals). */
+  typeText: string
+  termText: string
+  /** Back panel footer: "Contract year · signed NHL 27". */
+  noteText: string
+}
+
+/** The fields of a contract view the card reads (structural, so this file stays client-safe). */
+export interface CardContractInput {
+  state: CardContractState
+  capText: string
+  typeText: string
+  termText: string
+  yearsLeft: number
+  signedTitleName: string
+}
+
+/** Builds the card's contract fields from an approved deal. */
+export function cardContract(deal: CardContractInput): CardContract {
+  const tagText =
+    deal.state === 'free-agent'
+      ? 'FA'
+      : deal.state === 'contract-year'
+        ? `${deal.capText} · CY`
+        : deal.capText
+  const lead =
+    deal.state === 'free-agent'
+      ? 'Free agent'
+      : deal.state === 'contract-year'
+        ? 'Contract year'
+        : `${String(deal.yearsLeft)} left`
+  return {
+    state: deal.state,
+    tagText,
+    capText: deal.capText,
+    typeText: deal.typeText,
+    termText: deal.termText,
+    noteText: `${lead} · signed ${deal.signedTitleName}`,
+  }
+}
+
+/**
+ * The size of the back-of-card CONTRACT panel. The card is a fixed size and the panel sits in the
+ * gap between the season ledger and BADGES (about 85 px on a skater card with the usual three
+ * ledger rows). `full` is the 3-row panel; `compact` is 2 lines and is used whenever the gap is
+ * not known to fit it (a goalie ledger, or a ledger with more than three rows). Nothing else on the
+ * card is ever cut.
+ */
+export function contractPanelMode(ledger: Pick<CardLedger, 'head' | 'rows'>): 'full' | 'compact' {
+  const goalie = ledger.head.length === 6
+  return goalie || ledger.rows.length > 3 ? 'compact' : 'full'
 }
 
 export interface CardLedger {

@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import { NationalityFlag, PlatformIcon } from '@/components/player-meta-icons'
-import { hasFlag, type CardFront as CardFrontModel } from './card-model'
+import { hasFlag, type CardContractState, type CardFront as CardFrontModel } from './card-model'
 import type { CardLook, resolveFx } from './card-style'
 import type { CardTheme } from './card-theme-types'
 import { CardBadge } from './card-badge'
@@ -12,6 +12,15 @@ import { InfernoBg, InfernoOverlay, InfernoPortrait } from './fx/inferno'
 import { ArcFoot, ArcFrame, ArcStats, StormBg, StormOverlay } from './fx/storm'
 
 type CardFx = ReturnType<typeof resolveFx>
+
+/** C1a cap-hit tag colours: grey, amber in a contract year, red for a free agent. */
+const CONTRACT_TAG: Readonly<
+  Record<CardContractState, { color: string; border: string; background: string }>
+> = {
+  active: { color: '#c9c6c7', border: '#6f6a6c', background: 'rgba(26,24,25,0.85)' },
+  'contract-year': { color: '#f59e0b', border: '#f59e0b', background: 'rgba(26,24,25,0.88)' },
+  'free-agent': { color: '#ef6a5e', border: '#c2321f', background: 'rgba(26,24,25,0.88)' },
+}
 
 const GLOSS =
   'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 36%, transparent 36.4%), linear-gradient(100deg, transparent 60%, rgba(255,255,255,0.05) 72%, transparent 80%)'
@@ -248,6 +257,29 @@ export function CardFront({
         >
           {look.chipText}
         </span>
+        {card.contract !== undefined && card.contract !== null && (
+          <span
+            title="Pretend contract, set by the GM"
+            style={{
+              position: 'absolute',
+              right: '10px',
+              bottom: '10px',
+              fontSize: '10px',
+              fontWeight: 800,
+              letterSpacing: '0.14em',
+              textTransform: 'uppercase',
+              padding: '3px 7px',
+              borderRadius: '3px',
+              border: `1px solid ${CONTRACT_TAG[card.contract.state].border}`,
+              background: CONTRACT_TAG[card.contract.state].background,
+              color: CONTRACT_TAG[card.contract.state].color,
+              lineHeight: 1.2,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {card.contract.tagText}
+          </span>
+        )}
       </div>
 
       {th.meander !== undefined && <MeanderBand image={th.meander} back={false} />}

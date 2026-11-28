@@ -1,9 +1,141 @@
 import Image from 'next/image'
-import type { CardBack as CardBackModel, CardFront } from './card-model'
+import {
+  contractPanelMode,
+  type CardBack as CardBackModel,
+  type CardContract,
+  type CardFront,
+} from './card-model'
 import type { CardLook } from './card-style'
 import type { CardTheme } from './card-theme-types'
 import { CardBadge } from './card-badge'
 import { MeanderBand } from './fx/olympus'
+
+/** Frame colour per deal state: amber in a contract year, red for a free agent, grey otherwise. */
+const CONTRACT_EDGE = {
+  active: { bar: '#9a9798', line: 'rgba(154,151,152,0.45)', bg: 'rgba(154,151,152,0.05)' },
+  'contract-year': { bar: '#f59e0b', line: 'rgba(245,158,11,0.5)', bg: 'rgba(245,158,11,0.06)' },
+  'free-agent': { bar: '#ef6a5e', line: 'rgba(194,50,31,0.7)', bg: 'rgba(232,65,49,0.07)' },
+} as const
+
+/**
+ * C2a: the CONTRACT panel between the season ledger and BADGES. Full (about 77 px) when the
+ * ledger leaves the gap, otherwise two lines (about 40 px); the card size never changes and
+ * nothing else is cut.
+ */
+function ContractPanel({
+  contract,
+  mode,
+  labelColor,
+  inkColor,
+  mutedColor,
+}: {
+  contract: CardContract
+  mode: 'full' | 'compact'
+  labelColor: string
+  inkColor: string
+  mutedColor: string
+}) {
+  const edge = CONTRACT_EDGE[contract.state]
+  const head = (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+      <span
+        style={{
+          fontSize: '9px',
+          fontWeight: 800,
+          letterSpacing: '0.24em',
+          borderLeft: `3px solid ${edge.bar}`,
+          paddingLeft: '8px',
+          lineHeight: 1,
+        }}
+      >
+        CONTRACT
+      </span>
+      {mode === 'full' ? (
+        <span
+          style={{ fontSize: '7.5px', letterSpacing: '0.1em', color: mutedColor, fontWeight: 600 }}
+        >
+          PRETEND · SET BY THE GM
+        </span>
+      ) : (
+        <span
+          style={{
+            fontSize: '11px',
+            fontWeight: 800,
+            color: inkColor,
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {contract.capText} · {contract.typeText} · {contract.termText}
+        </span>
+      )}
+    </div>
+  )
+  const frame = {
+    margin: '0 16px',
+    border: `1px solid ${edge.line}`,
+    background: edge.bg,
+    padding: mode === 'full' ? '6px 9px 7px' : '5px 9px 5px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: mode === 'full' ? '5px' : '3px',
+    flexShrink: 0,
+  } as const
+  if (mode === 'compact') {
+    return (
+      <div style={frame} aria-label="Contract">
+        {head}
+        <span
+          style={{ fontSize: '7.5px', letterSpacing: '0.1em', color: mutedColor, fontWeight: 600 }}
+        >
+          PRETEND · SET BY THE GM
+        </span>
+      </div>
+    )
+  }
+  const cell = (label: string, value: string, big: boolean) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+      <span
+        style={{ fontSize: '8px', color: labelColor, letterSpacing: '0.14em', lineHeight: 1.2 }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
+          fontSize: big ? '16px' : '11px',
+          fontWeight: 800,
+          color: inkColor,
+          lineHeight: big ? '18px' : '18px',
+          textTransform: 'uppercase',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {value}
+      </span>
+    </div>
+  )
+  return (
+    <div style={frame} aria-label="Contract">
+      {head}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '0.9fr 1.4fr 0.7fr',
+          gap: '6px',
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {cell('CAP HIT', contract.capText, true)}
+        {cell('TYPE', contract.typeText, false)}
+        {cell('TERM', contract.termText, true)}
+      </div>
+      <span style={{ fontSize: '9px', color: mutedColor, lineHeight: 1.3 }}>
+        {contract.noteText}
+      </span>
+    </div>
+  )
+}
 
 /** Back face — port of PlayerCard.dc.html L208–281: level, ledger, badges, source. */
 export function CardBack({
@@ -196,6 +328,16 @@ export function CardBack({
           })}
         </div>
       </div>
+
+      {front.contract !== undefined && front.contract !== null && (
+        <ContractPanel
+          contract={front.contract}
+          mode={contractPanelMode(ledger)}
+          labelColor={tk.backHead}
+          inkColor={tk.ink}
+          mutedColor={tk.backFoot}
+        />
+      )}
 
       <div
         style={{

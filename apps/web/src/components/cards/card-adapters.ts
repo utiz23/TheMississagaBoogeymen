@@ -8,6 +8,7 @@ import { pickBestBadge, resolveEquippedTheme } from '@eanhl/db/cards'
 import type { BadgeFamilyId, CardThemeKey, CardTier, MythicThemeKey } from '@eanhl/db/cards'
 import {
   buildBadgeShowcase,
+  cardContract,
   buildLast10,
   buildLedger,
   cardStats,
@@ -15,6 +16,7 @@ import {
   formatWinPct,
   positionTag,
   type CardCareerRow,
+  type CardContractInput,
   type CardGame,
   type CardRole,
   type CardViewModel,
@@ -145,6 +147,8 @@ export interface CardProfileInput {
     } | null
     badges: readonly { familyId: BadgeFamilyId; value: number; level: number; featured?: boolean }[]
   } | null
+  /** The member's approved pretend deal; null or absent = no tag and no panel. */
+  contract?: CardContractInput | null
 }
 
 function careerSource(career: readonly CardCareerRow[]): string {
@@ -202,6 +206,9 @@ export function cardFromProfile(input: CardProfileInput): CardViewModel {
         featured === undefined
           ? pickBestBadge(badges)
           : { familyId: featured.familyId, level: featured.level },
+      ...(input.contract !== undefined && input.contract !== null
+        ? { contract: cardContract(input.contract) }
+        : {}),
     },
     back: {
       ledger: buildLedger(
