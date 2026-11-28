@@ -61,32 +61,50 @@ export interface RosterMenuMember {
   id: number
   gamertag: string
   jerseyNumber: number | null
+  /**
+   * On the roster for the title the menu was asked about (EA member of that
+   * title, or pinned to the roster). False for a past member.
+   */
+  isCurrent: boolean
 }
 
 /**
- * The current team, for the nav's Roster menu: human players on EA's
- * club-member list for `gameTitleId` (the default title), plus anyone pinned to
- * the roster. Past members and the AI goalies are left out. A–Z by gamertag.
+ * The SQL behind `listRosterMenuMembers`, split out so a test can read it
+ * without a database. Alias `p` is `players`; `${MEMBER_CONDITION}` needs it.
  */
-export async function listRosterMenuMembers(gameTitleId: number): Promise<RosterMenuMember[]> {
-  const rows = await db.execute<{ id: number; gamertag: string; jersey_number: number | null }>(
-    sql`select p.id, p.gamertag, pp.jersey_number
-        from players p
-        left join player_profiles pp on pp.player_id = p.id
-        where p.ai_goalie_side is null
-          and (
+export function rosterMenuMembersQuery(gameTitleId: number) {
+  return sql`select p.id, p.gamertag, pp.jersey_number,
+          (
             p.pinned_to_roster
             or exists (
               select 1 from ea_member_season_stats e
               where e.player_id = p.id and e.game_title_id = ${gameTitleId}
             )
-          )
-        order by lower(p.gamertag)`,
-  )
+          ) as is_current
+        from players p
+        left join player_profiles pp on pp.player_id = p.id
+        where p.ai_goalie_side is null and ${MEMBER_CONDITION}
+        order by is_current desc, lower(p.gamertag)`
+}
+
+/**
+ * Every team member with a player page, for the nav's Roster menu: the same
+ * set as `MEMBER_CONDITION` (present and past), minus the AI goalies. Current
+ * members of `gameTitleId` (the default title) or pinned players come first
+ * (`isCurrent`), then the past members; A–Z by gamertag inside each group.
+ */
+export async function listRosterMenuMembers(gameTitleId: number): Promise<RosterMenuMember[]> {
+  const rows = await db.execute<{
+    id: number
+    gamertag: string
+    jersey_number: number | null
+    is_current: boolean
+  }>(rosterMenuMembersQuery(gameTitleId))
   return rows.map((r) => ({
     id: Number(r.id),
     gamertag: r.gamertag,
     jerseyNumber: r.jersey_number === null ? null : Number(r.jersey_number),
+    isCurrent: r.is_current,
   }))
 }
 
