@@ -1,6 +1,6 @@
 # Task: Single-game records and personal bests on the fact sheet; reporters lead with them
 
-- **State:** Verify passed (re-check after D6 b: pass); waits for the operator's OK on merge
+- **State:** Deployed 2026-11-28 17:35 (`web`, `press`, `news` at `ce695480`; rollback `:rollback-he-2026-11-28-pre-contracts-records`)
 - **Lane:** Queries (`packages/db/src/news/`, `packages/db/src/queries/`) + Web (`apps/web/src/lib/news/`) + Discord
   (`apps/discord/src/press/`, `apps/discord/src/news/` prompt rules)
 - **Risk:** medium (public bot text; claims "club record" numbers: a Verifier checks them)
@@ -83,7 +83,11 @@ dry-run scrum questions for Stick Menace on game 3460 (no posting).
   logic = own recompute, 7 lines, 0 mismatches. State Verify.
 - 2026-11-25 02:58 Lead3: Verifier re-check (own SQL, own worktree): pass, 0 wrong standouts. Fixed my count of 3s games
   in the window (5, not 6).
-- Resume: operator OK on merge; at merge the Lead raises `NEWS_RULES_VERSION`; deploy web, then press and news.
+- 2026-11-28 17:35 Lead3: operator "merge and deploy" (both). Rebased on contracts A; `NEWS_RULES_VERSION` 2026-11-28.1
+  (`ce695480`); checks pass (web 849, discord 1003, db 114). Merged ff; rollback tags; web, press, news rebuilt.
+  Live sheet 3460: Stick Menace club record PIM 52 (old 25), scope "in one 6s game ... 6s games". Press: 2 thread
+  joins got Discord 429 at start (5 of 7 threads joined).
+- Resume: follow-up idea: news `fact-check.ts` accepts "club record" from standouts (operator to ask).
 
 ## Report (task agent fills when state = Verify)
 

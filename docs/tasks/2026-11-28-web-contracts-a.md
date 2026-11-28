@@ -1,6 +1,6 @@
 # Task: Pretend player contracts, part A (data, GM approval, site pages)
 
-- **State:** Verify
+- **State:** Deployed 2026-11-28 17:33 (`web` at `ce695480`; 0088 on live; rollback `:rollback-he-2026-11-28-pre-contracts-records`)
 - **Lane:** Database (`0088`) + Queries + Web
 - **Risk:** medium (a new table and migration; public text about teammates)
 - **Slug:** contracts-a (branch `work/contracts-a`, worktree `.claude/worktrees/contracts-a`)
@@ -115,7 +115,10 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   Only the admin page reads the GM note and the "why".
 - 2026-11-28 17:17 task agent: state Verify. Not done: screenshots and the card-back fit check (need 0088 on live
   and a dev server). Rebased: branch is on the `main` tip (`b2c691be`).
-- Resume: the Lead applies 0088 to live (operator's OK), runs the preview steps in the Report, then merges.
+- 2026-11-28 17:33 Lead3: operator "merge and deploy" (both). Rebased; checks pass (web 838, db contracts 7). Merged ff;
+  web rebuilt; `/`, `/roster`, `/roster/ordinary-samich`, `/contracts` 200 on HE.
+- Resume: the GM approves deals at `/admin/contracts` (Beev: two-way, 1 yr, $850K); then the Lead checks the card-back
+  panel fit on live (fallback `contractPanelMode` → compact) and the admin page; then part B.
 
 ## Report (task agent fills when state = Verify)
 
