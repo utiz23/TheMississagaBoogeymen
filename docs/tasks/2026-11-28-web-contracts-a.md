@@ -41,9 +41,19 @@ title) is `2026-11-28-discord-contracts-b.md`.
    amounts, but the "why" text must match the numbers it used.
 4. **Beev's first deal** is the teammates' line: a GM deal for Ordinary_Samich (player 8, sheet name Beev),
    two-way, 1 year, $850K, made on the admin page by the operator after the deploy (not seeded by the migration).
-5. **Where it shows:** a line on the member page (`/roster/[id]`); a column on `/roster`; a new page `/contracts`
-   (every approved deal, the team total, years left), linked from `/roster` only (no top-nav link). Guests and
-   AI goalies never get a contract (the member-only rule, `PlayerLink`).
+5. **Where it shows** (operator picks 2026-11-28 from https://claude.ai/artifact/PXc1663APcL4p26qi2JmiU):
+   - **Player hero: H2** (`profile-hero.tsx`): a contract band in the empty space of the middle column, under the
+     pills and above SKATER / GOALIE; always visible. States: contract year (orange), no approved deal (H4), free
+     agent (H5: red, shows the last deal).
+   - **Player card front: C1a** (`card-front.tsx`): a cap-hit tag at the bottom of the portrait ("$850K · CY";
+     grey, orange in a contract year, red "FA"); no deal = no tag. The card size (264 × 421 px) must not change.
+   - **Player card back: C2a** (`card-back.tsx`): a CONTRACT panel in the empty space between the season ledger and
+     BADGES (about 85 px free on the live card): cap hit, type, term, "Pretend · set by the GM". The card size must
+     not change; if the panel does not fit (for example a goalie ledger), it shrinks to 2 lines; nothing else is cut.
+   - A new page `/contracts` (every approved deal, the team total, years left), linked from `/roster` only (no top-nav
+     link). Still open (operator to say): the depth-chart strip (no. 8) and the skater-table CONTRACTS tab (no. 9).
+     Refused: the roster-ledger payroll cell (no. 7).
+   - Guests and AI goalies never get a contract (the member-only rule, `PlayerLink`).
 6. **Admin page** `/admin/contracts` (admin only, as the other admin pages): every member with the proposal, the
    current deal, buttons "Approve", "Edit and approve", "Propose again"; a short history of replaced deals.
 
