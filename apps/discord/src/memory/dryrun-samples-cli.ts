@@ -10,6 +10,12 @@
  *     node dist/memory/dryrun-samples-cli.js game_post:facts-game.json game_article:facts-game.json:pettibone \
  *       night:facts-night.json:barlow scrum:facts-night.json:mercer:3 interview:facts-night.json:pettibone:5
  *
+ * Claims (memory step 2): `--claims claims-drafts.json` lays the claim drafts of the C13 dry-run
+ * file over the cards and storylines, in memory only. `--synthetic-contradiction PLAYER_ID` adds one
+ * made-up contradicted position claim marked [SYNTHETIC]. Either flag, or `--force-claims`, forces the
+ * `claims_to_writers` switch ON in this process only; without them the real switch is read.
+ * Nothing is written: no event, no offer, no switch.
+ *
  * Each argument is `kind:factsFile[:reporter[:playerId]]` with kind game_post, game_article,
  * night, scrum or interview. Env: NEWS_MODEL (default claude-sonnet-5-5), SAMPLE_WRITES (writes per
  * piece, default 2), SAMPLE_MAX_USD (stop above this spend, default 1.2), SAMPLE_REVIEW=1 (run the real review call). The key is read from the
@@ -22,6 +28,7 @@ import {
   REPORTER_IDS,
   parseNewsFactsResponse,
   planBuzz,
+  type MemoryEventDraft,
   type MemoryForWriter,
   type MemoryWriter,
   type NewsFactsResponse,
@@ -44,8 +51,35 @@ import { askInterviewQuestion } from '../press/interview-asker.ts'
 import { daysSinceNight, STALE_NIGHT_DAYS } from '../press/interview-absence.ts'
 import { alreadyGiven } from '../press/memory.ts'
 import { pressMemoryDeps } from '../press/memory-db.ts'
+import {
+  describeClaimsOverlay,
+  dryRunDeps,
+  parseClaimsDraftsText,
+  reviewTextOf,
+  syntheticContradiction,
+} from './dryrun.ts'
 import { memoryNames, memoryNumbers, memoryTrusted } from './format.ts'
 import { loadMemoryForWriter } from './load.ts'
+
+/** Flags and their values come off the command line; what is left are the `kind:file...` samples. */
+const flagValue = (name: string): string | undefined => {
+  const i = process.argv.indexOf(name)
+  return i === -1 ? undefined : process.argv[i + 1]
+}
+const claimsFile = flagValue('--claims')
+const syntheticRaw = flagValue('--synthetic-contradiction')
+const syntheticFor = syntheticRaw === undefined ? undefined : Number.parseInt(syntheticRaw, 10)
+const forceClaims =
+  process.argv.includes('--force-claims') || claimsFile !== undefined || syntheticRaw !== undefined
+const sampleArgs: string[] = []
+{
+  const argv = process.argv.slice(2)
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i]!
+    if (a === '--claims' || a === '--synthetic-contradiction') i += 1
+    else if (a !== '--force-claims') sampleArgs.push(a)
+  }
+}
 
 const KINDS = ['game_post', 'game_article', 'night', 'scrum', 'interview'] as const
 type Kind = (typeof KINDS)[number]
@@ -83,10 +117,42 @@ const call: ModelCall = async (req) => {
 const record = (): Promise<void> => Promise.resolve()
 
 const q = await import('@eanhl/db/queries')
-const base = pressMemoryDeps((m) => {
-  console.error(m)
-})
 const now = new Date()
+const claimDrafts: MemoryEventDraft[] = []
+if (claimsFile !== undefined) {
+  let text: string
+  try {
+    text = readFileSync(claimsFile, 'utf8')
+  } catch {
+    console.error(`dryrun-samples: cannot read ${claimsFile}.`)
+    process.exit(2)
+  }
+  const parsed = parseClaimsDraftsText(text)
+  if (!parsed.ok) {
+    console.error(`dryrun-samples: ${claimsFile} is not a usable claims file:`)
+    for (const e of parsed.errors) console.error(`  - ${e}`)
+    process.exit(2)
+  }
+  claimDrafts.push(...parsed.drafts)
+}
+if (syntheticRaw !== undefined) {
+  if (syntheticFor === undefined || !Number.isSafeInteger(syntheticFor)) {
+    console.error('dryrun-samples: --synthetic-contradiction needs a player id.')
+    process.exit(2)
+  }
+  claimDrafts.push(syntheticContradiction(syntheticFor, now))
+}
+// Read only. The memory switch (and the claim switch when forced) is ON in this process only; the
+// real switches are never written and an offer is never recorded (it fails loud).
+const base = dryRunDeps(
+  pressMemoryDeps((m) => {
+    console.error(m)
+  }),
+  { drafts: claimDrafts, forceClaims },
+)
+console.log(
+  `${describeClaimsOverlay(claimDrafts)}${forceClaims ? '; claims_to_writers forced ON in this process only' : '; claim switch read from the database'}`,
+)
 const pinned = await q.getPinnedStoryline().catch(() => null)
 
 async function memoryFor(
@@ -95,13 +161,7 @@ async function memoryFor(
   reporter: ReporterId | null,
   conversationPlayerId: number | null,
 ): Promise<MemoryForWriter | null> {
-  const deps = {
-    ...base,
-    // forced ON in this process only; the real switch is never written
-    getMemoryToWriters: () => Promise.resolve(true),
-    recordStorylineOffers: () => Promise.reject(new Error('dry run: nothing is recorded')),
-  }
-  return loadMemoryForWriter(deps, {
+  return loadMemoryForWriter(base, {
     writer,
     now,
     reporter,
@@ -138,7 +198,7 @@ function show(title: string, mem: MemoryForWriter | null, text: string, accepted
   console.log('---\n' + text)
 }
 
-for (const arg of process.argv.slice(2)) {
+for (const arg of sampleArgs) {
   const [kindRaw, file, reporterRaw, playerRaw] = arg.split(':')
   const kind = KINDS.find((k) => k === kindRaw)
   const reporter = REPORTER_IDS.find((r) => r === reporterRaw) ?? 'barlow'
@@ -222,7 +282,7 @@ for (const arg of process.argv.slice(2)) {
             offeredTakes: [],
             ...extra(mem),
           }),
-        textForReview: (x) => [x.headline, x.dek, ...x.paragraphs].join('\n\n'),
+        textForReview: (x) => reviewTextOf(reporter, x),
         criticizedForReview: (x) => x.criticized,
         trusted: trustedOf(mem),
         maxWrites: writesPerPiece,
