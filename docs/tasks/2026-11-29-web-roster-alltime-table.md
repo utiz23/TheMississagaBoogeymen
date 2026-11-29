@@ -1,6 +1,6 @@
 # Task: Roster skater table: "All time" view cuts off most rows
 
-- **State:** Deployed 2026-11-29 (`web` at `4b1674c2`; rollback `:rollback-he-2026-11-29-pre-cap-table`)
+- **State:** Deployed 2026-11-29 (rows `4b1674c2`, columns `bdbdb474`; rollback `:rollback-he-2026-11-29-pre-cap-table`)
 - **Lane:** Web (`apps/web/src/components/stats/`, `apps/web/src/app/roster/page.tsx`) + Queries only if the cause is there
 - **Risk:** low (a display bug)
 - **Slug:** roster-alltime (branch `work/roster-alltime`, worktree `.claude/worktrees/roster-alltime`)
@@ -83,6 +83,8 @@ Branch `work/roster-alltime-cols` (from main `c34540d5`, worktree `.claude/workt
   member with a tracked season shows a dash there, as the position views do.
 - **After:** the ALL column set equals the position column set in every tab (test), 43 columns in ALL STATS.
 - Resume: Lead previews for the operator.
+- 2026-11-29 Lead3: columns fix (`bdbdb474`) previewed by the operator (ALL TIME + ALL: 45 headers incl. HAT,
+  Breakaways tab back); "deploy web"; rollback `:rollback-he-2026-11-29-pre-cols`; web rebuilt; pages 200.
 
 ## Report (task agent fills when state = Verify)
 

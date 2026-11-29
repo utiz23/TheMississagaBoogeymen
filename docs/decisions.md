@@ -75,6 +75,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · "deploy web" → ALL TIME + ALL has every column (43, + Breakaways tab) — live. Beev's plane-crash jab at Gord was screened off-limits; operator: "make an exception and have gord answer" → "1": one manual Gord reply posted (Discord message 1576508949669216327). The off-limits rule itself is unchanged.
 - 2026-11-29 · table "a" (members only everywhere) · "deploy web" → cap breakdown + table fix live. Front office brainstorm: negotiations public in chel ("its a spectacle"), dialogue tree then AI takes over, GM override.
 - 2026-11-29 · "approve all ai contracts" → 10 AI deals approved (Lead, SQL). "players I said we are letting expire are still there" → expired four moved to history (not shown). "c" → cap block on /roster + fuller breakdown (task cap-breakdown).
 - 2026-11-29 · "a" (fix size rule: D vs D, AI goalies $2M-$3M) · "when you are done deploy all and send it to the admin contract page for approval" · "include explanations as to why" → "admin only" · games page: "cut the search club part" → done.
