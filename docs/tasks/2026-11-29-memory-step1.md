@@ -24,7 +24,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T2 migration 0091 + schema                | 2    | Merged (not on live) | `94dafee7`      | operator gate for live        |
 | T3 absence/return/contract-year detectors | 2    | Merged               | `70633fe1`      |                               |
 | T4 Club Finals/feud/GM-note detectors     | 2    | Merged               | `feadb686`      |                               |
-| T5 storyline lifecycle + ranking          | 2    | Running              |                 |                               |
+| T5 storyline lifecycle + ranking          | 2    | Merged               | `8bb5ba9f`      |                               |
 | T6 cards + trust + press levels           | 2    | Running              |                 |                               |
 | T7 assembly per writer                    | 3    | Waiting              |                 |                               |
 | T8 DB access layer + sources              | 3    | Running              |                 |                               |
@@ -42,3 +42,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 - 2026-11-29 Lead3: T4 merged (`feadb686`, 22 tests; GM notes past 30 days skipped; one round_won per round). T5 started.
 - 2026-11-29 Lead3: T3 merged (`70633fe1`, 19 tests). T5 and T6 started (T5 was marked started earlier but launched now).
 - 2026-11-29 Lead3: T2 merged (`94dafee7`; 4 tables, switch row OFF; scratch dry-run x2 on HE, dropped). Live apply waits for the operator. T8 started.
+- 2026-11-29 Lead3: T5 merged (`8bb5ba9f`, 32 tests; freshness penalty 8 per cover, max 4).
+  **Notes for T9 (runner):** set `gm_priority = 2` on the `gm:pin:*` storyline; set `resolvedAt` when upserting a
+  draft with status `resolved`. **For T6/T10 (rendering):** derived data holds no now-dependent numbers; render
+  "days away" at read time (spec D2).
