@@ -52,13 +52,12 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 ## Latest Verified Checkpoint
 
-**2026-11-21:** `web` `f3a6f7fd`: temporary `/game-score` explainer (21:21) and Club Finals off the home page
-(22:02); rollbacks `:rollback-he-2026-11-21-pre-{game-score,finals-off}`. Detail: journal 11-21.
-
-**Latest deploys 2026-11-14** (all on Hotel-Echo; rollback tags `:rollback-he-2026-11-14-pre-*`; backups
-`~/eanhl-backups/manual/eanhl-pre-00NN-2026-11-14.dump`): T3–T10; backup hardening; E1 + watchdog (14:12);
-News Desk; L1–L4; B1–B2; CF1–CF3b; gm-ask fix; P1 + first period import (19:53; undo = delete
-`source = 'engine_video'` rows). Detail: journal 11-14.
+**2026-11-29 (all on HE; rollback tags `:rollback-he-2026-11-2[89]-pre-*`; detail: journal 11-25 to 11-29):**
+contracts v2 (0089/0090; 23 deals, NHL cap, club seasons; Season 2 ends 2027-01-14) and cap summary R3; skater
+tables (members only, all-time columns, site names); press: chel replies by name, abuse tiers, slow feuds, thread-join
+retry, interview fixes, pay-vs-play storyline; **bot memory step 1** (0091; switch ON 11-29 14:47; nightly pass
+`NEWS_MEMORY_PASS=1`; rules 2026-11-29.4). Earlier: 11-21 `/game-score` + Club Finals off home; 11-14 T3–T10, News
+Desk, Press Box L1–L4, E1 + watchdog, P1 period import (journal 11-14).
 
 **2026-10-26: club-only badges** (web, worker, discord `06992a2`; rollback `:rollback-he-2026-10-26-pre-club-badges`; card dump `~/eanhl-backups/manual/cards-pre-rebase-2026-10-26-1600.dump`). Badges count club games only; NHL 27 card history reset once (`card-recompute --rebase`). [Spec](docs/superpowers/specs/2026-10-26-club-only-badges-design.md).
 
@@ -70,10 +69,7 @@ News Desk; L1–L4; B1–B2; CF1–CF3b; gm-ask fix; P1 + first period import (1
 
 **2026-10-05 — launched; security update + polish deployed** (`67ff9c4`; public checks all passed). Full checkpoint: [archive 2026-10-09](docs/archive/handoff-history-2026-10-09.md), [journal 2026-10-05](docs/journal/2026-10.md).
 
-- Nightly backup Codex P2s (10-09): items 2–4 fixed and live 2026-11-14; item 1 (blank
-  `HC_PING_URL` silences alerts) open, live has it set.
-- Parked, local-only branches: `park/codex-claude-bridge`,
-  `park/roster-stats-design-inputs` (real player data; not for merging).
+- Backup Codex P2 item 1 (blank `HC_PING_URL` silences alerts) open; live has it set. Parked local branches: `park/*`.
 
 ## Essential Operational Constraints
 
@@ -141,9 +137,10 @@ News Desk; L1–L4; B1–B2; CF1–CF3b; gm-ask fix; P1 + first period import (1
 
 ## Next 1-3 Actions
 
-1. **Next period import** when the engine re-runs WX1 for the 11-13/11-14 games: runbook
-   `docs/operations/runbooks/engine-period-import.md` (backup, dry run, apply) with the operator's OK.
-   Shots stay hidden until the engine checks 3852785320026 (16-20 vs EA 12-18).
-2. Operator's choices waiting: background switch (Press Box overview, OFF); pin a storyline; remove the
-   temporary `/game-score` page when asked. Engine E2 sender: secrets by file when it names a path.
-3. Small: Contribution Wheel, prettier on old files, 16 px desktop sideways scroll on the home page.
+1. **Check the first game night with memory ON** (posts use memory, no invented facts, no repeats); then memory step 2
+   ("he says" claims) per `docs/superpowers/specs/2026-11-29-bot-memory-design.md`.
+2. **Front office** (Ray GM, Bunk coach, Dot capologist, Hal owner, Sully agent; negotiation mini-game, check-ins,
+   media): `docs/planning/2026-11-29-front-office-characters.md` + research notes; design approval next. Must be live
+   before Stick Menace's deal ends 2027-01-14.
+3. Engine: period import when WX1 re-runs (runbook `docs/operations/runbooks/engine-period-import.md`); AI-positions
+   card AIP1 waits for the operator in the engine chat.
