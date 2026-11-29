@@ -174,3 +174,34 @@ void test('rows to write: the last deal of each player is a proposal, earlier de
   // Without table ids (before 0089) it refuses.
   assert.throws(() => toBackfillDeals(plan, inputs.calendar), /apply 0089 first/)
 })
+
+void test('position-aware: Erb (a defenceman, 1,811 games, 3,545 points) is in the top tier with Silky, Stick Menace and Joey', () => {
+  const erb = by('erb')
+  assert.equal(erb.group, 'D')
+  assert.equal(by('joey').group, 'D')
+  assert.equal(by('silky').group, 'F')
+  // Z Wang switched from centre to defence but played more games at centre.
+  assert.equal(by('zwang').group, 'F')
+  assert.ok(
+    erb.final.capHit >= 11_000_000 && erb.final.capHit <= 14_500_000,
+    String(erb.final.capHit),
+  )
+  for (const k of ['silky', 'stick', 'joey']) {
+    assert.ok(by(k).final.capHit >= 11_000_000 && by(k).final.capHit <= 14_500_000, k)
+  }
+  assert.match(erb.final.why, /judged as a defenceman/)
+})
+
+void test('AI goalies (Lehmann, Wagner) are capped at $2M-$3M; Benson, a human goalie, is not capped by that band', () => {
+  for (const k of ['lehmann', 'wagner']) {
+    const p = by(k)
+    assert.equal(p.final.facts.role, 'goalie')
+    assert.ok(
+      p.final.capHit >= 2_000_000 && p.final.capHit <= 3_000_000,
+      `${k} ${String(p.final.capHit)}`,
+    )
+    for (const d of p.chain.filter((x) => x.contractType !== 'entry-level')) {
+      assert.ok(d.capHit >= 2_000_000 && d.capHit <= 3_000_000)
+    }
+  }
+})

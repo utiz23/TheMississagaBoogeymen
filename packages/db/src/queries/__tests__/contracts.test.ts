@@ -191,6 +191,7 @@ void test('stat history: one SQL text with no parameters, rows come back typed',
     gl_gp: '25',
     gl_wins: null,
     sv_pct: '74.00',
+    pos: 'center',
   })
   assert.deepEqual(row, {
     playerId: 2,
@@ -201,6 +202,7 @@ void test('stat history: one SQL text with no parameters, rows come back typed',
     goalieGp: 25,
     goalieWins: null,
     savePct: 74,
+    position: 'center',
   })
 })
 

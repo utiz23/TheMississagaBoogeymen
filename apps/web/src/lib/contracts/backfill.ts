@@ -1,7 +1,7 @@
 import type { BackfillDeal } from '@eanhl/db/queries'
 import { buildChain, dealEnd, finalDeal, type ChainDeal } from './chain.ts'
 import { formatCapHit, typeLabel } from './format.ts'
-import type { TitleLine } from './history.ts'
+import { mainPositionGroup, type PositionGroup, type TitleLine } from './history.ts'
 import { assignAiJerseys } from './jersey.ts'
 import { CONTRACT_ROSTER, type RosterEntry } from './roster.ts'
 import {
@@ -37,6 +37,8 @@ export interface BackfillInputs {
   histories: ReadonlyMap<number, readonly TitleLine[]>
   /** Jersey numbers of members (`player_profiles.jersey_number`), by `players.id`. */
   memberJerseys: ReadonlyMap<number, number | null>
+  /** `player_profiles.preferred_position` by `players.id` (fallback for the position group). */
+  preferredPositions?: ReadonlyMap<number, string>
   roster?: readonly RosterEntry[]
 }
 
@@ -47,6 +49,8 @@ export interface PlannedPlayer {
   /** Seasons left on the final deal now (0 = expired / free agent). */
   left: number
   running: boolean
+  /** The position group the skater was judged against (D = defenceman, F = forward). */
+  group: PositionGroup
   /** The jersey an AI skater shows after the member-priority rule. */
   aiJersey: number | null
   jerseyMovedFrom: number | null
@@ -99,6 +103,9 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
   const players = roster.map((entry): PlannedPlayer => {
     const problems: string[] = []
     const lines = entry.playerId === null ? [] : [...(inputs.histories.get(entry.playerId) ?? [])]
+    const preferred =
+      entry.playerId === null ? null : (inputs.preferredPositions?.get(entry.playerId) ?? null)
+    const group = mainPositionGroup(lines, preferred)
     let chain: ChainDeal[]
     if (entry.kind === 'ai-skater') {
       chain = [leagueMinimumDeal(currentIndex)]
@@ -124,6 +131,8 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
       }
       chain = buildChain({
         lines,
+        group,
+        ...(entry.kind === 'ai-goalie' ? { aiGoalie: true } : {}),
         calendar,
         startIndex,
         currentIndex,
@@ -159,6 +168,7 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
       final,
       left,
       running,
+      group,
       aiJersey: j?.number ?? null,
       jerseyMovedFrom: j?.movedFrom ?? null,
       problems,
@@ -198,7 +208,7 @@ export function formatPlan(plan: BackfillPlan, calendar: SeasonCalendar): string
       .join(' > ')
     out.push(
       [
-        `${p.entry.name}${p.entry.kind === 'real' ? '' : ' [AI]'}`,
+        `${p.entry.name}${p.entry.kind === 'real' ? '' : ' [AI]'}${p.final.facts.role === 'skater' && p.final.facts.titles > 0 ? ` (${p.group})` : ''}`,
         p.running ? 'RUNNING' : 'EXPIRED',
         `${typeLabel(f.contractType)} ${formatCapHit(f.capHit)}, ${String(f.seasons)} ${f.seasons === 1 ? 'season' : 'seasons'}, signed ${seasonLabel(calendar, f.signedIndex)}, ends ${seasonLabel(calendar, dealEnd(f))}, left ${String(p.left)}`,
         ...(p.entry.kind === 'ai-skater'

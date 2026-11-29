@@ -123,6 +123,12 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   no known game anywhere: entry-level deal from the current season. (6) AI goalies and Jimmy Cap: AI goalies are sized on
   their goalie stats (so their deals are not league minimum); Jimmy Cap has no stats: league minimum call-up. (7) Public
   reads now show AI goalies (part A hid them); AI deals are marked "AI".
+- 2026-11-29 task agent (operator "a"): size rule fix on this branch. (1) Position-aware value: skaters judged against
+  forwards or defencemen (main position = group with most games; EA favorite_position per title, profile preferred_position
+  as fallback). (2) AI goalies capped at $2M-$3M, sized by their goalie stats inside the band. Everything else unchanged.
+  Result: Erb $4.275M -> $11M, Joey $12.65M -> $14.45M (value tops out at 0.9), Lehmann and Wagner $2.7M each, payroll
+  $84.3M. The query (`--print-sql`) and `ContractHistoryRow` now carry `position`; the JSON fixture has `pos` and
+  `positions` (the stats are the first read's; the positions came from a second read-only query). No schema change.
 - Resume: the Lead runs checks, reads migration 0089 (scratch run), and gets the operator's OK to apply it; then `--write`
   the backfill, then the GM clicks "Approve all".
 
@@ -139,9 +145,15 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   - Terms count **club seasons**: seasons left = length - (current season - signed season); "Season 4, NHL 28" names come
     from the calendar, and seasons past the table continue the numbering (5 per title).
   - Size rule (`size.ts`): value 0-1 from the whole known history (skater: points per game + games; goalie: save %, wins,
-    games; each title back counts 0.8; small samples count less) -> cap hit by a curve ($850K floor, best skater about $13-14M,
-    goalies top out near $10.5M, never above $20.8M, $25K steps) and 1-7 seasons; value under 0.22 = two-way, else
-    one-way. Entry-level: 3 seasons, two-way, $850K-$1M. The "why" text is built from the numbers used.
+    games; each title back counts 0.8; small samples count less; the value tops out at 0.9) -> cap hit by a curve ($850K
+    floor, best about $13-14.5M, never above $20.8M, $25K steps) and 1-7 seasons; value under 0.22 = two-way, else
+    one-way. **Position-aware (operator "a", 2026-11-29):** a skater's points per game is judged against his own group,
+    forwards (1.2 to 2.5 points per game = value 0 to 1) or defencemen (0.8 to 2.1). The group is the one with the most
+    games over his titles (EA favorite position per title; the profile's preferred position when no title names one;
+    forwards otherwise). Erb (a defenceman) is now $11M, in the top tier with Silky ($13.45M), Stick Menace ($12.85M) and
+    Joey ($14.45M); Z Wang switched from centre to defence but played more games at centre, so he stays a forward.
+    **AI goalies** (Lehmann, Wagner) stay in a $2M-$3M band, sized by their own goalie stats inside it ($2.7M each,
+    one-way, 6 seasons); their entry-level deal is unchanged.
   - Chain (`chain.ts`): entry-level first, then deals sized on the history before their signing title; the deal that covers
     the current season uses the whole history. Expired players end exactly with their last known season. Beev: one
     entry-level deal from Season 1, NHL 25 to the end of Season 2, NHL 27 (12 seasons, the one allowed exception).
@@ -162,7 +174,7 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     no private key; the tests that read the SQL text and the row keys are kept and extended (AI columns).
 - **How it was checked (commands, numbers):**
   - `pnpm --filter @eanhl/db build`: ok. `pnpm --filter @eanhl/db typecheck`: ok. `pnpm --filter web typecheck`: ok.
-  - `pnpm --filter web test:unit`: 884 pass, 0 fail (new: seasons maths, size rule, history merge, chain, jersey rule,
+  - `pnpm --filter web test:unit`: 895 pass, 0 fail (new: position groups and a D-man vs forward case, AI goalie band, seasons maths, size rule, history merge, chain, jersey rule,
     backfill over the live inputs, view, admin rows, admin actions incl. approve all and seasons, form limits).
   - `node --test packages/db/dist/queries/__tests__/contracts.test.js`: 10 pass (migration text, no delete in 0089, 27
     seeded seasons, public SQL has no private column, history SQL has no parameters).
@@ -173,24 +185,24 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     JSON statement, saved as `apps/web/src/lib/contracts/fixtures/live-inputs-2026-11-29.json`. The table below is
     `node apps/web/scripts/contracts-backfill.ts --from-json apps/web/src/lib/contracts/fixtures/live-inputs-2026-11-29.json --now 2026-11-29T18:00:00Z`.
   - Done-when: 23 running + 4 expired for exactly the listed players; Beev entry-level in its final season (left 1);
-    every cap hit 850K-20.8M, entry-level up to 1M, terms 1-7 (Beev's ELC is the exception); payroll $85.8M <= $104M;
+    every cap hit 850K-20.8M, entry-level up to 1M, terms 1-7 (Beev's ELC is the exception); payroll $84.3M <= $104M;
     plan problems: none.
 
 | #   | Player                    | State   | Type        | Cap hit | Seasons | Signed    | Expires (end of) | Left | Deals in chain |
 | --- | ------------------------- | ------- | ----------- | ------- | ------- | --------- | ---------------- | ---- | -------------- |
-| 1   | Silky                     | running | One-way     | $13.45M | 6       | S2 NHL 27 | S2 NHL 28        | 6    | 6              |
-| 2   | Joey Flopfish             | running | One-way     | $12.65M | 7       | S1 NHL 26 | S2 NHL 27        | 1    | 5              |
-| 3   | Erb                       | running | One-way     | $4.275M | 4       | S1 NHL 27 | S4 NHL 27        | 3    | 6              |
-| 4   | Stick Menace              | running | One-way     | $12.85M | 6       | S4 NHL 26 | S4 NHL 27        | 3    | 6              |
-| 5   | Raz                       | running | One-way     | $8.25M  | 5       | S4 NHL 26 | S3 NHL 27        | 2    | 7              |
-| 6   | Z Wang                    | running | 2-way deal  | $1.3M   | 3       | S5 NHL 26 | S2 NHL 27        | 1    | 17             |
-| 7   | Beev                      | running | Entry-level | $850K   | 12      | S1 NHL 25 | S2 NHL 27        | 1    | 1              |
-| 8   | DaQuarius McBum           | running | One-way     | $4.675M | 4       | S4 NHL 26 | S2 NHL 27        | 1    | 4              |
-| 9   | Scoot                     | running | One-way     | $1.825M | 3       | S2 NHL 27 | S4 NHL 27        | 3    | 3              |
+| 1   | Silky [F]                 | running | One-way     | $13.45M | 6       | S1 NHL 27 | S1 NHL 28        | 5    | 6              |
+| 2   | Joey Flopfish [D]         | running | One-way     | $14.45M | 6       | S1 NHL 27 | S1 NHL 28        | 5    | 6              |
+| 3   | Erb [D]                   | running | One-way     | $11M    | 6       | S1 NHL 27 | S1 NHL 28        | 5    | 6              |
+| 4   | Stick Menace [F]          | running | One-way     | $12.85M | 6       | S4 NHL 26 | S4 NHL 27        | 3    | 6              |
+| 5   | Raz [F]                   | running | One-way     | $8.25M  | 5       | S4 NHL 26 | S3 NHL 27        | 2    | 7              |
+| 6   | Z Wang [F]                | running | 2-way deal  | $1.3M   | 3       | S5 NHL 26 | S2 NHL 27        | 1    | 17             |
+| 7   | Beev [F]                  | running | Entry-level | $850K   | 12      | S1 NHL 25 | S2 NHL 27        | 1    | 1              |
+| 8   | DaQuarius McBum [F]       | running | One-way     | $4.675M | 4       | S4 NHL 26 | S2 NHL 27        | 1    | 4              |
+| 9   | Scoot [F]                 | running | One-way     | $1.825M | 3       | S2 NHL 27 | S4 NHL 27        | 3    | 3              |
 | 10  | Benson                    | running | 2-way deal  | $900K   | 2       | S2 NHL 27 | S3 NHL 27        | 2    | 6              |
 | 11  | Utiz23                    | running | Entry-level | $850K   | 3       | S2 NHL 27 | S4 NHL 27        | 3    | 1              |
-| 12  | Matteo Lehmann (AI)       | running | One-way     | $7.725M | 6       | S4 NHL 26 | S4 NHL 27        | 3    | 2              |
-| 13  | Jonas Wagner (AI)         | running | One-way     | $7.7M   | 6       | S4 NHL 26 | S4 NHL 27        | 3    | 2              |
+| 12  | Matteo Lehmann (AI)       | running | One-way     | $2.7M   | 6       | S4 NHL 26 | S4 NHL 27        | 3    | 2              |
+| 13  | Jonas Wagner (AI)         | running | One-way     | $2.7M   | 6       | S4 NHL 26 | S4 NHL 27        | 3    | 2              |
 | 14  | Jennings (AI)             | running | 2-way deal  | $850K   | 1       | S2 NHL 27 | S2 NHL 27        | 1    | 1              |
 | 15  | Petrov (AI) #8 (was #7)   | running | 2-way deal  | $850K   | 1       | S2 NHL 27 | S2 NHL 27        | 1    | 1              |
 | 16  | Martinez (AI)             | running | 2-way deal  | $850K   | 1       | S2 NHL 27 | S2 NHL 27        | 1    | 1              |
@@ -201,12 +213,10 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 | 21  | Jimmy Cap (AI)            | running | 2-way deal  | $850K   | 1       | S2 NHL 27 | S2 NHL 27        | 1    | 1              |
 | 22  | Gill (AI) RW              | running | 2-way deal  | $850K   | 1       | S2 NHL 27 | S2 NHL 27        | 1    | 1              |
 | 23  | Jackson (AI) LD           | running | 2-way deal  | $850K   | 1       | S2 NHL 27 | S2 NHL 27        | 1    | 1              |
-| 24  | adolph151                 | expired | One-way     | $2.6M   | 2       | S4 NHL 22 | S5 NHL 22        | 0    | 2              |
-| 25  | AwesomeLion               | expired | 2-way deal  | $850K   | 1       | S5 NHL 24 | S5 NHL 24        | 0    | 8              |
-| 26  | MJW501                    | expired | 2-way deal  | $850K   | 1       | S5 NHL 25 | S5 NHL 25        | 0    | 3              |
-| 27  | BoshBandrews              | expired | 2-way deal  | $850K   | 1       | S5 NHL 24 | S5 NHL 24        | 0    | 3              |
-
-Payroll $85.8M of $104M; running 23, expired 4; problems: 0
+| 24  | adolph151 [F]             | expired | One-way     | $2.6M   | 2       | S4 NHL 22 | S5 NHL 22        | 0    | 2              |
+| 25  | AwesomeLion [F]           | expired | 2-way deal  | $850K   | 1       | S5 NHL 24 | S5 NHL 24        | 0    | 8              |
+| 26  | MJW501 [F]                | expired | 2-way deal  | $850K   | 1       | S5 NHL 25 | S5 NHL 25        | 0    | 3              |
+| 27  | BoshBandrews [F]          | expired | 2-way deal  | $850K   | 1       | S5 NHL 24 | S5 NHL 24        | 0    | 3              |
 
 Payroll counts the 23 running deals only. "Deals in chain" = how many rows the backfill writes for that player
 (all but the last are history). AI jerseys: only Petrov (7) and Wilson (96) have a known number; both clash with a
@@ -241,8 +251,9 @@ Season calendar used (UTC dates; "est." = split from the title year, not publish
 - NHL 26 S5: 2026-06-28 to 2026-09-04 (est.)
 - NHL 27 S1: 2026-09-04 to 2026-11-19
 - NHL 27 S2: 2026-11-19 to open
-- **Tried, no gain:** a first size curve put 6 players near $12-15M and the payroll at $120M; the final rule scales by games
-  and a steeper curve (payroll $85.8M). A scratch Postgres (pglite via npm) to run 0089 was denied by the permission system.
+- **Tried, no gain:** (size rule v1, before the operator's "a") a pure forward scale priced Erb (1,811 GP, 3,545 PTS) at
+  $4.275M and Joey at $12.65M; a D scale of 0.8 to 2.1 alone gave Joey $18M (value 1.0), hence the 0.9 top. a first size curve put 6 players near $12-15M and the payroll at $120M; the final rule scales by games
+  and a steeper curve (payroll $84.3M). A scratch Postgres (pglite via npm) to run 0089 was denied by the permission system.
 - **Not done:**
   - Migration 0089 was NOT executed anywhere (no Postgres on the main PC). Checked by reading only; the Lead should run it
     on a scratch copy or in a rolled-back transaction first. One known risk: the cast of the seed dates and `ON CONFLICT`

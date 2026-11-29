@@ -9,7 +9,7 @@
  * from his first season to the end of the current one, whatever length that takes.
  */
 
-import type { TitleLine } from './history.ts'
+import type { PositionGroup, TitleLine } from './history.ts'
 import { titleOrderAt, seasonAt, type SeasonCalendar } from './seasons.ts'
 import {
   ELC_SEASONS,
@@ -36,6 +36,10 @@ export interface ChainInput {
   lastIndex: number | null
   /** Beev's rule: the entry-level deal runs to the end of the current season. */
   elcThroughCurrent?: boolean
+  /** The position group a skater is judged against (default forwards). */
+  group?: PositionGroup
+  /** An AI goalie: every standard deal stays in the $2M-$3M band. */
+  aiGoalie?: boolean
 }
 
 export interface ChainDeal {
@@ -64,7 +68,9 @@ export function buildChain(input: ChainInput): ChainDeal[] {
   const deals: ChainDeal[] = []
 
   // 1. Entry-level deal.
-  const firstValue = valueOf(firstTitleLines(lines))
+  const group = input.group ?? 'F'
+  const aiGoalie = input.aiGoalie === true
+  const firstValue = valueOf(firstTitleLines(lines), group)
   const elcCap = entryCap(firstValue.value)
   // A running player's entry-level deal is the full 3 seasons (it may run past the current one);
   // an expired player's ends with his last known season.
@@ -94,15 +100,15 @@ export function buildChain(input: ChainInput): ChainDeal[] {
     const before = lines.filter((l) => titleOrder !== null && l.titleOrder < titleOrder)
     const known =
       before.length > 0 ? before : lines.filter((l) => l.titleOrder <= (titleOrder ?? 0))
-    const facts = valueOf(known)
+    const facts = valueOf(known, group)
     const wanted = seasonsForValue(facts.value)
     const needed = target - next + 1
     if (wanted >= needed) {
       // This deal covers the target: it is the last one and uses the whole known history.
-      deals.push(lastDeal(input, next, valueOf(lines), needed))
+      deals.push(lastDeal(input, next, valueOf(lines, group), needed))
       return deals
     }
-    const capHit = capForValue(facts.value, facts.role)
+    const capHit = capForValue(facts.value, facts.role, aiGoalie)
     deals.push({
       contractType: standardType(facts.value),
       capHit,
@@ -132,7 +138,7 @@ function lastDeal(
     MAX_SEASONS,
     input.lastIndex === null ? Math.max(wanted, needed) : needed,
   )
-  const capHit = capForValue(facts.value, facts.role)
+  const capHit = capForValue(facts.value, facts.role, input.aiGoalie === true)
   let why = whyStandard(facts, capHit, seasons, 'Whole known history')
   if (input.lastIndex !== null) {
     why += ` The deal ends with his last known season, ${seasonAt(input.calendar, input.lastIndex)?.label ?? ''}.`

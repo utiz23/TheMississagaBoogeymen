@@ -115,6 +115,8 @@ export interface ContractHistoryRow {
   goalieWins: number | null
   /** Save percentage on a 0 to 100 scale, or null. */
   savePct: number | null
+  /** EA favorite position of the title (EA rows only); null for the archive and stored games. */
+  position: string | null
 }
 
 // A type alias: `db.execute<T>` needs T to fit `Record<string, unknown>`.
@@ -128,6 +130,7 @@ type RawHistory = {
   gl_gp: number | string | null
   gl_wins: number | string | null
   sv_pct: number | string | null
+  pos?: string | null
 }
 
 /**
@@ -135,11 +138,12 @@ type RawHistory = {
  * through psql for evidence). One row per (player, title, source).
  */
 export function contractHistoryQuery() {
-  return sql`select t.player_id, t.title_order, t.source, t.sk_gp, t.points, t.gl_gp, t.gl_wins, t.sv_pct
+  return sql`select t.player_id, t.title_order, t.source, t.sk_gp, t.points, t.gl_gp, t.gl_wins, t.sv_pct, t.pos
     from (
       select e.player_id, gt.release_order as title_order, 'ea' as source,
         e.skater_gp as sk_gp, e.points as points, e.goalie_gp as gl_gp,
-        e.goalie_wins as gl_wins, e.goalie_save_pct as sv_pct
+        e.goalie_wins as gl_wins, e.goalie_save_pct as sv_pct,
+        e.favorite_position as pos
       from ea_member_season_stats e
       join game_titles gt on gt.id = e.game_title_id
       union all
@@ -148,7 +152,8 @@ export function contractHistoryQuery() {
         coalesce(sum(h.points) filter (where h.role_group = 'skater'), 0),
         coalesce(sum(h.goalie_gp) filter (where h.role_group = 'skater'), 0),
         null,
-        max(h.save_pct) filter (where h.role_group = 'goalie')
+        max(h.save_pct) filter (where h.role_group = 'goalie'),
+        null
       from historical_club_member_season_stats h
       join game_titles gt on gt.id = h.game_title_id
       where h.player_id is not null and h.review_status <> 'rejected'
@@ -161,7 +166,8 @@ export function contractHistoryQuery() {
         count(*) filter (where pms.is_goalie and m.result = 'WIN'),
         case when coalesce(sum(pms.shots_against) filter (where pms.is_goalie), 0) > 0
           then round(100.0 * sum(pms.saves) filter (where pms.is_goalie)
-            / sum(pms.shots_against) filter (where pms.is_goalie), 2) end
+            / sum(pms.shots_against) filter (where pms.is_goalie), 2) end,
+        null
       from player_match_stats pms
       join matches m on m.id = pms.match_id
       join game_titles gt on gt.id = m.game_title_id
@@ -188,6 +194,7 @@ export function contractHistoryFromRow(r: RawHistory): ContractHistoryRow {
     goalieGp: num(r.gl_gp),
     goalieWins: r.gl_wins === null ? null : Number(r.gl_wins),
     savePct: r.sv_pct === null ? null : Number(r.sv_pct),
+    position: r.pos ?? null,
   }
 }
 
@@ -195,6 +202,15 @@ export function contractHistoryFromRow(r: RawHistory): ContractHistoryRow {
 export async function listContractHistory(): Promise<ContractHistoryRow[]> {
   const rows = await db.execute<RawHistory>(contractHistoryQuery())
   return rows.map(contractHistoryFromRow)
+}
+
+/** `player_profiles.preferred_position` of players (the fallback when no title says a position). */
+export async function listPlayerPreferredPositions(): Promise<Map<number, string>> {
+  const rows = await db.execute<{ player_id: number | string; preferred_position: string }>(
+    sql`select pp.player_id, pp.preferred_position from player_profiles pp
+      where pp.preferred_position is not null`,
+  )
+  return new Map(rows.map((r) => [Number(r.player_id), r.preferred_position]))
 }
 
 /** Jersey numbers of players (`player_profiles.jersey_number`), for the AI jersey rule. */

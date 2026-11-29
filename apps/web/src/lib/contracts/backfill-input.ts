@@ -22,10 +22,13 @@ export interface RawHistoryRow {
   gl_gp: number | string | null
   gl_wins: number | string | null
   sv_pct: number | string | null
+  pos?: string | null
 }
 
 export interface InputsJson {
   history: RawHistoryRow[]
+  /** `player_profiles.preferred_position`, the fallback for a player whose titles name no position. */
+  positions?: { player_id: number | string; preferred_position: string | null }[]
   jerseys: { player_id: number | string; jersey_number: number | string | null }[]
   titles: { id: number; name: string; release_order: number | null; launched_at: string | null }[]
   /** The `club_seasons` table, when it exists (after 0089). Without it the calendar is built from the titles. */
@@ -53,6 +56,7 @@ export function historyRowsFromJson(raw: readonly RawHistoryRow[]): ContractHist
     goalieGp: n(r.gl_gp),
     goalieWins: r.gl_wins === null ? null : Number(r.gl_wins),
     savePct: r.sv_pct === null ? null : Number(r.sv_pct),
+    position: r.pos ?? null,
   }))
 }
 
@@ -94,10 +98,16 @@ export function inputsFromJson(json: InputsJson): {
   calendar: SeasonCalendar
   histories: Map<number, TitleLine[]>
   memberJerseys: Map<number, number | null>
+  preferredPositions: Map<number, string>
 } {
   return {
     calendar: calendarFromJson(json),
     histories: mergeHistory(historyRowsFromJson(json.history)),
+    preferredPositions: new Map(
+      (json.positions ?? []).flatMap((p) =>
+        p.preferred_position === null ? [] : [[Number(p.player_id), p.preferred_position] as const],
+      ),
+    ),
     memberJerseys: new Map(
       json.jerseys.map((j) => [
         Number(j.player_id),

@@ -41,6 +41,7 @@ async function loadFromDatabase(): Promise<InputsJson> {
   ])
   const ids = CONTRACT_ROSTER.flatMap((e) => (e.playerId === null ? [] : [e.playerId]))
   const jerseys = await db.listPlayerJerseys(ids)
+  const positions = await db.listPlayerPreferredPositions()
   return {
     history: history.map((h) => ({
       player_id: h.playerId,
@@ -51,6 +52,11 @@ async function loadFromDatabase(): Promise<InputsJson> {
       gl_gp: h.goalieGp,
       gl_wins: h.goalieWins,
       sv_pct: h.savePct,
+      pos: h.position,
+    })),
+    positions: [...positions].map(([player_id, preferred_position]) => ({
+      player_id,
+      preferred_position,
     })),
     jerseys: [...jerseys].map(([player_id, jersey_number]) => ({ player_id, jersey_number })),
     titles: titles.map((t) => ({
@@ -79,6 +85,7 @@ async function printSql(): Promise<void> {
   const history = db.contractHistorySqlText()
   console.log(`select json_build_object(
   'history', (select coalesce(json_agg(h), '[]'::json) from (${history}) h),
+  'positions', (select coalesce(json_agg(q), '[]'::json) from (select player_id, preferred_position from player_profiles where preferred_position is not null) q),
   'jerseys', (select coalesce(json_agg(j), '[]'::json) from (select player_id, jersey_number from player_profiles where jersey_number is not null) j),
   'titles', (select coalesce(json_agg(t), '[]'::json) from (select id, name, release_order, launched_at from game_titles order by release_order) t)
 );`)
@@ -91,9 +98,9 @@ async function main() {
     file !== undefined
       ? (JSON.parse(readFileSync(file, 'utf8')) as InputsJson)
       : await loadFromDatabase()
-  const { calendar, histories, memberJerseys } = inputsFromJson(json)
+  const { calendar, histories, memberJerseys, preferredPositions } = inputsFromJson(json)
   const now = new Date(arg('--now') ?? new Date().toISOString())
-  const plan = planBackfill({ calendar, now, histories, memberJerseys })
+  const plan = planBackfill({ calendar, now, histories, memberJerseys, preferredPositions })
   console.log(formatPlan(plan, calendar))
   if (plan.problems.length > 0) process.exitCode = 1
   if (!has('--write')) return

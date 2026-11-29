@@ -2,9 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TitleLine } from './history.ts'
 import {
+  AI_GOALIE_CAP_MAX,
+  AI_GOALIE_CAP_MIN,
   CAP_LIMIT,
   ELC_MAX_CAP_HIT,
   MAX_CAP_HIT,
+  MAX_VALUE,
   MAX_SEASONS,
   MIN_CAP_HIT,
   capForValue,
@@ -23,6 +26,7 @@ const line = (over: Partial<TitleLine>): TitleLine => ({
   goalieGp: 0,
   goalieWins: null,
   savePct: null,
+  position: null,
   source: 'ea',
   ...over,
 })
@@ -118,7 +122,61 @@ void test('the why text carries the numbers the rule used', () => {
   const cap = capForValue(f.value)
   const seasons = seasonsForValue(f.value)
   const why = whyStandard(f, cap, seasons, 'Whole known history')
-  assert.match(why, /2\.33 points per game over 600 skater games in 1 title/)
+  assert.match(
+    why,
+    /2\.33 points per game over 600 skater games \(judged as a forward\) in 1 title/,
+  )
   assert.match(why, new RegExp(`value ${f.value.toFixed(2)} of 1`))
   assert.match(why, new RegExp(`for ${String(seasons)} seasons?\\.`))
+})
+
+void test('position-aware value: a defenceman is judged against defencemen, not against forwards', () => {
+  // The same 1,800 games at 1.96 points per game.
+  const career = [line({ titleOrder: 26, skaterGp: 1800, points: 3530 })]
+  const asForward = valueOf(career, 'F')
+  const asDefence = valueOf(career, 'D')
+  assert.equal(asDefence.group, 'D')
+  assert.ok(
+    asDefence.value > asForward.value + 0.3,
+    `${String(asDefence.value)} vs ${String(asForward.value)}`,
+  )
+  // As a forward 1.96 is a mid-tier $4M-ish player; as a defenceman he is in the club's top tier.
+  assert.ok(capForValue(asForward.value) < 7_000_000)
+  assert.ok(
+    capForValue(asDefence.value) >= 10_000_000 && capForValue(asDefence.value) <= 15_000_000,
+  )
+  // A forward and a defenceman with the same points per game: the defenceman is worth more.
+  const same = [line({ skaterGp: 600, points: 1000 })]
+  assert.ok(valueOf(same, 'D').value > valueOf(same, 'F').value)
+  // The default group is forwards, and the why names the group.
+  assert.equal(valueOf(same).group, 'F')
+  assert.match(
+    whyStandard(asDefence, capForValue(asDefence.value), 6, 'Whole known history'),
+    /judged as a defenceman/,
+  )
+})
+
+void test('nobody is a perfect 1: the value tops out at MAX_VALUE', () => {
+  const huge = valueOf([line({ skaterGp: 5000, points: 20000 })], 'F')
+  assert.equal(huge.value, MAX_VALUE)
+  assert.ok(capForValue(huge.value) <= 15_000_000)
+})
+
+void test('AI goalie cap: $2M to $3M, sized by its own goalie stats inside the band', () => {
+  const good = valueOf([line({ goalieGp: 150, goalieWins: 100, savePct: 80 })])
+  const poor = valueOf([line({ goalieGp: 150, goalieWins: 40, savePct: 66 })])
+  const goodCap = capForValue(good.value, 'goalie', true)
+  const poorCap = capForValue(poor.value, 'goalie', true)
+  for (const cap of [
+    goodCap,
+    poorCap,
+    capForValue(0, 'goalie', true),
+    capForValue(1, 'goalie', true),
+  ]) {
+    assert.ok(cap >= AI_GOALIE_CAP_MIN && cap <= AI_GOALIE_CAP_MAX, String(cap))
+    assert.equal(cap % 25_000, 0)
+  }
+  assert.ok(goodCap > poorCap)
+  assert.equal(capForValue(0, 'goalie', true), 2_000_000)
+  assert.ok(capForValue(good.value, 'goalie', false) > AI_GOALIE_CAP_MAX)
 })

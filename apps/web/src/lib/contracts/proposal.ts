@@ -6,7 +6,7 @@
  */
 
 import type { ContractTypeId } from './format.ts'
-import { totalGp, type TitleLine } from './history.ts'
+import { mainPositionGroup, totalGp, type TitleLine } from './history.ts'
 import {
   ELC_SEASONS,
   capForValue,
@@ -23,6 +23,8 @@ export interface ProposalInput {
   playerId: number
   /** One line per title, oldest first (`mergeHistory`). */
   lines: readonly TitleLine[]
+  /** `player_profiles.preferred_position`: the fallback when no title says a position. */
+  preferredPosition?: string | null
 }
 
 export interface Proposal {
@@ -48,7 +50,7 @@ export function proposeContract(input: ProposalInput): Proposal {
       why: whyEntry(0, capHit, ELC_SEASONS, 'no known games yet'),
     }
   }
-  const facts = valueOf(input.lines)
+  const facts = valueOf(input.lines, mainPositionGroup(input.lines, input.preferredPosition))
   const capHit = capForValue(facts.value, facts.role)
   const lengthYears = seasonsForValue(facts.value)
   return {

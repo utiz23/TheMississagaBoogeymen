@@ -15,7 +15,7 @@
  */
 
 import { formatCapHit } from './format.ts'
-import type { TitleLine } from './history.ts'
+import type { PositionGroup, TitleLine } from './history.ts'
 
 export const CAP_LIMIT = 104_000_000
 export const MIN_CAP_HIT = 850_000
@@ -32,10 +32,27 @@ export const ELC_SEASONS = 3
 export const MIN_SEASONS = 1
 export const MAX_SEASONS = 7
 
+/** Nobody is a perfect 1: the value tops out here, so the club's best land at about $13M to $14.5M. */
+export const MAX_VALUE = 0.9
+
 /** Weight of one title back from the newest title in the history. */
 export const RECENCY = 0.8
 
 export type Role = 'skater' | 'goalie'
+
+/**
+ * Points per game that count as "no value" (lo) and "full value" (hi), per position group. A
+ * defenceman scores fewer points than a forward, so he is judged against defencemen: the club's
+ * long-career defencemen (about 2 points per game) rate like its star forwards (about 2.4).
+ */
+export const PPG_SCALE: Readonly<Record<PositionGroup, { lo: number; hi: number }>> = {
+  F: { lo: 1.2, hi: 2.5 },
+  D: { lo: 0.8, hi: 2.1 },
+}
+
+/** AI goalies are not teammates: their deals stay in this band, sized by their goalie stats inside it. */
+export const AI_GOALIE_CAP_MIN = 2_000_000
+export const AI_GOALIE_CAP_MAX = 3_000_000
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 
@@ -49,6 +66,8 @@ export function playerRole(lines: readonly TitleLine[]): Role {
 /** What the value was made from (also the words of the "why"). */
 export interface ValueFacts {
   role: Role
+  /** Skaters: the position group the points per game were judged against. */
+  group: PositionGroup
   /** Newer titles count more: games after the recency weight. */
   weightedGames: number
   /** Skater: weighted points per game. */
@@ -65,6 +84,7 @@ export interface ValueFacts {
 
 export const NO_HISTORY: ValueFacts = {
   role: 'skater',
+  group: 'F',
   weightedGames: 0,
   ppg: null,
   savePct: null,
@@ -75,7 +95,7 @@ export const NO_HISTORY: ValueFacts = {
 }
 
 /** The value of a history (a line per title). No lines: value 0 (a rookie). */
-export function valueOf(lines: readonly TitleLine[]): ValueFacts {
+export function valueOf(lines: readonly TitleLine[], group: PositionGroup = 'F'): ValueFacts {
   if (lines.length === 0) return NO_HISTORY
   const role = playerRole(lines)
   const newest = Math.max(...lines.map((l) => l.titleOrder))
@@ -85,18 +105,20 @@ export function valueOf(lines: readonly TitleLine[]): ValueFacts {
     const wGames = used.reduce((s, l) => s + weight(l) * l.skaterGp, 0)
     const wPoints = used.reduce((s, l) => s + weight(l) * l.points, 0)
     const ppg = wGames > 0 ? wPoints / wGames : 0
-    const q = clamp((ppg - 1.2) / 1.3, 0, 1)
+    const { lo, hi } = PPG_SCALE[group]
+    const q = clamp((ppg - lo) / (hi - lo), 0, 1)
     // A small sample counts for less: 6 games weigh about 0.4, 800 or more games weigh 1.
     const c = Math.sqrt(clamp(wGames / 800, 0, 1))
     return {
       role,
+      group,
       weightedGames: wGames,
       ppg,
       savePct: null,
       winRate: null,
       games: used.reduce((s, l) => s + l.skaterGp, 0),
       titles: used.length,
-      value: q * (0.35 + 0.65 * c),
+      value: Math.min(MAX_VALUE, q * (0.35 + 0.65 * c)),
     }
   }
   const used = lines.filter((l) => l.goalieGp > 0)
@@ -115,19 +137,24 @@ export function valueOf(lines: readonly TitleLine[]): ValueFacts {
   const quality = 0.7 * qSv + 0.3 * qWin
   return {
     role,
+    group,
     weightedGames: wGames,
     ppg: null,
     savePct,
     winRate,
     games: used.reduce((s, l) => s + l.goalieGp, 0),
     titles: used.length,
-    value: quality * (0.35 + 0.65 * c),
+    value: Math.min(MAX_VALUE, quality * (0.35 + 0.65 * c)),
   }
 }
 
 /** Cap hit for a value, in $25K steps, never below the minimum or above the maximum. */
-export function capForValue(value: number, role: Role = 'skater'): number {
+export function capForValue(value: number, role: Role = 'skater', aiGoalie = false): number {
   const v = clamp(value, 0, 1)
+  if (aiGoalie) {
+    const raw = AI_GOALIE_CAP_MIN + (AI_GOALIE_CAP_MAX - AI_GOALIE_CAP_MIN) * v ** CURVE_POWER
+    return clamp(Math.round(raw / CAP_STEP) * CAP_STEP, AI_GOALIE_CAP_MIN, AI_GOALIE_CAP_MAX)
+  }
   const star = role === 'goalie' ? GOALIE_STAR_CAP_HIT : STAR_CAP_HIT
   const raw = MIN_CAP_HIT + (star - MIN_CAP_HIT) * v ** CURVE_POWER
   const stepped = Math.round(raw / CAP_STEP) * CAP_STEP
@@ -158,7 +185,7 @@ const n1 = (x: number) => x.toFixed(2)
 export function whyStandard(f: ValueFacts, capHit: number, seasons: number, scope: string): string {
   const base =
     f.role === 'skater'
-      ? `${n1(f.ppg ?? 0)} points per game over ${String(f.games)} skater games`
+      ? `${n1(f.ppg ?? 0)} points per game over ${String(f.games)} skater games (judged as a ${f.group === 'D' ? 'defenceman' : 'forward'})`
       : `${f.savePct === null ? 'no save %' : `${n1(f.savePct)}% saves`}${
           f.winRate === null ? '' : `, ${String(Math.round(f.winRate * 100))}% wins`
         } over ${String(f.games)} goalie games`

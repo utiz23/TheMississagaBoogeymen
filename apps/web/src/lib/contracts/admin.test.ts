@@ -32,6 +32,7 @@ const line = (gp: number, points: number): TitleLine[] => [
     goalieGp: 0,
     goalieWins: null,
     savePct: null,
+    position: null,
     source: 'ea',
   },
 ]

@@ -22,6 +22,7 @@ const sk = (titleOrder: number, skaterGp: number, points: number): TitleLine => 
   goalieGp: 0,
   goalieWins: null,
   savePct: null,
+  position: null,
   source: 'ea',
 })
 
@@ -160,4 +161,69 @@ void test('cap hits and terms stay in range for any history', () => {
       }
     }
   }
+})
+
+void test('a defenceman gets a bigger deal than a forward with the same numbers', () => {
+  const lines = [sk(26, 600, 1150), sk(27, 150, 290)]
+  const run = (group: 'F' | 'D') =>
+    buildChain({
+      lines,
+      group,
+      calendar: cal,
+      startIndex: idx(26, 1),
+      currentIndex: CURRENT,
+      lastIndex: null,
+    })
+  const f = run('F')
+  const dChain = run('D')
+  assert.ok(dChain[dChain.length - 1]!.capHit > f[f.length - 1]!.capHit)
+  assert.equal(dChain[dChain.length - 1]!.facts.group, 'D')
+})
+
+void test('an AI goalie: every standard deal stays in the $2M-$3M band, the entry-level deal does not change', () => {
+  const lines: TitleLine[] = [
+    {
+      titleOrder: 26,
+      skaterGp: 0,
+      points: 0,
+      goalieGp: 86,
+      goalieWins: 55,
+      savePct: 78.4,
+      position: 'goalie',
+      source: 'ea',
+    },
+    {
+      titleOrder: 27,
+      skaterGp: 0,
+      points: 0,
+      goalieGp: 71,
+      goalieWins: 41,
+      savePct: 81,
+      position: 'goalie',
+      source: 'ea',
+    },
+  ]
+  const chain = buildChain({
+    lines,
+    aiGoalie: true,
+    calendar: cal,
+    startIndex: idx(26, 1),
+    currentIndex: CURRENT,
+    lastIndex: null,
+  })
+  assert.equal(chain[0]!.contractType, 'entry-level')
+  assert.ok(chain[0]!.capHit <= 1_000_000)
+  const standard = chain.slice(1)
+  assert.ok(standard.length >= 1)
+  for (const d of standard)
+    assert.ok(d.capHit >= 2_000_000 && d.capHit <= 3_000_000, String(d.capHit))
+  // Without the AI flag the same goalie would be paid far more.
+  const human = buildChain({
+    lines,
+    calendar: cal,
+    startIndex: idx(26, 1),
+    currentIndex: CURRENT,
+    lastIndex: null,
+  })
+  assert.ok(human[human.length - 1]!.capHit > 3_000_000)
 })

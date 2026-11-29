@@ -8,7 +8,8 @@
       "points": 705,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 1,
@@ -18,7 +19,8 @@
       "points": 849,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 1,
@@ -28,7 +30,8 @@
       "points": 610,
       "gl_gp": 2,
       "gl_wins": null,
-      "sv_pct": 57.1
+      "sv_pct": 57.1,
+      "pos": null
     },
     {
       "player_id": 1,
@@ -38,7 +41,8 @@
       "points": 221,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 1,
@@ -48,7 +52,8 @@
       "points": 881,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "defenseMen"
     },
     {
       "player_id": 1,
@@ -58,7 +63,8 @@
       "points": 168,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 1,
@@ -68,7 +74,8 @@
       "points": 282,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "defenseMen"
     },
     {
       "player_id": 1,
@@ -78,7 +85,8 @@
       "points": 230,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 2,
@@ -88,7 +96,8 @@
       "points": 559,
       "gl_gp": 20,
       "gl_wins": null,
-      "sv_pct": 60.3
+      "sv_pct": 60.3,
+      "pos": null
     },
     {
       "player_id": 2,
@@ -98,7 +107,8 @@
       "points": 1173,
       "gl_gp": 12,
       "gl_wins": null,
-      "sv_pct": 69.5
+      "sv_pct": 69.5,
+      "pos": null
     },
     {
       "player_id": 2,
@@ -108,7 +118,8 @@
       "points": 1406,
       "gl_gp": 48,
       "gl_wins": null,
-      "sv_pct": 76.5
+      "sv_pct": 76.5,
+      "pos": null
     },
     {
       "player_id": 2,
@@ -118,7 +129,8 @@
       "points": 447,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 2,
@@ -128,7 +140,8 @@
       "points": 1402,
       "gl_gp": 25,
       "gl_wins": 6,
-      "sv_pct": 74.0
+      "sv_pct": 74.0,
+      "pos": "center"
     },
     {
       "player_id": 2,
@@ -138,7 +151,8 @@
       "points": 391,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 2,
@@ -148,7 +162,8 @@
       "points": 242,
       "gl_gp": 9,
       "gl_wins": 3,
-      "sv_pct": 71.0
+      "sv_pct": 71.0,
+      "pos": "center"
     },
     {
       "player_id": 2,
@@ -158,7 +173,8 @@
       "points": 209,
       "gl_gp": 9,
       "gl_wins": 3,
-      "sv_pct": 71.65
+      "sv_pct": 71.65,
+      "pos": null
     },
     {
       "player_id": 3,
@@ -168,7 +184,8 @@
       "points": 414,
       "gl_gp": 21,
       "gl_wins": null,
-      "sv_pct": 60.2
+      "sv_pct": 60.2,
+      "pos": null
     },
     {
       "player_id": 3,
@@ -178,7 +195,8 @@
       "points": 479,
       "gl_gp": 38,
       "gl_wins": null,
-      "sv_pct": 63.1
+      "sv_pct": 63.1,
+      "pos": null
     },
     {
       "player_id": 3,
@@ -188,7 +206,8 @@
       "points": 102,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 3,
@@ -198,7 +217,8 @@
       "points": 1306,
       "gl_gp": 6,
       "gl_wins": 3,
-      "sv_pct": 70.0
+      "sv_pct": 70.0,
+      "pos": "leftWing"
     },
     {
       "player_id": 3,
@@ -208,7 +228,8 @@
       "points": 348,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 3,
@@ -218,7 +239,8 @@
       "points": 393,
       "gl_gp": 13,
       "gl_wins": 8,
-      "sv_pct": 80.0
+      "sv_pct": 80.0,
+      "pos": "leftWing"
     },
     {
       "player_id": 3,
@@ -228,7 +250,8 @@
       "points": 310,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 5,
@@ -238,7 +261,8 @@
       "points": 765,
       "gl_gp": 71,
       "gl_wins": null,
-      "sv_pct": 67.0
+      "sv_pct": 67.0,
+      "pos": null
     },
     {
       "player_id": 5,
@@ -248,7 +272,8 @@
       "points": 1293,
       "gl_gp": 66,
       "gl_wins": null,
-      "sv_pct": 67.54
+      "sv_pct": 67.54,
+      "pos": null
     },
     {
       "player_id": 5,
@@ -258,7 +283,8 @@
       "points": 1471,
       "gl_gp": 56,
       "gl_wins": null,
-      "sv_pct": 77.0
+      "sv_pct": 77.0,
+      "pos": null
     },
     {
       "player_id": 5,
@@ -268,7 +294,8 @@
       "points": 260,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 5,
@@ -278,7 +305,8 @@
       "points": 968,
       "gl_gp": 22,
       "gl_wins": 8,
-      "sv_pct": 72.0
+      "sv_pct": 72.0,
+      "pos": "defenseMen"
     },
     {
       "player_id": 5,
@@ -288,7 +316,8 @@
       "points": 361,
       "gl_gp": 2,
       "gl_wins": 1,
-      "sv_pct": 81.82
+      "sv_pct": 81.82,
+      "pos": null
     },
     {
       "player_id": 5,
@@ -298,7 +327,8 @@
       "points": 101,
       "gl_gp": 7,
       "gl_wins": 3,
-      "sv_pct": 75.0
+      "sv_pct": 75.0,
+      "pos": "defenseMen"
     },
     {
       "player_id": 5,
@@ -308,7 +338,8 @@
       "points": 89,
       "gl_gp": 7,
       "gl_wins": 3,
-      "sv_pct": 75.0
+      "sv_pct": 75.0,
+      "pos": null
     },
     {
       "player_id": 6,
@@ -318,7 +349,8 @@
       "points": 183,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 6,
@@ -328,7 +360,8 @@
       "points": 393,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 6,
@@ -338,7 +371,8 @@
       "points": 261,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 6,
@@ -348,7 +382,8 @@
       "points": 712,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "rightWing"
     },
     {
       "player_id": 6,
@@ -358,7 +393,8 @@
       "points": 194,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 6,
@@ -368,7 +404,8 @@
       "points": 173,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "rightWing"
     },
     {
       "player_id": 6,
@@ -378,7 +415,8 @@
       "points": 152,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 8,
@@ -388,7 +426,8 @@
       "points": 54,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 8,
@@ -398,7 +437,8 @@
       "points": 348,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "leftWing"
     },
     {
       "player_id": 8,
@@ -408,7 +448,8 @@
       "points": 89,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 8,
@@ -418,7 +459,8 @@
       "points": 143,
       "gl_gp": 2,
       "gl_wins": 1,
-      "sv_pct": 71.0
+      "sv_pct": 71.0,
+      "pos": "rightWing"
     },
     {
       "player_id": 8,
@@ -428,7 +470,8 @@
       "points": 122,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 10,
@@ -438,7 +481,8 @@
       "points": 266,
       "gl_gp": 14,
       "gl_wins": 7,
-      "sv_pct": 72.0
+      "sv_pct": 72.0,
+      "pos": "rightWing"
     },
     {
       "player_id": 10,
@@ -448,7 +492,8 @@
       "points": 5,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 11,
@@ -458,7 +503,8 @@
       "points": 97,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 11,
@@ -468,7 +514,8 @@
       "points": 12,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 11,
@@ -478,7 +525,8 @@
       "points": 470,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 11,
@@ -488,7 +536,8 @@
       "points": 27,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 11,
@@ -498,7 +547,8 @@
       "points": 226,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "center"
     },
     {
       "player_id": 11,
@@ -508,7 +558,8 @@
       "points": 44,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 11,
@@ -518,7 +569,8 @@
       "points": 51,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "defenseMen"
     },
     {
       "player_id": 11,
@@ -528,7 +580,8 @@
       "points": 44,
       "gl_gp": 0,
       "gl_wins": 0,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 12,
@@ -538,7 +591,8 @@
       "points": 2,
       "gl_gp": 35,
       "gl_wins": null,
-      "sv_pct": 70.0
+      "sv_pct": 70.0,
+      "pos": null
     },
     {
       "player_id": 12,
@@ -548,7 +602,8 @@
       "points": 34,
       "gl_gp": 59,
       "gl_wins": 19,
-      "sv_pct": 66.0
+      "sv_pct": 66.0,
+      "pos": "goalie"
     },
     {
       "player_id": 12,
@@ -558,7 +613,8 @@
       "points": 19,
       "gl_gp": 15,
       "gl_wins": 7,
-      "sv_pct": 59.46
+      "sv_pct": 59.46,
+      "pos": null
     },
     {
       "player_id": 13,
@@ -568,7 +624,8 @@
       "points": 467,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 13,
@@ -578,7 +635,8 @@
       "points": 50,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 13,
@@ -588,7 +646,8 @@
       "points": 46,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "leftWing"
     },
     {
       "player_id": 20,
@@ -598,7 +657,8 @@
       "points": 14,
       "gl_gp": 1,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 20,
@@ -608,7 +668,8 @@
       "points": 8,
       "gl_gp": 18,
       "gl_wins": null,
-      "sv_pct": 72.6
+      "sv_pct": 72.6,
+      "pos": null
     },
     {
       "player_id": 21,
@@ -618,7 +679,8 @@
       "points": 10,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 23,
@@ -628,7 +690,8 @@
       "points": 6,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 25,
@@ -638,7 +701,8 @@
       "points": 14,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": null
     },
     {
       "player_id": 28,
@@ -648,7 +712,8 @@
       "points": 0,
       "gl_gp": 0,
       "gl_wins": null,
-      "sv_pct": null
+      "sv_pct": null,
+      "pos": "center"
     },
     {
       "player_id": 229,
@@ -658,7 +723,8 @@
       "points": 0,
       "gl_gp": 86,
       "gl_wins": 55,
-      "sv_pct": 78.39
+      "sv_pct": 78.39,
+      "pos": "goalie"
     },
     {
       "player_id": 229,
@@ -668,7 +734,8 @@
       "points": 0,
       "gl_gp": 86,
       "gl_wins": 55,
-      "sv_pct": 78.39
+      "sv_pct": 78.39,
+      "pos": null
     },
     {
       "player_id": 229,
@@ -678,7 +745,8 @@
       "points": 0,
       "gl_gp": 71,
       "gl_wins": 41,
-      "sv_pct": 81.07
+      "sv_pct": 81.07,
+      "pos": "goalie"
     },
     {
       "player_id": 229,
@@ -688,7 +756,8 @@
       "points": 0,
       "gl_gp": 71,
       "gl_wins": 41,
-      "sv_pct": 81.07
+      "sv_pct": 81.07,
+      "pos": null
     },
     {
       "player_id": 230,
@@ -698,7 +767,8 @@
       "points": 0,
       "gl_gp": 100,
       "gl_wins": 63,
-      "sv_pct": 77.55
+      "sv_pct": 77.55,
+      "pos": "goalie"
     },
     {
       "player_id": 230,
@@ -708,7 +778,8 @@
       "points": 0,
       "gl_gp": 100,
       "gl_wins": 63,
-      "sv_pct": 77.55
+      "sv_pct": 77.55,
+      "pos": null
     },
     {
       "player_id": 230,
@@ -718,7 +789,8 @@
       "points": 0,
       "gl_gp": 79,
       "gl_wins": 42,
-      "sv_pct": 81.97
+      "sv_pct": 81.97,
+      "pos": "goalie"
     },
     {
       "player_id": 230,
@@ -728,7 +800,8 @@
       "points": 0,
       "gl_gp": 79,
       "gl_wins": 42,
-      "sv_pct": 81.97
+      "sv_pct": 81.97,
+      "pos": null
     }
   ],
   "jerseys": [
@@ -831,6 +904,64 @@
       "name": "NHL 27",
       "release_order": 27,
       "launched_at": null
+    }
+  ],
+  "positions": [
+    {
+      "player_id": 12,
+      "preferred_position": "goalie"
+    },
+    {
+      "player_id": 13,
+      "preferred_position": "leftWing"
+    },
+    {
+      "player_id": 1,
+      "preferred_position": "leftDefenseMen"
+    },
+    {
+      "player_id": 5,
+      "preferred_position": "rightDefenseMen"
+    },
+    {
+      "player_id": 8,
+      "preferred_position": "leftWing"
+    },
+    {
+      "player_id": 10,
+      "preferred_position": "rightWing"
+    },
+    {
+      "player_id": 11,
+      "preferred_position": "center"
+    },
+    {
+      "player_id": 28,
+      "preferred_position": "center"
+    },
+    {
+      "player_id": 231,
+      "preferred_position": "rightWing"
+    },
+    {
+      "player_id": 229,
+      "preferred_position": "goalie"
+    },
+    {
+      "player_id": 230,
+      "preferred_position": "goalie"
+    },
+    {
+      "player_id": 6,
+      "preferred_position": "rightWing"
+    },
+    {
+      "player_id": 2,
+      "preferred_position": "center"
+    },
+    {
+      "player_id": 3,
+      "preferred_position": "leftWing"
     }
   ]
 }

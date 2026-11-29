@@ -4,6 +4,7 @@ import {
   listApprovedContracts,
   listClubSeasons,
   listContractHistory,
+  listPlayerPreferredPositions,
 } from '@eanhl/db/queries'
 import { mergeHistory } from './history.ts'
 import { proposeAll, type Proposal, type ProposalInput } from './proposal.ts'
@@ -85,10 +86,15 @@ export async function loadProposals(playerIds: readonly number[]): Promise<{
   inputs: ProposalInput[]
   proposals: Map<number, Proposal>
 }> {
-  const histories = mergeHistory(await listContractHistory())
+  const [rows, preferred] = await Promise.all([
+    listContractHistory(),
+    listPlayerPreferredPositions(),
+  ])
+  const histories = mergeHistory(rows)
   const inputs = playerIds.map((playerId) => ({
     playerId,
     lines: histories.get(playerId) ?? [],
+    preferredPosition: preferred.get(playerId) ?? null,
   }))
   return { inputs, proposals: proposeAll(inputs) }
 }
