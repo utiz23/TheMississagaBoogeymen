@@ -74,6 +74,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · "approve all ai contracts" → 10 AI deals approved (Lead, SQL). "players I said we are letting expire are still there" → expired four moved to history (not shown). "c" → cap block on /roster + fuller breakdown (task cap-breakdown).
 - 2026-11-29 · "a" (fix size rule: D vs D, AI goalies $2M-$3M) · "when you are done deploy all and send it to the admin contract page for approval" · "include explanations as to why" → "admin only" · games page: "cut the search club part" → done.
 - 2026-11-29 · contracts v2: "1a 2a 3a"; roster = 11 real + Lehmann, Wagner + Jennings, Petrov, Martinez, Nagy, Wilson, Dvorak, Lee, Jimmy Cap; expired "adolph, lioin, mjw, bosh", "the rest are not"; terms "b" (all in club seasons, ~70 days); backdated; sized on all-title stats.
 - 2026-11-28 · "fix and show me" → review sees the message; scrum judge aligned. "deploy press" → live. "1a 2a 3a" + full roster ~20-22, backdated deals, sized on all-title stats → contracts v2 (task to write; roster pick pending).
