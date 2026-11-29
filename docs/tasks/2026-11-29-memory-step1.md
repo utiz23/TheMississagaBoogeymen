@@ -32,8 +32,8 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T10 loader + prompt block                 | 4    | Merged               | `c9ad6ece`      |                               |
 | T13 admin views + switch                  | 4    | Merged               | `75f022be`      |                               |
 | T11 wire news writers                     | 5    | Merged               | `b3de2f6e`      |                               |
-| T12 wire press writers                    | 5    | Running              |                 |                               |
-| T14 dry-run harness + acceptance          | 6    | Waiting              |                 | Verifier; operator sign-off   |
+| T12 wire press writers                    | 5    | Merged               | `9e8d453c`      |                               |
+| T14 dry-run harness + acceptance          | 6    | Running              |                 | Verifier; operator sign-off   |
 
 ## Log
 
@@ -73,3 +73,6 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   outcome 'closed'; club card keeps the best finish). T11 merged (`b3de2f6e`; game post, game article, night, week;
   switch-OFF prompts pinned by SHA-256; discord 1123 pass). **Note for T14:** a game post passes reporter null (several
   reporters), so feud storylines reach only game articles, night and week; check the Beev–Gord acceptance there.
+- 2026-11-29 Lead3: T12 merged (`9e8d453c`; scrum, interview, replies; switch-OFF hashes pinned; discord 1142 pass).
+  Press offers are not noted (no freshness penalty from press writers in step 1); abuse replies get no memory.
+  T14 started (acceptance on a scratch copy on HE until 0091 is applied on live).
