@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · "do both" (nudge + nightly pass), "limit raised" (Anthropic workspace), "a" (second nudge round on Opus), "deploy" → memory use rules live; switch OFF until you turn it on.
 - 2026-11-29 · "start step 1" → memory step 1 built (15 tasks). Naming: "asking stick about when joey is coming back is acceptable" → trusted lines may name absent members; out players never. "apply 0091" → tables on live, code deployed with the switch OFF, backfill written.
 - 2026-11-29 · "both, deploy press and he says works" → abuse tiers + slower feuds live; memory direction approved (journal, automatic storylines, memory cards); player claims stored as "he says", checked against data, GM can confirm.
 - 2026-11-29 · in-game "Season 2 | Club Finals start in: 33 days" (screenshot 11-29) → Season 2 ends 2027-01-14 (club_seasons 27). Front office: "the front office bots decide, but I can override". Beev–Gord feud: "yes" → set −8 (11-29). "news posts can be by front office, agent, media" → front office design. Stats tables use names: "yes".

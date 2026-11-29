@@ -1,6 +1,6 @@
 # Task: Bots use a fitting memory item (prompt nudge), before the memory switch goes on
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web`, `press`, `news` at `baf9bcf2`; rules 2026-11-29.3; rollback `:rollback-he-2026-11-29-pre-memory-nudge`); switch still OFF
 - **Lane:** Discord (`apps/discord/src/news/prompts.ts`, `apps/discord/src/press/` prompt rules, `apps/discord/src/memory/`)
 - **Risk:** medium (public bot text)
 - **Slug:** memory-nudge (branch `work/memory-nudge`, worktree `.claude/worktrees/memory-nudge`)
@@ -59,7 +59,11 @@ says "vary"), state a "he says" claim as fact, or let memory crowd out the night
 - 2026-11-29 task agent: done on `work/memory-nudge` (2 commits, see Report). Resume: Lead repeats the checks, reads the
   samples, raises `NEWS_RULES_VERSION`, and the operator decides on the switch.
 
-- 2026-11-29 task agent: operator chose "a": round 2 done (see Round 2 in the Report). Resume: Lead repeats the checks and merges.
+- 2026-11-29 task agent: operator chose "a": round 2 done (see Round 2 in the Report).
+- 2026-11-29 Lead3: operator "deploy". Rebased; rules 2026-11-29.3; discord 1160, web 961, memory 166 pass. Merged ff `baf9bcf2`;
+  web, press, news rebuilt; Barlow 11 of 11; news "memory pass: on"; switch OFF. Follow-up: the review rule "running grudge
+  with no offered take" rejects memory feud lines in articles (small fix to write).
+- Resume: operator turns the switch ON at /admin/press-box/memory; the Lead watches the next game night.
 
 ## Report (task agent, 2026-11-29)
 
