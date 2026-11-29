@@ -59,6 +59,8 @@ says "vary"), state a "he says" claim as fact, or let memory crowd out the night
 - 2026-11-29 task agent: done on `work/memory-nudge` (2 commits, see Report). Resume: Lead repeats the checks, reads the
   samples, raises `NEWS_RULES_VERSION`, and the operator decides on the switch.
 
+- 2026-11-29 task agent: operator chose "a": round 2 done (see Round 2 in the Report). Resume: Lead repeats the checks and merges.
+
 ## Report (task agent, 2026-11-29)
 
 - **What changed (visible effect):** `memoryBlock(mem, writer)` now prints a per-writer "How to use them" line after the shared
@@ -97,3 +99,27 @@ says "vary"), state a "he says" claim as fact, or let memory crowd out the night
   "How to use them" line a minimum ("at least one") for night and article.
 - **Git state:** branch `work/memory-nudge` from `main` `1ef18c5e`; commits `89bcde79` (rules and call sites) and `d3f0eaa1`
   (wording, harness), plus the report commit. Rebased on `main` (no change since). Not pushed. `NEWS_RULES_VERSION` not raised (Lead).
+
+### Round 2 (operator "a": Lead widened the paths; Opus, review ON)
+
+- **Changes:** (1) the "Last game: ... (N days ago)" card line is gone (`packages/db/src/news/memory/card.ts`, tests; `assemble.test.ts` fat
+  notes grown 170 to 190 chars so the size-cap tests still bite). Absence and return storylines stay. (2) Game article, night, week:
+  "use at least one line when any line is about a player or the club in the piece" (limits two, two, three); game post: at most one line,
+  only when it fits, no line twice across the night; scrum and interview: one memory angle when one fits the asked player. (3) The memory
+  rules now say the lines are an allowed exception to any "sheet only" rule: true events the desk may state in its own words, claims stay
+  claims. Memory block only; switch-OFF hashes pass. (4) `contractQuestionProblems` accepts a contract-year line in the asked player's
+  memory (`memoryHasContractYear`, name + "last season of his deal"); still one contract question per scrum; another player's line does
+  not count; the scrum and interview rule says so. Tests: db memory 166 pass, discord 1160 pass, typecheck db/discord/web clean, prettier clean.
+- **Samples (claude-opus-5-5, normal review ON, nothing posted or stored; harness `SAMPLE_REVIEW=1`):** spend $1.96 (cap $2.50).
+  Memory used in 4 of 6 pieces, 2 of 4 accepted ones:
+  game post 3482 NOT accepted (signature-word check) but the draft used it (Voss: "He did it on 14 shots, in the last season of his deal.");
+  game post 3481 accepted, none; game article 3482 (pettibone) NOT accepted, draft used the feud and the contract year, and the review
+  flagged the feud line as a "running grudge against a player with no offered take" (a memory feud line conflicts with that review rule: a
+  finding for the Lead); night 2026-11-28 accepted, used the Stick contract year ("He is in the last season of his deal, a $12.85M
+  One-way ..."); Joey interview (night 2026-11-08) accepted, used the absence ("Twenty-one days off the ice. Frankly, that is a long gap
+  for a guy sitting on 89 points in 60 games this season."); scrum to Stick Menace accepted, none (the contract-year line was offered,
+  Opus kept to the night's six goals).
+- **Invented facts:** none from memory. Checked on the sheet: 300, 200 and 100 point milestones, 259-190 shots, $1.43M per point, 14 shots,
+  record 91-52-6. One suspect, only in the NOT accepted article draft: "The club hit its 500th goal of the title" (no 500 on the sheet).
+- **Cleanup:** tunnel closed, URL file deleted, key never printed, live database only read (read-only session).
+- **Git state:** `work/memory-nudge`, commits `89bcde79`, `d3f0eaa1`, `95587b04`, the round 2 code commit and this report commit. Not pushed.

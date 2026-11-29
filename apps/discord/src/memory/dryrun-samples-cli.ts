@@ -3,7 +3,7 @@
  * checking the "when to use a line" rules. It writes nothing (no table, no switch, no Discord) and
  * records no offer: the database is only read, and the memory switch is forced ON in this process
  * only (`getMemoryToWriters` is replaced; `setMemoryToWriters` is never called). The review call
- * is skipped (a stub answers "ok") to save money: the program checks (numbers, names, forbidden
+ * is skipped (a stub answers "ok") unless SAMPLE_REVIEW=1: the program checks (numbers, names, forbidden
  * names) still run. Every draft is printed, accepted or not.
  *
  *   DATABASE_URL=...?default_transaction_read_only=on ANTHROPIC_API_KEY=... \
@@ -12,7 +12,7 @@
  *
  * Each argument is `kind:factsFile[:reporter[:playerId]]` with kind game_post, game_article,
  * night, scrum or interview. Env: NEWS_MODEL (default claude-sonnet-5-5), SAMPLE_WRITES (writes per
- * piece, default 2), SAMPLE_MAX_USD (stop above this spend, default 1.2). The key is read from the
+ * piece, default 2), SAMPLE_MAX_USD (stop above this spend, default 1.2), SAMPLE_REVIEW=1 (run the real review call). The key is read from the
  * environment only and never printed.
  */
 import { readFileSync } from 'node:fs'
@@ -41,6 +41,7 @@ import { classifyGame } from '../news/situation.ts'
 import { anthropicModelCall, writeChecked, type ModelCall } from '../news/writer.ts'
 import { askQuestion } from '../press/asker.ts'
 import { askInterviewQuestion } from '../press/interview-asker.ts'
+import { daysSinceNight, STALE_NIGHT_DAYS } from '../press/interview-absence.ts'
 import { alreadyGiven } from '../press/memory.ts'
 import { pressMemoryDeps } from '../press/memory-db.ts'
 import { memoryNames, memoryNumbers, memoryTrusted } from './format.ts'
@@ -56,6 +57,7 @@ if (apiKey === '' || (process.env['DATABASE_URL'] ?? '') === '') {
 }
 const model = process.env['NEWS_MODEL'] ?? 'claude-sonnet-5-5'
 const writesPerPiece = Number.parseInt(process.env['SAMPLE_WRITES'] ?? '2', 10)
+const withReview = process.env['SAMPLE_REVIEW'] === '1'
 const maxUsd = Number.parseFloat(process.env['SAMPLE_MAX_USD'] ?? '1.2')
 
 let spent = 0
@@ -64,7 +66,7 @@ const real = anthropicModelCall(client, model)
 const drafts: string[] = []
 /** Real model for writes; a stub "ok" for reviews; stops when the spend cap is reached. */
 const call: ModelCall = async (req) => {
-  if (req.purpose === 'review') {
+  if (req.purpose === 'review' && !withReview) {
     return {
       json: { ok: true, problems: [] },
       refused: false,
@@ -75,7 +77,7 @@ const call: ModelCall = async (req) => {
   if (spent >= maxUsd) throw new Error(`spend cap reached ($${spent.toFixed(2)})`)
   const r = await real(req)
   spent += costUsd(r.model, r.usage)
-  drafts.push(JSON.stringify(r.json))
+  if (req.purpose === 'write') drafts.push(JSON.stringify(r.json))
   return r
 }
 const record = (): Promise<void> => Promise.resolve()
@@ -272,6 +274,15 @@ for (const arg of process.argv.slice(2)) {
                 topic: null,
                 history: [],
                 position: 1,
+                ...(daysSinceNight(facts.key, now) > STALE_NIGHT_DAYS
+                  ? {
+                      absence: {
+                        night: facts.key,
+                        days: daysSinceNight(facts.key, now),
+                        club: null,
+                      },
+                    }
+                  : {}),
                 ...(mem ? { memory: mem } : {}),
               },
               record,
