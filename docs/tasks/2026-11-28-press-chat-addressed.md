@@ -1,6 +1,6 @@
 # Task: Reporters hear their names in chel; politics allowed, reporters neutral
 
-- **State:** Verify
+- **State:** Deployed 2026-11-28 (`press` at `ca5db4c0`; rollback `:rollback-he-2026-11-28-pre-addressed`)
 - **Lane:** Discord (`apps/discord/src/press/`)
 - **Risk:** medium (public bot text; a change to the safety screen)
 - **Slug:** press-chat-addressed (branch `work/press-chat-addressed`, worktree `.claude/worktrees/press-chat-addressed`)
@@ -75,11 +75,13 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 
 - 2026-11-28 Lead3: written from the chel read and the operator's answer. `PRESS_WIRE_REPLIES=1` on live; only
   Barlow's client has the message-content intent (it routes for all reporters).
-- Resume: task agent starts (P2).
 - 2026-11-28 task agent: Lead found that the role Stick tagged is Gord's own managed bot role, not a shared reporters
   role. Added the startup mapping (see Report, "Bot roles").
 - 2026-11-28 task agent: done, in Verify. Branch `work/press-chat-addressed`, 3 commits on `main` d7b9b768. Dry run
   done (real model, nothing posted or stored). Needs `PRESS_REPORTERS_ROLE_IDS` in the press env before a role tag works.
+- 2026-11-28 Lead3: operator "deploy press". Bot-role mapping added (Stick tagged Gord's managed bot role, not a shared
+  role). Rules version 2026-11-28.2. Merged ff `ca5db4c0`; rollback tag; press rebuilt. Log: "addressed: mapped 9 reporter
+  bot roles". Thread joins hit Discord 429 at start again (Barlow in 5 of 9 threads): follow-up.
 
 ## Report (task agent fills when state = Verify)
 
