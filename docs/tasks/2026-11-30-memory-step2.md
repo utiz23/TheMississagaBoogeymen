@@ -30,8 +30,8 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 | C9 hook scrum/interview/reply                | D    | Running              |            |                               |
 | C10 memory pass claim check                  | D    | Merged               | `1984f5d5` |                               |
 | C11 voicing rules + switch filter + review   | D    | Merged               | `018f60a1` |                               |
-| C12 admin page                               | E    | Waiting              |            |                               |
-| C13 backfill/catch-up CLI                    | E    | Waiting              |            | backfill apply: operator gate |
+| C12 admin page                               | E    | Running              |            |                               |
+| C13 backfill/catch-up CLI                    | E    | Running              |            | backfill apply: operator gate |
 | C14 press offers (leftover)                  | E    | Waiting              |            |                               |
 | C15 harness claims overlay + byline          | F    | Waiting              |            |                               |
 | C16 acceptance                               | G    | Waiting              |            | Verifier; operator sign-off   |
