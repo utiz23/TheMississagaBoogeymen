@@ -78,6 +78,104 @@ export interface NewsPlayerLine {
    * older web app.
    */
   standouts: NewsStandout[]
+  /**
+   * The player's approved pretend contract (task contracts-b), null for a guest, a member
+   * without an approved deal, or an older web app. Never holds the GM's reason or note.
+   */
+  contract: NewsPlayerContract | null
+}
+
+/** The deal types of the pretend contracts (migration 0088). */
+export const CONTRACT_TYPES = ['entry-level', 'two-way', 'one-way'] as const
+export type ContractTypeWord = (typeof CONTRACT_TYPES)[number]
+
+/** Where a deal stands now: its last season, running, or ended (a free agent). */
+export const CONTRACT_STATUSES = ['contract year', 'signed', 'free agent'] as const
+export type ContractStatusWord = (typeof CONTRACT_STATUSES)[number]
+
+/**
+ * A member's cap hit against the club's payroll (live deals of members, AI players left out;
+ * needs 6 or more such deals): `top pay` = the 3 biggest cap hits, `low pay` = under the median,
+ * else `mid pay`. Words only. Null for an AI player, a free agent or a small payroll.
+ */
+export const PAY_TIERS = ['top pay', 'mid pay', 'low pay'] as const
+export type PayTier = (typeof PAY_TIERS)[number]
+export const PAY_TOP_COUNT = 3
+export const PAY_MIN_PAYROLL = 6
+
+/**
+ * Pay against this game's play (the storyline, operator 2026-11-29): `top pay, quiet night` = a
+ * top-paid skater under his norm or a top-paid goalie with a rough night; `top pay, big night`
+ * = a top-paid player with a big night; `low pay, big night` = a low-paid player with a big night.
+ * Words only; the numbers to quote are the line's own stats and the deal's.
+ */
+export const PAY_CONTRASTS = [
+  'top pay, quiet night',
+  'top pay, big night',
+  'low pay, big night',
+] as const
+export type PayContrast = (typeof PAY_CONTRASTS)[number]
+
+/**
+ * One approved deal on the sheet (task contracts-b). Terms count club seasons (about 70 days
+ * each), not years. `capText` ("$850K", "$6.25M") and `perPoint` are strings so a writer can
+ * quote them exactly; the fact check accepts a dollar amount only when one of them (or another
+ * deal on the sheet) has it.
+ */
+export interface NewsPlayerContract {
+  type: ContractTypeWord
+  /** "Entry-level (2-way)", "2-way deal", "One-way". */
+  typeText: string
+  /** Whole dollars. */
+  capHit: number
+  capText: string
+  /** Length in club seasons. */
+  seasons: number
+  /** "3 seasons". */
+  termText: string
+  /** Club seasons left now (0 = free agent). */
+  seasonsLeft: number
+  status: ContractStatusWord
+  /** 1 = the biggest cap hit of the payroll; null without a tier. */
+  payRank: number | null
+  /** Live member deals the rank is counted among; null without a tier. */
+  payrollSize: number | null
+  pay: PayTier | null
+  contrast: PayContrast | null
+  /** This game's cap hit per point ("$1.4M"), for a skater with points and a live deal; else null. */
+  perPoint: string | null
+  /** The night (YYYY-MM-DD, Edmonton) the GM approved the deal. Not a stat. */
+  approvedNight: string
+}
+
+/**
+ * Deal news of the sheet (task contracts-b), names as the sheet may write them. `signings` =
+ * deals approved since the club's previous game before the sheet; `frontOffice` = 4 or more at
+ * once (a roster-wide set, one item, not one per deal). `ranDown` = on the first night of a new
+ * title, the members whose deals ended before it (now free agents).
+ */
+export const FRONT_OFFICE_MIN_SIGNINGS = 4
+export const DEAL_KINDS = ['member', 'ai goalie', 'call-up'] as const
+export type DealKind = (typeof DEAL_KINDS)[number]
+
+export interface NewsDealLine {
+  name: string
+  kind: DealKind
+  typeText: string
+  capText: string
+  seasons: number
+  termText: string
+  status: ContractStatusWord
+}
+
+export interface NewsContractNews {
+  signings: NewsDealLine[]
+  frontOffice: boolean
+  ranDown: NewsDealLine[]
+}
+
+export function emptyContractNews(): NewsContractNews {
+  return { signings: [], frontOffice: false, ranDown: [] }
 }
 
 /**
@@ -319,7 +417,15 @@ export interface NewsApproaching {
 /** The C2 fields of a player line with nothing in them (older web apps, builders, fixtures). */
 export function emptyPlayerExtras(): Pick<
   NewsPlayerLine,
-  'norm' | 'bests' | 'form' | 'firsts' | 'approaching' | 'streaks' | 'seasonTotals' | 'standouts'
+  | 'norm'
+  | 'bests'
+  | 'form'
+  | 'firsts'
+  | 'approaching'
+  | 'streaks'
+  | 'seasonTotals'
+  | 'standouts'
+  | 'contract'
 > {
   return {
     norm: null,
@@ -330,6 +436,7 @@ export function emptyPlayerExtras(): Pick<
     streaks: [],
     seasonTotals: null,
     standouts: [],
+    contract: null,
   }
 }
 
@@ -387,6 +494,11 @@ export function aiGoalieLabel(savePct: number | null, shotsAgainst: number): AiG
 export interface NewsAiGoalieLine extends NewsAiGoalieStats {
   /** `aiGoalieLabel` of this game; missing (an older web app) reads as null. */
   label: AiGoalieLabel | null
+  /**
+   * The AI goalie's approved deal (task contracts-b; AI goalies have deals): never a teammate's
+   * pay, no pay tier or contrast. Absent or null = no deal.
+   */
+  contract?: NewsPlayerContract | null
 }
 
 /** An AI goalie's totals over the week sheet's games. */
@@ -692,6 +804,8 @@ export interface NewsFacts {
   /** Week sheets: each reporter's judged predictions in the title before this week (C2.9). Else []. */
   scorecards: NewsScorecardLine[] /** Every fact of the sheet ranked, most important first (C2.7); C3 picks the top 5 per piece. */
   topFacts: NewsTopFact[]
+  /** Deal news (task contracts-b): signings since the club's previous game, deals that ran down. */
+  contractNews: NewsContractNews
 }
 
 /**
@@ -916,6 +1030,52 @@ function parsePlayerLine(v: unknown, path: string): NewsPlayerLine {
     standouts: opt(o, 'standouts', [], () =>
       arr(o['standouts'], `${path}.standouts`, parseStandout),
     ),
+    // Task contracts-b; missing (an older web app) reads as no deal.
+    contract: opt(o, 'contract', null, () =>
+      nullable(o['contract'], `${path}.contract`, parsePlayerContract),
+    ),
+  }
+}
+
+function parsePlayerContract(v: unknown, path: string): NewsPlayerContract {
+  const o = obj(v, path)
+  return {
+    type: oneOf(o['type'], `${path}.type`, CONTRACT_TYPES),
+    typeText: str(o['typeText'], `${path}.typeText`),
+    capHit: nonNegInt(o['capHit'], `${path}.capHit`),
+    capText: str(o['capText'], `${path}.capText`),
+    seasons: nonNegInt(o['seasons'], `${path}.seasons`),
+    termText: str(o['termText'], `${path}.termText`),
+    seasonsLeft: nonNegInt(o['seasonsLeft'], `${path}.seasonsLeft`),
+    status: oneOf(o['status'], `${path}.status`, CONTRACT_STATUSES),
+    payRank: nullable(o['payRank'], `${path}.payRank`, nonNegInt),
+    payrollSize: nullable(o['payrollSize'], `${path}.payrollSize`, nonNegInt),
+    pay: nullable(o['pay'], `${path}.pay`, (x, p) => oneOf(x, p, PAY_TIERS)),
+    contrast: nullable(o['contrast'], `${path}.contrast`, (x, p) => oneOf(x, p, PAY_CONTRASTS)),
+    perPoint: nullable(o['perPoint'], `${path}.perPoint`, str),
+    approvedNight: night(o['approvedNight'], `${path}.approvedNight`),
+  }
+}
+
+function parseDealLine(v: unknown, path: string): NewsDealLine {
+  const o = obj(v, path)
+  return {
+    name: str(o['name'], `${path}.name`),
+    kind: oneOf(o['kind'], `${path}.kind`, DEAL_KINDS),
+    typeText: str(o['typeText'], `${path}.typeText`),
+    capText: str(o['capText'], `${path}.capText`),
+    seasons: nonNegInt(o['seasons'], `${path}.seasons`),
+    termText: str(o['termText'], `${path}.termText`),
+    status: oneOf(o['status'], `${path}.status`, CONTRACT_STATUSES),
+  }
+}
+
+function parseContractNews(v: unknown, path: string): NewsContractNews {
+  const o = obj(v, path)
+  return {
+    signings: arr(o['signings'], `${path}.signings`, parseDealLine),
+    frontOffice: bool(o['frontOffice'], `${path}.frontOffice`),
+    ranDown: arr(o['ranDown'], `${path}.ranDown`, parseDealLine),
   }
 }
 
@@ -1094,6 +1254,10 @@ function parseAiGoalie(v: unknown, path: string): NewsAiGoalieLine {
     label: opt(o, 'label', null, () =>
       nullable(o['label'], `${path}.label`, (x, p) => oneOf(x, p, AI_GOALIE_LABELS)),
     ),
+    // Absent stays absent (older web apps); null and a deal are kept.
+    ...(o['contract'] === undefined
+      ? {}
+      : { contract: nullable(o['contract'], `${path}.contract`, parsePlayerContract) }),
   }
 }
 
@@ -1414,6 +1578,9 @@ function parseFacts(v: unknown, path: string): NewsFacts {
       arr(o['scorecards'], `${path}.scorecards`, parseScorecard),
     ),
     topFacts: opt(o, 'topFacts', [], () => arr(o['topFacts'], `${path}.topFacts`, parseTopFact)),
+    contractNews: opt(o, 'contractNews', emptyContractNews(), () =>
+      parseContractNews(o['contractNews'], `${path}.contractNews`),
+    ),
   }
 }
 

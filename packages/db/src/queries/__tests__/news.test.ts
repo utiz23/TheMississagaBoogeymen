@@ -24,6 +24,7 @@ const {
   deleteTestNewsItemsQuery,
   rawToNewsItem,
   listNewsNightMatchesSql,
+  previousGamePlayedAtSql,
   findNewsPostQuery,
   findNewsArticleQuery,
   listTitleResultsSql,
@@ -1424,4 +1425,13 @@ void test('C3b fix: is_correction column and the held-posts skip on switch-on', 
     ),
   )
   assert.ok(getTableConfig(newsItems).columns.some((c) => c.name === 'is_correction'))
+})
+
+void test('contracts-b: the previous counted game before a sheet, any title, no DNF', () => {
+  const q = dialect.sqlToQuery(previousGamePlayedAtSql(3482))
+  assert.match(
+    flat(q.sql),
+    /^ select max\(m\.played_at\) as played_at from matches m join matches l on l\.id = \$1 where m\.result <> 'DNF' and \(m\.played_at, m\.id\) < \(l\.played_at, l\.id\)$/,
+  )
+  assert.deepEqual(q.params, [3482])
 })

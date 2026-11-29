@@ -74,6 +74,7 @@ function sample(): NewsFactsResponse {
               streaks: [],
               seasonTotals: null,
               standouts: [],
+              contract: null,
             },
             {
               playerId: 9,
@@ -98,6 +99,7 @@ function sample(): NewsFactsResponse {
               streaks: [],
               seasonTotals: null,
               standouts: [],
+              contract: null,
             },
           ],
           aiGoalieInNet: false,
@@ -195,6 +197,7 @@ function sample(): NewsFactsResponse {
       stances: [],
       scorecards: [],
       topFacts: [],
+      contractNews: { signings: [], frontOffice: false, ranDown: [] },
     },
     forbiddenNames: ['Hidden Guy'],
     takes: [],
@@ -1161,4 +1164,84 @@ void test('voices (C3a.1): tone, mode opinions, language levels', () => {
   }
   assert.deepEqual([...MILD_SWEAR_WORDS], ['hell', 'damn', 'crap'])
   assert.match(REPORTERS.vale.voice, /not only overtime/)
+})
+
+const SAMPLE_DEAL = {
+  type: 'one-way',
+  typeText: 'One-way',
+  capHit: 12_850_000,
+  capText: '$12.85M',
+  seasons: 6,
+  termText: '6 seasons',
+  seasonsLeft: 4,
+  status: 'signed',
+  payRank: 3,
+  payrollSize: 11,
+  pay: 'top pay',
+  contrast: 'top pay, quiet night',
+  perPoint: null,
+  approvedNight: '2026-11-28',
+} as const
+
+void test('contract: player and AI goalie deals round-trip; missing reads as no deal; bad ones throw (task contracts-b)', () => {
+  const s = sample()
+  s.facts.games[0]!.players[0]!.contract = { ...SAMPLE_DEAL }
+  const ai = s.facts.games.find((g) => g.aiGoalie !== null)!.aiGoalie!
+  ai.contract = {
+    ...SAMPLE_DEAL,
+    payRank: null,
+    payrollSize: null,
+    pay: null,
+    contrast: null,
+  }
+  assert.deepEqual(parseNewsFactsResponse(clone(s)), s)
+  const old = clone(s) as unknown as {
+    facts: {
+      games: { players: Record<string, unknown>[]; aiGoalie: Record<string, unknown> | null }[]
+    }
+  }
+  delete old.facts.games[0]!.players[0]!['contract']
+  delete old.facts.games.find((g) => g.aiGoalie !== null)!.aiGoalie!['contract']
+  const p = parseNewsFactsResponse(old)
+  assert.equal(p.facts.games[0]!.players[0]!.contract, null)
+  assert.equal('contract' in p.facts.games.find((g) => g.aiGoalie !== null)!.aiGoalie!, false)
+  const bad = clone(s) as unknown as {
+    facts: { games: { players: { contract: Record<string, unknown> }[] }[] }
+  }
+  bad.facts.games[0]!.players[0]!.contract['status'] = 'bought out'
+  assert.throws(() => parseNewsFactsResponse(bad), /contract\.status/)
+  const badNight = clone(s) as unknown as typeof bad
+  badNight.facts.games[0]!.players[0]!.contract['approvedNight'] = 'November 28'
+  assert.throws(() => parseNewsFactsResponse(badNight), /contract\.approvedNight/)
+})
+
+void test('contract: contract news (signings, front office, ran down) round-trips; missing reads as empty (task contracts-b)', () => {
+  const s = sample()
+  const line = {
+    name: 'Beev',
+    kind: 'member',
+    typeText: '2-way deal',
+    capText: '$850K',
+    seasons: 1,
+    termText: '1 season',
+    status: 'contract year',
+  } as const
+  s.facts.contractNews = {
+    signings: [line, { ...line, name: 'Matteo Lehmann', kind: 'ai goalie' }],
+    frontOffice: false,
+    ranDown: [{ ...line, status: 'free agent' }],
+  }
+  assert.deepEqual(parseNewsFactsResponse(clone(s)), s)
+  const old = clone(s) as unknown as { facts: Record<string, unknown> }
+  delete old.facts['contractNews']
+  assert.deepEqual(parseNewsFactsResponse(old).facts.contractNews, {
+    signings: [],
+    frontOffice: false,
+    ranDown: [],
+  })
+  const bad = clone(s) as unknown as {
+    facts: { contractNews: { signings: Record<string, unknown>[] } }
+  }
+  bad.facts.contractNews.signings[0]!['kind'] = 'coach'
+  assert.throws(() => parseNewsFactsResponse(bad), /contractNews\.signings\[0\]\.kind/)
 })

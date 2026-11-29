@@ -2347,6 +2347,29 @@ export interface NewsSingleGameRow {
 }
 
 /**
+ * When the club's latest counted game before `beforeMatchId` (the sheet's first game; played_at,
+ * then id) ended, in any title; null when there is none. Task contracts-b: a deal approved after
+ * it and up to the sheet's last game is a signing of that sheet. Quarantined matches are not in
+ * `matches`.
+ */
+export function previousGamePlayedAtSql(beforeMatchId: number): SQL {
+  return sql`
+    select max(m.played_at) as played_at
+    from matches m
+    join matches l on l.id = ${beforeMatchId}
+    where m.result <> 'DNF'
+      and (m.played_at, m.id) < (l.played_at, l.id)`
+}
+
+export async function previousGamePlayedAt(beforeMatchId: number): Promise<Date | null> {
+  const rows = await db.execute<{ played_at: Date | string | null }>(
+    previousGamePlayedAtSql(beforeMatchId),
+  )
+  const at = rows[0]?.played_at
+  return at === null || at === undefined ? null : new Date(at)
+}
+
+/**
  * Every stored game row of a club member (D1, operator 2026-11-22: the
  * member-only rule of the player pages, `MEMBER_CONDITION`; AI goalies out,
  * so drop-ins and AI goalies never hold a club record) in a counted match
