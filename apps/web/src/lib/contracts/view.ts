@@ -203,7 +203,7 @@ export function toTableContracts(
 ): Record<number, TableContractInput> {
   const out: Record<number, TableContractInput> = {}
   for (const v of views) {
-    if (v.state === 'free-agent' || v.playerId === null) continue
+    if (v.state === 'free-agent' || v.playerId === null || v.callUp) continue
     out[v.playerId] = {
       name: v.name,
       capHit: v.capHit,

@@ -232,3 +232,32 @@ void test('a breakdown has no proposal, expired deal or private text', () => {
     assert.ok(!json.includes(bad), `breakdown has ${bad}`)
   }
 })
+
+void test('an AI deal with a player id (Jimmy Cap) counts as AI, is in the splits, and has no link', () => {
+  const jimmy = contractView(
+    row({
+      id: 9,
+      playerId: 231,
+      isAi: true,
+      capHit: 850_000,
+      lengthYears: 1,
+      gamertag: 'Jimmy Cap',
+    }),
+    clock,
+  )
+  assert.equal(jimmy.linkable, false)
+  const { entries } = fixture()
+  const b = buildBreakdown(
+    [...entries, { view: jimmy, group: groupOfView(jimmy, positionOf), points: 90 }],
+    clock,
+  )
+  assert.equal(b.ai.count, 4)
+  assert.equal(b.real.count, 4)
+  assert.equal(b.ai.total, 3_000_000 + 1_500_000 + 900_000 + 850_000)
+  assert.ok(b.comingOff[0]!.names.includes('Jimmy Cap'))
+  const sum = (xs: { total: number }[]) => xs.reduce((s, x) => s + x.total, 0)
+  assert.equal(sum(b.comingOff), b.payroll)
+  assert.equal(sum(b.byGroup), b.payroll)
+  // Points never make an AI player the best value.
+  assert.equal(b.bestValue?.view.name, 'Beev')
+})

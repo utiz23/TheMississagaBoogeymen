@@ -153,8 +153,8 @@ const PUBLIC_CONTRACT_COLUMNS = sql`c.id, c.player_id, c.is_ai, c.ai_side, c.ai_
 
 /**
  * The SQL behind the public reads, split out so a test can read it without a database. Approved
- * deals only: an AI skater (no `players` row), or a team member (`MEMBER_CONDITION`; AI goalies are
- * members); one player when `playerId` is given.
+ * deals only: an AI deal (`is_ai`, with or without a `players` row: Jimmy Cap has one but is no
+ * member), or a team member (`MEMBER_CONDITION`; AI goalies are members); one player when `playerId` is given.
  */
 export function approvedContractsQuery(playerId?: number) {
   return sql`select ${PUBLIC_CONTRACT_COLUMNS},
@@ -166,7 +166,7 @@ export function approvedContractsQuery(playerId?: number) {
     join game_titles gt on gt.id = c.signed_title_id
     left join player_profiles pp on pp.player_id = p.id
     where c.status = 'approved'
-      and (c.player_id is null or ${MEMBER_CONDITION})
+      and (c.player_id is null or c.is_ai or ${MEMBER_CONDITION})
       ${playerId === undefined ? sql`` : sql`and c.player_id = ${playerId}`}
     order by c.cap_hit desc, lower(coalesce(p.gamertag, c.ai_name))`
 }

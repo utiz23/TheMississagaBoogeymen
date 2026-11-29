@@ -116,7 +116,7 @@ void test('AI deals: a call-up has no link and no table row; an AI goalie keeps 
   )
   assert.equal(goalie.callUp, false)
   assert.equal(goalie.linkable, true)
-  const table = toTableContracts([skater, goalie])
+  const table = toTableContracts([skater, jimmy, goalie])
   assert.deepEqual(Object.keys(table), ['229'])
 })
 

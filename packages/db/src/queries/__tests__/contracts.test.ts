@@ -29,13 +29,21 @@ void test('public read: approved deals only, team members only, never an AI goal
   const s = flat(q.sql)
   assert.match(s, /where c\.status = 'approved'/)
   // A deal with a players row needs the member rule; an AI skater has none (v2).
-  assert.match(s, /\(c\.player_id is null or \(/)
+  assert.match(s, /\(c\.player_id is null or c\.is_ai or \(/)
   // The shared member rule (pinned, EA member, or archive member).
   assert.match(s, /p\.pinned_to_roster/)
   assert.match(s, /exists \(select 1 from ea_member_season_stats e where e\.player_id = p\.id\)/)
   // No path reads a proposal or a replaced deal.
   assert.doesNotMatch(s, /'proposed'|'replaced'/)
   assert.deepEqual(q.params, [])
+})
+
+void test('public read: an AI deal always shows, even when its players row is no member (Jimmy Cap)', () => {
+  const s = flat(new PgDialect().sqlToQuery(approvedContractsQuery()).sql)
+  // `is_ai` is checked before the member rule, so a non-member AI deal with a player_id stays.
+  assert.match(s, /and \(c\.player_id is null or c\.is_ai or /)
+  // A non-AI deal still needs the member rule: a guest never shows.
+  assert.match(s, /c\.is_ai or \(/)
 })
 
 void test('public read: one player adds only a player filter', () => {
