@@ -526,7 +526,7 @@ const deal = (over: Partial<NewsPlayerContract> = {}): NewsPlayerContract => ({
 
 const byId = (facts: NewsFacts, id: string) => rankFacts(facts).find((f) => f.id === id)
 
-void test('rank: a top-paid player with a quiet night is a pay-vs-play fact (halved at "easy")', () => {
+void test('rank: a top-paid player with a quiet night is a pay-vs-play fact (none at "easy")', () => {
   const p = line({
     playerId: 2,
     name: 'Silky',
@@ -547,7 +547,7 @@ void test('rank: a top-paid player with a quiet night is a pay-vs-play fact (hal
     }),
     'g501:p2:pay:quiet',
   )
-  assert.equal(easy?.weight, 28)
+  assert.equal(easy, undefined)
 })
 
 void test('rank: a low-paid player with a big night, a top-paid one with a big night', () => {

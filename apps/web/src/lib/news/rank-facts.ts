@@ -20,7 +20,7 @@
 //    35  other team notes; first hat trick of the season
 //    25 + 10 x (goals - average), 20 + 8 x (points - average),
 //    15 + 8 x (assists - average)  "big for him" lines
-//    55  a top-paid player with a quiet night (task contracts-b; x0.5 at press level "easy");
+//    55  a top-paid player with a quiet night (task contracts-b; none at press level "easy");
 //        50 a low-paid player with a big night; 40 a top-paid player with a big night, the
 //        best value of the night (cap hit per point), a front-office signing set;
 //        50 deals that ran down on a title's first night; 45 one signing;
@@ -180,14 +180,21 @@ function dealText(c: NonNullable<NewsPlayerLine['contract']>): string {
  * Pay against play (task contracts-b, operator 2026-11-29). Words come from the sheet's contract
  * line only. A low salary is never the story by itself: only with a big night.
  */
-function contractFacts(g: NewsGameFacts, p: NewsPlayerLine, push: Push): void {
+function contractFacts(
+  g: NewsGameFacts,
+  p: NewsPlayerLine,
+  push: Push,
+  easy: ReadonlySet<string>,
+): void {
   const c = p.contract
   if (c === null) return
   const id = (part: string) => `g${s(g.matchId)}:p${s(p.playerId)}:${part}`
   const who = p.name
   const vs = ` vs ${g.opponentName}`
   const night = nightText(p)
+  // A quiet night against a top salary is pressing a player: never for a member at "easy".
   if (c.contrast === 'top pay, quiet night') {
+    if (easy.has(p.name)) return
     push(
       id('pay:quiet'),
       `Pay vs play: ${who} (${dealText(c)}): ${night}${vs}, a quiet night for him`,
@@ -481,9 +488,10 @@ function gameFacts(facts: NewsFacts, g: NewsGameFacts, push: Push): void {
     )
   }
   const people = new Set(facts.people.map((x) => x.name))
+  const easySet = new Set(facts.people.filter((x) => x.pressLevel === 'easy').map((x) => x.name))
   for (const p of g.players) {
     playerFacts(g, p, push, facts.gameTitleName, people)
-    contractFacts(g, p, push)
+    contractFacts(g, p, push, easySet)
   }
   bestValueFact(g, push)
 }
