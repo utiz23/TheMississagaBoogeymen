@@ -9,7 +9,8 @@
  * Env: DATABASE_URL, NEWS_WEBHOOK_URL, DISCORD_INTERNAL_TOKEN, WEB_INTERNAL_URL,
  * DISCORD_SITE_URL, NEWS_DRY_RUN, NEWS_OUT_DIR, NEWS_POLL_INTERVAL_MS,
  * NEWS_MODEL, NEWS_MONTHLY_LIMIT_USD, ANTHROPIC_API_KEY, NEWS_TEST_WEBHOOK_URL
- * (test mode only: a copy of each message goes to that channel). With
+ * (test mode only: a copy of each message goes to that channel), NEWS_MEMORY_PASS
+ * (1 = write the bot-memory journal and storylines, default off). With
  * PRESS_MODE=live the posts go out as the reporters' bots (PRESS_TOKEN_*,
  * PRESS_* channel IDs) instead of the webhook (news/delivery.ts).
  */
@@ -19,6 +20,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const log = (m: string) => console.log(`[news] ${m}`)
 /** Test-channel copies are spaced out (Discord webhooks allow about 5 per 2 s). */
 const TEST_SEND_GAP_MS = 1500
+/** The memory pass runs at most this often. */
+const MEMORY_PASS_GAP_MS = 30 * 60 * 1000
 
 async function main(): Promise<void> {
   const loaded = loadNewsConfig(process.env)
@@ -38,6 +41,7 @@ async function main(): Promise<void> {
   const { sendWebhook } = await import('./webhook.ts')
   const { writeDryRunFiles } = await import('./dry-run.ts')
   const { testModePayload } = await import('./news/messages.ts')
+  const { runMemoryPass, memoryPassEnabled, createDbMemoryStore } = await import('./memory/pass.ts')
 
   if (!config.dryRun) {
     // Release step: nothing written in test mode is ever published (jobs are kept, R8).
@@ -53,6 +57,12 @@ async function main(): Promise<void> {
   const web = { webBaseUrl: config.webBaseUrl, token: config.internalToken }
   const state = createNewsCycleState()
   const { send, remove } = newsDelivery({ webhookUrl: config.webhookUrl, bots: config.bots, log })
+  // Bot memory (migration 0091): writes the journal and storylines only. Off unless
+  // NEWS_MEMORY_PASS=1; at most once per 30 minutes. It never throws into this loop.
+  const memoryOn = memoryPassEnabled(process.env)
+  let memoryStore: Awaited<ReturnType<typeof createDbMemoryStore>> | null = null
+  let lastMemoryPass = 0
+  if (memoryOn) log('memory pass: on')
 
   for (;;) {
     const start = Date.now()
@@ -90,6 +100,15 @@ async function main(): Promise<void> {
       if (Object.values(s).some((n) => n > 0)) log(`cycle: ${JSON.stringify(s)}`)
     } catch (err: unknown) {
       log(`cycle error: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    if (memoryOn && Date.now() - lastMemoryPass >= MEMORY_PASS_GAP_MS) {
+      lastMemoryPass = Date.now()
+      try {
+        memoryStore ??= await createDbMemoryStore()
+        await runMemoryPass({ now: () => new Date(), log, store: memoryStore, dryRun: false })
+      } catch (err: unknown) {
+        log(`memory pass error: ${err instanceof Error ? err.message : String(err)}`)
+      }
     }
     await sleep(Math.max(0, config.pollIntervalMs - (Date.now() - start)))
   }
