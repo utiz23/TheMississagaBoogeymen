@@ -42,6 +42,12 @@ export interface PressConfig extends PressDiscord {
    * stay valid.
    */
   coachUserIds?: string[]
+  /**
+   * Chat-addressed messages: the Discord role id(s) that tag "the reporters" (`PRESS_REPORTERS_ROLE_IDS`,
+   * a comma list). A tag of one of them, with no name, goes to the reporter who posted last. Empty or
+   * absent = a role tag does nothing. Optional so older fakes stay valid.
+   */
+  reportersRoleIds?: string[]
   /** T7: the role a bench person needs (the "Chel" role; default `CHEL_ROLE_ID`). */
   benchRoleId?: string
 }
@@ -156,6 +162,7 @@ export function loadPressConfig(
       wireReplies:
         env['PRESS_TYPED_ANSWERS']?.trim() === '1' && env['PRESS_WIRE_REPLIES']?.trim() === '1',
       coachUserIds: parseUserIdList(env['PRESS_COACH_USER_IDS']),
+      reportersRoleIds: parseUserIdList(env['PRESS_REPORTERS_ROLE_IDS']),
       benchRoleId: DISCORD_ID_RE.test(env['PRESS_BENCH_ROLE_ID']?.trim() ?? '')
         ? env['PRESS_BENCH_ROLE_ID']!.trim()
         : CHEL_ROLE_ID,

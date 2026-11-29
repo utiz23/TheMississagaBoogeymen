@@ -24,6 +24,8 @@ void test('messageFromRaw: a plain thread message', () => {
     text: 'We pushed hard.',
     messageId: 'm1',
     reference: null,
+    mentionUserIds: [],
+    mentionRoleIds: [],
   })
 })
 

@@ -36,6 +36,17 @@ function customIdsOf(components: unknown): string[] {
   return out
 }
 
+/** The ids of a raw `mentions` array (user objects). */
+function mentionedUsers(v: unknown): string[] {
+  if (!Array.isArray(v)) return []
+  return v.map((u) => str(obj(u)?.['id'])).filter((id): id is string => id !== null)
+}
+
+/** The ids of a raw `mention_roles` array (strings). */
+function mentionedRoles(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : []
+}
+
 /** The Reply's target: read from `referenced_message`, or unknown (deleted, not sent). */
 function referenceOf(d: Raw): ReferencedMessage | null {
   if (d['type'] !== REPLY) return null
@@ -83,5 +94,7 @@ export function messageFromRaw(
     text: str(d['content']) ?? '',
     messageId: id,
     reference: referenceOf(d),
+    mentionUserIds: mentionedUsers(d['mentions']),
+    mentionRoleIds: mentionedRoles(d['mention_roles']),
   }
 }

@@ -47,6 +47,7 @@ import { messageFromRaw } from './replies-raw.ts'
 import { onThreadMessage, type ReferencedMessage, type ThreadMessage } from './replies.ts'
 import { joinOpenThreads, joinThread, withBarlowJoin } from './thread-join.ts'
 import { onWireReply } from './wire-replies.ts'
+import { noteChannelBotMessage, onAddressedMessage } from './addressed.ts'
 import type { Heat } from './rules.ts'
 
 /**
@@ -589,6 +590,9 @@ export interface MessageInput {
   messageId?: string
   /** T4: the message a Discord Reply points at; null or absent = not a Reply. */
   reference?: ReferencedMessage | null
+  /** Chat-addressed messages: the user ids and role ids the message tags (absent = none). */
+  mentionUserIds?: string[]
+  mentionRoleIds?: string[]
 }
 
 /**
@@ -596,8 +600,12 @@ export interface MessageInput {
  * empty text. A thread message goes to `onThreadMessage` (replies.ts: an
  * interview or scrum answer, one log line each). Outside a thread only a
  * Discord Reply in the press channel is read, and only with
- * `PRESS_WIRE_REPLIES=1` (`onWireReply`, wire-replies.ts). It never throws: an
- * error is logged as `[press] typed answer: <reason>` / `[press] wire reply: <reason>`.
+ * `PRESS_WIRE_REPLIES=1` (`onWireReply`, wire-replies.ts). With the same switch, a
+ * plain message in the press channel that addresses a reporter (a name, an @mention, a tag
+ * of the reporters' role) goes to `onAddressedMessage` (addressed.ts), and the bot and
+ * webhook messages of that channel are noted (ids only) to find a reporter's latest post.
+ * It never throws: an error is logged as `[press] typed answer: <reason>` /
+ * `[press] wire reply: <reason>`.
  */
 export function createMessageRouter(args: {
   deps: PressDeps
@@ -606,12 +614,53 @@ export function createMessageRouter(args: {
   handler?: (deps: PressDeps, config: PressConfig, msg: ThreadMessage) => Promise<void>
   /** T4 item 3: a Reply to a reporter's post in the press channel (`PRESS_WIRE_REPLIES=1`). */
   wireHandler?: typeof onWireReply
+  /** A plain message in the press channel that may address a reporter (`PRESS_WIRE_REPLIES=1`). */
+  addressedHandler?: typeof onAddressedMessage
 }): (input: MessageInput) => Promise<void> {
-  const { deps, config, log, handler = onThreadMessage, wireHandler = onWireReply } = args
+  const {
+    deps,
+    config,
+    log,
+    handler = onThreadMessage,
+    wireHandler = onWireReply,
+    addressedHandler = onAddressedMessage,
+  } = args
   return async (m) => {
-    if (m.userIsBot || !m.isPlain) return
+    if (m.userIsBot) {
+      // The reporters' own posts: only their ids are kept, to find a reporter's latest post.
+      if (
+        config.wireReplies === true &&
+        !m.inThread &&
+        m.channelId === config.channelId &&
+        m.guildId === config.guildId &&
+        m.messageId !== undefined
+      ) {
+        noteChannelBotMessage(deps, m.messageId)
+      }
+      return
+    }
+    if (!m.isPlain) return
     if (m.guildId !== config.guildId || m.text.trim() === '') return
     if (!m.inThread) {
+      if (
+        config.wireReplies === true &&
+        m.channelId === config.channelId &&
+        (m.reference === null || m.reference === undefined) &&
+        m.messageId !== undefined
+      ) {
+        try {
+          await addressedHandler(deps, config, {
+            userId: m.userId,
+            messageId: m.messageId,
+            text: m.text,
+            mentionUserIds: m.mentionUserIds ?? [],
+            mentionRoleIds: m.mentionRoleIds ?? [],
+          })
+        } catch (err: unknown) {
+          log(`[press] wire reply: ${reason(err)}`)
+        }
+        return
+      }
       if (
         config.wireReplies === true &&
         m.channelId === config.channelId &&
