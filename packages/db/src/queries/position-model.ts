@@ -444,6 +444,18 @@ export type CareerPositionRows = Record<SkaterPosition, PositionPlayerRow[]> & {
   ALL: PositionPlayerRow[]
 }
 
+/**
+ * Keep only team members (operator, 2026-11-29: members only in every view).
+ * Applied to the source rows before any table is built, so a guest is in no
+ * position list and in no all-position total.
+ */
+export function onlyMembers<T extends { playerId: number }>(
+  rows: readonly T[],
+  memberIds: ReadonlySet<number>,
+): T[] {
+  return rows.filter((r) => memberIds.has(r.playerId))
+}
+
 /** Career (All Time) rows per position across every title a player has. */
 export function buildCareerPositionRows(
   archive: readonly (ArchivePositionSourceRow & PlayerKey & TitleKey)[],

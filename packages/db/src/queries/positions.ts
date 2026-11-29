@@ -3,7 +3,7 @@
  * page. Loads the two sources and hands them to the pure rules in
  * `position-model.ts` (archive wins per title; wing handling; coverage).
  */
-import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { db } from '../client.js'
 import {
   eaMemberSeasonStats,
@@ -13,11 +13,13 @@ import {
   players,
 } from '../schema/index.js'
 import type { GameMode } from '../schema/index.js'
+import { MEMBER_CONDITION } from './club-members.js'
 import { compareGameTitlesNewestFirst } from './game-titles.js'
 import {
   buildArchivePositionTable,
   buildCareerPositionRows,
   buildLocalPositionTable,
+  onlyMembers,
   type CareerPositionRows,
   titleLines,
   type PositionLine,
@@ -28,6 +30,17 @@ import {
 export * from './position-model.js'
 
 const ARCHIVE_POSITION_SCOPES = ['center', 'leftWing', 'rightWing', 'wing', 'defenseMen'] as const
+
+/**
+ * Human team members, present and past (`MEMBER_CONDITION`, AI goalies out). The roster and
+ * stats position lists show members only: no guests or drop-ins.
+ */
+async function loadMemberIds(): Promise<Set<number>> {
+  const rows = await db.execute<{ id: number }>(
+    sql`select p.id from players p where p.ai_goalie_side is null and ${MEMBER_CONDITION}`,
+  )
+  return new Set(rows.map((r) => r.id))
+}
 
 const titleColumns = {
   gameTitleId: gameTitles.id,
@@ -139,29 +152,39 @@ export async function getPositionSkaterStats(
   gameMode: GameMode | null,
 ): Promise<PositionTable> {
   const mode = gameMode === '6s' || gameMode === '3s' ? gameMode : null
-  const archive = await loadArchive(
-    and(
-      eq(historicalPlayerSeasonStats.gameTitleId, gameTitleId),
-      mode === null ? undefined : eq(historicalPlayerSeasonStats.gameMode, mode),
+  const members = await loadMemberIds()
+  const archive = onlyMembers(
+    await loadArchive(
+      and(
+        eq(historicalPlayerSeasonStats.gameTitleId, gameTitleId),
+        mode === null ? undefined : eq(historicalPlayerSeasonStats.gameMode, mode),
+      ),
     ),
+    members,
   )
   if (archive.length > 0) return buildArchivePositionTable(archive, mode)
-  const local = await loadLocal(
-    and(
-      eq(playerPositionStats.gameTitleId, gameTitleId),
-      mode === null ? isNull(playerPositionStats.gameMode) : eq(playerPositionStats.gameMode, mode),
+  const local = onlyMembers(
+    await loadLocal(
+      and(
+        eq(playerPositionStats.gameTitleId, gameTitleId),
+        mode === null
+          ? isNull(playerPositionStats.gameMode)
+          : eq(playerPositionStats.gameMode, mode),
+      ),
     ),
+    members,
   )
   return buildLocalPositionTable(local, mode)
 }
 
 /** Career rows per position (All Time): every title, one source per player × title. */
 export async function getAllTimePositionSkaterStats(): Promise<CareerPositionRows> {
-  const [archive, local] = await Promise.all([
+  const [archive, local, members] = await Promise.all([
     loadArchive(undefined),
     loadLocal(isNull(playerPositionStats.gameMode)),
+    loadMemberIds(),
   ])
-  return buildCareerPositionRows(archive, local)
+  return buildCareerPositionRows(onlyMembers(archive, members), onlyMembers(local, members))
 }
 
 export interface PlayerPositionSeason {

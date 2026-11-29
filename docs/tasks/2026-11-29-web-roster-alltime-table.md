@@ -44,34 +44,36 @@ PER GP. CURRENT keeps working. Goalie table: check the same view and fix it the 
 
 - 2026-11-29 Lead3: written from the operator's report.
 - 2026-11-29 task agent: reproduced on live (read only, Playwright): ALL TIME + ALL = 13 rows; C 12, LW 30, RW 17,
-  W 36, D 91. Union of the pills = 122 players. Every ALL player is also in the pills, not the other way round.
-- **Cause:** two sources. ALL rows come from `getAllTimeSkaterStats` = `ea_member_season_stats` (10 players) +
-  reviewed `all_skaters` card rows (10 players) = 13 players: members only. The pills come from
-  `getAllTimePositionSkaterStats` = `player_position_stats` (tracked games, 118 players incl. drop-ins/guests) + reviewed
-  archive position rows. `SkaterStatsTable` fed the shell only the career rows for ALL, so guests were missing.
-  Not a render or sort truncation. Data check on live: wing = leftWing + rightWing GP in all 125 player-title rows.
-- **Fix:** `buildCareerPositionRows` now also returns `ALL` (C + W + D line per player; LW/RW are inside W).
-  `SkaterStatsTable` adds the players the career rows miss (`mergeAllTimeRows`); career row wins for players in both
-  (so the 13 keep their EA/card totals). Added rows drop the "at this position" marker; the source gets a note
-  (`ALL_TIME_TRACKED_ONLY_NOTE`). Goalies: no change (see Report).
-- Resume: Lead merges after the operator sees the screenshots.
+  W 36, D 91. Union of the pills = 122 players.
+- **Cause:** two sources. ALL rows come from `getAllTimeSkaterStats` = `ea_member_season_stats` + reviewed `all_skaters`
+  card rows = 13 players (all members). The pills come from `getAllTimePositionSkaterStats` = `player_position_stats`
+  (tracked games, incl. 109 guests and drop-ins) + reviewed archive position rows = 122 players. The table fed the
+  shell only the career rows for ALL. Not a render or sort truncation. Wing GP = LW + RW GP in all 125 player-title rows.
+- 2026-11-29 operator decision "a": members only everywhere (MEMBER_CONDITION, AI goalies out), /roster and /stats.
+  ALL = union of the pills; members keep their official career totals.
+- **Fix:** (1) `positions.ts`: both position loaders (`getPositionSkaterStats`, `getAllTimePositionSkaterStats`) drop
+  non-members with `onlyMembers` (pure, in `position-model.ts`) before any table is built. (2) `buildCareerPositionRows`
+  also returns `ALL` (C + W + D line per player; LW/RW are inside W). (3) `SkaterStatsTable` adds a member the career
+  rows miss (`mergeAllTimeRows`); the career row wins for a member in both. Added rows drop the "at this position"
+  marker; the source gets a note. On live data today all 13 members already have career rows, so nothing is added.
+  The CONTRACTS tab is not touched. Goalies: no change.
+- Resume: Lead runs the preview for the operator, then merges.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):** ALL TIME + ALL on the roster skater table (and /stats, same component) lists
-  every skater the position pills list. Rows before: 13. After (expected, from live data): 122. The 13 keep their
-  EA/card career totals; the other 109 show tracked-game totals with a footnote.
-- **How it was checked (commands, numbers):** live repro with Playwright (counts above); live read-only SQL: distinct
-  players in ea_member (skater_gp>0) + all_skaters + position stats (C/W/D) + archive position rows = 122, equal to
-  the union of the five pills. Tests: db `position-model.test.js` 8/8 (new: ALL = union, no LW/RW double count, sorted);
-  `pnpm --filter @eanhl/db test` 254/254; web `test:unit` 909/909 (new: merge adds missing players, career wins,
-  no marker, note); web + db typecheck clean; prettier clean on changed files (format:check lists only old files);
-  eslint clean on changed files (contract-metrics.test.ts has old errors, not mine).
-- **Not done:** no after screenshot (no dev server; it needs the DB URL from `.env`, which I may not read). The Lead
-  or operator should check `/roster` ALL TIME after a preview. Goalie table not changed: it has no position pills,
-  its All Time rows come from the same member-only sources, and no guest goalie history exists (4 guests have 1
-  goalie game each; the AI goalies are excluded on purpose), so there is no second view to disagree with.
-  /stats page gets the same fix through the shared component (page file untouched).
-- **Git state:** branch `work/roster-alltime`, worktree `.claude/worktrees/roster-alltime`, not pushed. Touched:
-  `packages/db/src/queries/position-model.ts`, `positions.ts`, its test; `apps/web/src/components/stats/` (skater
-  table, position-adapters + test, notes.ts).
+- **What changed (visible effect):** every skater view on /roster and /stats is members only (guests and drop-ins are
+  gone). ALL TIME + ALL = the union of the pills. Live read-only SQL (members = MEMBER_CONDITION minus AI goalies;
+  archive wins per player and title): ALL 13 before, 13 after (no change, all members). Pills before to after:
+  C 12 to 9, LW 30 to 11, RW 17 to 12, W 36 to 13, D 91 to 8 (union of pills 122 to 13). Removed rows: C 3, LW 19,
+  RW 5, W 23, D 83. Members keep their EA/card career totals.
+- **How it was checked (commands, numbers):** the SQL above (read only). Tests: db `position-model.test.js` 9/9 (new:
+  ALL = union with no LW/RW double count; guest in no list and not in ALL, `onlyMembers`); `pnpm --filter @eanhl/db
+  test` 254/254 (does not run this file; run by name); web `test:unit` 920/920 (new: merge adds missing members,
+  career wins, no marker, note); web + db typecheck clean; prettier clean on changed files (`format:check` lists only
+  old files); eslint clean on changed files. The member filter itself is SQL-side (`loadMemberIds`) and has no DB
+  test (no Docker); the tests cover `onlyMembers` and the builders.
+- **Not done:** no after screenshot (the Lead runs the preview). Goalie table unchanged: no pills, member-only sources
+  already. /stats gets the same fix through the shared component (page file untouched).
+- **Git state:** branch `work/roster-alltime`, worktree `.claude/worktrees/roster-alltime`, based on main `5fe0b2c5`
+  (has the cap-breakdown merge), not pushed. Touched: `packages/db/src/queries/position-model.ts`, `positions.ts`,
+  its test; `apps/web/src/components/stats/` (skater table, position-adapters + test, notes.ts).

@@ -192,11 +192,11 @@ export interface PositionData {
 }
 
 /**
- * All Time + position ALL: the career rows (EA season and player-card totals) cover only
- * members, but the position pills list every player who ever played a tracked game.
- * Players the career rows miss are added from their all-position line (tracked games);
- * a career row always wins for a player in both. The partial-tracking marker is dropped
- * on added rows: its text says "at this position", which is wrong for an all-position total.
+ * All Time + position ALL: ALL must equal the union of the position pills. Both lists are members
+ * only (the db drops guests and drop-ins). The career rows (EA season and player-card totals) win
+ * for a member in both; a member the career rows miss is added from the all-position line
+ * (tracked games). The partial-tracking marker is dropped on added rows: its text says
+ * "at this position", which is wrong for an all-position total.
  */
 export function mergeAllTimeRows(
   career: SkaterDisplayRow[],

@@ -7,6 +7,7 @@ import {
   buildCareerPositionRows,
   buildLocalPositionTable,
   localLine,
+  onlyMembers,
   sumLines,
   type ArchivePositionSourceRow,
   type LocalPositionSourceRow,
@@ -222,4 +223,38 @@ void test('career ALL: one row per player at any position, C + W + D (no LW/RW d
     out.ALL.map((r) => r.playerId),
     [1, 3, 2],
   )
+})
+
+void test('members only: a guest is in no position list and not in ALL; ALL = union of the lists', () => {
+  const ea = { cGp: 20, lwGp: 5, rwGp: 5, dGp: 20 }
+  const at = (id: number, over: Partial<LocalPositionSourceRow>) => ({
+    ...local(over),
+    ...who(id),
+    gameTitleId: 27,
+    ea,
+  })
+  const members = new Set([1, 2])
+  const arch1 = [
+    { ...arch({ positionScope: 'center', gamesPlayed: 3 }), ...who(9), gameTitleId: 25 }, // guest
+    { ...arch({ positionScope: 'center', gamesPlayed: 3 }), ...who(2), gameTitleId: 25 },
+  ]
+  const loc = [
+    at(1, { position: 'defenseMen' }),
+    at(1, { position: 'wing', gp: 4 }),
+    at(8, { position: 'center' }), // guest
+    at(8, { position: 'defenseMen' }), // guest
+    at(9, { position: 'wing' }), // guest
+  ]
+  const out = buildCareerPositionRows(onlyMembers(arch1, members), onlyMembers(loc, members))
+  for (const list of [out.C, out.LW, out.RW, out.W, out.D, out.ALL]) {
+    assert.ok(list.every((r) => members.has(r.playerId)))
+  }
+  const union = new Set([...out.C, ...out.LW, ...out.RW, ...out.W, ...out.D].map((r) => r.playerId))
+  assert.deepEqual(out.ALL.map((r) => r.playerId).sort(), [...union].sort())
+  assert.deepEqual(out.ALL.map((r) => r.playerId).sort(), [1, 2])
+  // The same filter on a single title × playlist table.
+  const table = buildLocalPositionTable(onlyMembers(loc, members), null)
+  for (const slot of Object.values(table.positions)) {
+    if ('rows' in slot) assert.ok(slot.rows.every((r) => members.has(r.playerId)))
+  }
 })

@@ -135,7 +135,7 @@ void test('subsets: sources, notes, unavailable slots and All Time', () => {
   assert.equal(failed.options[0]?.allTime, undefined)
 })
 
-void test('All Time ALL: career rows win, players only seen by position are added', () => {
+void test('All Time ALL: career rows win, members only seen by position are added', () => {
   const career = [
     {
       ...toPositionDisplayRow({ ...row(line({ gp: 100, points: 90 })), playerId: 1 }),
@@ -147,9 +147,9 @@ void test('All Time ALL: career rows win, players only seen by position are adde
     {
       ...row(line({ gp: 3, points: 2, coverage: { state: 'partial', coveredGp: 3, totalGp: 9 } })),
       playerId: 2,
-      gamertag: 'Guest',
+      gamertag: 'Member 2',
     },
-    { ...row(line({ gp: 1, points: 0 })), playerId: 3, gamertag: 'Guest 2' },
+    { ...row(line({ gp: 1, points: 0 })), playerId: 3, gamertag: 'Member 3' },
   ]
   const merged = mergeAllTimeRows(career, all)
   // Every player the position pills show is in the ALL rows.
