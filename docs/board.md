@@ -37,6 +37,7 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Contracts v2: NHL cap, club seasons, full backdated roster](tasks/2026-11-29-web-contracts-v2.md)        | Database/Queries/Web    | medium      | Live: 23 approved (expired four to history)                     | Lead: check card-back fit on more cards; part B next                                     |
 | [Contracts mockups: hero + player card options](tasks/2026-11-28-design-contracts-hero-card.md)           | Design (canvas)         | low         | Verify: 5 hero + 2 card boards on the canvas; no. 7 removed     | operator picks options                                                                   |
 | [Graded reactions to abuse aimed at reporters](tasks/2026-11-29-press-abuse-reactions.md)                 | Discord                 | medium      | Running (task agent)                                            | task agent → Verify; dry-run samples; deploy press                                       |
+| [Stats tables show player names](tasks/2026-11-29-web-skater-table-names.md)                              | Web                     | low         | Running (task agent)                                            | task agent → Verify; preview; deploy web                                                 |
 
 ## Branches and worktrees from before v2
 
