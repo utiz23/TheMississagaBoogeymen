@@ -62,6 +62,10 @@ export const PRESS_BOX_AUDIT_KINDS = [
   'reporter_reset',
   'reporter_preview',
   'memory_switch',
+  'memory_claim_confirm',
+  'memory_claim_reject',
+  'memory_event_add',
+  'memory_claims_switch',
 ] as const
 export type PressBoxAuditKind = (typeof PRESS_BOX_AUDIT_KINDS)[number]
 

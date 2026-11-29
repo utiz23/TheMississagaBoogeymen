@@ -17,6 +17,7 @@ import {
 import { gameTitles } from './game-titles.js'
 import { matches } from './matches.js'
 import type { NewsReporterId } from './news.js'
+import { CLAIM_RUN_STATUSES, CLAIM_SOURCE_KINDS } from '../news/memory/claim-types.js'
 import {
   MEMORY_EVENT_KINDS,
   MEMORY_SOURCES,
@@ -41,6 +42,10 @@ import {
  * apply a freshness penalty. `is_test` rows come from the dry run.
  *
  * `news_memory_settings`: one row, the master switch "memory to writers". OFF by default.
+ *
+ * Step 2 (migration 0092, hand-applied): two more switches on the settings row (`claims_extract`,
+ * `claims_to_writers`, both OFF by default) and `news_memory_claim_runs`, one marker per mined
+ * answer so an answer is mined once.
  */
 
 const REPORTER_LIST = `'barlow', 'voss', 'mercer', 'halberd', 'vale', 'quill', 'rink', 'pettibone', 'bergstrom'`
@@ -52,6 +57,8 @@ const MEMORY_TRUST_LIST = sqlList(MEMORY_TRUST)
 const STORYLINE_KIND_LIST = sqlList(STORYLINE_KINDS)
 const STORYLINE_STATUS_LIST = sqlList(STORYLINE_STATUSES)
 const MEMORY_WRITER_LIST = sqlList(MEMORY_WRITERS)
+const CLAIM_SOURCE_LIST = sqlList(CLAIM_SOURCE_KINDS)
+const CLAIM_RUN_STATUS_LIST = sqlList(CLAIM_RUN_STATUSES)
 
 export const newsMemoryEvents = pgTable(
   'news_memory_events',
@@ -192,8 +199,37 @@ export const newsMemorySettings = pgTable(
   {
     id: integer('id').primaryKey().default(1),
     toWriters: boolean('to_writers').notNull().default(false),
+    /** Kill switch for claim extraction (no model call while OFF). Migration 0092. */
+    claimsExtract: boolean('claims_extract').notNull().default(false),
+    /** Stored claim and contradicted lines reach writers. Migration 0092. */
+    claimsToWriters: boolean('claims_to_writers').notNull().default(false),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('news_memory_settings_single_row_check', sql`${table.id} = 1`)],
 )
 export type NewsMemorySettingsRow = typeof newsMemorySettings.$inferSelect
+
+/**
+ * One marker per mined answer (migration 0092). `answerId` is the id in the source's answer table
+ * (no foreign key: the tables differ). `done` includes 0 claims; `skipped` is a permanent reason;
+ * `failed` is retried up to `claimRunMaxAttempts` times (CLI only).
+ */
+export const newsMemoryClaimRuns = pgTable(
+  'news_memory_claim_runs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    source: text('source').$type<(typeof CLAIM_SOURCE_KINDS)[number]>().notNull(),
+    answerId: bigint('answer_id', { mode: 'number' }).notNull(),
+    status: text('status').$type<(typeof CLAIM_RUN_STATUSES)[number]>().notNull(),
+    attempts: smallint('attempts').notNull().default(1),
+    claims: smallint('claims').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('news_memory_claim_runs_source_answer_uniq').on(table.source, table.answerId),
+    check('news_memory_claim_runs_source_check', sql.raw(`"source" IN (${CLAIM_SOURCE_LIST})`)),
+    check('news_memory_claim_runs_status_check', sql.raw(`"status" IN (${CLAIM_RUN_STATUS_LIST})`)),
+  ],
+)
+export type NewsMemoryClaimRunRow = typeof newsMemoryClaimRuns.$inferSelect
