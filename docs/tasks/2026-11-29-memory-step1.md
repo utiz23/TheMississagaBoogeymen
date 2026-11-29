@@ -23,8 +23,8 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T1 vocabulary + stubs                     | 1    | Merged  | `4ef1f690`      |                               |
 | T2 migration 0091 + schema                | 2    | Running |                 | operator gate for live        |
 | T3 absence/return/contract-year detectors | 2    | Running |                 |                               |
-| T4 Club Finals/feud/GM-note detectors     | 2    | Running |                 |                               |
-| T5 storyline lifecycle + ranking          | 2    | Waiting |                 |                               |
+| T4 Club Finals/feud/GM-note detectors     | 2    | Merged  | `feadb686`      |                               |
+| T5 storyline lifecycle + ranking          | 2    | Running |                 |                               |
 | T6 cards + trust + press levels           | 2    | Waiting |                 |                               |
 | T7 assembly per writer                    | 3    | Waiting |                 |                               |
 | T8 DB access layer + sources              | 3    | Waiting |                 |                               |
@@ -39,3 +39,4 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 
 - 2026-11-29 Lead3: written; T1 started.
 - 2026-11-29 Lead3: T1 merged (`4ef1f690`, 4 tests). Wave 2 part 1 started: T2, T3, T4.
+- 2026-11-29 Lead3: T4 merged (`feadb686`, 22 tests; GM notes past 30 days skipped; one round_won per round). T5 started.
