@@ -205,7 +205,7 @@ export const SKATER_METRICS: MetricMap<R> = {
   ct_term: {
     key: 'ct_term',
     label: 'TERM',
-    full: 'Length of the pretend deal',
+    full: 'Length of the pretend deal in club seasons',
     value: (r) => r.contract?.lengthYears ?? null,
     format: 'int',
     text: (r) => r.contract?.termText ?? DASH,
@@ -213,7 +213,7 @@ export const SKATER_METRICS: MetricMap<R> = {
   ct_left: {
     key: 'ct_left',
     label: 'LEFT',
-    full: 'Years left on the deal: CY = contract year (last year), FA = free agent. A new NHL title runs every deal down one year.',
+    full: 'Club seasons left on the deal: CY = contract year (last season), FA = free agent. Every new club season (about 70 days) runs each deal down by one.',
     value: (r) => r.contract?.yearsLeft ?? null,
     format: 'int',
     sortAsc: true,

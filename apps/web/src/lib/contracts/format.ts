@@ -28,14 +28,24 @@ export function formatCapHit(dollars: number): string {
   return `$${trimmed}M`
 }
 
-/** "1 yr" / "3 yrs" (tables, cards). */
-export function termShort(years: number): string {
-  return `${String(years)} ${years === 1 ? 'yr' : 'yrs'}`
+/** The type with the entry-level rule spelled out: entry-level deals are always two-way. */
+export function typeDetail(type: ContractTypeId): string {
+  return type === 'entry-level' ? 'Entry-level (2-way)' : typeLabel(type)
 }
 
-/** "1 year" / "3 years" (sentences). */
-export function termLong(years: number): string {
-  return `${String(years)} ${years === 1 ? 'year' : 'years'}`
+/** "1 season" / "3 seasons" (tables, sentences). A term counts club seasons. */
+export function termShort(seasons: number): string {
+  return `${String(seasons)} ${seasons === 1 ? 'season' : 'seasons'}`
+}
+
+/** "1 szn" / "3 szn" (the narrow places on the player card). */
+export function termCompact(seasons: number): string {
+  return `${String(seasons)} szn`
+}
+
+/** Same as `termShort` (sentences). */
+export function termLong(seasons: number): string {
+  return termShort(seasons)
 }
 
 /** "$ per point" for the table: cap hit over points, as $7.1K / $1.2M. Null when points are 0 or missing. */

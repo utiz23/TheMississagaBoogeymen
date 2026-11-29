@@ -30,11 +30,12 @@ export default async function ContractsPage() {
           Contracts
         </h1>
         <p className="text-sm text-fg-3">
-          {PRETEND_LINE} Each new NHL title is a new season: deals run down one year.
+          {PRETEND_LINE} Modelled on the NHL cap. A term counts club seasons (about 70 days each,
+          ending with Club Finals): deals run down one season at a time.
         </p>
       </div>
       <MemberLinks>
-        <ContractsBoard views={views} titleName={clock?.currentName ?? null} />
+        <ContractsBoard views={views} seasonLabel={clock?.currentLabel ?? null} />
       </MemberLinks>
     </div>
   )

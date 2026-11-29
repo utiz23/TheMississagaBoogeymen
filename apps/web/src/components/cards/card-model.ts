@@ -51,7 +51,7 @@ export interface CardContract {
   /** "2-way deal" (sentence case; the card makes it capitals). */
   typeText: string
   termText: string
-  /** Back panel footer: "Contract year · signed NHL 27". */
+  /** Back panel footer: "Contract year · signed S2 NHL 27". */
   noteText: string
 }
 
@@ -61,8 +61,11 @@ export interface CardContractInput {
   capText: string
   typeText: string
   termText: string
+  /** The narrow term for the card ("3 szn"); `termText` when absent. */
+  termCompact?: string
   yearsLeft: number
-  signedTitleName: string
+  /** "S3 NHL 26": the signing season. */
+  signedShort: string
 }
 
 /** Builds the card's contract fields from an approved deal. */
@@ -78,14 +81,14 @@ export function cardContract(deal: CardContractInput): CardContract {
       ? 'Free agent'
       : deal.state === 'contract-year'
         ? 'Contract year'
-        : `${String(deal.yearsLeft)} left`
+        : `${String(deal.yearsLeft)} seasons left`
   return {
     state: deal.state,
     tagText,
     capText: deal.capText,
     typeText: deal.typeText,
-    termText: deal.termText,
-    noteText: `${lead} · signed ${deal.signedTitleName}`,
+    termText: deal.termCompact ?? deal.termText,
+    noteText: `${lead} · signed ${deal.signedShort}`,
   }
 }
 

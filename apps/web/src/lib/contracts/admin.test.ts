@@ -1,31 +1,65 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unnecessary-condition -- tests index fixed fixtures */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { ContractRow } from '@eanhl/db/queries'
-import { buildAdminRows, sortAdminRows } from './admin.ts'
+import { buildAdminRows, openProposalCount, sortAdminRows, type AdminMember } from './admin.ts'
+import type { TitleLine } from './history.ts'
 import { proposeAll, type ProposalInput } from './proposal.ts'
-import type { TitleClock } from './view.ts'
+import { buildCalendarFromTitles, seasonIndexOf, type SeasonCalendar } from './seasons.ts'
+import type { SeasonClock } from './view.ts'
 
-const clock: TitleClock = { titleOrders: [26, 27, 28], currentOrder: 28, currentName: 'NHL 28' }
+const base = buildCalendarFromTitles(
+  [22, 23, 24, 25, 26, 27].map((o, i) => ({
+    id: i + 1,
+    name: `NHL ${String(o)}`,
+    releaseOrder: o,
+    launchedAt: null,
+  })),
+)
+const cal: SeasonCalendar = { seasons: base.seasons.map((s, i) => ({ ...s, id: 1000 + i })) }
+const sid = (order: number, n: number) => 1000 + seasonIndexOf(cal, order, n)!
+const clock: SeasonClock = {
+  calendar: cal,
+  currentIndex: seasonIndexOf(cal, 27, 2)!,
+  currentLabel: 'Season 2, NHL 27',
+}
 
-const inputs: ProposalInput[] = [
-  { playerId: 1, totalGames: 129, titleGames: 61, avgScore: 9.8, role: 'skater' },
-  { playerId: 2, totalGames: 22, titleGames: 22, avgScore: 7.1, role: 'skater' },
-  { playerId: 3, totalGames: 80, titleGames: 30, avgScore: 6.0, role: 'skater' },
+const line = (gp: number, points: number): TitleLine[] => [
+  {
+    titleOrder: 26,
+    skaterGp: gp,
+    points,
+    goalieGp: 0,
+    goalieWins: null,
+    savePct: null,
+    source: 'ea',
+  },
 ]
-const members = [
-  { id: 1, gamertag: 'Silky', jerseyNumber: 10 },
-  { id: 2, gamertag: 'Beev', jerseyNumber: 14 },
-  { id: 3, gamertag: 'Raz', jerseyNumber: null },
+const inputs: ProposalInput[] = [
+  { playerId: 1, lines: line(600, 1400) },
+  { playerId: 2, lines: [] },
+  { playerId: 3, lines: line(80, 120) },
+]
+const members: AdminMember[] = [
+  { playerId: 1, name: 'Silky', jerseyNumber: 10 },
+  { playerId: 2, name: 'Beev', jerseyNumber: 14 },
+  { playerId: 3, name: 'Raz', jerseyNumber: null },
 ]
 
 function deal(over: Partial<ContractRow>): ContractRow {
   return {
     id: 1,
     playerId: 1,
+    aiName: null,
+    aiJersey: null,
+    aiSide: null,
+    aiPosition: null,
+    isAi: false,
+    signedSeasonId: sid(27, 1),
     contractType: 'one-way',
     capHit: 5_000_000,
     lengthYears: 3,
-    signedTitleId: 3,
+    signedTitleId: 6,
     signedTitleName: 'NHL 27',
     signedTitleOrder: 27,
     status: 'approved',
@@ -39,14 +73,8 @@ function deal(over: Partial<ContractRow>): ContractRow {
   }
 }
 
-void test("every current member has a row with the rule's proposal and its why", () => {
-  const rows = buildAdminRows({
-    members,
-    deals: [],
-    inputs,
-    proposals: proposeAll(inputs, 'NHL 28'),
-    clock,
-  })
+void test("every member has a row with the rule's proposal and its why", () => {
+  const rows = buildAdminRows({ members, deals: [], inputs, proposals: proposeAll(inputs), clock })
   assert.equal(rows.length, 3)
   for (const r of rows) {
     assert.equal(r.status, 'waiting')
@@ -54,25 +82,35 @@ void test("every current member has a row with the rule's proposal and its why",
     assert.equal(r.proposal.saved, false)
     assert.ok(r.proposal.why.length > 0)
   }
-  assert.match(rows[0]!.proposal.why, /Rank 1 of 3 by average game score in NHL 28/)
+  assert.match(
+    rows[0]!.proposal.why,
+    /Whole known history: 2\.33 points per game over 600 skater games/,
+  )
+  assert.equal(rows[1]!.proposal.contractType, 'entry-level')
+  assert.equal(rows[0]!.proposal.signedLabel, 'Season 2, NHL 27')
+  assert.equal(rows[0]!.knownGames, 600)
 })
 
 void test('status: approved, contract year, free agent, and an open proposal', () => {
   const rows = buildAdminRows({
     members,
     deals: [
-      deal({ id: 10, playerId: 1 }), // signed 27 for 3: 2 left at 28 -> approved
-      deal({ id: 11, playerId: 2, lengthYears: 1 }), // signed 27 for 1 -> free agent at 28
+      deal({ id: 10, playerId: 1 }), // 3 seasons from Season 1, NHL 27: 2 left now
+      deal({ id: 11, playerId: 2, lengthYears: 1 }), // 1 season from Season 1, NHL 27: over now
       deal({ id: 12, playerId: 3 }),
       deal({ id: 13, playerId: 3, status: 'proposed', approvedAt: null, capHit: 2_000_000 }),
     ],
     inputs,
-    proposals: proposeAll(inputs, 'NHL 28'),
+    proposals: proposeAll(inputs),
     clock,
   })
-  const by = Object.fromEntries(rows.map((r) => [r.playerId, r]))
+  const by = Object.fromEntries(rows.map((r) => [r.playerId, r])) as Record<
+    number,
+    (typeof rows)[number] | undefined
+  >
   assert.equal(by[1]?.status, 'approved')
   assert.equal(by[1]?.current?.yearsLeft, 2)
+  assert.equal(by[1]?.current?.endsLabel, 'Season 3, NHL 27')
   assert.equal(by[2]?.status, 'free-agent')
   assert.equal(by[2]?.current?.state, 'free-agent')
   assert.equal(by[3]?.status, 'proposal-open')
@@ -81,9 +119,48 @@ void test('status: approved, contract year, free agent, and an open proposal', (
   assert.equal(by[3]?.proposal.capHit, 2_000_000)
   // The admin row keeps the GM note (admin page only).
   assert.equal(by[1]?.current?.gmNote, 'a private note')
+  assert.equal(openProposalCount(rows), 1)
 })
 
-void test('history: replaced deals that were once approved, newest first, at most 3', () => {
+void test('an AI skater (no player row) gets a row from its own deals; no fresh proposal is made', () => {
+  const ai: AdminMember = {
+    playerId: null,
+    name: 'Gill',
+    jerseyNumber: null,
+    position: 'RW',
+    isAi: true,
+  }
+  const rows = buildAdminRows({
+    members: [ai],
+    deals: [
+      deal({
+        id: 20,
+        playerId: null,
+        aiName: 'Gill',
+        isAi: true,
+        status: 'proposed',
+        approvedAt: null,
+        contractType: 'two-way',
+        capHit: 850_000,
+        lengthYears: 1,
+        signedSeasonId: sid(27, 2),
+      }),
+      deal({ id: 21, playerId: 5, status: 'proposed' }),
+    ],
+    inputs: [],
+    proposals: new Map(),
+    clock,
+  })
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0]?.playerId, null)
+  assert.equal(rows[0]?.position, 'RW')
+  assert.equal(rows[0]?.status, 'waiting')
+  assert.equal(rows[0]?.proposal.saved, true)
+  assert.equal(rows[0]?.proposal.capHit, 850_000)
+  assert.equal(openProposalCount(rows), 1)
+})
+
+void test('history: replaced deals that were once approved, newest first, at most 4', () => {
   const replaced = (id: number, approved: boolean) =>
     deal({
       id,
@@ -100,15 +177,17 @@ void test('history: replaced deals that were once approved, newest first, at mos
       replaced(7, true),
       replaced(6, true),
       replaced(5, true),
+      replaced(4, true),
     ],
     inputs,
-    proposals: proposeAll(inputs, 'NHL 28'),
+    proposals: proposeAll(inputs),
     clock,
   })
   assert.deepEqual(
     rows[0]?.history.map((h) => h.id),
-    [9, 7, 6],
+    [9, 7, 6, 5],
   )
+  assert.equal(rows[0]?.historyTotal, 5)
 })
 
 void test('rows that need the GM come first, then A to Z', () => {
@@ -116,7 +195,7 @@ void test('rows that need the GM come first, then A to Z', () => {
     members,
     deals: [deal({ id: 10, playerId: 1 })],
     inputs,
-    proposals: proposeAll(inputs, 'NHL 28'),
+    proposals: proposeAll(inputs),
     clock,
   })
   assert.deepEqual(

@@ -12,9 +12,10 @@ const deal = {
   state: 'contract-year' as const,
   capText: '$850K',
   typeText: '2-way deal',
-  termText: '1 yr',
+  termText: '1 season',
+  termCompact: '1 szn',
   yearsLeft: 1,
-  signedTitleName: 'NHL 27',
+  signedShort: 'S2 NHL 27',
 }
 
 void test('front tag text: "$850K · CY" in a contract year, plain cap hit, FA for a free agent', () => {
@@ -33,18 +34,18 @@ void test('back panel facts: cap hit, type, term and a note with the years left'
     {
       cap: '$850K',
       type: '2-way deal',
-      term: '1 yr',
-      note: 'Contract year · signed NHL 27',
+      term: '1 szn',
+      note: 'Contract year · signed S2 NHL 27',
       state: 'contract-year',
     },
   )
   assert.equal(
     cardContract({ ...deal, state: 'active', yearsLeft: 3 }).noteText,
-    '3 left · signed NHL 27',
+    '3 seasons left · signed S2 NHL 27',
   )
   assert.equal(
     cardContract({ ...deal, state: 'free-agent', yearsLeft: 0 }).noteText,
-    'Free agent · signed NHL 27',
+    'Free agent · signed S2 NHL 27',
   )
 })
 

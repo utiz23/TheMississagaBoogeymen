@@ -1,40 +1,48 @@
-import type { ContractInput, ContractWriteResult } from '@eanhl/db/queries'
-import { parseDealFields, parseNote, parsePlayerId } from '../../../lib/contracts/form.ts'
+import type { ContractInput, ContractWriteResult, SeasonWriteResult } from '@eanhl/db/queries'
+import {
+  parseDealFields,
+  parseNote,
+  parsePlayerId,
+  parseSeasonEnd,
+  parseSeasonStart,
+} from '../../../lib/contracts/form.ts'
 import type { Proposal } from '../../../lib/contracts/proposal.ts'
 
 /**
- * The three GM actions of /admin/contracts, written so a test can drive them (the server actions in
+ * The GM actions of /admin/contracts, written so a test can drive them (the server actions in
  * `actions.ts` pass the real admin check and the real queries). The rules:
  *   - `requireAdmin` runs first. A caller who is not the admin changes nothing.
- *   - Only a current member (not a guest, not an AI goalie) gets a deal.
+ *   - Only a team member (not a guest) gets a deal here; AI skaters' deals come from the backfill.
  *   - "Approve" approves the deal the GM SAW. If the proposal changed since (a new "Propose
  *     again", or new games), nothing is approved and the GM looks again.
  *   - "Edit and approve" saves the GM's own numbers as an approved deal; the old deal and any open
  *     proposal go to the history.
  *   - "Propose again" stores a fresh proposal from the rule; it shows nowhere public.
+ *   - "Approve all" approves every open proposal at once (the backfilled deals).
+ *   - "Set end" and "Start next season" keep the club season calendar (deal terms count seasons).
  */
 
 export interface ContractActionDeps {
   /** Throws (a redirect) when the caller is not the admin. */
   requireAdmin(): Promise<unknown>
   now(): Date
-  /** The default title: where "now" is, and the title a new deal is signed in. */
-  currentTitle(): Promise<{ id: number; name: string } | null>
-  /** Is this player a current member of that title (and not an AI goalie)? */
-  isMember(playerId: number, titleId: number): Promise<boolean>
-  /** The rule's output for this member now (it ranks all current members), or null when unknown. */
-  freshProposal(playerId: number, title: { id: number; name: string }): Promise<Proposal | null>
+  /** The running club season: where "now" is, and the season a new deal starts in. */
+  currentSeason(): Promise<{ titleId: number; seasonId: number; label: string } | null>
+  /** Is this player a team member (current or past)? */
+  isMember(playerId: number): Promise<boolean>
+  /** The rule's output for this member now, or null when unknown. */
+  freshProposal(playerId: number): Promise<Proposal | null>
   saveProposal(args: {
     playerId: number
     input: ContractInput
     why: string
     signedTitleId: number
+    signedSeasonId: number
     now: Date
   }): Promise<number>
   approveProposal(args: {
     playerId: number
     expected: ContractInput
-    signedTitleId: number
     now: Date
   }): Promise<ContractWriteResult>
   saveGmDeal(args: {
@@ -42,20 +50,52 @@ export interface ContractActionDeps {
     input: ContractInput
     gmNote: string | null
     signedTitleId: number
+    signedSeasonId: number
     now: Date
   }): Promise<number>
+  /** Approve every open proposal; returns how many. */
+  approveAll(now: Date): Promise<number>
+  setSeasonEnd(args: { seasonId: number; endsAt: Date | null }): Promise<SeasonWriteResult>
+  startSeason(args: { gameTitleId: number; startsAt: Date }): Promise<SeasonWriteResult>
 }
 
 export type ContractNotice =
-  | { ok: true; code: 'approved' | 'edited' | 'proposed' }
+  | {
+      ok: true
+      code:
+        | 'approved'
+        | 'edited'
+        | 'proposed'
+        | 'approved_all'
+        | 'nothing_to_approve'
+        | 'season_end'
+        | 'season_started'
+    }
   | { ok: false; code: 'bad_input'; message: string }
-  | { ok: false; code: 'no_title' | 'not_member' | 'changed' | 'no_proposal' }
+  | {
+      ok: false
+      code:
+        | 'no_title'
+        | 'not_member'
+        | 'changed'
+        | 'no_proposal'
+        | 'no_season'
+        | 'bad_date'
+        | 'bad_number'
+    }
 
 export const CONTRACT_NOTICE_TEXT: Readonly<Record<string, string>> = {
   approved: 'Deal approved. It shows on the site now.',
   edited: 'Your deal is saved and approved. It shows on the site now.',
   proposed: 'New proposal saved. It shows nowhere until you approve it.',
-  no_title: 'No game title is set as the default, so there is no season to sign in.',
+  approved_all: 'All waiting deals are approved. They show on the site now.',
+  nothing_to_approve: 'No deal is waiting for approval.',
+  season_end: 'The season end is saved.',
+  season_started: 'The next season has started. Deals run down one season.',
+  no_season: 'That season does not exist.',
+  bad_date: 'That date does not fit the calendar (an end must be after the start).',
+  bad_number: 'A title has at most 9 seasons. Start the next one in a new title.',
+  no_title: 'No club season has started, so there is no season to sign in.',
   not_member: 'That player is not a current member, so no deal can be made.',
   changed: 'The proposal changed while you looked. Read it again, then approve.',
   no_proposal: 'There is no proposal to approve. Use "Propose again".',
@@ -65,19 +105,19 @@ async function member(
   form: FormData,
   deps: ContractActionDeps,
 ): Promise<
-  | { ok: true; playerId: number; title: { id: number; name: string } }
+  | { ok: true; playerId: number; season: { titleId: number; seasonId: number; label: string } }
   | { ok: false; notice: ContractNotice }
 > {
   const playerId = parsePlayerId(form)
   if (playerId === null) {
     return { ok: false, notice: { ok: false, code: 'bad_input', message: 'Missing player.' } }
   }
-  const title = await deps.currentTitle()
-  if (title === null) return { ok: false, notice: { ok: false, code: 'no_title' } }
-  if (!(await deps.isMember(playerId, title.id))) {
+  const season = await deps.currentSeason()
+  if (season === null) return { ok: false, notice: { ok: false, code: 'no_title' } }
+  if (!(await deps.isMember(playerId))) {
     return { ok: false, notice: { ok: false, code: 'not_member' } }
   }
-  return { ok: true, playerId, title }
+  return { ok: true, playerId, season }
 }
 
 /** "Approve": the deal the form carries (the one the GM saw) becomes the approved deal. */
@@ -94,14 +134,13 @@ export async function approveBox(
   const args = {
     playerId: who.playerId,
     expected: seen.value,
-    signedTitleId: who.title.id,
     now,
   }
   let result = await deps.approveProposal(args)
   if (!result.ok && result.code === 'no_proposal') {
     // The page showed a proposal that was only computed, not stored. Store it if the rule still
     // says the same thing, then approve it.
-    const fresh = await deps.freshProposal(who.playerId, who.title)
+    const fresh = await deps.freshProposal(who.playerId)
     if (
       fresh?.contractType !== seen.value.contractType ||
       fresh.capHit !== seen.value.capHit ||
@@ -113,7 +152,8 @@ export async function approveBox(
       playerId: who.playerId,
       input: seen.value,
       why: fresh.why,
-      signedTitleId: who.title.id,
+      signedTitleId: who.season.titleId,
+      signedSeasonId: who.season.seasonId,
       now,
     })
     result = await deps.approveProposal(args)
@@ -137,7 +177,8 @@ export async function editApproveBox(
     playerId: who.playerId,
     input: deal.value,
     gmNote: note.value,
-    signedTitleId: who.title.id,
+    signedTitleId: who.season.titleId,
+    signedSeasonId: who.season.seasonId,
     now: deps.now(),
   })
   return { ok: true, code: 'edited' }
@@ -151,7 +192,7 @@ export async function proposeAgainBox(
   await deps.requireAdmin()
   const who = await member(form, deps)
   if (!who.ok) return who.notice
-  const fresh = await deps.freshProposal(who.playerId, who.title)
+  const fresh = await deps.freshProposal(who.playerId)
   if (fresh === null) return { ok: false, code: 'not_member' }
   await deps.saveProposal({
     playerId: who.playerId,
@@ -161,8 +202,45 @@ export async function proposeAgainBox(
       lengthYears: fresh.lengthYears,
     },
     why: fresh.why,
-    signedTitleId: who.title.id,
+    signedTitleId: who.season.titleId,
+    signedSeasonId: who.season.seasonId,
     now: deps.now(),
   })
   return { ok: true, code: 'proposed' }
+}
+
+/** "Approve all": every open proposal becomes the approved deal; the old deals go to history. */
+export async function approveAllBox(deps: ContractActionDeps): Promise<ContractNotice> {
+  await deps.requireAdmin()
+  const count = await deps.approveAll(deps.now())
+  return { ok: true, code: count === 0 ? 'nothing_to_approve' : 'approved_all' }
+}
+
+const seasonFail = (code: Extract<SeasonWriteResult, { ok: false }>['code']): ContractNotice => ({
+  ok: false,
+  code,
+})
+
+/** "Set end" of a season (an empty date clears it). */
+export async function setSeasonEndBox(
+  form: FormData,
+  deps: ContractActionDeps,
+): Promise<ContractNotice> {
+  await deps.requireAdmin()
+  const parsed = parseSeasonEnd(form)
+  if (!parsed.ok) return { ok: false, code: 'bad_input', message: parsed.message }
+  const result = await deps.setSeasonEnd(parsed.value)
+  return result.ok ? { ok: true, code: 'season_end' } : seasonFail(result.code)
+}
+
+/** "Start next season": the next number of the title, from the date given. */
+export async function startSeasonBox(
+  form: FormData,
+  deps: ContractActionDeps,
+): Promise<ContractNotice> {
+  await deps.requireAdmin()
+  const parsed = parseSeasonStart(form)
+  if (!parsed.ok) return { ok: false, code: 'bad_input', message: parsed.message }
+  const result = await deps.startSeason(parsed.value)
+  return result.ok ? { ok: true, code: 'season_started' } : seasonFail(result.code)
 }

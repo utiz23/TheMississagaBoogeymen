@@ -3,17 +3,23 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
+  approveAllContractProposals,
   approveContractProposal,
-  listContractMembers,
+  isContractPlayer,
   saveContractProposal,
   saveGmContract,
+  setClubSeasonEnd,
+  startNextClubSeason,
 } from '@eanhl/db/queries'
 import { requireAdmin } from '@/lib/auth'
-import { loadProposals, loadTitleClock } from '@/lib/contracts/load'
+import { loadProposals, loadSeasonClock } from '@/lib/contracts/load'
 import {
+  approveAllBox,
   approveBox,
   editApproveBox,
   proposeAgainBox,
+  setSeasonEndBox,
+  startSeasonBox,
   type ContractActionDeps,
   type ContractNotice,
 } from './contract-actions'
@@ -23,17 +29,25 @@ import {
 const deps: ContractActionDeps = {
   requireAdmin,
   now: () => new Date(),
-  currentTitle: async () => {
-    const clock = await loadTitleClock()
-    return clock === null ? null : { id: clock.currentTitleId, name: clock.currentName }
+  currentSeason: async () => {
+    const clock = await loadSeasonClock()
+    return clock === null
+      ? null
+      : {
+          titleId: clock.currentTitleId,
+          seasonId: clock.currentSeasonId,
+          label: clock.currentLabel,
+        }
   },
-  isMember: async (playerId, titleId) =>
-    (await listContractMembers(titleId)).some((m) => m.id === playerId),
-  freshProposal: async (playerId, title) =>
-    (await loadProposals(title.id, title.name)).proposals.get(playerId) ?? null,
+  isMember: isContractPlayer,
+  freshProposal: async (playerId) =>
+    (await loadProposals([playerId])).proposals.get(playerId) ?? null,
   saveProposal: saveContractProposal,
   approveProposal: approveContractProposal,
   saveGmDeal: saveGmContract,
+  approveAll: approveAllContractProposals,
+  setSeasonEnd: setClubSeasonEnd,
+  startSeason: startNextClubSeason,
 }
 
 function back(notice: ContractNotice): never {
@@ -59,4 +73,16 @@ export async function editApproveContractAction(formData: FormData): Promise<voi
 
 export async function proposeAgainAction(formData: FormData): Promise<void> {
   back(await proposeAgainBox(formData, deps))
+}
+
+export async function approveAllContractsAction(): Promise<void> {
+  back(await approveAllBox(deps))
+}
+
+export async function setSeasonEndAction(formData: FormData): Promise<void> {
+  back(await setSeasonEndBox(formData, deps))
+}
+
+export async function startSeasonAction(formData: FormData): Promise<void> {
+  back(await startSeasonBox(formData, deps))
 }

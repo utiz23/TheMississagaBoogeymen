@@ -1,24 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  approveAllBox,
   approveBox,
   editApproveBox,
   proposeAgainBox,
+  setSeasonEndBox,
+  startSeasonBox,
   type ContractActionDeps,
 } from './contract-actions.ts'
 import type { Proposal } from '../../../lib/contracts/proposal.ts'
 
-/** Task contracts-a: the GM actions. Fakes only: no database. */
+/** Tasks contracts-a and contracts-v2: the GM actions. Fakes only: no database. */
 
 const NOW = new Date('2026-11-28T20:00:00Z')
-const TITLE = { id: 3, name: 'NHL 27' }
+const SEASON = { titleId: 7, seasonId: 31, label: 'Season 2, NHL 27' }
 const FRESH: Proposal = {
   contractType: 'one-way',
   capHit: 4_600_000,
   lengthYears: 3,
-  why: 'Rank 4 of 6 by average game score in NHL 27 (...)',
-  rank: 4,
-  ranked: 6,
+  why: 'Whole known history: 1.97 points per game over 200 skater games (...)',
 }
 
 function form(fields: Record<string, string>): FormData {
@@ -35,9 +36,18 @@ function fakes(
     member?: boolean
     title?: boolean
     stored?: 'match' | 'none' | 'other'
+    openCount?: number
+    seasonResult?: Awaited<ReturnType<ContractActionDeps['setSeasonEnd']>>
   } = {},
 ) {
-  const { admin = true, member = true, title = true, stored = 'match' } = opts
+  const {
+    admin = true,
+    member = true,
+    title = true,
+    stored = 'match',
+    openCount = 27,
+    seasonResult = { ok: true, id: 31 } as const,
+  } = opts
   const calls: string[] = []
   const writes: { kind: string; args: Record<string, unknown> }[] = []
   let storedNow = stored
@@ -47,7 +57,22 @@ function fakes(
       return admin ? Promise.resolve({}) : Promise.reject(new Error('NEXT_REDIRECT'))
     },
     now: () => NOW,
-    currentTitle: () => Promise.resolve(title ? TITLE : null),
+    currentSeason: () => Promise.resolve(title ? SEASON : null),
+    approveAll: (now) => {
+      calls.push('approveAll')
+      writes.push({ kind: 'approveAll', args: { now } })
+      return Promise.resolve(openCount)
+    },
+    setSeasonEnd: (a) => {
+      calls.push('setSeasonEnd')
+      writes.push({ kind: 'setSeasonEnd', args: a })
+      return Promise.resolve(seasonResult)
+    },
+    startSeason: (a) => {
+      calls.push('startSeason')
+      writes.push({ kind: 'startSeason', args: a })
+      return Promise.resolve(seasonResult)
+    },
     isMember: (playerId) => {
       calls.push(`isMember:${String(playerId)}`)
       return Promise.resolve(member)
@@ -79,12 +104,83 @@ function fakes(
 }
 
 void test('every action checks the admin first and changes nothing for a non-admin', async () => {
-  for (const run of [approveBox, editApproveBox, proposeAgainBox]) {
+  for (const run of [
+    approveBox,
+    editApproveBox,
+    proposeAgainBox,
+    setSeasonEndBox,
+    startSeasonBox,
+  ]) {
     const f = fakes({ admin: false })
     await assert.rejects(run(form(SEEN), f.deps), /NEXT_REDIRECT/)
     assert.deepEqual(f.calls, ['requireAdmin'])
     assert.equal(f.writes.length, 0)
   }
+  const f = fakes({ admin: false })
+  await assert.rejects(approveAllBox(f.deps), /NEXT_REDIRECT/)
+  assert.deepEqual(f.calls, ['requireAdmin'])
+  assert.equal(f.writes.length, 0)
+})
+
+void test('approve all: one write, the admin first, a notice with the result', async () => {
+  const f = fakes()
+  assert.deepEqual(await approveAllBox(f.deps), { ok: true, code: 'approved_all' })
+  assert.deepEqual(f.calls, ['requireAdmin', 'approveAll'])
+  assert.deepEqual(f.writes, [{ kind: 'approveAll', args: { now: NOW } }])
+  const none = fakes({ openCount: 0 })
+  assert.deepEqual(await approveAllBox(none.deps), { ok: true, code: 'nothing_to_approve' })
+})
+
+void test('season end: a date or an empty field (clears the end); a bad date writes nothing', async () => {
+  const f = fakes()
+  assert.deepEqual(await setSeasonEndBox(form({ seasonId: '31', date: '2027-01-28' }), f.deps), {
+    ok: true,
+    code: 'season_end',
+  })
+  assert.deepEqual(f.writes[0], {
+    kind: 'setSeasonEnd',
+    args: { seasonId: 31, endsAt: new Date('2027-01-28T00:00:00Z') },
+  })
+  await setSeasonEndBox(form({ seasonId: '31', date: '' }), f.deps)
+  assert.deepEqual(f.writes[1]?.args, { seasonId: 31, endsAt: null })
+  for (const bad of [{ date: '28/01/2027' }, { date: '2027-02-31' }, { seasonId: 'x' }]) {
+    const g = fakes()
+    const r = await setSeasonEndBox(form({ seasonId: '31', date: '2027-01-28', ...bad }), g.deps)
+    assert.equal(r.ok, false)
+    assert.equal(r.code, 'bad_input')
+    assert.equal(g.writes.length, 0)
+  }
+  const refused = fakes({ seasonResult: { ok: false, code: 'bad_date' } })
+  assert.deepEqual(
+    await setSeasonEndBox(form({ seasonId: '31', date: '2020-01-01' }), refused.deps),
+    {
+      ok: false,
+      code: 'bad_date',
+    },
+  )
+})
+
+void test('start next season: the title and the start date, nothing else', async () => {
+  const f = fakes()
+  assert.deepEqual(await startSeasonBox(form({ gameTitleId: '7', date: '2027-01-28' }), f.deps), {
+    ok: true,
+    code: 'season_started',
+  })
+  assert.deepEqual(f.writes[0], {
+    kind: 'startSeason',
+    args: { gameTitleId: 7, startsAt: new Date('2027-01-28T00:00:00Z') },
+  })
+  const bad = fakes()
+  assert.equal((await startSeasonBox(form({ gameTitleId: '7', date: '' }), bad.deps)).ok, false)
+  assert.equal(bad.writes.length, 0)
+  const full = fakes({ seasonResult: { ok: false, code: 'bad_number' } })
+  assert.deepEqual(
+    await startSeasonBox(form({ gameTitleId: '7', date: '2027-01-28' }), full.deps),
+    {
+      ok: false,
+      code: 'bad_number',
+    },
+  )
 })
 
 void test('approve: the stored proposal the GM saw becomes the approved deal', async () => {
@@ -95,7 +191,6 @@ void test('approve: the stored proposal the GM saw becomes the approved deal', a
   assert.deepEqual(f.writes[0]?.args, {
     playerId: 8,
     expected: { contractType: 'one-way', capHit: 4_600_000, lengthYears: 3 },
-    signedTitleId: 3,
     now: NOW,
   })
 })
@@ -123,7 +218,7 @@ void test('approve: a stored proposal that changed meanwhile is refused', async 
   assert.deepEqual(await approveBox(form(SEEN), f.deps), { ok: false, code: 'changed' })
 })
 
-void test("edit and approve: the GM's own numbers, with the note, in the default title", async () => {
+void test("edit and approve: the GM's own numbers, with the note, from the current season", async () => {
   const f = fakes()
   const r = await editApproveBox(
     form({
@@ -142,7 +237,8 @@ void test("edit and approve: the GM's own numbers, with the note, in the default
       playerId: 8,
       input: { contractType: 'two-way', capHit: 850_000, lengthYears: 1 },
       gmNote: 'New guy.',
-      signedTitleId: 3,
+      signedTitleId: 7,
+      signedSeasonId: 31,
       now: NOW,
     },
   })
@@ -150,8 +246,10 @@ void test("edit and approve: the GM's own numbers, with the note, in the default
 
 void test('edit and approve: bad numbers write nothing', async () => {
   for (const bad of [
-    { lengthYears: '12' },
-    { capHit: '50' },
+    { lengthYears: '8' },
+    { capHit: '849000' },
+    { capHit: '20800001' },
+    { contractType: 'entry-level', capHit: '1100000' },
     { contractType: 'nope' },
     { gmNote: 'x'.repeat(400) },
   ]) {
@@ -177,14 +275,15 @@ void test("propose again: stores the rule's fresh proposal, with its why, and ap
         playerId: 8,
         input: { contractType: 'one-way', capHit: 4_600_000, lengthYears: 3 },
         why: FRESH.why,
-        signedTitleId: 3,
+        signedTitleId: 7,
+        signedSeasonId: 31,
         now: NOW,
       },
     },
   ])
 })
 
-void test('a guest or an AI goalie (not a current member) gets no deal from any action', async () => {
+void test('a guest (not a team member) gets no deal from any action', async () => {
   for (const run of [approveBox, editApproveBox, proposeAgainBox]) {
     const f = fakes({ member: false })
     const r = await run(form({ ...SEEN, lengthYears: '2', capHit: '2000000' }), f.deps)
@@ -193,7 +292,7 @@ void test('a guest or an AI goalie (not a current member) gets no deal from any 
   }
 })
 
-void test('no default title: nothing is written', async () => {
+void test('no season has started: nothing is written', async () => {
   const f = fakes({ title: false })
   assert.deepEqual(await proposeAgainBox(form({ playerId: '8' }), f.deps), {
     ok: false,

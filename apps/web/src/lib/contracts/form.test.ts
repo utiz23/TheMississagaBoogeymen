@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCapHit, parseDealFields, parseNote, parsePlayerId } from './form.ts'
+import { parseCapHit, parseDateOnly, parseDealFields, parseNote, parsePlayerId } from './form.ts'
 
 function form(fields: Record<string, string>): FormData {
   const f = new FormData()
@@ -19,7 +19,7 @@ void test('cap hit as typed', () => {
   assert.equal(parseCapHit(''), null)
 })
 
-void test('deal fields: type, years 1 to 8, cap hit $100K to $20M', () => {
+void test('deal fields: type, 1 to 7 seasons (entry-level longer), cap hit $850K to $20.8M, entry-level up to $1M', () => {
   const ok = parseDealFields(form({ contractType: 'two-way', lengthYears: '1', capHit: '850,000' }))
   assert.deepEqual(ok, {
     ok: true,
@@ -30,10 +30,26 @@ void test('deal fields: type, years 1 to 8, cap hit $100K to $20M', () => {
   assert.equal(bad(base), true)
   assert.equal(bad({ ...base, contractType: 'free-lunch' }), false)
   assert.equal(bad({ ...base, lengthYears: '0' }), false)
-  assert.equal(bad({ ...base, lengthYears: '9' }), false)
+  assert.equal(bad({ ...base, lengthYears: '7' }), true)
+  assert.equal(bad({ ...base, lengthYears: '8' }), false)
+  // The one allowed exception: a long entry-level deal (a final-year ELC).
+  assert.equal(
+    bad({ ...base, contractType: 'entry-level', capHit: '900000', lengthYears: '12' }),
+    true,
+  )
+  assert.equal(
+    bad({ ...base, contractType: 'entry-level', capHit: '1000000', lengthYears: '3' }),
+    true,
+  )
+  assert.equal(
+    bad({ ...base, contractType: 'entry-level', capHit: '1000001', lengthYears: '3' }),
+    false,
+  )
   assert.equal(bad({ ...base, lengthYears: '2.5' }), false)
-  assert.equal(bad({ ...base, capHit: '50000' }), false)
-  assert.equal(bad({ ...base, capHit: '20000001' }), false)
+  assert.equal(bad({ ...base, capHit: '849999' }), false)
+  assert.equal(bad({ ...base, capHit: '850000' }), true)
+  assert.equal(bad({ ...base, capHit: '20800000' }), true)
+  assert.equal(bad({ ...base, capHit: '20800001' }), false)
 })
 
 void test('player id and note', () => {
@@ -44,4 +60,12 @@ void test('player id and note', () => {
   assert.deepEqual(parseNote(form({ gmNote: '  New guy.  ' })), { ok: true, value: 'New guy.' })
   assert.deepEqual(parseNote(form({ gmNote: '   ' })), { ok: true, value: null })
   assert.equal(parseNote(form({ gmNote: 'x'.repeat(301) })).ok, false)
+})
+
+void test('a calendar date as typed: YYYY-MM-DD only, read as UTC midnight', () => {
+  assert.equal(parseDateOnly('2027-01-28')?.toISOString(), '2027-01-28T00:00:00.000Z')
+  assert.equal(parseDateOnly(' 2027-01-28 ')?.toISOString(), '2027-01-28T00:00:00.000Z')
+  assert.equal(parseDateOnly('2027-02-31'), null)
+  assert.equal(parseDateOnly('28-01-2027'), null)
+  assert.equal(parseDateOnly(''), null)
 })

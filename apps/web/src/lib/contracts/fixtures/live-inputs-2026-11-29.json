@@ -1,0 +1,836 @@
+{
+  "history": [
+    {
+      "player_id": 1,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 284,
+      "points": 705,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 1,
+      "title_order": 23,
+      "source": "archive",
+      "sk_gp": 297,
+      "points": 849,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 1,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 369,
+      "points": 610,
+      "gl_gp": 2,
+      "gl_wins": null,
+      "sv_pct": 57.1
+    },
+    {
+      "player_id": 1,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 116,
+      "points": 221,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 1,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 581,
+      "points": 881,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 1,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 123,
+      "points": 168,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 1,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 164,
+      "points": 282,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 1,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 135,
+      "points": 230,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 2,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 211,
+      "points": 559,
+      "gl_gp": 20,
+      "gl_wins": null,
+      "sv_pct": 60.3
+    },
+    {
+      "player_id": 2,
+      "title_order": 23,
+      "source": "archive",
+      "sk_gp": 398,
+      "points": 1173,
+      "gl_gp": 12,
+      "gl_wins": null,
+      "sv_pct": 69.5
+    },
+    {
+      "player_id": 2,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 546,
+      "points": 1406,
+      "gl_gp": 48,
+      "gl_wins": null,
+      "sv_pct": 76.5
+    },
+    {
+      "player_id": 2,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 194,
+      "points": 447,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 2,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 640,
+      "points": 1402,
+      "gl_gp": 25,
+      "gl_wins": 6,
+      "sv_pct": 74.0
+    },
+    {
+      "player_id": 2,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 163,
+      "points": 391,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 2,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 154,
+      "points": 242,
+      "gl_gp": 9,
+      "gl_wins": 3,
+      "sv_pct": 71.0
+    },
+    {
+      "player_id": 2,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 138,
+      "points": 209,
+      "gl_gp": 9,
+      "gl_wins": 3,
+      "sv_pct": 71.65
+    },
+    {
+      "player_id": 3,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 163,
+      "points": 414,
+      "gl_gp": 21,
+      "gl_wins": null,
+      "sv_pct": 60.2
+    },
+    {
+      "player_id": 3,
+      "title_order": 23,
+      "source": "archive",
+      "sk_gp": 151,
+      "points": 479,
+      "gl_gp": 38,
+      "gl_wins": null,
+      "sv_pct": 63.1
+    },
+    {
+      "player_id": 3,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 36,
+      "points": 102,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 3,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 571,
+      "points": 1306,
+      "gl_gp": 6,
+      "gl_wins": 3,
+      "sv_pct": 70.0
+    },
+    {
+      "player_id": 3,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 145,
+      "points": 348,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 3,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 200,
+      "points": 393,
+      "gl_gp": 13,
+      "gl_wins": 8,
+      "sv_pct": 80.0
+    },
+    {
+      "player_id": 3,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 161,
+      "points": 310,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 5,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 279,
+      "points": 765,
+      "gl_gp": 71,
+      "gl_wins": null,
+      "sv_pct": 67.0
+    },
+    {
+      "player_id": 5,
+      "title_order": 23,
+      "source": "archive",
+      "sk_gp": 398,
+      "points": 1293,
+      "gl_gp": 66,
+      "gl_wins": null,
+      "sv_pct": 67.54
+    },
+    {
+      "player_id": 5,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 583,
+      "points": 1471,
+      "gl_gp": 56,
+      "gl_wins": null,
+      "sv_pct": 77.0
+    },
+    {
+      "player_id": 5,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 135,
+      "points": 260,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 5,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 531,
+      "points": 968,
+      "gl_gp": 22,
+      "gl_wins": 8,
+      "sv_pct": 72.0
+    },
+    {
+      "player_id": 5,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 178,
+      "points": 361,
+      "gl_gp": 2,
+      "gl_wins": 1,
+      "sv_pct": 81.82
+    },
+    {
+      "player_id": 5,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 57,
+      "points": 101,
+      "gl_gp": 7,
+      "gl_wins": 3,
+      "sv_pct": 75.0
+    },
+    {
+      "player_id": 5,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 53,
+      "points": 89,
+      "gl_gp": 7,
+      "gl_wins": 3,
+      "sv_pct": 75.0
+    },
+    {
+      "player_id": 6,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 74,
+      "points": 183,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 6,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 193,
+      "points": 393,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 6,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 97,
+      "points": 261,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 6,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 320,
+      "points": 712,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 6,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 82,
+      "points": 194,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 6,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 89,
+      "points": 173,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 6,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 79,
+      "points": 152,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 8,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 35,
+      "points": 54,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 8,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 228,
+      "points": 348,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 8,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 62,
+      "points": 89,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 8,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 109,
+      "points": 143,
+      "gl_gp": 2,
+      "gl_wins": 1,
+      "sv_pct": 71.0
+    },
+    {
+      "player_id": 8,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 94,
+      "points": 122,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 10,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 151,
+      "points": 266,
+      "gl_gp": 14,
+      "gl_wins": 7,
+      "sv_pct": 72.0
+    },
+    {
+      "player_id": 10,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 4,
+      "points": 5,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 73,
+      "points": 97,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 23,
+      "source": "archive",
+      "sk_gp": 9,
+      "points": 12,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 253,
+      "points": 470,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 20,
+      "points": 27,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 165,
+      "points": 226,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 34,
+      "points": 44,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 44,
+      "points": 51,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 11,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 41,
+      "points": 44,
+      "gl_gp": 0,
+      "gl_wins": 0,
+      "sv_pct": null
+    },
+    {
+      "player_id": 12,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 6,
+      "points": 2,
+      "gl_gp": 35,
+      "gl_wins": null,
+      "sv_pct": 70.0
+    },
+    {
+      "player_id": 12,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 46,
+      "points": 34,
+      "gl_gp": 59,
+      "gl_wins": 19,
+      "sv_pct": 66.0
+    },
+    {
+      "player_id": 12,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 18,
+      "points": 19,
+      "gl_gp": 15,
+      "gl_wins": 7,
+      "sv_pct": 59.46
+    },
+    {
+      "player_id": 13,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 196,
+      "points": 467,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 13,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 30,
+      "points": 50,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 13,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 25,
+      "points": 46,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 20,
+      "title_order": 23,
+      "source": "archive",
+      "sk_gp": 12,
+      "points": 14,
+      "gl_gp": 1,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 20,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 13,
+      "points": 8,
+      "gl_gp": 18,
+      "gl_wins": null,
+      "sv_pct": 72.6
+    },
+    {
+      "player_id": 21,
+      "title_order": 24,
+      "source": "archive",
+      "sk_gp": 8,
+      "points": 10,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 23,
+      "title_order": 25,
+      "source": "archive",
+      "sk_gp": 13,
+      "points": 6,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 25,
+      "title_order": 22,
+      "source": "archive",
+      "sk_gp": 6,
+      "points": 14,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 28,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 0,
+      "gl_wins": null,
+      "sv_pct": null
+    },
+    {
+      "player_id": 229,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 86,
+      "gl_wins": 55,
+      "sv_pct": 78.39
+    },
+    {
+      "player_id": 229,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 86,
+      "gl_wins": 55,
+      "sv_pct": 78.39
+    },
+    {
+      "player_id": 229,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 71,
+      "gl_wins": 41,
+      "sv_pct": 81.07
+    },
+    {
+      "player_id": 229,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 71,
+      "gl_wins": 41,
+      "sv_pct": 81.07
+    },
+    {
+      "player_id": 230,
+      "title_order": 26,
+      "source": "ea",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 100,
+      "gl_wins": 63,
+      "sv_pct": 77.55
+    },
+    {
+      "player_id": 230,
+      "title_order": 26,
+      "source": "games",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 100,
+      "gl_wins": 63,
+      "sv_pct": 77.55
+    },
+    {
+      "player_id": 230,
+      "title_order": 27,
+      "source": "ea",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 79,
+      "gl_wins": 42,
+      "sv_pct": 81.97
+    },
+    {
+      "player_id": 230,
+      "title_order": 27,
+      "source": "games",
+      "sk_gp": 0,
+      "points": 0,
+      "gl_gp": 79,
+      "gl_wins": 42,
+      "sv_pct": 81.97
+    }
+  ],
+  "jerseys": [
+    {
+      "player_id": 12,
+      "jersey_number": 32
+    },
+    {
+      "player_id": 13,
+      "jersey_number": 44
+    },
+    {
+      "player_id": 1,
+      "jersey_number": 7
+    },
+    {
+      "player_id": 5,
+      "jersey_number": 92
+    },
+    {
+      "player_id": 8,
+      "jersey_number": 14
+    },
+    {
+      "player_id": 10,
+      "jersey_number": 42
+    },
+    {
+      "player_id": 11,
+      "jersey_number": 71
+    },
+    {
+      "player_id": 28,
+      "jersey_number": 23
+    },
+    {
+      "player_id": 231,
+      "jersey_number": 20
+    },
+    {
+      "player_id": 229,
+      "jersey_number": 31
+    },
+    {
+      "player_id": 230,
+      "jersey_number": 1
+    },
+    {
+      "player_id": 6,
+      "jersey_number": 88
+    },
+    {
+      "player_id": 2,
+      "jersey_number": 10
+    },
+    {
+      "player_id": 3,
+      "jersey_number": 96
+    }
+  ],
+  "titles": [
+    {
+      "id": 8,
+      "name": "NHL 19",
+      "release_order": 19,
+      "launched_at": null
+    },
+    {
+      "id": 6,
+      "name": "NHL 22",
+      "release_order": 22,
+      "launched_at": null
+    },
+    {
+      "id": 4,
+      "name": "NHL 23",
+      "release_order": 23,
+      "launched_at": null
+    },
+    {
+      "id": 3,
+      "name": "NHL 24",
+      "release_order": 24,
+      "launched_at": null
+    },
+    {
+      "id": 2,
+      "name": "NHL 25",
+      "release_order": 25,
+      "launched_at": null
+    },
+    {
+      "id": 1,
+      "name": "NHL 26",
+      "release_order": 26,
+      "launched_at": "2025-10-01"
+    },
+    {
+      "id": 7,
+      "name": "NHL 27",
+      "release_order": 27,
+      "launched_at": null
+    }
+  ]
+}

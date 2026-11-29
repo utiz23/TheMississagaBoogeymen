@@ -85,11 +85,11 @@ function DealBand({ v }: { v: ContractView }) {
         edge="bg-accent"
         border="border-accent-strong bg-accent-soft"
         tag={<span className={`${TAG} bg-accent-readable text-background`}>Free agent</span>}
-        foot={`Deal ended after ${v.runsThrough ?? v.signedTitleName}`}
+        foot={v.expiresText ?? `Deal ended; signed ${v.signedLabel}`}
       >
         <div className={GRID}>
           <Stat label="Status" value="Unsigned" tone="red" big />
-          <Stat label="Last deal" value={`${v.typeText} · ${v.termText}`} />
+          <Stat label="Last deal" value={`${v.typeDetail} · ${v.termText}`} />
           <Stat label="Last cap hit" value={v.capText} big />
         </div>
       </Frame>
@@ -107,11 +107,11 @@ function DealBand({ v }: { v: ContractView }) {
           <span className={`${TAG} border border-border text-fg-3`}>{v.leftText}</span>
         )
       }
-      foot={`Signed in ${v.signedTitleName}`}
+      foot={`Signed for ${v.signedLabel}${v.isAi ? ' · AI player' : ''}`}
     >
       <div className={GRID}>
         <Stat label="Cap hit" value={v.capText} big />
-        <Stat label="Type" value={v.typeText} />
+        <Stat label="Type" value={v.typeDetail} />
         <Stat label="Term" value={v.termText} />
         <Stat
           label="Free agent"

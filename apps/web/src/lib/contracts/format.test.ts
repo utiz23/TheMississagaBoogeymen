@@ -6,7 +6,9 @@ import {
   formatPerPoint,
   termLong,
   termShort,
+  termCompact,
   titleNameOffset,
+  typeDetail,
   typeLabel,
 } from './format.ts'
 
@@ -27,10 +29,13 @@ void test('type words: 2-way deal, entry-level and one-way as written', () => {
 })
 
 void test('term, per point and title names', () => {
-  assert.equal(termShort(1), '1 yr')
-  assert.equal(termShort(3), '3 yrs')
-  assert.equal(termLong(1), '1 year')
-  assert.equal(termLong(2), '2 years')
+  assert.equal(termShort(1), '1 season')
+  assert.equal(termShort(3), '3 seasons')
+  assert.equal(termLong(1), '1 season')
+  assert.equal(termLong(2), '2 seasons')
+  assert.equal(termCompact(3), '3 szn')
+  assert.equal(typeDetail('entry-level'), 'Entry-level (2-way)')
+  assert.equal(typeDetail('one-way'), 'One-way')
   assert.equal(formatPerPoint(850_000, 120), '$7.1K')
   assert.equal(formatPerPoint(850_000, 0), null)
   assert.equal(formatPerPoint(850_000, null), null)

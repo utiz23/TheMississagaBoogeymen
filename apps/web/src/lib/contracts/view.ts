@@ -1,76 +1,133 @@
 import type { PublicContractRow } from '@eanhl/db/queries'
 import {
   formatCapHit,
+  termCompact,
   termShort,
-  titleNameOffset,
+  typeDetail,
   typeLabel,
   type ContractTypeId,
 } from './format.ts'
-import { contractState, yearsLeft, type ContractState } from './years.ts'
+import {
+  firstSeasonOfTitle,
+  lastSeasonIndex,
+  seasonAt,
+  seasonIndexById,
+  seasonsLeft,
+  type SeasonCalendar,
+} from './seasons.ts'
+import { CAP_LIMIT } from './size.ts'
+import { contractState, type ContractState } from './years.ts'
 
 /**
  * One approved deal as the pages show it. Plain data (no Date), safe to pass to a client
  * component. Built only from a `PublicContractRow`, which has no GM note and no proposal text.
  */
 export interface ContractView {
-  playerId: number
+  /** Null for an AI skater (no player page, never a link). */
+  playerId: number | null
   gamertag: string
   jerseyNumber: number | null
+  /** AI skater position from the GM (LD, RD, RW), when known. */
+  position: string | null
+  isAi: boolean
+  /** An AI skater (a call-up from the Oregon Outlaws): no player page, no link. */
+  callUp: boolean
+  /** The page may link to the player page (a member who is not a call-up). */
+  linkable: boolean
   contractType: ContractTypeId
   typeText: string
+  /** The type with the entry-level rule spelled out ("Entry-level (2-way)"). */
+  typeDetail: string
   capHit: number
   capText: string
+  /** Length in club seasons (name kept from part A: the table reads `lengthYears`). */
   lengthYears: number
   termText: string
+  /** Narrow term for the player card ("3 szn"). */
+  termCompact: string
+  /** Title of the signing season ("NHL 26"). */
   signedTitleName: string
+  /** "Season 3, NHL 26". */
+  signedLabel: string
+  /** "S3 NHL 26" (cards). */
+  signedShort: string
+  /** Seasons left, now (0 = free agent). Name kept from part A: the table reads `yearsLeft`. */
   yearsLeft: number
   state: ContractState
-  /** "contract year", "3 left", "free agent". */
+  /** "contract year", "3 seasons left", "free agent". */
   leftText: string
-  /** Last title of the deal ("NHL 28"), or null when the title name has no number. */
+  /** The last season of the deal ("Season 4, NHL 28"), or null when it cannot be named. */
   runsThrough: string | null
+  /** "Expires end of Season 4, NHL 28", or "Expired end of ..." for a free agent. */
+  expiresText: string | null
 }
 
-/** Where "now" is: every title's release order and the current (default) title. */
-export interface TitleClock {
-  titleOrders: readonly number[]
-  currentOrder: number
-  currentName: string
+/** Where "now" is: the season calendar and the running season. */
+export interface SeasonClock {
+  calendar: SeasonCalendar
+  currentIndex: number
+  /** "Season 2, NHL 27". */
+  currentLabel: string
 }
 
 export function leftText(state: ContractState, left: number): string {
   if (state === 'free-agent') return 'free agent'
   if (state === 'contract-year') return 'contract year'
-  return `${String(left)} left`
+  return `${String(left)} seasons left`
 }
 
-export function contractView(row: PublicContractRow, clock: TitleClock): ContractView {
-  const left = yearsLeft(row, clock.titleOrders, clock.currentOrder)
+/** Where the season of a deal sits in the line (by id; the first season of its title as a fallback). */
+function signedIndexOf(row: PublicContractRow, cal: SeasonCalendar): number {
+  const byId = seasonIndexById(cal, row.signedSeasonId)
+  if (byId !== null) return byId
+  return (row.signedTitleOrder === null ? null : firstSeasonOfTitle(cal, row.signedTitleOrder)) ?? 0
+}
+
+export function contractView(row: PublicContractRow, clock: SeasonClock): ContractView {
+  const signedIndex = signedIndexOf(row, clock.calendar)
+  const left = seasonsLeft(row.lengthYears, signedIndex, clock.currentIndex)
   const state = contractState(left)
+  const signed = seasonAt(clock.calendar, signedIndex)
+  const end = seasonAt(clock.calendar, lastSeasonIndex(row.lengthYears, signedIndex))
+  const callUp = row.isAi && row.aiGoalieSide === null
   return {
     playerId: row.playerId,
     gamertag: row.gamertag,
     jerseyNumber: row.jerseyNumber,
+    position: row.aiPosition,
+    isAi: row.isAi,
+    callUp,
+    linkable: row.playerId !== null && !callUp,
     contractType: row.contractType,
     typeText: typeLabel(row.contractType),
+    typeDetail: typeDetail(row.contractType),
     capHit: row.capHit,
     capText: formatCapHit(row.capHit),
     lengthYears: row.lengthYears,
     termText: termShort(row.lengthYears),
-    signedTitleName: row.signedTitleName,
+    termCompact: termCompact(row.lengthYears),
+    signedTitleName: signed?.titleName ?? row.signedTitleName,
+    signedLabel: signed?.label ?? row.signedTitleName,
+    signedShort: signed?.short ?? row.signedTitleName,
     yearsLeft: left,
     state,
     leftText: leftText(state, left),
-    runsThrough: titleNameOffset(row.signedTitleName, row.lengthYears - 1),
+    runsThrough: end?.label ?? null,
+    expiresText:
+      end === null ? null : `${state === 'free-agent' ? 'Expired' : 'Expires'} end of ${end.label}`,
   }
 }
 
-/** The team total and the counts the /contracts page leads with. Free agents add no cap hit. */
+/** The payroll and the counts the /contracts page leads with. Free agents add no cap hit. */
 export interface ContractSummary {
-  totalCap: number
+  /** Cap hits of the deals that are running now. */
+  payroll: number
+  capLimit: number
+  /** Room under the cap (negative when over). */
+  capSpace: number
   signed: number
   freeAgents: number
-  /** Deals in their last year (contract year, still signed). */
+  /** Deals in their last season (contract year, still signed). */
   expiring: number
   top: ContractView | null
 }
@@ -81,8 +138,11 @@ export function summarize(views: readonly ContractView[]): ContractSummary {
     (best, v) => (best === null || v.capHit > best.capHit ? v : best),
     null,
   )
+  const payroll = live.reduce((s, v) => s + v.capHit, 0)
   return {
-    totalCap: live.reduce((s, v) => s + v.capHit, 0),
+    payroll,
+    capLimit: CAP_LIMIT,
+    capSpace: CAP_LIMIT - payroll,
     signed: live.length,
     freeAgents: views.length - live.length,
     expiring: live.filter((v) => v.state === 'contract-year').length,
@@ -92,7 +152,7 @@ export function summarize(views: readonly ContractView[]): ContractSummary {
 
 /**
  * What a player's page shows: `deal` (an approved deal), `none` (a member with no approved deal:
- * "no approved deal"), or `hidden` (an AI goalie, or the read failed: show nothing at all).
+ * "no approved deal"), or `hidden` (not a member, or the read failed: show nothing at all).
  */
 export type PlayerContractState =
   | { kind: 'deal'; view: ContractView }
@@ -113,14 +173,14 @@ export interface TableContractInput {
 
 /**
  * The table's deals keyed by player id. A free agent has no current cap hit, so a free agent is
- * left out (the cells then read "—").
+ * left out (the cells then read "—"). An AI skater has no player id and is left out too.
  */
 export function toTableContracts(
   views: readonly ContractView[],
 ): Record<number, TableContractInput> {
   const out: Record<number, TableContractInput> = {}
   for (const v of views) {
-    if (v.state === 'free-agent') continue
+    if (v.state === 'free-agent' || v.playerId === null) continue
     out[v.playerId] = {
       capHit: v.capHit,
       capText: v.capText,

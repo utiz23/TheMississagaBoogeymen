@@ -1,42 +1,64 @@
 import {
   getApprovedContract,
-  getContractStatInputs,
   isContractPlayer,
-  listAllGameTitles,
   listApprovedContracts,
-  listContractMembers,
+  listClubSeasons,
+  listContractHistory,
 } from '@eanhl/db/queries'
-import { pickDefaultTitle } from '@/lib/title-resolver'
-import { proposeAll, type Proposal, type ProposalInput } from './proposal'
-import { buildProposalInputs } from './stats'
-import { contractView, type ContractView, type PlayerContractState, type TitleClock } from './view'
+import { mergeHistory } from './history.ts'
+import { proposeAll, type Proposal, type ProposalInput } from './proposal.ts'
+import { currentSeasonIndex, makeCalendar, seasonAt, type CalendarSeason } from './seasons.ts'
+import {
+  contractView,
+  type ContractView,
+  type PlayerContractState,
+  type SeasonClock,
+} from './view.ts'
 
 /**
- * Server-side loaders for the contract pages. The public ones fail soft: before migration 0088 is
+ * Server-side loaders for the contract pages. The public ones fail soft: before migration 0089 is
  * applied (or when the read fails) they return no deals and the pages show nothing, never an error.
  */
 
-/** The default title and every title's release order: where "now" is for years left. */
-export async function loadTitleClock(): Promise<(TitleClock & { currentTitleId: number }) | null> {
-  const titles = await listAllGameTitles()
-  const current = pickDefaultTitle(titles)
-  if (current === null) return null
-  if (current.releaseOrder === null) return null
+/** The running season and the calendar around it, or null when the calendar has no season yet. */
+export async function loadSeasonClock(
+  now: Date = new Date(),
+): Promise<(SeasonClock & { currentSeasonId: number; currentTitleId: number }) | null> {
+  const rows = await listClubSeasons()
+  const seasons = rows.map(
+    (r): CalendarSeason => ({
+      id: r.id,
+      titleId: r.gameTitleId,
+      titleName: r.titleName,
+      titleOrder: r.titleOrder,
+      number: r.number,
+      startsAt: r.startsAt,
+      endsAt: r.endsAt,
+      estimated: r.estimated,
+    }),
+  )
+  const calendar = makeCalendar(seasons)
+  const currentIndex = currentSeasonIndex(calendar, now)
+  if (currentIndex === null) return null
+  const current = calendar.seasons[currentIndex]
+  const label = seasonAt(calendar, currentIndex)?.label
+  if (current?.id == null || label === undefined) return null
   return {
-    titleOrders: titles.flatMap((t) => (t.releaseOrder === null ? [] : [t.releaseOrder])),
-    currentOrder: current.releaseOrder,
-    currentName: current.name,
-    currentTitleId: current.id,
+    calendar,
+    currentIndex,
+    currentLabel: label,
+    currentSeasonId: current.id,
+    currentTitleId: current.titleId,
   }
 }
 
-/** Every approved deal of a current or past member (no guests, no AI goalies), as page views. */
+/** Every approved deal (members and AI players), as page views. */
 export async function loadPublicContracts(): Promise<{
   views: ContractView[]
-  clock: TitleClock | null
+  clock: SeasonClock | null
 }> {
   try {
-    const [rows, clock] = await Promise.all([listApprovedContracts(), loadTitleClock()])
+    const [rows, clock] = await Promise.all([listApprovedContracts(), loadSeasonClock()])
     if (clock === null) return { views: [], clock: null }
     return { views: rows.map((r) => contractView(r, clock)), clock }
   } catch {
@@ -49,7 +71,7 @@ export async function loadPlayerContract(playerId: number): Promise<PlayerContra
     const [eligible, row, clock] = await Promise.all([
       isContractPlayer(playerId),
       getApprovedContract(playerId),
-      loadTitleClock(),
+      loadSeasonClock(),
     ])
     if (!eligible || clock === null) return { kind: 'hidden' }
     return row === null ? { kind: 'none' } : { kind: 'deal', view: contractView(row, clock) }
@@ -58,17 +80,15 @@ export async function loadPlayerContract(playerId: number): Promise<PlayerContra
   }
 }
 
-/** The rule's inputs and proposals for every current member of the default title. Admin only. */
-export async function loadProposals(titleId: number, titleName: string) {
-  const members = await listContractMembers(titleId)
-  const stats = await getContractStatInputs(
-    members.map((m) => m.id),
-    titleId,
-  )
-  const inputs: ProposalInput[] = buildProposalInputs(
-    members.map((m) => m.id),
-    stats,
-  )
-  const proposals: Map<number, Proposal> = proposeAll(inputs, titleName)
-  return { members, inputs, proposals }
+/** The rule's inputs and proposals for these players. Admin only. */
+export async function loadProposals(playerIds: readonly number[]): Promise<{
+  inputs: ProposalInput[]
+  proposals: Map<number, Proposal>
+}> {
+  const histories = mergeHistory(await listContractHistory())
+  const inputs = playerIds.map((playerId) => ({
+    playerId,
+    lines: histories.get(playerId) ?? [],
+  }))
+  return { inputs, proposals: proposeAll(inputs) }
 }
