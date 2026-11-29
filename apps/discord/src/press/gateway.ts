@@ -45,7 +45,7 @@ import { onReaction } from './reactions.ts'
 import { onGmTestScrum } from './test-scrum.ts'
 import { messageFromRaw } from './replies-raw.ts'
 import { onThreadMessage, type ReferencedMessage, type ThreadMessage } from './replies.ts'
-import { joinOpenThreads, joinThread, withBarlowJoin } from './thread-join.ts'
+import { joinThread, watchOpenThreads, withBarlowJoin } from './thread-join.ts'
 import { onWireReply } from './wire-replies.ts'
 import {
   loadBotRoles,
@@ -957,9 +957,10 @@ export async function startClients(
       ),
     )
   }
-  // T4: Barlow reads the typed answers, so Barlow joins the open press threads (a restart).
+  // T4: Barlow reads the typed answers, so Barlow joins the open press threads (a restart),
+  // then every 5 min joins any open thread he is not in.
   if (config.typedAnswers) {
-    void joinOpenThreads({
+    watchOpenThreads({
       token: config.tokens.barlow,
       guildId: config.guildId,
       channelId: config.channelId,
