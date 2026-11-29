@@ -1,0 +1,41 @@
+# Task: Bot memory, step 2 ("he says" claims: extraction, checks, voicing, admin confirm/reject)
+
+- **State:** Running
+- **Lane:** Database + Queries + Web + Discord (per plan task; each lists its "May edit" paths)
+- **Risk:** high overall (public bot text from player answers; a migration); each plan task medium or lower
+- **Slug:** memory-step2 (one branch and worktree per plan task: `work/mem2-c<N>`, `.claude/worktrees/mem2-c<N>`)
+- **Operator approval:** 2026-11-30 ("Memory step 2", "start step 2")
+- **Design:** `docs/superpowers/specs/2026-11-29-bot-memory-design.md` (5.1, 5.2, 5.3, 5.6, 9)
+- **Plan:** `docs/superpowers/plans/2026-11-30-bot-memory-step2.md` (C1, C3–C16; waves A–G)
+- **Operator gates:** 0092 on live; deploy with both claim switches OFF; backfill apply (from the reviewed drafts file);
+  `claims_extract` ON; confirm/reject claims on the admin page; `claims_to_writers` ON
+- **Needs a deploy:** yes, at the end (web, press, news), switches OFF; the Lead raises `NEWS_RULES_VERSION`
+
+## How this task file is used
+
+One file for all plan tasks, as in step 1: one task agent per plan task on its own branch, follows the plan's Files
+and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents at once.
+
+## Progress
+
+| Plan task                                    | Wave | State   | Commit | Notes                         |
+| -------------------------------------------- | ---- | ------- | ------ | ----------------------------- |
+| C1 vocabulary + stubs                        | A    | Running |        |                               |
+| C3 migration 0092 + schema                   | B    | Waiting |        | operator gate for live        |
+| C4 claim checks (pure)                       | B    | Waiting |        |                               |
+| C5 extraction + per-answer flow              | B    | Waiting |        |                               |
+| C6 contradicted detector + render + assembly | C    | Waiting |        |                               |
+| C7 DB access for claims                      | C    | Waiting |        |                               |
+| C8 admin writes (confirm/reject/add/switch)  | C    | Waiting |        |                               |
+| C9 hook scrum/interview/reply                | D    | Waiting |        |                               |
+| C10 memory pass claim check                  | D    | Waiting |        |                               |
+| C11 voicing rules + switch filter + review   | D    | Waiting |        |                               |
+| C12 admin page                               | E    | Waiting |        |                               |
+| C13 backfill/catch-up CLI                    | E    | Waiting |        | backfill apply: operator gate |
+| C14 press offers (leftover)                  | E    | Waiting |        |                               |
+| C15 harness claims overlay + byline          | F    | Waiting |        |                               |
+| C16 acceptance                               | G    | Waiting |        | Verifier; operator sign-off   |
+
+## Log
+
+- 2026-11-30 Lead3: written; C1 started.
