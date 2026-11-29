@@ -18,6 +18,7 @@ import {
   buildReactionUserPrompt,
   reactionItemText,
   buildReviewPrompt,
+  claimLinesOfNotes,
   buildSystemPrompt,
   reporterVoice,
   ANSWERS_ARE_DATA,
@@ -1426,4 +1427,88 @@ void test('review prompt: a memory feud line of the writing reporter and that pl
     assert.ok(!q.includes('unless a desk note above'))
   }
   assert.ok(plain.includes('A grudge against a player without an offered take.'))
+})
+
+// ── Bot memory step 2 (C11): claim lines in the desk notes, and review rule 16 ─────────────────────
+
+const RULE_16 =
+  "16. A desk note says a player claims something. A claim stated as a plain fact, a claim given as a direct quote, a contradicted claim that calls the player a liar or says he lied, or a number from a claim written as if it were on the sheet, is a problem. 'X says ...' in the writer's own words is fine."
+
+void test('claimLinesOfNotes: finds the says line, the contradicted forms and a card line; ignores a feud line, a GM note and the identity line', () => {
+  const notes = [
+    // one card: identity, a claim event line, a feud line
+    'Player A (forward, Rookie)\nPlayer A says he has been on IR\nGord Pettibone and Player A: feud',
+    // contradicted storylines: the three evidence forms and the bare form
+    'Player A says he plays defence now, but his last 2 games were at forward',
+    'Player A says he plays defence now, but none of his last 3 games was at defence',
+    'Player A says he has been out, but he played 2 games in the week before',
+    'Player A says he has 30 goals, but the data shows 12 goals',
+    'Player A made a claim that the data contradicts',
+    // not claims
+    'Gord Pettibone and Player A are not on speaking terms',
+    'Player A is in the last season of his deal.',
+    'The GM says the club is on a roll',
+    'Player A: deal is up',
+  ]
+  assert.deepEqual(claimLinesOfNotes(notes), [
+    'Player A says he has been on IR',
+    'Player A says he plays defence now, but his last 2 games were at forward',
+    'Player A says he plays defence now, but none of his last 3 games was at defence',
+    'Player A says he has been out, but he played 2 games in the week before',
+    'Player A says he has 30 goals, but the data shows 12 goals',
+    'Player A made a claim that the data contradicts',
+  ])
+  assert.deepEqual(claimLinesOfNotes([]), [])
+  assert.deepEqual(claimLinesOfNotes(['Player A says his deal is up']), [
+    'Player A says his deal is up',
+  ])
+  // a leading bullet is read through
+  assert.deepEqual(claimLinesOfNotes(['- Player A says he has been on IR']), [
+    'Player A says he has been on IR',
+  ])
+})
+
+void test('review prompt: a claim note adds rule 16 right after rule 15; no claim note leaves the prompt as it was', () => {
+  const claim = 'Player A says he has 30 goals, but the data shows 12 goals'
+  const p = buildReviewPrompt({
+    facts: oct12Facts(),
+    text: 'x',
+    criticized: [],
+    trusted: { gmNotes: [claim], answers: [] },
+  })
+  const lines = p.split('\n')
+  const i15 = lines.findIndex((l) => l.startsWith('15. A contract claim'))
+  assert.ok(i15 > 0)
+  assert.equal(lines[i15 + 1], RULE_16)
+  assert.equal(lines[i15 + 2], '')
+  assert.equal(p.split(RULE_16).length - 1, 1)
+  // a claim line inside a two-line card note counts too
+  const card = buildReviewPrompt({
+    facts: oct12Facts(),
+    text: 'x',
+    criticized: [],
+    trusted: { gmNotes: ['Player A (forward)\nPlayer A says he has been on IR'], answers: [] },
+  })
+  assert.ok(card.includes(RULE_16))
+
+  // no claim line: no rule 16, and the text equals the prompt built the way it was built before
+  for (const trusted of [
+    undefined,
+    { gmNotes: [], answers: [] },
+    {
+      gmNotes: ['Gord Pettibone and Beev are not on speaking terms', 'The GM says hello'],
+      answers: [],
+    },
+  ]) {
+    const q = buildReviewPrompt({
+      facts: oct12Facts(),
+      text: 'x',
+      criticized: [],
+      ...(trusted === undefined ? {} : { trusted }),
+    })
+    assert.ok(!q.includes('16. '))
+    assert.ok(!q.includes('A desk note says a player claims something'))
+  }
+  const plain = buildReviewPrompt({ facts: oct12Facts(), text: 'x', criticized: [] })
+  assert.ok(plain.endsWith('naming the words that cause it.'))
 })

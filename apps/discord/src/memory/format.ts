@@ -17,6 +17,18 @@ export const MEMORY_RULES =
   'Never use a line to criticise a player; the hard lines and Go easy stay as they are.'
 
 /**
+ * Added right after the shared rules, only when the block holds a claim line ("<Name> says ..." or a
+ * contradicted claim). It is the one place where an attributed paraphrase of a claim is allowed.
+ * Digit-free: the block adds no number of its own.
+ */
+export const CLAIM_VOICING =
+  'A line that says "<Name> says ..." is his claim, not a fact: voice it only as his claim, in your own words, never as a direct quote and never as a fact. ' +
+  "For such a line this overrides the rule against presenting a line as a player's words: an attributed paraphrase (he says he ...) is allowed. " +
+  'A number inside such a line is his number, not a number from the fact sheet: write it only inside the attributed sentence. ' +
+  'When a line says the data contradicts his claim, you may voice it once, as a statement about the games (for example, that his recent games were at forward), set against what he says. ' +
+  'Never call him a liar and never say he lied.'
+
+/**
  * When to use a line, per writer. These lines carry no digit (the block adds no number of its own).
  * Long pieces use at least one line when any line is about a player or the club in the piece.
  */
@@ -77,6 +89,7 @@ export function memoryBlock(mem: MemoryForWriter | null, writer?: MemoryWriter):
   const parts = [
     MEMORY_START,
     MEMORY_RULES,
+    ...(mem.claimLineCount > 0 ? [CLAIM_VOICING] : []),
     writer === undefined ? USE_DEFAULT : USE_BY_WRITER[writer],
     ...mem.cards.map((c) => c.text),
     ...mem.storylines.map((s) => `- ${s.text}`),

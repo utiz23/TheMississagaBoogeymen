@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MemoryForWriter } from '@eanhl/db/news'
 import {
+  CLAIM_VOICING,
   EMPTY_ALREADY,
   MEMORY_END,
+  MEMORY_RULES,
   MEMORY_START,
   memoryBlock,
   memoryNames,
@@ -148,4 +150,85 @@ void test('memoryBlock: the shared rules keep a claim a claim and keep the hard 
     assert.ok(b.includes('Never quote a line'), w)
     assert.ok(b.includes('the hard lines and Go easy stay as they are'), w)
   }
+})
+
+// ── Bot memory step 2 (C11): the claim voicing rules ───────────────────────────────────────────────
+
+const WITH_CLAIM: MemoryForWriter = {
+  ...FULL,
+  cards: [
+    {
+      playerId: 1,
+      name: 'Player A',
+      text: 'Player A, forward.\nPlayer A says he has been on IR',
+    },
+  ],
+  storylines: [
+    { id: 8, text: 'Player A says he plays defence now, but his last 2 games were at forward' },
+  ],
+  claimLineCount: 2,
+}
+
+void test('memoryBlock: with no claim line the block is byte-identical to today (claim rules absent)', () => {
+  for (const w of [undefined, ...WRITERS] as const) {
+    const b = memoryBlock(FULL, w)!
+    assert.ok(!b.includes(CLAIM_VOICING), String(w))
+    // the exact block of step 1: start, rules, use rule, cards, storylines, end
+    const expected = [
+      MEMORY_START,
+      MEMORY_RULES,
+      b
+        .split('\n')
+        .find((l) => l.startsWith(w === undefined ? 'Use at most' : 'How to use them:'))!,
+      ...FULL.cards.map((c) => c.text),
+      ...FULL.storylines.map((s) => `- ${s.text}`),
+      MEMORY_END,
+    ].join('\n')
+    assert.equal(b, expected, String(w))
+  }
+})
+
+void test('memoryBlock: a claim line adds CLAIM_VOICING once, right after the shared rules', () => {
+  for (const w of [undefined, ...WRITERS] as const) {
+    const b = memoryBlock(WITH_CLAIM, w)!
+    const lines = b.split('\n')
+    assert.equal(lines[0], MEMORY_START)
+    assert.equal(lines[1], MEMORY_RULES)
+    assert.equal(lines[2], CLAIM_VOICING)
+    assert.equal(b.split(CLAIM_VOICING).length - 1, 1)
+    assert.ok(lines[3]!.startsWith(w === undefined ? 'Use at most' : 'How to use them:'))
+    assert.equal(lines[lines.length - 1], MEMORY_END)
+  }
+})
+
+void test('CLAIM_VOICING: attributed in own words, never a quote or a fact, contradicted as a statement about the games, no liar, a claim number is his', () => {
+  assert.ok(CLAIM_VOICING.includes('is his claim'))
+  assert.ok(CLAIM_VOICING.includes('in your own words'))
+  assert.ok(CLAIM_VOICING.includes('never as a direct quote'))
+  assert.ok(CLAIM_VOICING.includes('never as a fact'))
+  assert.ok(CLAIM_VOICING.includes('contradicts'))
+  assert.ok(CLAIM_VOICING.includes('about the games'))
+  assert.ok(CLAIM_VOICING.includes('Never call him a liar'))
+  assert.ok(CLAIM_VOICING.includes('never say he lied'))
+  assert.ok(CLAIM_VOICING.includes('his number, not a number from the fact sheet'))
+  // the paraphrase exception is stated inside the claim rules only
+  assert.ok(
+    CLAIM_VOICING.includes("overrides the rule against presenting a line as a player's words"),
+  )
+  // the rule text adds no digit of its own
+  assert.ok(!/\d/.test(CLAIM_VOICING))
+  // the step-1 shared rules are unchanged
+  assert.ok(MEMORY_RULES.includes("never present one as a player's words"))
+  assert.ok(MEMORY_RULES.includes('it stays his claim: never state it as a fact'))
+})
+
+void test('memoryNumbers: a number inside a claim line is a line number, so the fact check accepts it', () => {
+  const m: MemoryForWriter = {
+    ...WITH_CLAIM,
+    cards: [{ playerId: 1, name: 'Player A', text: 'Player A says he has 30 goals' }],
+    storylines: [],
+    claimLineCount: 1,
+  }
+  assert.equal(memoryNumbers(m).has(30), true)
+  assert.ok(!/\d/.test(memoryBlock(m, 'night')!.split('\n').slice(1, 4).join(' ')))
 })

@@ -960,6 +960,24 @@ export function feudsOfNotes(notes: readonly string[]): NoteFeud[] {
   return found
 }
 
+/**
+ * The player-claim lines the desk notes carry (memory step 2): "<Name> says he/his ...", also with a
+ * ", but ..." data clause, and the bare "<Name> made a claim that the data contradicts". A card note
+ * holds several lines; a leading "- " is read through. Feud lines, GM notes and identity lines give none.
+ */
+export function claimLinesOfNotes(notes: readonly string[]): string[] {
+  const found: string[] = []
+  for (const raw of notes.flatMap((n) => n.split('\n'))) {
+    const line = raw.replace(/^\s*-\s+/, '').trim()
+    if (
+      /^\S.*? says (?:he|his) /.test(line) ||
+      /^\S.*? made a claim that the data contradicts$/.test(line)
+    )
+      found.push(line)
+  }
+  return found
+}
+
 export function buildReviewPrompt(args: {
   facts: NewsFacts
   text: string
@@ -976,6 +994,7 @@ export function buildReviewPrompt(args: {
   const listed = args.criticized.length === 0 ? 'nobody' : args.criticized.join(', ')
   const takes = args.takes ?? []
   const feuds = feudsOfNotes(trusted?.gmNotes ?? [])
+  const hasClaimLine = claimLinesOfNotes(trusted?.gmNotes ?? []).length > 0
   const feudLines =
     feuds.length === 0
       ? []
@@ -1036,6 +1055,11 @@ export function buildReviewPrompt(args: {
       ? []
       : ['14. The text says or hints that a note came from a tip, a source or the GM.']),
     '15. A contract claim the sheet does not show: a dollar amount, type, length or status that is not on that player\'s "contract" line (or in "contractNews"); a deal given to the wrong player; a salary compared or converted; "overpaid", "underpaid", a "bargain" or a "bust"; a low salary mocked; a pay-versus-play contrast without a "contrast" label or a "Pay vs play" fact; real money, a real owner or a real agent; an AI player\'s deal called a teammate\'s; why the GM set a deal; seasons called years.',
+    ...(hasClaimLine
+      ? [
+          "16. A desk note says a player claims something. A claim stated as a plain fact, a claim given as a direct quote, a contradicted claim that calls the player a liar or says he lied, or a number from a claim written as if it were on the sheet, is a problem. 'X says ...' in the writer's own words is fine.",
+        ]
+      : []),
     '',
     'Answer ok = true when you find none of them. Otherwise answer ok = false and list each problem in one short sentence in "problems", naming the words that cause it.',
   ].join('\n')

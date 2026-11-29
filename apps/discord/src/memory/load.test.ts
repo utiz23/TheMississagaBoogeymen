@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { CardInputs, MemoryStoryline, NewsFacts } from '@eanhl/db/news'
+import type { CardInputs, MemoryEvent, MemoryStoryline, NewsFacts } from '@eanhl/db/news'
 import { EMPTY_ALREADY } from './format.ts'
 import {
   focusPlayersOf,
@@ -366,4 +366,167 @@ void test('noteMemoryOffers records the offered ids, and swallows a failing writ
   const bad = deps({ recordStorylineOffers: () => Promise.reject(new Error('insert failed')) })
   await noteMemoryOffers(bad.d, mem, 'night', false, NOW)
   assert.match(bad.c.logs.join('\n'), /insert failed/)
+})
+
+// ── Bot memory step 2 (C11): the claim switch filter ───────────────────────────────────────────────
+
+function claimEv(over: Partial<MemoryEvent> = {}): MemoryEvent {
+  return {
+    id: 90,
+    dedupeKey: 'claim:scrum:50:0',
+    kind: 'claim',
+    source: 'press_answer',
+    trust: 'claim',
+    occurredAt: new Date(NOW.getTime() - 2 * DAY),
+    night: '2026-11-27',
+    matchId: null,
+    gameTitleId: 1,
+    subjectPlayerIds: [1],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'Skater A says he has been on IR',
+    data: { statement: 'he has been on IR' },
+    importance: 2,
+    expiresAt: new Date(NOW.getTime() + 20 * DAY),
+    ...over,
+  }
+}
+
+function claimStoryline(): MemoryStoryline {
+  return story({
+    id: 30,
+    dedupeKey: 'claim_contradicted:claim:scrum:41:0',
+    kind: 'claim_contradicted',
+    importance: 3,
+    data: {
+      statement: 'he plays defence now',
+      claimKey: 'claim:scrum:41:0',
+      evidence: { kind: 'position', claimed: 'D', played: ['F', 'F'] },
+    },
+  })
+}
+
+type ClaimSwitches = { extract: boolean; toWriters: boolean }
+
+/** A loader whose store hands back one claim event, one contradicted claim event and one claim storyline. */
+function claimDeps(getClaimSwitches?: () => Promise<ClaimSwitches>): {
+  d: MemoryLoadDeps
+  c: Calls
+} {
+  const { d, c } = deps({
+    loadCardInputs: (ids) =>
+      Promise.resolve(
+        [card(1, 'Skater A', { deal: null })]
+          .filter((x) => ids.includes(x.player.playerId))
+          .map((x) => ({
+            ...x,
+            events: [claimEv(), claimEv({ id: 92, dedupeKey: 'claim:x', trust: 'contradicted' })],
+            storylines: [claimStoryline()],
+          })),
+      ),
+    listMemoryStorylines: () => Promise.resolve([claimStoryline()]),
+    ...(getClaimSwitches === undefined ? {} : { getClaimSwitches }),
+  })
+  return { d, c }
+}
+
+const allCardText = (m: { cards: { text: string }[]; storylines: { text: string }[] }): string =>
+  [...m.cards.map((x) => x.text), ...m.storylines.map((x) => x.text)].join('\n')
+
+void test('claim switch missing: no claim line and no claim_contradicted storyline reaches the writer', async () => {
+  const { d } = claimDeps()
+  const mem = await loadMemoryForWriter(d, base(sheet(['Skater A'])))
+  const text = mem === null ? '' : allCardText(mem)
+  assert.ok(!text.includes('says'))
+  assert.equal(mem?.claimLineCount ?? 0, 0)
+})
+
+void test('claim switch OFF or only extract ON: claim lines stay out', async () => {
+  for (const sw of [
+    { extract: false, toWriters: false },
+    { extract: true, toWriters: false },
+  ]) {
+    const { d } = claimDeps(() => Promise.resolve(sw))
+    const mem = await loadMemoryForWriter(d, base(sheet(['Skater A'])))
+    const text = mem === null ? '' : allCardText(mem)
+    assert.ok(!text.includes('says'), JSON.stringify(sw))
+    assert.equal(mem?.claimLineCount ?? 0, 0)
+  }
+})
+
+void test('claim switch read throws or returns junk: fails closed, memory still loads, logged once', async () => {
+  const boom = claimDeps(() => Promise.reject(new Error('no column')))
+  const mem = await loadMemoryForWriter(boom.d, base(sheet(['Skater A'])))
+  assert.ok(mem === null || !allCardText(mem).includes('says'))
+  assert.equal(boom.c.logs.filter((l) => /no column/.test(l)).length, 1)
+
+  const junk = claimDeps((() => Promise.resolve({ toWriters: 'yes' })) as never)
+  const m2 = await loadMemoryForWriter(junk.d, base(sheet(['Skater A'])))
+  assert.ok(m2 === null || !allCardText(m2).includes('says'))
+
+  const none = claimDeps((() => Promise.resolve(undefined)) as never)
+  const m3 = await loadMemoryForWriter(none.d, base(sheet(['Skater A'])))
+  assert.ok(m3 === null || !allCardText(m3).includes('says'))
+})
+
+void test('claim switch ON: the claim line and the contradicted storyline reach the writer', async () => {
+  const { d } = claimDeps(() => Promise.resolve({ extract: false, toWriters: true }))
+  const mem = await loadMemoryForWriter(d, base(sheet(['Skater A'])))
+  assert.ok(mem)
+  const text = allCardText(mem)
+  assert.match(text, /Skater A says he has been on IR/)
+  assert.match(text, /Skater A says he plays defence now, but/)
+  assert.ok(mem.claimLineCount >= 2)
+})
+
+void test('claim switch OFF: a confirmed claim stays, in the card and the club events', async () => {
+  const confirmed = claimEv({
+    id: 93,
+    dedupeKey: 'claim:scrum:51:0',
+    trust: 'confirmed',
+    data: { statement: 'his deal is up' },
+    summary: 'Skater A: deal is up',
+  })
+  const { d } = deps({
+    loadCardInputs: (ids) =>
+      Promise.resolve(
+        [card(1, 'Skater A', { deal: null })]
+          .filter((x) => ids.includes(x.player.playerId))
+          .map((x) => ({ ...x, events: [claimEv(), confirmed] })),
+      ),
+    getClaimSwitches: () => Promise.resolve({ extract: true, toWriters: false }),
+  })
+  const mem = await loadMemoryForWriter(d, base(sheet(['Skater A'])))
+  assert.ok(mem)
+  const text = allCardText(mem)
+  assert.match(text, /Skater A's deal is up/)
+  assert.ok(!text.includes('says he has been on IR'))
+  assert.equal(mem.claimLineCount, 0)
+})
+
+void test('claim switch OFF: a claim event and a claim storyline on the club side are removed too', async () => {
+  const { d } = deps({
+    loadClubCardInputs: () =>
+      Promise.resolve({
+        seasonLabel: null,
+        storylines: [claimStoryline()],
+        events: [claimEv({ subjectPlayerIds: [], subjectClub: true })],
+      }),
+    getClaimSwitches: () => Promise.resolve({ extract: true, toWriters: false }),
+  })
+  const mem = await loadMemoryForWriter(d, base(sheet(['Skater A'])))
+  assert.ok(mem === null || !allCardText(mem).includes('says'))
+})
+
+void test('master switch OFF: the claim switch is never read', async () => {
+  let read = 0
+  const { d } = deps({
+    getMemoryToWriters: () => Promise.resolve(false),
+    getClaimSwitches: () => {
+      read += 1
+      return Promise.resolve({ extract: true, toWriters: true })
+    },
+  })
+  assert.equal(await loadMemoryForWriter(d, base(sheet(['Skater A']))), null)
+  assert.equal(read, 0)
 })

@@ -6,6 +6,7 @@ import type {
   AlreadyGiven,
   CardInputs,
   ClubCardInputs,
+  MemoryEvent,
   MemoryForWriter,
   MemoryStoryline,
   MemoryWriter,
@@ -15,6 +16,11 @@ import type {
 
 export interface MemoryLoadDeps {
   getMemoryToWriters(): Promise<boolean>
+  /**
+   * Optional (memory step 2): the claim switches. Only `toWriters` is read here. Without it, with
+   * `toWriters` not exactly true, or when the read throws, no claim line reaches the writer.
+   */
+  getClaimSwitches?(): Promise<{ extract: boolean; toWriters: boolean }>
   loadCardInputs(playerIds: number[], now: Date): Promise<CardInputs[]>
   loadClubCardInputs(now: Date): Promise<ClubCardInputs>
   listMemoryStorylines(args: {
@@ -113,6 +119,27 @@ function guardCard(p: GuardPlayer): CardInputs {
   }
 }
 
+/** Whether stored claims may reach writers. Fails closed: missing dep, junk answer or a throw is OFF. */
+async function claimsToWriters(deps: MemoryLoadDeps): Promise<boolean> {
+  if (deps.getClaimSwitches === undefined) return false
+  try {
+    const sw: unknown = await deps.getClaimSwitches()
+    return (sw as { toWriters?: unknown } | null | undefined)?.toWriters === true
+  } catch (e) {
+    deps.log(`memory: claim switch read failed, no claim lines: ${errorText(e)}`)
+    return false
+  }
+}
+
+/** A claim line that is not the GM's word: a `claim` event still "he says", or a contradicted one. */
+function isUnconfirmedClaim(e: MemoryEvent): boolean {
+  return e.kind === 'claim' && (e.trust === 'claim' || e.trust === 'contradicted')
+}
+const keepEvents = (events: MemoryEvent[]): MemoryEvent[] =>
+  events.filter((e) => !isUnconfirmedClaim(e))
+const keepStorylines = (stories: MemoryStoryline[]): MemoryStoryline[] =>
+  stories.filter((s) => s.kind !== 'claim_contradicted')
+
 export async function loadMemoryForWriter(
   deps: MemoryLoadDeps,
   args: {
@@ -144,16 +171,34 @@ export async function loadMemoryForWriter(
     const focusPlayerIds =
       conv !== null ? [conv] : ASK_WRITERS.includes(writer) ? [] : focusPlayersOf(facts, FOCUS_MAX)
 
-    const [stories, coveredLast7d, club] = await Promise.all([
+    const claimsOn = await claimsToWriters(deps)
+    const [allStories, coveredLast7d, clubIn] = await Promise.all([
       deps.listMemoryStorylines({ now, activeOnly: true }),
       deps.storylineCoverage(now),
       deps.loadClubCardInputs(now),
     ])
+    // With `claims_to_writers` OFF (or unknown), every unconfirmed claim and every contradicted-claim
+    // storyline is removed before assembly. A claim the GM confirmed is plain fact and stays.
+    const stories = claimsOn ? allStories : keepStorylines(allStories)
+    const club = claimsOn
+      ? clubIn
+      : {
+          ...clubIn,
+          storylines: keepStorylines(clubIn.storylines),
+          events: keepEvents(clubIn.events),
+        }
 
     // Full cards for the people a writer may name; storyline subjects ride along so every
     // storyline has a known name (an unknown subject is blocked, never printed).
     const cardIds = [...new Set([...focusPlayerIds, ...stories.flatMap((s) => s.subjectPlayerIds)])]
-    const playerCards = await deps.loadCardInputs(cardIds, now)
+    const loadedCards = await deps.loadCardInputs(cardIds, now)
+    const playerCards = claimsOn
+      ? loadedCards
+      : loadedCards.map((c) => ({
+          ...c,
+          events: keepEvents(c.events),
+          storylines: keepStorylines(c.storylines),
+        }))
     const known = new Set(playerCards.map((c) => c.player.playerId))
 
     // Names the GM-text scan must know: every member (out ones are blocked by name, first name, gamertag
