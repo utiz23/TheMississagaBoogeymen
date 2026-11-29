@@ -130,4 +130,15 @@ export const MEMORY_LIMITS = {
   gameStorylines: 2,
   nightStorylines: 5,
   askStorylines: 2,
+  // step 2 (claims)
+  claimDays: 30,
+  claimContradictedDays: 14,
+  claimsPerAnswer: 3,
+  claimStatementChars: 160,
+  claimPositionMinGames: 2,
+  claimPositionWindowGames: 3,
+  claimAvailabilityDays: 7,
+  claimStatMarginAbs: 3,
+  claimStatMarginPct: 0.1,
+  claimRunMaxAttempts: 3,
 } as const

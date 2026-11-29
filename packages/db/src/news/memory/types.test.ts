@@ -41,3 +41,16 @@ void test('MEMORY_LIMITS holds the spec values', () => {
 void test('MEMORY_TRUST order is fixed', () => {
   assert.deepEqual([...MEMORY_TRUST], ['fact', 'claim', 'contradicted', 'confirmed', 'rejected'])
 })
+
+void test('MEMORY_LIMITS holds the step 2 claim values', () => {
+  assert.equal(MEMORY_LIMITS.claimDays, 30)
+  assert.equal(MEMORY_LIMITS.claimContradictedDays, 14)
+  assert.equal(MEMORY_LIMITS.claimsPerAnswer, 3)
+  assert.equal(MEMORY_LIMITS.claimStatementChars, 160)
+  assert.equal(MEMORY_LIMITS.claimPositionMinGames, 2)
+  assert.equal(MEMORY_LIMITS.claimPositionWindowGames, 3)
+  assert.equal(MEMORY_LIMITS.claimAvailabilityDays, 7)
+  assert.equal(MEMORY_LIMITS.claimStatMarginAbs, 3)
+  assert.equal(MEMORY_LIMITS.claimStatMarginPct, 0.1)
+  assert.equal(MEMORY_LIMITS.claimRunMaxAttempts, 3)
+})
