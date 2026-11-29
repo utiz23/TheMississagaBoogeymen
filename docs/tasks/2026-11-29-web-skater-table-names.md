@@ -1,6 +1,6 @@
 # Task: Skater and goalie tables show player names, not gamertags
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web` at `d4d232d9`; rollback `:rollback-he-2026-11-29-pre-table-names`)
 - **Lane:** Web (`apps/web/src/components/stats/`)
 - **Risk:** low (display only)
 - **Slug:** table-names (branch `work/table-names`, worktree `.claude/worktrees/table-names`)
@@ -30,7 +30,7 @@ has room (your call; say which in the Report).
 ## Log
 
 - 2026-11-29 Lead3: written.
-- 2026-11-29 task agent: built, checks green, rebased on main. Resume: Lead preview (screenshot) and merge.
+- 2026-11-29 task agent: built, checks green, rebased on main. Lead preview on localhost OK; operator "deploy web"; merged ff `d4d232d9`; web rebuilt; pages 200.
 
 ## Report (task agent fills when state = Verify)
 
