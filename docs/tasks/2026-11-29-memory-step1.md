@@ -1,6 +1,6 @@
 # Task: Bot memory, step 1 (journal, first storylines, cards, memory to every writer behind a switch)
 
-- **State:** Deployed 2026-11-29, memory switch OFF (0091 on live; backfill applied: 25 events, 9 storylines; `web`, `press`, `news` at `dd7c74e7`; rollback `:rollback-he-2026-11-29-pre-memory`)
+- **State:** Deployed 2026-11-29, memory switch ON since 2026-11-29 14:47 (operator) (0091 on live; backfill applied: 25 events, 9 storylines; `web`, `press`, `news` at `dd7c74e7`; rollback `:rollback-he-2026-11-29-pre-memory`)
 - **Lane:** Database + Queries + Web + Discord (per plan task; each plan task lists its "May edit" paths)
 - **Risk:** high overall (new tables; every writer's prompt); each plan task medium or lower
 - **Slug:** memory-step1 (one branch and worktree per plan task: `work/mem-t<N>`, `.claude/worktrees/mem-t<N>`)
@@ -163,3 +163,5 @@ holds Joey's GM storyline back as a duplicate of the pinned angle, as intended.
 - 2026-11-29 Lead3: operator "do both", "limit raised". HE `.env` backed up (`.env.bak-2026-11-29-pre-memory-pass`),
   `NEWS_MEMORY_PASS=1` added; compose now passes it to `news` (`a7c9964f`); news recreated: log "memory pass: on".
   Nudge task started (`2026-11-29-memory-use-nudge.md`).
+- 2026-11-29 14:47 operator turned the memory switch ON (live row `t`). 25 events, 8 open storylines.
+- Resume: Lead checks the next game night's posts for memory use and accuracy; feud-review fix when asked.

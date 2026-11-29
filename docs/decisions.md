@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 14:47 · "done" → memory switch ON (set by the operator on /admin/press-box/memory).
 - 2026-11-29 · "do both" (nudge + nightly pass), "limit raised" (Anthropic workspace), "a" (second nudge round on Opus), "deploy" → memory use rules live; switch OFF until you turn it on.
 - 2026-11-29 · "start step 1" → memory step 1 built (15 tasks). Naming: "asking stick about when joey is coming back is acceptable" → trusted lines may name absent members; out players never. "apply 0091" → tables on live, code deployed with the switch OFF, backfill written.
 - 2026-11-29 · "both, deploy press and he says works" → abuse tiers + slower feuds live; memory direction approved (journal, automatic storylines, memory cards); player claims stored as "he says", checked against data, GM can confirm.
