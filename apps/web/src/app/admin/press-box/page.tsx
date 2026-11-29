@@ -30,6 +30,7 @@ const KIND_VERB: Readonly<Record<string, string>> = {
   background_reject: 'rejected a background fact for',
   background_delete: 'removed a background fact for',
   background_switch: 'switched background questions',
+  memory_switch: 'switched memory to writers',
   storyline_new: 'opened a storyline',
   storyline_pin: 'pinned the storyline',
   storyline_unpin: 'unpinned the storyline',

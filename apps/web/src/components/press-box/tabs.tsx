@@ -10,6 +10,7 @@ const TABS = [
   { href: '/admin/press-box/relationships', label: 'Relationships', exact: false },
   { href: '/admin/press-box/storylines', label: 'Storylines', exact: false },
   { href: '/admin/press-box/reporters', label: 'Reporters', exact: false },
+  { href: '/admin/press-box/memory', label: 'Memory', exact: false },
 ] as const
 
 export function PressBoxTabs() {
