@@ -1,0 +1,185 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { numbersOfText, renderCard, renderEventLine, renderStorylineLine } from './render.js'
+import type { MemoryCard } from './card.js'
+import type { MemoryEvent, MemoryStoryline } from './types.js'
+
+const NOW = new Date('2026-11-29T12:00:00-07:00')
+const NAMES = new Map<number, string>([[7, 'Player A']])
+
+function ev(over: Partial<MemoryEvent>): MemoryEvent {
+  return {
+    id: 1,
+    dedupeKey: 'k',
+    kind: 'absence_started',
+    source: 'game_data',
+    trust: 'fact',
+    occurredAt: new Date('2026-11-08T20:00:00-07:00'),
+    night: '2026-11-08',
+    matchId: 100,
+    gameTitleId: 1,
+    subjectPlayerIds: [7],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'summary text',
+    data: {},
+    importance: 3,
+    expiresAt: null,
+    ...over,
+  }
+}
+
+function story(over: Partial<MemoryStoryline>): MemoryStoryline {
+  return {
+    id: 1,
+    dedupeKey: 's',
+    kind: 'absence',
+    status: 'building',
+    title: 'title',
+    angle: '',
+    subjectPlayerIds: [7],
+    subjectClub: false,
+    subjectReporter: null,
+    openedAt: new Date('2026-11-08T20:00:00-07:00'),
+    lastEventAt: new Date('2026-11-08T20:00:00-07:00'),
+    ageOutAt: null,
+    importance: 3,
+    data: {},
+    eventIds: [],
+    resolvedAt: null,
+    closedByGm: false,
+    gmPriority: 0,
+    ...over,
+  }
+}
+
+void test('absence line counts days fresh against now', () => {
+  const e = ev({ data: { lastNight: '2026-11-08' } })
+  assert.match(
+    renderEventLine(e, NAMES, NOW) ?? '',
+    /^Player A has not played for 21 days \(last game Sunday, November 8\)$/,
+  )
+  const later = new Date('2026-12-01T12:00:00-07:00')
+  assert.match(renderEventLine(e, NAMES, later) ?? '', /for 23 days/)
+  assert.match(
+    renderStorylineLine(story({ data: { lastNight: '2026-11-08' } }), NAMES, later),
+    /for 23 days/,
+  )
+})
+
+void test('trust table: fact and confirmed plain, claim attributed, contradicted and rejected null', () => {
+  const base = {
+    kind: 'claim' as const,
+    source: 'press_answer' as const,
+    data: { statement: 'he moved to defence' },
+  }
+  assert.equal(
+    renderEventLine(ev({ ...base, trust: 'claim' }), NAMES, NOW),
+    'Player A says he moved to defence',
+  )
+  assert.equal(renderEventLine(ev({ ...base, trust: 'contradicted' }), NAMES, NOW), null)
+  assert.equal(renderEventLine(ev({ ...base, trust: 'rejected' }), NAMES, NOW), null)
+  // a claim with no statement or no name is never turned into plain text
+  assert.equal(renderEventLine(ev({ kind: 'claim', trust: 'claim', data: {} }), NAMES, NOW), null)
+  assert.equal(
+    renderEventLine(ev({ ...base, trust: 'claim', subjectPlayerIds: [] }), NAMES, NOW),
+    null,
+  )
+  // fact and confirmed render as plain text (never "says")
+  const fact = ev({ kind: 'return_game', trust: 'fact', data: { gapDays: 14 } })
+  assert.equal(renderEventLine(fact, NAMES, NOW), 'Player A is back after 14 days away')
+  const confirmed = ev({ kind: 'return_game', trust: 'confirmed', data: { gapDays: 14 } })
+  assert.equal(renderEventLine(confirmed, NAMES, NOW), 'Player A is back after 14 days away')
+  // a claim kind with a fact/confirmed trust is plain (the GM confirmed it)
+  const ok = renderEventLine(
+    ev({ kind: 'claim', trust: 'confirmed', summary: 'Player A plays defence' }),
+    NAMES,
+    NOW,
+  )
+  assert.equal(ok, 'Player A plays defence')
+})
+
+void test('a claim storyline is attributed and says the data disagrees', () => {
+  const s = story({ kind: 'claim_contradicted', data: { statement: 'he is a defenceman' } })
+  const text = renderStorylineLine(s, NAMES, NOW)
+  assert.equal(text, 'Player A says he is a defenceman, but the data says otherwise')
+})
+
+void test('off-limits events never render', () => {
+  assert.equal(
+    renderEventLine(
+      ev({ kind: 'claim', trust: 'claim', data: { statement: 'secret', offLimits: true } }),
+      NAMES,
+      NOW,
+    ),
+    null,
+  )
+  assert.equal(
+    renderEventLine(ev({ kind: 'gm_note', data: { offLimits: true } }), NAMES, NOW),
+    null,
+  )
+})
+
+void test('other kinds render from data', () => {
+  assert.equal(
+    renderEventLine(ev({ kind: 'contract_year' }), NAMES, NOW),
+    'Player A is in the last season of his deal',
+  )
+  const elim = ev({
+    kind: 'club_finals_eliminated',
+    dedupeKey: 'finals_eliminated:1:3',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    data: { round: 4 },
+  })
+  assert.equal(
+    renderEventLine(elim, NAMES, NOW),
+    'The club was eliminated in round 4 of Club Finals (attempt 3)',
+  )
+  const feud = ev({ kind: 'feud_started', subjectReporter: 'barlow', data: { level: 'feud' } })
+  assert.equal(
+    renderEventLine(feud, NAMES, NOW),
+    'Wade Barlow and Player A are not on speaking terms',
+  )
+  const war = ev({ kind: 'feud_started', subjectReporter: 'barlow', data: { level: 'war' } })
+  assert.equal(renderEventLine(war, NAMES, NOW), 'Wade Barlow and Player A are at open war')
+  assert.equal(
+    renderEventLine(ev({ kind: 'gm_note', summary: 'Rest him' }), NAMES, NOW),
+    'Rest him',
+  )
+  const fs = story({ kind: 'feud', subjectReporter: 'barlow', data: { level: 'war' } })
+  assert.equal(renderStorylineLine(fs, NAMES, NOW), 'Wade Barlow and Player A are at open war')
+  const gm = story({ kind: 'gm', title: 'Hot streak', angle: 'Ride it' })
+  assert.equal(renderStorylineLine(gm, NAMES, NOW), 'Hot streak: Ride it')
+})
+
+void test('a name that was not given is never printed', () => {
+  assert.equal(renderEventLine(ev({ subjectPlayerIds: [99] }), NAMES, NOW), null)
+  assert.doesNotMatch(renderStorylineLine(story({ subjectPlayerIds: [99] }), NAMES, NOW), /Player/)
+})
+
+void test('renderCard cuts whole lines to 600 characters', () => {
+  const lines = Array.from({ length: 12 }, (_, i) => ({
+    kind: 'storyline' as const,
+    text: `Line ${i} ${'x'.repeat(80)}.`,
+    ref: `storyline:${i}`,
+  }))
+  const card: MemoryCard = { subject: { kind: 'club' }, lines, storylineIds: [] }
+  const text = renderCard(card)
+  assert.ok(text.length <= 600)
+  const kept = text.split('\n')
+  assert.ok(kept.length < 12)
+  for (const [i, l] of kept.entries()) assert.equal(l, lines[i]!.text)
+  const short: MemoryCard = {
+    subject: { kind: 'club' },
+    lines: lines.slice(0, 2),
+    storylineIds: [],
+  }
+  assert.equal(renderCard(short).split('\n').length, 2)
+})
+
+void test('numbersOfText', () => {
+  assert.deepEqual(numbersOfText('21 days, attempt 3'), [21, 3])
+  assert.deepEqual(numbersOfText('3 and 3 and 12'), [3, 12])
+  assert.deepEqual(numbersOfText('no digits'), [])
+})

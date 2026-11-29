@@ -1,2 +1,232 @@
-// Line and card rendering, numbersOfText. Filled in by plan task 6.
-export {}
+// Line and card rendering, numbersOfText. Pure: no I/O.
+//
+// Digits in a rendered line come only from the stored `data` and from the day count against
+// `now` (so "days away" is always fresh and checkable). Trust rules live here:
+//   fact / confirmed  -> plain text
+//   claim             -> always attributed ("<name> says ...")
+//   contradicted      -> never plain; only a storyline may say "he says X, the data says not"
+//   rejected          -> never reaches a writer
+import { nightKey, nightLabel } from '../keys.js'
+import { REPORTERS, type ReporterId } from '../reporters.js'
+import { nightDaysBetween } from './dates.js'
+import { MEMORY_LIMITS, type MemoryEvent, type MemoryStoryline } from './types.js'
+import type { MemoryCard } from './card.js'
+
+const STORYLINE_FALLBACK_NAME = 'a club member'
+
+/** A UTC instant that always falls inside the given Edmonton night (13:00 or 14:00 local). */
+export function dateOfNight(night: string): Date {
+  return new Date(`${night}T20:00:00Z`)
+}
+
+function str(v: unknown): string | null {
+  return typeof v === 'string' && v.trim().length > 0 ? v.trim() : null
+}
+function num(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+function nameOf(ids: number[], names: ReadonlyMap<number, string>): string | null {
+  const id = ids[0]
+  return id === undefined ? null : (names.get(id) ?? null)
+}
+
+function reporterName(id: ReporterId | null): string | null {
+  return id === null ? null : (REPORTERS[id]?.name ?? null)
+}
+
+/**
+ * The attempt number of a Club Finals event or storyline: `data.attempt`, else the third part of
+ * the dedupe key (`finals_xxx:<titleId>:<attempt>[:<round>]`, `club_finals:<titleId>:<attempt>`).
+ */
+export function clubFinalsAttempt(e: {
+  data: Record<string, unknown>
+  dedupeKey: string
+}): number | null {
+  const fromData = num(e.data.attempt)
+  if (fromData !== null) return fromData
+  const raw = e.dedupeKey.split(':')[2]
+  const n = raw === undefined ? NaN : Number(raw)
+  return Number.isInteger(n) ? n : null
+}
+
+function absenceText(name: string, lastGame: Date, now: Date): string {
+  const days = nightDaysBetween(lastGame, now)
+  return `${name} has not played for ${days} days (last game ${nightLabel(nightKey(lastGame))})`
+}
+
+function finalsOutcomeText(
+  kind: 'club_finals_eliminated' | 'club_finals_won',
+  round: number | null,
+  attempt: number | null,
+): string {
+  const tail = attempt === null ? '' : ` (attempt ${attempt})`
+  if (kind === 'club_finals_won') return `The club won the Club Finals title${tail}`
+  const where = round === null ? '' : ` in round ${round}`
+  return `The club was eliminated${where} of Club Finals${tail}`
+}
+
+function feudText(reporter: string, name: string, level: unknown): string {
+  return level === 'war'
+    ? `${reporter} and ${name} are at open war`
+    : `${reporter} and ${name} are not on speaking terms`
+}
+
+function limit(text: string, max: number): string {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
+
+/** The text of one storyline, rendered from kind + data (admin text only for `gm`). */
+export function renderStorylineLine(
+  s: MemoryStoryline,
+  names: ReadonlyMap<number, string>,
+  now: Date,
+): string {
+  const name = nameOf(s.subjectPlayerIds, names) ?? STORYLINE_FALLBACK_NAME
+  const d = s.data
+  let text: string
+  switch (s.kind) {
+    case 'absence': {
+      const lastNight = str(d.lastNight)
+      const last = lastNight ? dateOfNight(lastNight) : s.openedAt
+      text = absenceText(name, last, now)
+      break
+    }
+    case 'return': {
+      const gap = num(d.gapDays)
+      text =
+        gap === null
+          ? `${name} is back from a long absence`
+          : `${name} is back after ${gap} days away`
+      break
+    }
+    case 'contract_year':
+      text = `${name} is in the last season of his deal`
+      break
+    case 'club_finals': {
+      const attempt = clubFinalsAttempt(s)
+      const round = num(d.round)
+      const outcome = str(d.outcome)
+      if (outcome === 'eliminated' || outcome === 'won') {
+        text = finalsOutcomeText(
+          outcome === 'won' ? 'club_finals_won' : 'club_finals_eliminated',
+          round,
+          attempt,
+        )
+      } else if (s.status === 'resolved') {
+        text = s.title
+      } else {
+        const a = attempt === null ? '' : ` attempt ${attempt}`
+        const r = round === null ? '' : `, round ${round}`
+        text = `The club is on a Club Finals run (${a.trim() || 'current attempt'}${r})`
+      }
+      break
+    }
+    case 'feud': {
+      const rep = reporterName(s.subjectReporter) ?? 'A reporter'
+      text = feudText(rep, name, d.level ?? (s.importance >= 4 ? 'war' : 'feud'))
+      break
+    }
+    case 'claim_contradicted': {
+      const statement = str(d.statement)
+      text = statement
+        ? `${name} says ${statement}, but the data says otherwise`
+        : `${name} made a claim that the data contradicts`
+      break
+    }
+    case 'gm': {
+      const title = s.title.trim()
+      const angle = s.angle.trim()
+      text = angle ? `${title}: ${angle}` : title
+      break
+    }
+    default:
+      text = s.title
+  }
+  return limit(text, MEMORY_LIMITS.storylineChars)
+}
+
+/**
+ * One journal event as a line, or null when it must never be plain text. A `claim` is always
+ * attributed; `contradicted` and `rejected` are null; an event flagged `data.offLimits` is null.
+ */
+export function renderEventLine(
+  e: MemoryEvent,
+  names: ReadonlyMap<number, string>,
+  now: Date,
+): string | null {
+  if (e.trust === 'rejected' || e.trust === 'contradicted') return null
+  if (e.data.offLimits === true) return null
+  const name = nameOf(e.subjectPlayerIds, names)
+
+  if (e.trust === 'claim') {
+    const statement = str(e.data.statement)
+    return name && statement ? `${name} says ${statement}` : null
+  }
+
+  // fact or confirmed: plain text
+  switch (e.kind) {
+    case 'absence_started':
+      return name ? absenceText(name, e.occurredAt, now) : null
+    case 'return_game': {
+      const gap = num(e.data.gapDays)
+      return name && gap !== null ? `${name} is back after ${gap} days away` : null
+    }
+    case 'contract_year':
+      return name ? `${name} is in the last season of his deal` : null
+    case 'club_finals_run_started': {
+      const a = clubFinalsAttempt(e)
+      return `The club started Club Finals${a === null ? '' : ` attempt ${a}`}`
+    }
+    case 'club_finals_round_won': {
+      const a = clubFinalsAttempt(e)
+      const r = num(e.data.round)
+      const tail = a === null ? '' : ` (attempt ${a})`
+      return r === null
+        ? `The club won a round of Club Finals${tail}`
+        : `The club won round ${r} of Club Finals${tail}`
+    }
+    case 'club_finals_eliminated':
+      return finalsOutcomeText('club_finals_eliminated', num(e.data.round), clubFinalsAttempt(e))
+    case 'club_finals_won':
+      return finalsOutcomeText('club_finals_won', num(e.data.round), clubFinalsAttempt(e))
+    case 'feud_started': {
+      const rep = reporterName(e.subjectReporter)
+      return rep && name ? feudText(rep, name, e.data.level) : null
+    }
+    case 'feud_healed': {
+      const rep = reporterName(e.subjectReporter)
+      return rep && name ? `${rep} and ${name} have made peace` : null
+    }
+    case 'gm_note': {
+      const text = e.summary.trim()
+      return text.length > 0 ? text : null
+    }
+    default: {
+      // Reserved kinds (steps 2 and 3): the stored one-sentence summary, fact and confirmed only.
+      const text = e.summary.trim()
+      return text.length > 0 ? text : null
+    }
+  }
+}
+
+/** The card as text: one line per row, whole lines cut from the end until it fits the cap. */
+export function renderCard(card: MemoryCard): string {
+  const lines = card.lines.map((l) => l.text)
+  const cap = MEMORY_LIMITS.cardChars
+  while (lines.length > 0 && lines.join('\n').length > cap) lines.pop()
+  return lines.join('\n')
+}
+
+/** Every integer a text holds, deduplicated, in order of first appearance. */
+export function numbersOfText(text: string): number[] {
+  const out: number[] = []
+  for (const m of text.matchAll(/\d+/g)) {
+    const n = Number(m[0])
+    if (!out.includes(n)) out.push(n)
+  }
+  return out
+}
