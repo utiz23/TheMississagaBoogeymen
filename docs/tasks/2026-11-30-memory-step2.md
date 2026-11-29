@@ -24,12 +24,12 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 | C3 migration 0092 + schema                   | B    | Merged (not on live) | `0aee0d37` | operator gate for live        |
 | C4 claim checks (pure)                       | B    | Merged               | `6c9ce761` |                               |
 | C5 extraction + per-answer flow              | B    | Merged               | `b4f5ac39` |                               |
-| C6 contradicted detector + render + assembly | C    | Running              |            |                               |
+| C6 contradicted detector + render + assembly | C    | Merged               | `187888a2` |                               |
 | C7 DB access for claims                      | C    | Merged               | `ace0a667` |                               |
-| C8 admin writes (confirm/reject/add/switch)  | C    | Running              |            |                               |
-| C9 hook scrum/interview/reply                | D    | Waiting              |            |                               |
-| C10 memory pass claim check                  | D    | Waiting              |            |                               |
-| C11 voicing rules + switch filter + review   | D    | Waiting              |            |                               |
+| C8 admin writes (confirm/reject/add/switch)  | C    | Merged               | `42d98a5e` |                               |
+| C9 hook scrum/interview/reply                | D    | Running              |            |                               |
+| C10 memory pass claim check                  | D    | Running              |            |                               |
+| C11 voicing rules + switch filter + review   | D    | Running              |            |                               |
 | C12 admin page                               | E    | Waiting              |            |                               |
 | C13 backfill/catch-up CLI                    | E    | Waiting              |            | backfill apply: operator gate |
 | C14 press offers (leftover)                  | E    | Waiting              |            |                               |
@@ -43,3 +43,4 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 - 2026-11-30 Lead3: C3 merged (`0aee0d37`; 0092: claims_extract + claims_to_writers OFF, news_memory_claim_runs; scratch x2 on HE, dropped). C7 started.
 - 2026-11-30 Lead3: C4 merged (`6c9ce761`, claim checks, 22 tests) and C5 merged (`b4f5ac39`, extraction + flow, 34 tests); db/discord typecheck clean, discord 1195 pass. C6 and C8 started (C7 running).
 - 2026-11-30 Lead3: C7 merged (`ace0a667`, 16 tests). Lead ran the two evidence queries read-only on live (player 2, claim at 11-20): games and totals come back right; live position values match C4's groups.
+- 2026-11-30 Lead3: C6 merged (`187888a2` + Lead fix `6af3d247`: `claimLineCount: 0` in 11 discord test fixtures) and C8 merged (`42d98a5e`, 33 tests). db memory+queries 263 pass, discord 1195 pass, typecheck db/discord clean (web: only the stale `.next` preview type in the main checkout). C8 kinds/sources match the live CHECKs. Wave D started (C9, C10, C11).
