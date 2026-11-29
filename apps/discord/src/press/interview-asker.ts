@@ -210,7 +210,7 @@ function questionPrompt(ctx: InterviewContext): string {
     )
   }
   // Bot memory: after the confirmed background.
-  const memory = memoryBlock(ctx.memory ?? null)
+  const memory = memoryBlock(ctx.memory ?? null, 'interview')
   if (memory !== null) lines.push('', memory)
   lines.push('')
   if (ctx.history.length === 0) lines.push('The interview so far: no questions yet.')

@@ -1,18 +1,53 @@
 // The one MEMORY block every writer prompt gets, plus the number and trust helpers the fact check
 // and the review pass read. Pure: no I/O.
 import { numbersOfText } from '@eanhl/db/news'
-import type { AlreadyGiven, MemoryForWriter } from '@eanhl/db/news'
+import type { AlreadyGiven, MemoryForWriter, MemoryWriter } from '@eanhl/db/news'
 
 export const MEMORY_START = 'MEMORY (what the desk remembers about the people and the club)'
 export const MEMORY_END = 'END OF MEMORY'
 
-/** The fixed rules. The writer sees them only when memory is on. */
+/** The fixed rules, the same for every writer. The writer sees them only when memory is on. */
 export const MEMORY_RULES =
-  'What the desk remembers. Use at most one or two lines; none is required. Say it in your own words. ' +
+  'What the desk remembers. Say it in your own words. ' +
   "Never quote a line, never present one as a player's words, never say where it comes from. " +
+  'Where a line says a player claims something, it stays his claim: never state it as a fact. ' +
   'Every number you write must be on the fact sheet or in these lines. ' +
   'Name only people on the fact sheet, the person you talk to, or a person these lines name; for a person these lines name, this overrides any rule that says to name only the fact-sheet people. ' +
   'Never use a line to criticise a player; the hard lines and Go easy stay as they are.'
+
+/**
+ * When to use a line, per writer. A fitting line is used, a forced one is not: "none fits" is always
+ * allowed. These lines carry no digit (the block adds no number of its own).
+ */
+const USE_DEFAULT = 'Use at most one or two lines; none is required.'
+const USE_BY_WRITER: Readonly<Record<MemoryWriter, string>> = {
+  game_post:
+    'How to use them: when one line is about a player in this post, or about the club situation, bring it in as a clause or one sentence. ' +
+    'Never more than one line in a post, and none when no line fits. ' +
+    'The other posts of the night may use other lines: do not take the line every post would take; vary it. ' +
+    "The game's main story stays first.",
+  game_article:
+    'How to use them: use one or two lines that relate to the story, as context woven into the piece (a returning player, a contract year, a feud with you, the club situation). ' +
+    'No separate section, never more than two lines, none when none fits. ' +
+    "The game's main story stays first.",
+  night:
+    'How to use them: use one or two lines that relate to the night, as context woven into the recap (a returning player, a contract year, a feud with you, the club situation). ' +
+    'No separate section, never more than two lines, none when none fits. ' +
+    "The night's main story stays first.",
+  week:
+    'How to use them: use up to three lines as storylines of the week, each in a sentence or two, only where they fit the week. ' +
+    'None is required. ' +
+    "The week's main story stays first.",
+  scrum:
+    'How to use them: when a line is about the player you ask (an absence, a contract year, something he claimed), the question may draw on that one line. ' +
+    'One memory angle in a question, never two. None when none fits; the night stays the main subject.',
+  interview:
+    'How to use them: when a line is about the player you interview (an absence, a contract year, something he claimed), the question may draw on that one line. ' +
+    'One memory angle in a question, never two. None when none fits.',
+  reply:
+    'How to use them: use a line only when it is about the person you answer and fits what he wrote, in a clause. ' +
+    'None is required.',
+}
 
 /** Nothing already given to the writer by its own prompt. */
 export const EMPTY_ALREADY: AlreadyGiven = {
@@ -33,12 +68,16 @@ function printedLines(mem: MemoryForWriter): string[] {
   return [...mem.cards.map((c) => c.text), ...mem.storylines.map((s) => s.text)]
 }
 
-/** The prompt block, or null when there is nothing to say (the prompt then stays as it is today). */
-export function memoryBlock(mem: MemoryForWriter | null): string | null {
+/**
+ * The prompt block, or null when there is nothing to say (the prompt then stays as it is today).
+ * `writer` picks the "how to use them" rule; without it the old general line is printed.
+ */
+export function memoryBlock(mem: MemoryForWriter | null, writer?: MemoryWriter): string | null {
   if (isEmpty(mem)) return null
   const parts = [
     MEMORY_START,
     MEMORY_RULES,
+    writer === undefined ? USE_DEFAULT : USE_BY_WRITER[writer],
     ...mem.cards.map((c) => c.text),
     ...mem.storylines.map((s) => `- ${s.text}`),
     MEMORY_END,

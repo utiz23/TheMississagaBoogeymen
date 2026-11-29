@@ -42,7 +42,7 @@ void test('memoryBlock: header, rules, cards, storyline lines, end', () => {
   const lines = b.split('\n')
   assert.equal(lines[0], MEMORY_START)
   assert.equal(lines[lines.length - 1], MEMORY_END)
-  assert.ok(b.includes('Use at most one or two lines; none is required.'))
+  assert.ok(b.includes('Use at most one or two lines; none is required.')) // no writer: the old line
   assert.ok(b.includes('Never quote a line'))
   assert.ok(b.includes('Player A, forward.'))
   assert.ok(b.includes('- Player A is in the last season of his deal.'))
@@ -97,4 +97,53 @@ void test('the block rules let the writer name a person the lines name', () => {
   const b = memoryBlock(FULL)!
   assert.ok(b.includes('or a person these lines name'))
   assert.ok(!b.includes('Name only people on the fact sheet. '))
+})
+
+const WRITERS = [
+  'game_post',
+  'game_article',
+  'night',
+  'week',
+  'scrum',
+  'interview',
+  'reply',
+] as const
+
+void test('memoryBlock: each writer gets its own use rule, with the limit and the "none fits" way out', () => {
+  const seen = new Set<string>()
+  for (const w of WRITERS) {
+    const b = memoryBlock(FULL, w)!
+    assert.ok(b.includes('How to use them:'), w)
+    assert.ok(!b.includes('Use at most one or two lines; none is required.'), w)
+    const use = b.split('\n').find((l) => l.includes('How to use them:'))!
+    seen.add(use)
+    // the use rule adds no digit: the numbers of the block are the lines' own
+    assert.ok(!/\d/.test(use), w)
+    assert.ok(/none|None/.test(use), w)
+  }
+  assert.equal(seen.size, WRITERS.length)
+})
+
+void test('memoryBlock: the limits per writer', () => {
+  const use = (w: (typeof WRITERS)[number]): string =>
+    memoryBlock(FULL, w)!
+      .split('\n')
+      .find((l) => l.includes('How to use them:'))!
+  assert.ok(use('game_post').includes('Never more than one line in a post'))
+  assert.ok(use('game_post').includes('vary it'))
+  assert.ok(use('game_article').includes('never more than two lines'))
+  assert.ok(use('night').includes('never more than two lines'))
+  assert.ok(use('week').includes('up to three lines'))
+  assert.ok(use('scrum').includes('One memory angle in a question, never two'))
+  assert.ok(use('interview').includes('One memory angle in a question, never two'))
+  assert.ok(use('reply').includes('about the person you answer'))
+})
+
+void test('memoryBlock: the shared rules keep a claim a claim and keep the hard lines', () => {
+  for (const w of WRITERS) {
+    const b = memoryBlock(FULL, w)!
+    assert.ok(b.includes('it stays his claim: never state it as a fact'), w)
+    assert.ok(b.includes('Never quote a line'), w)
+    assert.ok(b.includes('the hard lines and Go easy stay as they are'), w)
+  }
 })

@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import type { MemoryForWriter } from '@eanhl/db/news'
-import { MEMORY_END, MEMORY_START, memoryBlock } from '../memory/format.ts'
+import { MEMORY_END, MEMORY_START } from '../memory/format.ts'
 import { oct12Response } from '../news/test-fixtures.ts'
 import type { ModelCall } from '../news/writer.ts'
 import { FALLBACK_QUESTION, askQuestion, judgeAnswer, type AskContext } from './asker.ts'
@@ -42,7 +42,6 @@ const MEM: MemoryForWriter = {
   blocked: [],
   chars: 90,
 }
-const BLOCK = memoryBlock(MEM)!
 const EMPTY_MEM: MemoryForWriter = { ...MEM, cards: [], storylines: [], numbers: [] }
 
 /** A model that records the first request and stops (the writer then returns its fallback). */
@@ -128,7 +127,12 @@ async function interviewReq(ctx: InterviewContext): Promise<Req> {
 }
 
 /** The prompt with its one memory block cut out (what the writer saw before memory). */
-const without = (prompt: string): string => prompt.replace(`${BLOCK}\n\n`, '')
+const without = (prompt: string): string => {
+  const from = prompt.indexOf(MEMORY_START)
+  const end = prompt.indexOf(MEMORY_END)
+  if (from === -1 || end === -1) return prompt
+  return prompt.slice(0, from) + prompt.slice(end + MEMORY_END.length + 2)
+}
 const occurrences = (s: string, sub: string): number => s.split(sub).length - 1
 
 // ── Switch OFF: byte-identical prompts ─────────────────────────────────────

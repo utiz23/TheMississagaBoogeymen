@@ -194,7 +194,7 @@ function abuseLines(ctx: WireReplyContext): string[] {
 }
 
 function memoryLines(mem: MemoryForWriter | undefined): string[] {
-  const block = memoryBlock(mem ?? null)
+  const block = memoryBlock(mem ?? null, 'reply')
   return block === null ? [] : ['', block]
 }
 
