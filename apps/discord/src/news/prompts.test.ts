@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   REPORTERS,
   REPORTER_IDS,
   lockedRulesBlock,
   pairAttitude,
+  type MemoryForWriter,
   type NewsFacts,
 } from '@eanhl/db/news'
 import { REPLY_JABS } from './fact-check.ts'
@@ -28,6 +30,7 @@ import {
   DESK_CONTEXT_END,
   DESK_CONTEXT_START,
   PRESS_ROOM_START,
+  PINNED_START,
   buildGameArticleUserPrompt,
   deskContextBlock,
   setDeskContext,
@@ -35,6 +38,7 @@ import {
   stableStringify,
   whenLine,
 } from './prompts.ts'
+import { MEMORY_END, MEMORY_START } from '../memory/format.ts'
 import { oct12Facts } from './test-fixtures.ts'
 import type { PostAssignment } from './assign.ts'
 
@@ -1220,4 +1224,122 @@ void test('system and review prompts: contracts (pretend deals), pay vs play, si
   const p = buildReviewPrompt({ facts: oct12Facts(), text: 'Some text.', criticized: [] })
   assert.ok(p.includes('15. A contract claim the sheet does not show'))
   assert.ok(p.includes('not a name in "contractNews"'))
+})
+
+// ── Bot memory step 1 (Task 11): the MEMORY block in the news writers' prompts ──────────────────────
+
+const MEM: MemoryForWriter = {
+  cards: [{ playerId: 1, name: 'Player A', text: 'Player A: back after 21 days away.' }],
+  storylines: [{ id: 7, text: 'Player A is in a contract year.' }],
+  numbers: [21],
+  offeredStorylineIds: [7],
+  blocked: [],
+  chars: 80,
+}
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const PINNED_FOR_MEM = { id: 4, title: 'The hits gap', angle: 'Say it', stances: [] }
+const DESK_BASE = {
+  criticizedTonight: [],
+  zeroCalledTonight: [],
+  zeroCalledPrevious: [],
+  ownRecent: {},
+}
+
+void test('memory OFF: the four builders give byte-identical prompts (hashes taken before the change)', () => {
+  const posts = [recap('barlow')]
+  assert.equal(
+    sha(buildGameUserPrompt({ facts: oct12Facts(), posts })),
+    'eb693acf29929a8a2502c0ac7f79e82e7fbeb6f2bf51fba00bb58cd492f62c82',
+  )
+  assert.equal(
+    sha(
+      buildGameUserPrompt({
+        facts: oct12Facts(),
+        posts,
+        ctx: { ...DESK_BASE, pinned: PINNED_FOR_MEM },
+      }),
+    ),
+    '4c799aed7298db32b8f8737ce0b42c42860afb5848e451d68a5f38b55bcc9673',
+  )
+  assert.equal(
+    sha(buildArticleUserPrompt({ facts: oct12Facts('night'), reporter: REPORTERS.quill })),
+    '93ac30312c5316897572108f279abddfae67e29d4753d0aacdf69d3a34397c33',
+  )
+  assert.equal(
+    sha(
+      buildGameArticleUserPrompt({ facts: oct12Facts(), reporter: REPORTERS.quill, kind: 'game' }),
+    ),
+    '9fd1d113187a08d1cd3f2f8704b4cb227ea3e2f1586290b93a6cccc5831eb3f7',
+  )
+  assert.equal(
+    sha(
+      buildFeatureUserPrompt({
+        facts: oct12Facts('week'),
+        reporter: REPORTERS.quill,
+        kind: 'trend',
+        previousPrediction: null,
+      }),
+    ),
+    'fa92e6c9f1191a1c8599ae5f078a4a51d92d119789f7322ec2ccb5bf594e7f8c',
+  )
+})
+
+void test('an empty memory prints no block (same prompt as none)', () => {
+  const empty: MemoryForWriter = { ...MEM, cards: [], storylines: [], numbers: [] }
+  const posts = [recap('barlow')]
+  assert.equal(
+    buildGameUserPrompt({ facts: oct12Facts(), posts, ctx: { ...DESK_BASE, memory: empty } }),
+    buildGameUserPrompt({ facts: oct12Facts(), posts, ctx: DESK_BASE }),
+  )
+})
+
+void test('memory ON: the block is in each of the four prompts once, after the pinned block, before the press room', () => {
+  const ctx = { ...DESK_BASE, pinned: PINNED_FOR_MEM, memory: MEM }
+  const pressCtx = {
+    ...ctx,
+    press: {
+      quotes: [],
+      gmNotes: [
+        { id: 1, playerId: null, playerName: null, note: 'A note', matchId: null, critical: false },
+      ],
+    },
+  }
+  const game = buildGameUserPrompt({ facts: oct12Facts(), posts: [recap('barlow')], ctx })
+  const gameArticle = buildGameArticleUserPrompt({
+    facts: oct12Facts(),
+    reporter: REPORTERS.quill,
+    kind: 'game',
+    ctx,
+  })
+  const night = buildArticleUserPrompt({
+    facts: oct12Facts('night'),
+    reporter: REPORTERS.quill,
+    ctx: pressCtx,
+  })
+  for (const p of [game, gameArticle, night]) {
+    assert.equal(p.split(MEMORY_START).length - 1, 1)
+    assert.ok(p.includes(MEMORY_END))
+    assert.ok(p.includes('Player A: back after 21 days away.'))
+    assert.ok(p.indexOf(PINNED_START) < p.indexOf(MEMORY_START))
+  }
+  assert.ok(night.indexOf(MEMORY_START) < night.indexOf(PRESS_ROOM_START))
+  const week = buildFeatureUserPrompt({
+    facts: oct12Facts('week'),
+    reporter: REPORTERS.quill,
+    kind: 'trend',
+    previousPrediction: null,
+    ctx: { ...DESK_BASE, memory: MEM },
+  })
+  assert.equal(week.split(MEMORY_START).length - 1, 1)
+  assert.ok(week.indexOf(MEMORY_START) < week.indexOf(DESK_CONTEXT_START))
+})
+
+void test('memory is not added to the fan follow-up prompt', () => {
+  const p = buildReactionUserPrompt({
+    facts: oct12Facts(),
+    original: { reporter: 'barlow', text: 'A post.' },
+    reporter: 'quill',
+    ctx: { ...DESK_BASE, memory: MEM },
+  })
+  assert.ok(!p.includes(MEMORY_START))
 })

@@ -9,6 +9,7 @@ import {
   pairAttitude,
   type FeatureKind,
   type GameArticleKind,
+  type MemoryForWriter,
   type NewsFacts,
   type NewsTake,
   type NewsTopFact,
@@ -16,6 +17,7 @@ import {
   type ReporterId,
 } from '@eanhl/db/news'
 import type { PinnedStoryline, PressNote, PressQuote } from '@eanhl/db/queries'
+import { memoryBlock } from '../memory/format.ts'
 import { finalsBlock, type ClubFinalsFacts } from '../club-finals.ts'
 import { ANGLE_TEXT, type PostAssignment } from './assign.ts'
 import { isBench, quoteSpeaker } from './press-material.ts'
@@ -241,6 +243,12 @@ export interface DeskContext {
    * replaces none of them. Never a closed or unpinned storyline. None when absent.
    */
   pinned?: PinnedStoryline
+  /**
+   * Bot memory (step 1): the cards and storylines the desk remembers for this writer. Printed as
+   * the MEMORY block beside the pinned storyline. Absent when the master switch is OFF, a read
+   * failed or there is nothing to say: the prompt is then exactly what it was without memory.
+   */
+  memory?: MemoryForWriter
 }
 
 /** One confirmed background fact about a player on the sheet. */
@@ -579,6 +587,8 @@ export function buildGameUserPrompt(args: {
   if (finals !== null) lines.push('', finals)
   const pinned = pinnedStorylineBlock(ctx.pinned)
   if (pinned !== null) lines.push('', pinned)
+  const memory = memoryBlock(ctx.memory ?? null)
+  if (memory !== null) lines.push('', memory)
   lines.push(
     '',
     facts.games.some((g) => g.endedEarly) ? RECAP_RULES_ENDED_EARLY : RECAP_RULES,
@@ -718,6 +728,8 @@ export function buildArticleUserPrompt(args: {
   if (finals !== null) lines.push('', finals)
   const pinned = pinnedStorylineBlock(ctx.pinned)
   if (pinned !== null) lines.push('', pinned)
+  const memory = memoryBlock(ctx.memory ?? null)
+  if (memory !== null) lines.push('', memory)
   const pressRoom = pressRoomBlock(ctx.press)
   if (pressRoom !== null) lines.push('', pressRoom)
   const background = backgroundBlock(ctx.background)
@@ -762,6 +774,8 @@ export function buildGameArticleUserPrompt(args: {
   if (finals !== null) lines.push('', finals)
   const pinned = pinnedStorylineBlock(ctx.pinned)
   if (pinned !== null) lines.push('', pinned)
+  const memory = memoryBlock(ctx.memory ?? null)
+  if (memory !== null) lines.push('', memory)
   lines.push('', deskContextBlock(ctx, [reporter.id]))
   return lines.join('\n')
 }
@@ -851,6 +865,8 @@ export function buildFeatureUserPrompt(args: {
   )
   const threads = threadsBlock(facts)
   if (threads !== null) lines.push('', threads)
+  const memory = memoryBlock(ctx.memory ?? null)
+  if (memory !== null) lines.push('', memory)
   lines.push('', deskContextBlock(ctx, [reporter.id]))
   return lines.join('\n')
 }
