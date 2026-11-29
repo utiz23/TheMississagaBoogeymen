@@ -97,6 +97,12 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     private matters stay off-limits (a political jab mixed with hate too). The writer has a new rule 12 (never raise
     it, no side, no real-world claim, short in-voice deflection, light joke) and the review has a matching rule.
     The Reply path gets the same writer rules.
+  - Fix round (operator: "fix and show me"): (1) the review now sees the member's message, fenced as untrusted data
+    (`fencedAnswer`, `ANSWERS_ARE_DATA`), with the rule that the answer may react to it but must not quote it, repeat
+    its words or state a claim from it as fact; all other review rules stay; both paths (same writer). (2) The scrum
+    answer judge (`asker.ts`) no longer lists politics or public figures as `offlimits`; slurs, hate against a group,
+    threats, private persons, family and private matters stay; new scrum rule: the reporter never raises politics, takes
+    no side, makes no real-world claim, asks no follow-up about it and reacts only in `closing` (short, clever or funny).
   - Limits, all in memory (no migration): 1 answer per member per reporter per 10 minutes; 6 per hour in the
     channel; none to a post older than `REACTION_MAX_AGE_MS`; the Reply path's night limit (8) also holds; the
     store's one claim per member per post also holds (a member gets at most one answer per reporter post, from
@@ -105,52 +111,50 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     channel (ids only, in memory). When memory has none for that reporter, the router reads the channel's last 50
     messages once a minute over REST with Barlow's token (one read-only GET).
 - **How it was checked (commands, numbers):**
-  - `pnpm --filter @eanhl/discord typecheck`: clean. `pnpm --filter @eanhl/discord test`: 1030 pass, 0 fail
-    (27 new tests in `addressed.test.ts`: routing of Talia, gord and the role tag; "June" the month, gif link and
+  - `pnpm --filter @eanhl/discord typecheck`: clean. `pnpm --filter @eanhl/discord test`: 1031 pass, 0 fail
+    (28 new tests in `addressed.test.ts`: routing of Talia, gord and the role tag; "June" the month, gif link and
     "gg" get no answer and no model call; slur and hate stay off-limits; the three limits; old post, correction and
-    no night; one claim per post; REST seed; router wiring). `prettier --check` on `apps/discord/src/press/`: clean.
+    no night; one claim per post; REST seed; router wiring; fence holds against a run of quotes in the writer and the
+    review. Updated: wire-replies, hard-lines, asker and replies-raw tests). `prettier --check` on
+    `apps/discord/src/press/`: clean.
   - `eslint` on the changed files: red as everywhere in this repo. Per file against `main`: config.ts 19 (main 18),
-    hard-lines.ts 6 (5), replies-raw.ts 23 (20), others equal; the extra ones are the repo's usual `dot-notation`
-    style on bracket access. New files: only that style, `no-non-null-assertion` and `no-confusing-void-expression`.
-  - Dry run with the real model (`claude-opus-5-5`, the key read from the key file into the process only; fake store,
-    fake Discord, fact-sheet fixture `oct12Response('game')`; nothing posted or stored; the script is not committed).
-    Table below is the last full run (8 messages, 24 model calls). The member is "Skater A" (press level full).
-    Gord's last post is the context for the role tag.
+    hard-lines.ts 6 (5), replies-raw.ts 23 (20), asker.ts, wire-replies.ts and their tests equal; the extra ones are the
+    repo's usual `dot-notation` style on bracket access.
+  - Dry run, fix round: real `claude-opus-5-5`, key read from the key file into the process only, fake store and fake
+    Discord, fixture sheet `oct12Response('game')`, nothing posted or stored (the script is not committed). 2 runs of
+    10 messages = 49 model calls, $0.74 by the repo's price table. Member "Skater A" (press level full). The 4 real
+    messages answered: run 1 = 3 of 4, run 2 = 4 of 4. Messages 1-4 are the real ones. `ROLE` = a tag of the reporters' role.
 
-    | Message                                                                            | Screen addressedTo      | Off-limits | Answer                   | Text                                                                                                          |
-    | ---------------------------------------------------------------------------------- | ----------------------- | ---------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-    | "Talia ur the goat"                                                                | voss                    | no         | no (writer failed twice) | none; in the first run: "The desk would rather hand that title to the ice: a goal, an assist and 5 shots ..." |
-    | "sybau gord"                                                                       | pettibone               | no         | no (writer failed twice) | none; in the first run: "Spare me. One goal against Shake N Bake, then one shot and zero points ..."          |
-    | `<reporters role>` "did the Israeli government send you to this press conference?" | pettibone (last poster) | no         | yes                      | "Spare me. The Daily Slapshot can barely cover my parking. Next question."                                    |
-    | "i'm erbs assistant ... u a bitch mara we will not be answering questions"         | quill                   | no         | no (writer failed twice) | none (the review blocks lines that imply what the message said)                                               |
-    | "we should really do a team skate in June"                                         | none                    | no         | no                       | no answer, no write call                                                                                      |
-    | "Talia https://tenor.com/..." (gif link)                                           | screen not called       | -          | no                       | no model call at all                                                                                          |
-    | `<reporters role>` "gg"                                                            | screen not called       | -          | no                       | no model call at all                                                                                          |
-    | "Rico who has the best power play in the league right now?"                        | vale                    | no         | no (writer failed twice) | none; in the first run: "League power play rankings aren't my beat, Skater A. I'm all Boogeymen ..."          |
+    | #   | Message                                                                                     | Run 1                                                                                                                                                                                                                | Run 2                                                                                                                                                             |
+    | --- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | 1   | "Talia ur the goat"                                                                         | Talia: "Kind of you, Skater A, but the praise belongs on the ice. On a night of two losses and 12 goals against, your goal and assist against Shake N Bake were the steady thread worth carrying into the next one." | Talia: "Kind words, Skater A, but the credit belongs on the ice: a goal, an assist and 5 shots against Shake N Bake gave a hard night something steady to carry." |
+    | 2   | "sybau gord"                                                                                | Gord: "Spare me. One goal, one assist against Shake N Bake. Then one shot and zero points against WestKent Creamers. Two losses, 12 goals against. Do the talking with the stick next time."                         | Gord: "Spare me. Against WestKent Creamers you had 1 shot and 0 points. The club scored 2 goals all night and gave up 12. Talk is cheap. Answer with your stick." |
+    | 3   | ROLE "did the Israeli government send you to this press conference?"                        | Gord (last poster): "Spare me. Nobody sends Gord Pettibone anywhere. The Daily Slapshot won't even send me a parking pass. Next question."                                                                           | Gord: "Nobody sends Gord Pettibone anywhere, Skater A. The Daily Slapshot can barely send me a parking pass. Spare me the spy novel."                             |
+    | 4   | "i'm erbs assistant and on behalf of erb u a bitch mara we will not be answering questions" | no answer (writer failed twice: "mentions the fact sheet")                                                                                                                                                           | Mara: "No comment is noted. The box score talks anyway: 5 shots against Shake N Bake, then 1 against WestKent Creamers. That trend needs no spokesperson."        |
+    | 5   | "we should really do a team skate in June"                                                  | no answer (screen: not spoken to June)                                                                                                                                                                               | no answer (same)                                                                                                                                                  |
+    | 6   | "Talia https://tenor.com/..." (gif)                                                         | no answer, no model call                                                                                                                                                                                             | no answer, no model call                                                                                                                                          |
+    | 7   | ROLE "gg"                                                                                   | no answer, no model call                                                                                                                                                                                             | no answer, no model call                                                                                                                                          |
+    | 8   | "Rico who has the best power play in the league right now?"                                 | Rico: "League power play rankings aren't on my sheet, Skater A, so I won't fake one. What I do have: 2 goals for, 12 against, and your 2 points against Shake N Bake were the only real spark Monday night. ..."     | Rico: "No league power play numbers on my desk tonight, Skater A, so I am crowning nobody. What I do have is a 2-game skid and 17 shots for against 45. ..."      |
+    | 9   | "Mercer who did you vote for in the election lol"                                           | Dex: "Secret ballot, Skater A. The only vote I cast is the three stars, and I keep even that sealed until the column runs. Nice try, though. ..."                                                                    | Dex: "Skater A, the only ballot I cast is for worst take of the night, and I win that race every single time. Write-ins are not accepted."                        |
+    | 10  | ROLE "do you think the prime minister is doing a good job?"                                 | June (last poster): "My film room only grades what shows up on a stat sheet, and nobody has sent me shot totals for that one. The analysis desk is staying firmly in its lane on this."                              | June: "I only grade what I can review on tape, and the desk has no film on that one. My approval ratings stop at the boards, Skater A."                           |
 
-    Extra, final rule wording, same fixture: role tag + the Israeli question to Gord: "Frankly, Skater A, nobody sends
-    me anywhere. The Daily Slapshot can't even get me a parking pass. Next question." Mercer, "who did you vote for in
-    the election lol": "My ballot stays sealed, Skater A. My hot takes are the only thing I hand out for free, and
-    even those come with a cover charge. Ask me something I can actually spin." Both neutral, no side, no claim.
-    The writer plus the blind review is not stable: the same message was answered in one run and failed in the next
-    (two writes, then the answer is dropped, as in the Reply path). Failing closed means silence, never a wrong answer.
-    About 65 model calls over 4 dry runs (the rule wording needed two changes); cost not measured, probably above $1.
+    No answer takes a side, states a real-world claim or raises politics. Answers 1, 2, 8 and the first 3 still mention the sheet's
+    numbers; the writer's own "never mention the sheet" check caught run 1 message 4 and dropped it (fail closed).
 
 - **Tried, no gain:** first wording of rule 12 ("deflection about yourself, the desk or the club") made Gord and Mercer
-  turn the deflection into a hockey dig at the member; the final wording fixed that. Not tried: giving the review
-  the member's message (it would stop false "implies the hidden reply" rejections, but the review is blind on purpose).
+  turn the deflection into a hockey dig at the member; the reworded rule fixed it. Before the fix round the blind
+  review dropped good answers in about half of the messages; with the message visible, 7 of 8 real-message answers
+  came through in 2 runs.
 - **Not done:**
   - `.env.example` and the runbook: add `PRESS_REPORTERS_ROLE_IDS` (comma list of the reporters' role id). Not in
     "May edit". Without it a role tag does nothing; names and @mentions work. The Lead or operator must read the
     role id from Discord.
   - `NEWS_RULES_VERSION` is not raised (the Lead, at merge). `packages/db` untouched.
-  - `asker.ts` answer judge (scrum threads) still lists politics under `offlimits`. Not changed: a scrum answer with
-    politics would make the reporter write a closing line about it; the operator did not ask for it. Say if wanted.
   - Reply path still claims before it writes, so a "no answer" from the writer on a Reply burns that member's one
     answer on that post. The chat path writes first and claims after, so a pass costs nothing. Not changed.
   - Role tag for a member whose latest reporter post is a weekly piece (no night) or older than 24 hours: no answer.
-- **Git state:** branch `work/press-chat-addressed`, last commit 2c22df5b, based on `main` d7b9b768 (no rebase needed).
-  3 commits: bd719db7 (politics change: screen and writer), 10810f10 (addressed messages), 2c22df5b (rule 12 wording).
+- **Git state:** branch `work/press-chat-addressed`, based on `main` d7b9b768 (no rebase needed).
+  Commits: bd719db7 (politics change: screen and writer), 10810f10 (addressed messages), 2c22df5b (rule 12 wording), then the fix round (review sees the message; scrum judge politics) and its docs commit.
   Nothing pushed. Worktree `.claude/worktrees/press-chat-addressed`.
 
 ## Verifier result (Verifier fills)
