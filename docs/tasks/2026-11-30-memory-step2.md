@@ -18,25 +18,26 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 
 ## Progress
 
-| Plan task                                    | Wave | State   | Commit     | Notes                         |
-| -------------------------------------------- | ---- | ------- | ---------- | ----------------------------- |
-| C1 vocabulary + stubs                        | A    | Merged  | `010f75c1` |                               |
-| C3 migration 0092 + schema                   | B    | Running |            | operator gate for live        |
-| C4 claim checks (pure)                       | B    | Running |            |                               |
-| C5 extraction + per-answer flow              | B    | Running |            |                               |
-| C6 contradicted detector + render + assembly | C    | Waiting |            |                               |
-| C7 DB access for claims                      | C    | Waiting |            |                               |
-| C8 admin writes (confirm/reject/add/switch)  | C    | Waiting |            |                               |
-| C9 hook scrum/interview/reply                | D    | Waiting |            |                               |
-| C10 memory pass claim check                  | D    | Waiting |            |                               |
-| C11 voicing rules + switch filter + review   | D    | Waiting |            |                               |
-| C12 admin page                               | E    | Waiting |            |                               |
-| C13 backfill/catch-up CLI                    | E    | Waiting |            | backfill apply: operator gate |
-| C14 press offers (leftover)                  | E    | Waiting |            |                               |
-| C15 harness claims overlay + byline          | F    | Waiting |            |                               |
-| C16 acceptance                               | G    | Waiting |            | Verifier; operator sign-off   |
+| Plan task                                    | Wave | State                | Commit     | Notes                         |
+| -------------------------------------------- | ---- | -------------------- | ---------- | ----------------------------- |
+| C1 vocabulary + stubs                        | A    | Merged               | `010f75c1` |                               |
+| C3 migration 0092 + schema                   | B    | Merged (not on live) | `0aee0d37` | operator gate for live        |
+| C4 claim checks (pure)                       | B    | Running              |            |                               |
+| C5 extraction + per-answer flow              | B    | Running              |            |                               |
+| C6 contradicted detector + render + assembly | C    | Waiting              |            |                               |
+| C7 DB access for claims                      | C    | Running              |            |                               |
+| C8 admin writes (confirm/reject/add/switch)  | C    | Waiting              |            |                               |
+| C9 hook scrum/interview/reply                | D    | Waiting              |            |                               |
+| C10 memory pass claim check                  | D    | Waiting              |            |                               |
+| C11 voicing rules + switch filter + review   | D    | Waiting              |            |                               |
+| C12 admin page                               | E    | Waiting              |            |                               |
+| C13 backfill/catch-up CLI                    | E    | Waiting              |            | backfill apply: operator gate |
+| C14 press offers (leftover)                  | E    | Waiting              |            |                               |
+| C15 harness claims overlay + byline          | F    | Waiting              |            |                               |
+| C16 acceptance                               | G    | Waiting              |            | Verifier; operator sign-off   |
 
 ## Log
 
 - 2026-11-30 Lead3: written; C1 started.
 - 2026-11-30 Lead3: C1 merged (`010f75c1`). Wave B started: C3, C4, C5.
+- 2026-11-30 Lead3: C3 merged (`0aee0d37`; 0092: claims_extract + claims_to_writers OFF, news_memory_claim_runs; scratch x2 on HE, dropped). C7 started.
