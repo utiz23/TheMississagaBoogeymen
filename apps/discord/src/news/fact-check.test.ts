@@ -598,6 +598,37 @@ void test('club record holders are allowed names; a null holder adds none; holde
   )
 })
 
+void test('bot memory: a person the MEMORY block names may be listed in mentions; any other name is still refused', () => {
+  const f = oct12Facts('game')
+  const text = 'Joey Flopfish is still away.'
+  const out = { mentions: ['Joey Flopfish'], clubs: [] }
+  assert.deepEqual(problems(checkFacts(text, f, FORBIDDEN, out)), [
+    '"Joey Flopfish" is not a person on the fact sheet.',
+  ])
+  assert.deepEqual(
+    problems(checkFacts(text, f, FORBIDDEN, out, [], { extraNames: ['Joey Flopfish'] })),
+    [],
+  )
+  // the name must be the one the block names, not any other
+  assert.deepEqual(
+    problems(
+      checkFacts('Igor is away.', f, FORBIDDEN, { mentions: ['Igor'], clubs: [] }, [], {
+        extraNames: ['Joey Flopfish'],
+      }),
+    ),
+    ['"Igor" is not a person on the fact sheet.'],
+  )
+  // a forbidden ("Leave me out") name stays refused, even if it were listed
+  const forbidden = FORBIDDEN[0]!
+  assert.ok(
+    problems(
+      checkFacts(`${forbidden} is away.`, f, FORBIDDEN, { mentions: [], clubs: [] }, [], {
+        extraNames: ['Joey Flopfish'],
+      }),
+    ).length > 0,
+  )
+})
+
 void test("threads: a summary's numbers may be quoted; the key's player id and the since date may not; stances are not stats; the sheet key stays (C2.8)", () => {
   const f = oct12Facts('game')
   f.threads = [

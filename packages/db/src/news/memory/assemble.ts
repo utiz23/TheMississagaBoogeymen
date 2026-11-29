@@ -74,7 +74,7 @@ export interface MemoryForWriter {
    * Site names of the players the printed lines name (full name, first name, gamertag or nickname).
    * The fact check accepts exactly these names besides the sheet's, and only for this writer.
    */
-  namedPlayers: string[]
+  namedPlayers?: string[]
   chars: number
 }
 

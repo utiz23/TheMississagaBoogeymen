@@ -42,7 +42,7 @@ import type {
 } from '@eanhl/db/queries'
 // rules.ts imports only '@eanhl/db/news' (no discord.js), so the news container may use it.
 import { PRESS_NIGHT_WAIT_MS, extrasBudgetLeft } from '../press/rules.ts'
-import { memoryNumbers, memoryTrusted } from '../memory/format.ts'
+import { memoryNames, memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import { pinnedForSheet } from './pinned.ts'
 import { pressForSheet, quoteSpeaker } from './press-material.ts'
 import { WebhookOutcomeUnknownError } from '../webhook.ts'
@@ -208,9 +208,13 @@ function extraNumbersOf(
 function extraNumbersField(
   finals: ReadonlySet<number> | null,
   mem: MemoryForWriter | null,
-): { extraNumbers?: ReadonlySet<number> } {
+): { extraNumbers?: ReadonlySet<number>; extraNames?: readonly string[] } {
   const n = extraNumbersOf(finals, mem)
-  return n === undefined ? {} : { extraNumbers: n }
+  const names = memoryNames(mem)
+  return {
+    ...(n === undefined ? {} : { extraNumbers: n }),
+    ...(names.length === 0 ? {} : { extraNames: names }),
+  }
 }
 
 /** What a writer's prompt gives anyway, for the memory de-duplication. */

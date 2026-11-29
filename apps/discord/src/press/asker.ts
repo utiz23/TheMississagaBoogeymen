@@ -27,7 +27,7 @@ import {
   type TrustedMaterial,
 } from '../news/prompts.ts'
 import { redactTakes } from '../news/redact.ts'
-import { memoryBlock, memoryNumbers, memoryTrusted } from '../memory/format.ts'
+import { memoryBlock, memoryNamesPerson, memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import { writeChecked, type ModelCall } from '../news/writer.ts'
 import { MOMENT_TONE, type FinalsMoment } from '../club-finals.ts'
 import type { BenchRole } from './bench.ts'
@@ -618,6 +618,8 @@ function lineProblems(
   )
   for (const p of ctx.facts.people) {
     if (collapse(p.name).toLowerCase() === own) continue
+    // a person the memory lines name may be named (the question writer's memory only)
+    if (memoryNamesPerson(ctx.memory, p.name)) continue
     if (containsName(masked, p.name)) {
       problems.push(`The ${label} names ${p.name}. Name only ${ctx.player.name}.`)
     }

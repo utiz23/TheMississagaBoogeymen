@@ -230,33 +230,38 @@ void test('the loader fills returnPlayerIds and contractPlayerIds from the sheet
   assert.ok(mem.cards.some((c) => c.playerId === 2))
 })
 
-void test('a GM storyline naming an absent member (via the guard list) is blocked', async () => {
-  const gm = story({
-    id: 8,
-    kind: 'gm',
-    subjectPlayerIds: [],
-    subjectClub: true,
-    title: 'Player Y has not played in weeks',
-    angle: '',
-  })
+void test('a GM storyline naming an absent member passes and names him; an out member (even by first name or nickname) is blocked', async () => {
+  const gm = (id: number, title: string) =>
+    story({ id, kind: 'gm', subjectPlayerIds: [], subjectClub: true, title, angle: '' })
   const guards: GuardPlayer[] = [
-    { playerId: 50, name: 'Player Y', pressLevel: 'full' },
-    { playerId: 51, name: 'Player X', pressLevel: 'out' },
+    { playerId: 50, name: 'Joey Flopfish', pressLevel: 'full' },
+    { playerId: 51, name: 'Hank Hidden', pressLevel: 'out', aliases: ['xhank', 'the wall'] },
   ]
   const f = sheet(['Skater A'])
-  const without = deps({ listMemoryStorylines: () => Promise.resolve([gm]) })
-  const m0 = await loadMemoryForWriter(without.d, base(f))
-  assert.ok(m0?.offeredStorylineIds.includes(8), 'without the guard list the text passes')
+  const withGuard = (list: MemoryStoryline[]) =>
+    deps({
+      listMemoryStorylines: () => Promise.resolve(list),
+      loadGuardPlayers: () => Promise.resolve(guards),
+    })
 
-  const withGuard = deps({
-    listMemoryStorylines: () => Promise.resolve([gm]),
-    loadGuardPlayers: () => Promise.resolve(guards),
-  })
-  const m1 = await loadMemoryForWriter(withGuard.d, base(f))
-  assert.ok(!m1?.offeredStorylineIds.includes(8))
-  assert.deepEqual(m1?.blocked.filter((b) => b.storylineId === 8) ?? [], [
-    { storylineId: 8, reason: 'absent_member' },
-  ])
+  const away = await loadMemoryForWriter(
+    withGuard([gm(8, 'Joey IR: Joey is away until mid-December')]).d,
+    base(f),
+  )
+  assert.ok(away?.offeredStorylineIds.includes(8))
+  assert.ok(away?.namedPlayers?.includes('Joey Flopfish'))
+
+  for (const [id, title] of [
+    [9, 'Hank is the problem'],
+    [10, 'Trade talk about the Wall'],
+    [11, 'XHANK to the bench'],
+  ] as const) {
+    const m = await loadMemoryForWriter(withGuard([gm(id, title)]).d, base(f))
+    assert.ok(!m?.offeredStorylineIds.includes(id), title)
+    assert.deepEqual(m?.blocked.filter((b) => b.storylineId === id) ?? [], [
+      { storylineId: id, reason: 'out' },
+    ])
+  }
 })
 
 void test('a GM storyline naming a forbidden ("Leave me out") name is blocked as out', async () => {
@@ -316,6 +321,25 @@ void test('guardPlayersLoader joins members, names and press levels', async () =
   })
   assert.deepEqual(await load(), [
     { playerId: 1, name: 'A', pressLevel: 'out' },
+    { playerId: 2, name: 'B', pressLevel: 'full' },
+  ])
+})
+
+void test('guardPlayersLoader adds gamertag and nicknames when the read is given', async () => {
+  const load = guardPlayersLoader({
+    getClubMemberIds: () => Promise.resolve([1, 2]),
+    loadDisplayNames: () =>
+      Promise.resolve(
+        new Map([
+          [1, 'A'],
+          [2, 'B'],
+        ]),
+      ),
+    loadPressLevels: () => Promise.resolve(new Map()),
+    loadNameAliases: () => Promise.resolve(new Map([[1, ['tagA', 'ay']]])),
+  })
+  assert.deepEqual(await load(), [
+    { playerId: 1, name: 'A', pressLevel: 'full', aliases: ['tagA', 'ay'] },
     { playerId: 2, name: 'B', pressLevel: 'full' },
   ])
 })

@@ -238,6 +238,22 @@ void test('interview question: a memory number passes; a second teammate still f
   assert.match(other.reqs[1]!.user, /Name only Skater A/)
 })
 
+void test('scrum and interview: a teammate the memory lines name may be named; one they do not name still fails', async () => {
+  const named = { ...MEM, namedPlayers: ['Skater B'] }
+  const q = 'Skater A, when is Skater B back after 47 days away?'
+  const okScrum = answering(q)
+  assert.equal(await askQuestion(okScrum.call, askCtx({ memory: named }), noRecord), q)
+  const noScrum = answering(q)
+  assert.equal(
+    await askQuestion(noScrum.call, askCtx({ memory: MEM }), noRecord),
+    FALLBACK_QUESTION('Skater A'),
+  )
+  const okIv = answering(q)
+  assert.equal(await askInterviewQuestion(okIv.call, ivCtx({ memory: named }), noRecord), q)
+  const noIv = answering(q)
+  assert.equal(await askInterviewQuestion(noIv.call, ivCtx({ memory: MEM }), noRecord), null)
+})
+
 void test('wire reply: a memory number passes the code check; a second teammate still fails', () => {
   assert.deepEqual(
     wireReplyProblems('Back after 47 days, Skater A. Good.', replyCtx({ memory: MEM })),

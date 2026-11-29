@@ -287,6 +287,12 @@ export interface PieceContext {
    * articles have their own `extraNumbers`, which also holds the Club Finals numbers).
    */
   extraNumbers?: ReadonlySet<number>
+  /**
+   * Bot memory: site names the MEMORY block given to this writer names (a member who is not on the
+   * sheet but whose trusted line is in the block). Allowed in `mentions` like the sheet's names; a
+   * name the block does not hold is still refused. A "Leave me out" name is never in the block.
+   */
+  extraNames?: readonly string[]
 }
 
 const sameName = (a: string, b: string) => collapse(a).toLowerCase() === collapse(b).toLowerCase()
@@ -990,6 +996,8 @@ function check(
     ...facts.records.flatMap((r) => (r.holder === null ? [] : [r.holder])),
     // Deal news (task contracts-b): who signed, who became a free agent (members the sheet may name).
     ...contractNewsNames(facts),
+    // Bot memory: people the writer's MEMORY block names.
+    ...(ctx.extraNames ?? []),
   ])
   for (const m of out.mentions) {
     if (allowedNames.has(m)) continue
@@ -1303,6 +1311,8 @@ export interface GamePostsContext {
   offeredTakes?: readonly (readonly number[])[]
   /** Club Finals (CF2): the round, game and series numbers the tracker stored; allowed in the text. */
   extraNumbers?: ReadonlySet<number>
+  /** Bot memory: the names the memory block names (see `PieceContext.extraNames`). */
+  extraNames?: readonly string[]
 }
 
 export function checkGamePosts(
@@ -1341,6 +1351,7 @@ export function checkGamePosts(
         ],
         zeroCalledPrevious: ctx.zeroCalledPrevious ?? [],
         offeredTakes: ctx.offeredTakes?.[i] ?? [],
+        ...(ctx.extraNames === undefined ? {} : { extraNames: ctx.extraNames }),
       },
       ctx.extraNumbers === undefined ? {} : { numbers: ctx.extraNumbers },
     )

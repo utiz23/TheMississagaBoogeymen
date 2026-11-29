@@ -1,3 +1,4 @@
+import { loadNameAliases } from '../press/memory-db.ts'
 import {
   claimNewsJob,
   countNightGames,
@@ -74,7 +75,12 @@ const memoryDeps: MemoryLoadDeps = {
   storylineCoverage,
   recordStorylineOffers,
   // The GM-text name scan must know every member, so a storyline naming an out or absent one is blocked.
-  loadGuardPlayers: guardPlayersLoader({ getClubMemberIds, loadDisplayNames, loadPressLevels }),
+  loadGuardPlayers: guardPlayersLoader({
+    getClubMemberIds,
+    loadDisplayNames,
+    loadPressLevels,
+    loadNameAliases,
+  }),
   log: (m) => console.log(`[news] ${m}`),
 }
 

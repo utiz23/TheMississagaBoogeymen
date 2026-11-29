@@ -10,7 +10,8 @@ export const MEMORY_END = 'END OF MEMORY'
 export const MEMORY_RULES =
   'What the desk remembers. Use at most one or two lines; none is required. Say it in your own words. ' +
   "Never quote a line, never present one as a player's words, never say where it comes from. " +
-  'Every number you write must be on the fact sheet or in these lines. Name only people on the fact sheet. ' +
+  'Every number you write must be on the fact sheet or in these lines. ' +
+  'Name only people on the fact sheet, the person you talk to, or a person these lines name; for a person these lines name, this overrides any rule that says to name only the fact-sheet people. ' +
   'Never use a line to criticise a player; the hard lines and Go easy stay as they are.'
 
 /** Nothing already given to the writer by its own prompt. */
@@ -55,4 +56,16 @@ export function memoryNumbers(mem: MemoryForWriter | null): ReadonlySet<number> 
 export function memoryTrusted(mem: MemoryForWriter | null): string[] {
   if (isEmpty(mem)) return []
   return printedLines(mem)
+}
+
+/** Site names of the people the printed lines name: the fact check accepts them besides the sheet's. */
+export function memoryNames(mem: MemoryForWriter | null): readonly string[] {
+  if (isEmpty(mem)) return []
+  return mem.namedPlayers ?? []
+}
+
+/** Whether the memory lines name this person (full name, spelled as the fact sheet or the site has it). */
+export function memoryNamesPerson(mem: MemoryForWriter | null | undefined, name: string): boolean {
+  const key = name.replace(/\s+/g, ' ').trim().toLowerCase()
+  return memoryNames(mem ?? null).some((n) => n.replace(/\s+/g, ' ').trim().toLowerCase() === key)
 }

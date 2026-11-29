@@ -6,6 +6,8 @@ import {
   MEMORY_END,
   MEMORY_START,
   memoryBlock,
+  memoryNames,
+  memoryNamesPerson,
   memoryNumbers,
   memoryTrusted,
 } from './format.ts'
@@ -78,4 +80,21 @@ void test('EMPTY_ALREADY is empty', () => {
     EMPTY_ALREADY.gmNoteIds,
   ])
     assert.equal(s.size, 0)
+})
+
+void test('memoryNames: the names the printed lines carry; none for null or empty', () => {
+  const m: MemoryForWriter = { ...FULL, namedPlayers: ['Player A', 'Joey Flopfish'] }
+  assert.deepEqual(memoryNames(m), ['Player A', 'Joey Flopfish'])
+  assert.deepEqual(memoryNames(null), [])
+  assert.deepEqual(memoryNames(EMPTY), [])
+  assert.deepEqual(memoryNames(FULL), []) // a block without the list names nobody extra
+  assert.equal(memoryNamesPerson(m, '  joey   FLOPFISH '), true)
+  assert.equal(memoryNamesPerson(m, 'Igor'), false)
+  assert.equal(memoryNamesPerson(undefined, 'Joey Flopfish'), false)
+})
+
+void test('the block rules let the writer name a person the lines name', () => {
+  const b = memoryBlock(FULL)!
+  assert.ok(b.includes('or a person these lines name'))
+  assert.ok(!b.includes('Name only people on the fact sheet. '))
 })

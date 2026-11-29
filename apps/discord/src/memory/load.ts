@@ -27,8 +27,9 @@ export interface MemoryLoadDeps {
     rows: { storylineId: number; writer: MemoryWriter; isTest: boolean; at: Date }[],
   ): Promise<void>
   /**
-   * Optional: every team member's id, name and press level. The names of "out" and absent members
-   * are what the GM-text name scan needs, so a GM storyline that names one of them is blocked.
+   * Optional: every team member's id, name, press level, gamertag and nicknames. The scan of GM text
+   * blocks a storyline or note that names an "out" player (full name, first name, gamertag or
+   * nickname); an absent member who is not "out" may be named (operator rule 2026-11-29).
    * Wire it with `guardPlayersLoader`. Without it only the players the loader reads anyway
    * (focus players and storyline subjects) are known to the scan.
    */
@@ -40,6 +41,8 @@ export interface GuardPlayer {
   playerId: number
   name: string
   pressLevel: CardInputs['player']['pressLevel']
+  /** Gamertag and nicknames (news_player_aliases): other ways a GM text may name him. */
+  aliases?: string[]
 }
 
 /** Build `loadGuardPlayers` from three existing reads (members, display names, press levels). */
@@ -47,18 +50,30 @@ export function guardPlayersLoader(reads: {
   getClubMemberIds(): Promise<number[]>
   loadDisplayNames(ids: readonly number[]): Promise<Map<number, string>>
   loadPressLevels(ids: number[] | null): Promise<Map<number, GuardPlayer['pressLevel']>>
+  /** Optional: gamertag and nicknames by player id. A failed read fails the whole load (fail soft upstream). */
+  loadNameAliases?(): Promise<Map<number, string[]>>
 }): () => Promise<GuardPlayer[]> {
   return async () => {
     const ids = await reads.getClubMemberIds()
-    const [names, levels] = await Promise.all([
+    const [names, levels, aliases] = await Promise.all([
       reads.loadDisplayNames(ids),
       reads.loadPressLevels(ids),
+      reads.loadNameAliases === undefined
+        ? Promise.resolve(new Map<number, string[]>())
+        : reads.loadNameAliases(),
     ])
     return ids.flatMap((id): GuardPlayer[] => {
       const name = names.get(id)
-      return name === undefined
-        ? []
-        : [{ playerId: id, name, pressLevel: levels.get(id) ?? 'full' }]
+      if (name === undefined) return []
+      const own = aliases.get(id) ?? []
+      return [
+        {
+          playerId: id,
+          name,
+          pressLevel: levels.get(id) ?? 'full',
+          ...(own.length === 0 ? {} : { aliases: own }),
+        },
+      ]
     })
   }
 }
@@ -141,9 +156,12 @@ export async function loadMemoryForWriter(
     const playerCards = await deps.loadCardInputs(cardIds, now)
     const known = new Set(playerCards.map((c) => c.player.playerId))
 
-    // Names the GM-text scan must know: out and absent members, and the sheet's forbidden names.
+    // Names the GM-text scan must know: every member (out ones are blocked by name, first name, gamertag
+    // and nickname), and the sheet's forbidden names.
+    const nameAliases = new Map<number, readonly string[]>()
     if (deps.loadGuardPlayers !== undefined) {
       for (const g of await deps.loadGuardPlayers()) {
+        if (g.aliases !== undefined) nameAliases.set(g.playerId, g.aliases)
         if (!known.has(g.playerId)) {
           playerCards.push(guardCard(g))
           known.add(g.playerId)
@@ -168,6 +186,7 @@ export async function loadMemoryForWriter(
       clubStorylines: stories, // all active; the assembler filters, and lists the blocked ones
       coveredLast7d,
       already: { ...args.already, returnPlayerIds, contractPlayerIds },
+      nameAliases,
     })
     return mem.cards.length === 0 && mem.storylines.length === 0 ? null : mem
   } catch (e) {

@@ -1,12 +1,12 @@
 // Bot memory, step 1: the dry-run harness. For one fact sheet it shows, per writer, the exact
 // MEMORY block that writer would receive, its size, the storylines offered and the ones held back
 // (with the reason), and a separate section for the storylines the naming rule holds back until
-// step 2 (absent members). Reads only. It never calls a model and never writes anything.
+// step 2 (claims about members who are not in the game; a trusted line may name an absent member). Reads only. It never calls a model and never writes anything.
 //
 // `runDryRun` takes the loader as a function, so the tests use fakes and the CLI wires the real
 // one. The loader is always asked as if the switch were ON: the report says what the switch
 // really is and what the writers get now.
-import { ABSENT_NAMING_LIVE } from '@eanhl/db/news'
+import { ABSENT_MEMBER_TRUSTED_KINDS } from '@eanhl/db/news'
 import type {
   AlreadyGiven,
   MemoryForWriter,
@@ -91,11 +91,12 @@ export function heldBack(
       })
     }
     for (const b of run.mem?.blocked ?? []) add(b.storylineId, b.reason)
-    if (ABSENT_NAMING_LIVE) continue
     const offered = new Set(run.mem?.offeredStorylineIds ?? [])
     const conv = run.plan.conversationPlayerId
     for (const s of stories) {
       if (offered.has(s.id)) continue
+      // a trusted line (GM, absence, return, contract year, feud, Club Finals) may name an absent member
+      if (ABSENT_MEMBER_TRUSTED_KINDS.includes(s.kind)) continue
       // A storyline with no player subject (club-wide) names nobody: the naming rule does not apply.
       if (s.subjectPlayerIds.length === 0) continue
       const named = s.subjectPlayerIds.some((id) => sheetPlayerIds.has(id) || id === conv)
@@ -160,7 +161,7 @@ export function formatDryRun(r: DryRunReport): string {
     }
   }
   const step2 = r.held.filter((h) => h.reason === 'absent_member')
-  out.push('', RULE, 'BLOCKED UNTIL STEP 2 (absent members)')
+  out.push('', RULE, 'BLOCKED UNTIL STEP 2 (claims about members not in the game)')
   if (step2.length === 0) {
     out.push('  none')
   } else {

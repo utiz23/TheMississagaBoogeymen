@@ -40,8 +40,13 @@ const mem = (
   blocked,
   chars: text.length,
 })
-const story = (id: number, title: string, subjects: number[]): MemoryStoryline =>
-  ({ id, title, subjectPlayerIds: subjects }) as unknown as MemoryStoryline
+const story = (
+  id: number,
+  title: string,
+  subjects: number[],
+  kind = 'claim_contradicted',
+): MemoryStoryline =>
+  ({ id, title, kind, subjectPlayerIds: subjects }) as unknown as MemoryStoryline
 
 function report(over: Partial<DryRunReport>): DryRunReport {
   return {
@@ -93,6 +98,11 @@ void test('the loader returning nothing still lists the absent-member storylines
   const text = formatDryRun(report({ runs, held }))
   assert.ok(text.includes('no MEMORY block'))
   assert.ok(text.includes('#3 Player C away'))
+})
+
+void test('a trusted storyline about an absent member is not held back (it may name him)', async () => {
+  const runs = await runDryRun([plan('game_post')], () => Promise.resolve(null))
+  assert.deepEqual(heldBack(runs, [story(3, 'Player C away', [7], 'absence')], new Set([1])), [])
 })
 
 void test('a storyline about the conversation partner is not held back', async () => {

@@ -125,7 +125,7 @@ test('an absence storyline of a member not on the sheet is told (named) to posts
     )
     assert.deepEqual(r.offeredStorylineIds, [5])
     assert.match(allText(r), /Player Z has not played for/)
-    assert.ok(r.namedPlayers.includes('Player Z'))
+    assert.ok((r.namedPlayers ?? []).includes('Player Z'))
   }
   const r = assembleMemory(
     args({
@@ -800,7 +800,7 @@ test('a GM storyline naming an ABSENT (not out) member passes and the name is li
       }),
     )
     assert.deepEqual(r.offeredStorylineIds, [20], writer)
-    assert.ok(r.namedPlayers.includes('Joey Flopfish'), writer)
+    assert.ok((r.namedPlayers ?? []).includes('Joey Flopfish'), writer)
   }
 })
 

@@ -28,7 +28,7 @@ import {
   type TrustedMaterial,
 } from '../news/prompts.ts'
 import { MAX_WRITES, writeChecked, type ModelCall } from '../news/writer.ts'
-import { memoryBlock, memoryNumbers, memoryTrusted } from '../memory/format.ts'
+import { memoryBlock, memoryNamesPerson, memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import {
   ASK_MAX_WRITES,
   RELATIONSHIP_RULE,
@@ -265,7 +265,7 @@ const collapse = (s: string): string => s.replace(/\s+/g, ' ').trim()
 function lineProblems(
   text: string,
   label: string,
-  ctx: Pick<InterviewContext, 'facts' | 'forbiddenNames' | 'player'>,
+  ctx: Pick<InterviewContext, 'facts' | 'forbiddenNames' | 'player' | 'memory'>,
   allowed: Set<number>,
 ): string[] {
   const problems: string[] = [...textNumberProblems(text, ctx.facts, allowed)]
@@ -286,6 +286,8 @@ function lineProblems(
   )
   for (const p of ctx.facts.people) {
     if (collapse(p.name).toLowerCase() === own) continue
+    // a person the memory lines name may be named (the question writer's memory only)
+    if (memoryNamesPerson(ctx.memory, p.name)) continue
     if (containsName(masked, p.name)) {
       problems.push(`The ${label} names ${p.name}. Name only ${ctx.player.name}.`)
     }
