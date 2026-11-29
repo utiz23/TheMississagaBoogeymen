@@ -76,6 +76,13 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 - 2026-11-29 Lead3: T12 merged (`9e8d453c`; scrum, interview, replies; switch-OFF hashes pinned; discord 1142 pass).
   Press offers are not noted (no freshness penalty from press writers in step 1); abuse replies get no memory.
   T14 started (acceptance on a scratch copy on HE until 0091 is applied on live).
+- 2026-11-29 Lead3: **Operator decision (naming rule, replaces the strict spec 9.5 / plan rule):** "something like asking
+  stick about when joey is coming back is acceptable, or asking him about his performance is also ok". A member who is
+  not in this game or conversation MAY appear in a writer's memory and MAY be named when the line about him is trusted
+  (a GM storyline or note, or an absence, return, contract year, feud or Club Finals line). "Leave me out" players are
+  never named (blocked by full name, gamertag, first word of the site name and nicknames, whole words, any case).
+  `claim` and `contradicted` lines about an absent member stay out of other writers (step 2). T14b started.
+- 2026-11-29 T14b: fixes on `work/mem-t14b` (see the T14b report below).
 
 ## Report: T14 dry-run harness and acceptance (task agent, 2026-11-29)
 
@@ -104,3 +111,43 @@ Findings for the Lead (not fixed, outside T14 paths):
 2. Player cards print every reporter's relationship line, including "warm" (about 6 lines per card, about 350 tokens per game block).
 3. GM storyline "Joey IR / Joey is away until mid-December" reached the scrum writer for Stick Menace: the GM-text name scan matches full names only ("Joey Flopfish"), not "Joey".
 4. The scrum prompt carries the pinned angle AND the memory copy of the pinned storyline (scrum `alreadyGiven` has no `pinnedStorylineKey`).
+
+## Report: T14b fixes and re-run (task agent, 2026-11-29)
+
+Branch `work/mem-t14b`, 5 commits on `main` `89e07b40`. Tests: db memory 166 pass (memory files + `news-memory*.test.js`), discord 1157 pass,
+typecheck db/web/discord green, prettier clean on touched files (repo-wide `format:check` has old drift in docs and one worker test).
+
+1. **Club card.** `loadClubCardInputs` also reads the title's Club Finals finishes of ALL seasons (`clubFinishEventsArgs`, new
+   `gameTitleId` filter on the events query, `mergeClubCardEvents`). The card shows "eliminated in round 4 (attempt 1)"; the closed
+   attempt-3 line is a separate storyline line and no longer the only one. The missing club card was the same defect: with no finish
+   the card held only its identity line, which the assembler drops. Now every game post, game article, night and week block has it.
+2. **Relationships.** Only feud/war and fan/glazing, 2 per card at most, strongest first (war, glazing, then feud, fan); the writer's own
+   notable one always stays (`buildPlayerCard(..., { reporter })`). Warm, simmering and neutral are not printed.
+3. **Names (with the operator rule above).** `ABSENT_NAMING_LIVE` is replaced by `ABSENT_MEMBER_TRUSTED_KINDS` (absence, return,
+   contract_year, feud, club_finals, gm). Other kinds about an absent member are blocked (`absent_member`). The GM-text scan blocks only
+   "out" players, now by full name, first word, gamertag and nicknames (`news_player_aliases`, via `listPressRoster`). `MemoryForWriter`
+   gains `namedPlayers`; the fact check accepts those names in `mentions` (`extraNames`, posts, articles, features) and the scrum and
+   interview code checks no longer reject a teammate the memory names; the memory rule text now says so. Files outside the task's
+   lane that this needed: `apps/discord/src/news/{fact-check,cycle,store}.ts`, `apps/discord/src/press/{asker,interview-asker,question}.ts`.
+4. **Scrum.** `question.ts` passes `pinnedStorylineKey` (`gm:pin:<id>`) in the scrum's `alreadyGiven`; the pinned storyline shows once.
+
+Re-run (scratch `eanhl_scratch_mem14b` on HE, schema+data, 0091, backfill twice: 25 then 0 new rows, 9 storylines, switch ON in scratch only).
+Real writers through `runNewsCycle` in dry-run mode, nothing posted. Spend about $1.67 (game post $0.24, game article $0.40, night $0.70,
+week $0.33 on Sonnet 5.5 to stay near the limit). Scratch DB dropped, tunnel closed, URL and token files deleted, live DB untouched
+(no `news_memory_*` tables on live).
+
+| Sample                  | Text                                                    | Club Finals on club card | Feud Beev-Gord                   | "N straight"                             | Invented facts   | Stick contract year |
+| ----------------------- | ------------------------------------------------------- | ------------------------ | -------------------------------- | ---------------------------------------- | ---------------- | ------------------- |
+| game post 3482          | 7 posts, passed check and review                        | PASS (round 4)           | on Beev's card; not used in text | 2 of 7 posts (sheet streaks, not memory) | none seen        | 0                   |
+| game article 3482       | 3 drafts, NOT accepted (sheet-label, 7 numbers, lesson) | PASS in block            | on Beev's card; not used         | sheet streaks only                       | none from memory | 0                   |
+| night 2026-11-28        | 2 drafts, NOT accepted (review: trend contradicted)     | PASS                     | on Beev's card; not used         | sheet streaks only                       | none from memory | 1 (draft 1)         |
+| week 2026-11-23         | 2 drafts (Sonnet), NOT accepted (spend cap)             | PASS                     | on Beev's card; not used         | sheet streaks only                       | none from memory | 0                   |
+| earlier: Joey interview | passed                                                  | n/a                      | n/a                              | n/a                                      | PASS             | n/a                 |
+| earlier: Stick scrum    | passed                                                  | n/a                      | n/a                              | n/a                                      | PASS             | 0                   |
+| earlier: Beev reply     | passed                                                  | n/a                      | feud voice                       | n/a                                      | PASS             | n/a                 |
+
+Findings: the writers barely use memory in these four pieces (a blowout night gives them plenty of sheet material); the three non-accepted
+long pieces failed the existing code and review checks for reasons that are not memory (a "the sheet" label, more than 3 numbers in a
+sentence, a "lesson" closing, a trend the sheet contradicts). Absent members (Joey, Z Wang) now reach the night and week blocks as trusted
+absence lines; no text used them. Every card prints a "Last game: ... (N days ago)" line that adds little (not changed). The scrum for Stick
+holds Joey's GM storyline back as a duplicate of the pinned angle, as intended.
