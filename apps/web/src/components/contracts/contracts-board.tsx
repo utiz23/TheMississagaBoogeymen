@@ -1,6 +1,9 @@
 import { PlayerLink } from '@/components/ui/player-link'
-import { formatCapHit, PRETEND_LINE } from '@/lib/contracts/format'
+import type { CapBreakdown } from '@/lib/contracts/cap'
+import { PRETEND_LINE } from '@/lib/contracts/format'
 import { summarize, type ContractView } from '@/lib/contracts/view'
+import { CapBlock } from './cap-block'
+import { CapBreakdownSection } from './cap-breakdown'
 
 /**
  * The /contracts board: payroll against the NHL-style cap, counts, share bar, one row per running
@@ -14,14 +17,7 @@ const TILE_VALUE = 'font-condensed text-3xl font-extrabold leading-none text-fg-
 const TH = 'border-b border-border px-4 py-3'
 const TD = 'border-b border-border-subtle px-4 py-3'
 
-/** Segment colours for the share bar, biggest deal first; a contract year is amber. */
-const SHARE_SHADES = ['#e84131', '#c2321f', '#9e2a1c', '#6f6a6c', '#575254', '#474344']
-
 export const AI_CALL_UP = 'Oregon Outlaws call-up'
-
-function percent(part: number, total: number): number {
-  return total > 0 ? Math.round((part / total) * 100) : 0
-}
 
 export function stateColor(v: ContractView): string {
   return v.state === 'contract-year'
@@ -53,7 +49,7 @@ function Pips({ view }: { view: ContractView }) {
 function Name({ v }: { v: ContractView }) {
   const label = (
     <>
-      {v.gamertag}
+      {v.name}
       {v.jerseyNumber !== null && <span className="ml-1.5 text-fg-4">#{v.jerseyNumber}</span>}
     </>
   )
@@ -138,12 +134,14 @@ function Table({ rows, caption }: { rows: readonly ContractView[]; caption: stri
 export function ContractsBoard({
   views,
   seasonLabel,
+  breakdown = null,
 }: {
   views: readonly ContractView[]
   seasonLabel: string | null
+  breakdown?: CapBreakdown | null
 }) {
   const byCap = (a: ContractView, b: ContractView) =>
-    b.capHit - a.capHit || a.gamertag.localeCompare(b.gamertag)
+    b.capHit - a.capHit || a.name.localeCompare(b.name)
   const live = views.filter((v) => v.state !== 'free-agent').sort(byCap)
   const free = views.filter((v) => v.state === 'free-agent').sort(byCap)
   const s = summarize(views)
@@ -156,36 +154,9 @@ export function ContractsBoard({
     )
   }
 
-  const used = percent(s.payroll, s.capLimit)
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <span className={TILE_LABEL}>Team payroll vs the cap</span>
-          <span className="text-sm text-fg-3">NHL cap 2026-27: {formatCapHit(s.capLimit)}</span>
-        </div>
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="font-condensed text-4xl font-extrabold text-fg-1 sm:text-5xl">
-            {formatCapHit(s.payroll)}
-          </span>
-          <span className="text-fg-3">
-            of {formatCapHit(s.capLimit)} · {used}% used ·{' '}
-            {s.capSpace >= 0
-              ? `${formatCapHit(s.capSpace)} cap space`
-              : `${formatCapHit(-s.capSpace)} over the cap`}
-          </span>
-        </div>
-        <div
-          className="h-3 w-full border border-border bg-surface"
-          role="img"
-          aria-label={`Payroll ${formatCapHit(s.payroll)} of ${formatCapHit(s.capLimit)}`}
-        >
-          <div
-            className={`h-full ${s.capSpace < 0 ? 'bg-accent-readable' : 'bg-accent'}`}
-            style={{ width: `${String(Math.min(100, used))}%` }}
-          />
-        </div>
-      </div>
+      <CapBlock views={views} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className={`${TILE} border-t-[3px] border-t-accent`}>
@@ -206,35 +177,11 @@ export function ContractsBoard({
         </div>
         <div className={TILE}>
           <span className={TILE_LABEL}>Top deal</span>
-          <span className={`${TILE_VALUE} truncate`}>{s.top?.gamertag ?? '—'}</span>
+          <span className={`${TILE_VALUE} truncate`}>{s.top?.name ?? '—'}</span>
         </div>
       </div>
 
-      {live.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <span className={TILE_LABEL}>Share of the payroll</span>
-          <div
-            className="flex h-7 gap-0.5"
-            role="img"
-            aria-label={`Share of payroll by player: ${live
-              .map((v) => `${v.gamertag} ${String(percent(v.capHit, s.payroll))}%`)
-              .join(', ')}`}
-          >
-            {live.map((v, i) => (
-              <span
-                key={`${String(v.playerId ?? 'ai')}-${v.gamertag}`}
-                style={{
-                  flex: v.capHit,
-                  background:
-                    v.state === 'contract-year' && live.length > 1
-                      ? '#f59e0b'
-                      : (SHARE_SHADES[Math.min(i, SHARE_SHADES.length - 1)] ?? '#474344'),
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      {breakdown !== null && <CapBreakdownSection breakdown={breakdown} />}
 
       <Table rows={live} caption="Signed" />
       {free.length > 0 && <Table rows={free} caption="Free agents" />}

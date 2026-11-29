@@ -1,11 +1,14 @@
 import {
   getApprovedContract,
+  getEASkaterStats,
   isContractPlayer,
   listApprovedContracts,
   listClubSeasons,
   listContractHistory,
+  listNewsProfiles,
   listPlayerPreferredPositions,
 } from '@eanhl/db/queries'
+import { buildBreakdown, groupOfView, type CapBreakdown } from './cap.ts'
 import { mergeHistory } from './history.ts'
 import { proposeAll, type Proposal, type ProposalClock, type ProposalInput } from './proposal.ts'
 import { currentSeasonIndex, makeCalendar, seasonAt, type CalendarSeason } from './seasons.ts'
@@ -53,18 +56,64 @@ export async function loadSeasonClock(
   }
 }
 
+/**
+ * The site name of each member (`player_profiles.player_name`), by player id. A failed read leaves
+ * the map empty: the pages then show the gamertag, never an error.
+ */
+async function loadSiteNames(playerIds: readonly number[]): Promise<Map<number, string | null>> {
+  try {
+    const profiles = await listNewsProfiles([...playerIds])
+    return new Map([...profiles].map(([id, p]) => [id, p.name] as const))
+  } catch {
+    return new Map()
+  }
+}
+
 /** Every approved deal (members and AI players), as page views. */
 export async function loadPublicContracts(): Promise<{
   views: ContractView[]
-  clock: SeasonClock | null
+  clock: (SeasonClock & { currentTitleId: number }) | null
 }> {
   try {
     const [rows, clock] = await Promise.all([listApprovedContracts(), loadSeasonClock()])
     if (clock === null) return { views: [], clock: null }
-    return { views: rows.map((r) => contractView(r, clock)), clock }
+    const ids = rows.flatMap((r) => (r.playerId === null ? [] : [r.playerId]))
+    const names = await loadSiteNames(ids)
+    return {
+      views: rows.map((r) =>
+        contractView(r, clock, r.playerId === null ? null : (names.get(r.playerId) ?? null)),
+      ),
+      clock,
+    }
   } catch {
     return { views: [], clock: null }
   }
+}
+
+/**
+ * The payroll breakdown of these deals: positions (the profile's preferred position, else the
+ * position EA reports) and this title's points. A failed read leaves members in the unknown group
+ * and out of the value pick; it never blanks the page.
+ */
+export async function loadCapBreakdown(
+  views: readonly ContractView[],
+  clock: SeasonClock & { currentTitleId: number },
+): Promise<CapBreakdown> {
+  const [preferred, skaters] = await Promise.all([
+    listPlayerPreferredPositions().catch(() => new Map<number, string>()),
+    getEASkaterStats(clock.currentTitleId).catch(() => []),
+  ])
+  const eaPosition = new Map(skaters.map((s) => [s.playerId, s.position] as const))
+  const points = new Map(skaters.map((s) => [s.playerId, s.points] as const))
+  const positionOf = (id: number) => preferred.get(id) ?? eaPosition.get(id) ?? null
+  return buildBreakdown(
+    views.map((view) => ({
+      view,
+      group: groupOfView(view, positionOf),
+      points: view.playerId === null ? null : (points.get(view.playerId) ?? null),
+    })),
+    clock,
+  )
 }
 
 export async function loadPlayerContract(playerId: number): Promise<PlayerContractState> {

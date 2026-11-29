@@ -40,6 +40,8 @@ export interface BaseDisplayRow {
  * contracts-a). Built from an approved public deal only: no GM note, no proposal text.
  */
 export interface TableContract {
+  /** The site name (what the player page heading shows); the CONTRACTS tab shows it. Optional. */
+  name?: string
   capHit: number
   capText: string
   /** `entry-level` | `two-way` | `one-way`; orders the TYPE column. */

@@ -165,3 +165,32 @@ void test('table deals: keyed by player id, free agents left out', () => {
   assert.equal(t[1]?.capText, '$850K')
   assert.equal(t[1]?.state, 'active')
 })
+
+void test('names: a member shows the site name the player page heading shows; an AI player keeps its name', () => {
+  const c = clock(27, 2)
+  // Profile name wins over the gamertag.
+  assert.equal(contractView(row({ gamertag: 'Ordinary_Samich' }), c, 'Beev').name, 'Beev')
+  // No profile name (null or blank): the gamertag.
+  assert.equal(contractView(row({ gamertag: 'Ordinary_Samich' }), c, null).name, 'Ordinary_Samich')
+  assert.equal(contractView(row({ gamertag: 'Ordinary_Samich' }), c, '  ').name, 'Ordinary_Samich')
+  assert.equal(contractView(row({ gamertag: 'Ordinary_Samich' }), c).name, 'Ordinary_Samich')
+  // A long two-word name is shortened the way the heading shortens it.
+  assert.equal(contractView(row({ gamertag: 'x' }), c, 'DaQuarius McBum').name, 'D. McBum')
+  // An AI player keeps the stored AI name, even when a profile name is passed.
+  const goalie = contractView(
+    row({ playerId: 229, isAi: true, aiGoalieSide: 'home', gamertag: 'Matteo Lehmann' }),
+    c,
+    'Lehmann',
+  )
+  assert.equal(goalie.name, 'Matteo Lehmann')
+  const skater = contractView(row({ playerId: null, isAi: true, gamertag: 'Gill' }), c)
+  assert.equal(skater.name, 'Gill')
+  // The gamertag stays on the view (keys), the table deal gets the site name.
+  const v = contractView(
+    row({ playerId: 8, gamertag: 'Ordinary_Samich', signedSeasonId: id(27, 1) }),
+    c,
+    'Beev',
+  )
+  assert.equal(v.gamertag, 'Ordinary_Samich')
+  assert.equal(toTableContracts([v])[8]?.name, 'Beev')
+})

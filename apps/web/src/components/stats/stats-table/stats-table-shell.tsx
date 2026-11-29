@@ -20,7 +20,7 @@ import { RetryButton } from './retry-button.tsx'
 import { resolveScopeAvailability, resolveScopeState } from './scope-state.ts'
 import { nextSort, sortRows, type SortState } from './sort.ts'
 import type { BaseDisplayRow, CareerCoverage, StatsSource } from './types.ts'
-import { resolveViews, visibleKeysFor, type ViewSpec } from './views.ts'
+import { CONTRACT_VIEW_ID, resolveViews, visibleKeysFor, type ViewSpec } from './views.ts'
 
 export interface ShellDataset<R> {
   rows: R[]
@@ -570,6 +570,12 @@ export function StatsTableShell<R extends BaseDisplayRow>(props: StatsTableShell
                       row.playerId !== null && playerMeta ? playerMeta[row.playerId] : undefined
                     const fallbackPos = (row as { position?: string | null }).position ?? null
                     const sub = playerSubline(meta, fallbackPos)
+                    // The CONTRACTS tab shows the site name (what the player page heading shows).
+                    const shownName =
+                      view?.id === CONTRACT_VIEW_ID
+                        ? ((row as { contract?: { name?: string } | null }).contract?.name ??
+                          row.gamertag)
+                        : row.gamertag
                     const tip = playerTooltip(meta, row.gamertag, fallbackPos)
                     return (
                       <tr
@@ -600,7 +606,7 @@ export function StatsTableShell<R extends BaseDisplayRow>(props: StatsTableShell
                                   className="st-name-text truncate font-condensed text-sm font-semibold uppercase tracking-wide text-zinc-200 transition-colors hover:text-accent"
                                   guestClassName="st-name-text truncate font-condensed text-sm font-semibold uppercase tracking-wide text-zinc-200"
                                 >
-                                  {row.gamertag}
+                                  {shownName}
                                 </PlayerLink>
                               ) : (
                                 <span

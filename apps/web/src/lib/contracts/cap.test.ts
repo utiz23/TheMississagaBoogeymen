@@ -1,0 +1,234 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unnecessary-condition -- tests index fixed fixtures */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { PublicContractRow } from '@eanhl/db/queries'
+import { buildBreakdown, capGroupOf, groupOfView, type CapEntry } from './cap.ts'
+import { buildCalendarFromTitles, seasonIndexOf, type SeasonCalendar } from './seasons.ts'
+import { contractView, summarize, type ContractView, type SeasonClock } from './view.ts'
+
+const titles = [26, 27].map((o, i) => ({
+  id: i + 1,
+  name: `NHL ${String(o)}`,
+  releaseOrder: o,
+  launchedAt: o === 26 ? new Date('2025-10-01T00:00:00Z') : null,
+}))
+const base = buildCalendarFromTitles([
+  { id: 0, name: 'NHL 22', releaseOrder: 22, launchedAt: null },
+  ...titles,
+])
+const cal: SeasonCalendar = { seasons: base.seasons.map((s, i) => ({ ...s, id: 1000 + i })) }
+const id = (order: number, n: number) => 1000 + seasonIndexOf(cal, order, n)!
+const clock: SeasonClock = {
+  calendar: cal,
+  currentIndex: seasonIndexOf(cal, 27, 2)!,
+  currentLabel: 'Season 2, NHL 27',
+}
+
+function row(over: Partial<PublicContractRow> = {}): PublicContractRow {
+  return {
+    id: 1,
+    playerId: 8,
+    isAi: false,
+    aiGoalieSide: null,
+    aiSide: null,
+    aiPosition: null,
+    signedSeasonId: id(27, 2),
+    contractType: 'one-way',
+    capHit: 1_000_000,
+    lengthYears: 1,
+    signedTitleId: 2,
+    signedTitleName: 'NHL 27',
+    signedTitleOrder: 27,
+    proposedBy: 'gm',
+    approvedAt: new Date('2026-11-28T20:00:00Z'),
+    gamertag: 'Gamer',
+    jerseyNumber: null,
+    ...over,
+  }
+}
+
+const POS: Record<number, string> = { 1: 'leftWing', 2: 'defenseMen', 3: 'center', 4: 'defenseMen' }
+const positionOf = (pid: number) => POS[pid] ?? null
+
+/** A small club: 4 members, 1 AI goalie, 2 AI skaters (one with no position), 1 free agent. */
+function fixture(): { entries: CapEntry[]; views: ContractView[] } {
+  const rows: { r: PublicContractRow; points: number | null; name: string }[] = [
+    {
+      r: row({ id: 1, playerId: 1, capHit: 8_500_000, lengthYears: 3 }),
+      points: 100,
+      name: 'Silky',
+    },
+    { r: row({ id: 2, playerId: 2, capHit: 6_000_000, lengthYears: 1 }), points: 40, name: 'Erb' },
+    { r: row({ id: 3, playerId: 3, capHit: 850_000, lengthYears: 2 }), points: 120, name: 'Beev' },
+    { r: row({ id: 4, playerId: 4, capHit: 2_000_000, lengthYears: 7 }), points: 0, name: 'Raz' },
+    {
+      r: row({
+        id: 5,
+        playerId: 229,
+        isAi: true,
+        aiGoalieSide: 'home',
+        capHit: 3_000_000,
+        lengthYears: 2,
+        gamertag: 'Matteo Lehmann',
+      }),
+      points: null,
+      name: '',
+    },
+    {
+      r: row({
+        id: 6,
+        playerId: null,
+        isAi: true,
+        aiPosition: 'RD',
+        capHit: 1_500_000,
+        lengthYears: 4,
+        gamertag: 'Nagy',
+      }),
+      points: null,
+      name: '',
+    },
+    {
+      r: row({
+        id: 7,
+        playerId: null,
+        isAi: true,
+        capHit: 900_000,
+        lengthYears: 1,
+        gamertag: 'Lee',
+      }),
+      points: null,
+      name: '',
+    },
+    // A free agent: ended last title. Never part of any split.
+    {
+      r: row({ id: 8, playerId: 5, capHit: 9_900_000, lengthYears: 1, signedSeasonId: id(26, 1) }),
+      points: 500,
+      name: 'Gone',
+    },
+  ]
+  const views = rows.map(({ r, name }) => contractView(r, clock, name === '' ? null : name))
+  const entries = views.map((view, i) => ({
+    view,
+    group: groupOfView(view, positionOf),
+    points: rows[i]!.points,
+  }))
+  return { entries, views }
+}
+
+void test('position text maps to a group; unknown stays unknown', () => {
+  assert.equal(capGroupOf('leftWing'), 'F')
+  assert.equal(capGroupOf('center'), 'F')
+  assert.equal(capGroupOf('RW'), 'F')
+  assert.equal(capGroupOf('W'), 'F')
+  assert.equal(capGroupOf('defenseMen'), 'D')
+  assert.equal(capGroupOf('LD'), 'D')
+  assert.equal(capGroupOf('rightDefense'), 'D')
+  assert.equal(capGroupOf('goalie'), 'G')
+  assert.equal(capGroupOf('G'), 'G')
+  assert.equal(capGroupOf(null), 'U')
+  assert.equal(capGroupOf('  '), 'U')
+})
+
+void test('every split adds up to the payroll the cap block shows', () => {
+  const { entries, views } = fixture()
+  const b = buildBreakdown(entries, clock)
+  const payroll = summarize(views).payroll
+  assert.equal(
+    payroll,
+    8_500_000 + 6_000_000 + 850_000 + 2_000_000 + 3_000_000 + 1_500_000 + 900_000,
+  )
+  assert.equal(b.payroll, payroll)
+  const sum = (xs: { total: number }[]) => xs.reduce((s, x) => s + x.total, 0)
+  assert.equal(sum(b.byGroup), payroll, 'by position')
+  assert.equal(b.real.total + b.ai.total, payroll, 'real + AI')
+  assert.equal(sum(b.comingOff), payroll, 'off the books (incl. later)')
+  const count = (xs: { count: number }[]) => xs.reduce((s, x) => s + x.count, 0)
+  assert.equal(count(b.byGroup), 7)
+  assert.equal(count(b.comingOff), 7)
+  assert.equal(b.real.count + b.ai.count, 7)
+})
+
+void test('by position: forwards, defence, goalies, and unknown only when someone is in it', () => {
+  const { entries } = fixture()
+  const b = buildBreakdown(entries, clock)
+  const get = (g: string) => b.byGroup.find((x) => x.group === g)
+  assert.equal(get('F')?.total, 8_500_000 + 850_000) // Silky, Beev
+  assert.equal(get('D')?.total, 6_000_000 + 2_000_000 + 1_500_000) // Erb, Raz, AI RD
+  assert.equal(get('G')?.total, 3_000_000)
+  assert.equal(get('U')?.total, 900_000) // AI skater with no position
+  const noUnknown = buildBreakdown(
+    entries.filter((e) => e.view.name !== 'Lee'),
+    clock,
+  )
+  assert.equal(
+    noUnknown.byGroup.find((x) => x.group === 'U'),
+    undefined,
+  )
+})
+
+void test('members vs AI', () => {
+  const b = buildBreakdown(fixture().entries, clock)
+  assert.deepEqual(b.real, { count: 4, total: 8_500_000 + 6_000_000 + 850_000 + 2_000_000 })
+  assert.deepEqual(b.ai, { count: 3, total: 3_000_000 + 1_500_000 + 900_000 })
+})
+
+void test('off the books: the next 4 seasons by name, then later; the free agent is not there', () => {
+  const b = buildBreakdown(fixture().entries, clock)
+  assert.equal(b.comingOff.length, 5)
+  // Now: Season 2, NHL 27. 1 left = ends this season.
+  const [s1, s2, s3, s4, later] = b.comingOff
+  assert.equal(s1!.label, 'Season 2, NHL 27')
+  assert.deepEqual(s1!.names, ['Erb', 'Lee']) // biggest cap hit first
+  assert.equal(s1!.total, 6_900_000)
+  assert.equal(s2!.label, 'Season 3, NHL 27')
+  assert.deepEqual(s2!.names, ['Matteo Lehmann', 'Beev'])
+  assert.equal(s3!.label, 'Season 4, NHL 27')
+  assert.deepEqual(s3!.names, ['Silky'])
+  assert.equal(s4!.label, 'Season 5, NHL 27')
+  assert.deepEqual(s4!.names, ['Nagy'])
+  assert.equal(later!.label, 'Later')
+  assert.deepEqual(later!.names, ['Raz'])
+  assert.ok(b.comingOff.every((s) => !s.names.includes('Gone')))
+})
+
+void test('no deal runs past the listed seasons: no "later" row; an empty season stays', () => {
+  const { entries } = fixture()
+  const b = buildBreakdown(
+    entries.filter((e) => e.view.name !== 'Raz' && e.view.name !== 'Nagy'),
+    clock,
+  )
+  assert.equal(b.comingOff.length, 4)
+  assert.equal(b.comingOff[3]!.count, 0)
+  assert.equal(b.comingOff[3]!.total, 0)
+})
+
+void test('biggest deal and best value: members with points only; AI and free agents never win value', () => {
+  const b = buildBreakdown(fixture().entries, clock)
+  assert.equal(b.biggest?.name, 'Silky')
+  // Per point: Silky 85K, Erb 150K, Beev 7.1K. Raz has 0 points (skipped). The free agent has the
+  // lowest $ / point of all but is not on the books.
+  assert.equal(b.bestValue?.view.name, 'Beev')
+  assert.equal(b.bestValue?.points, 120)
+  assert.ok(Math.abs((b.bestValue?.perPoint ?? 0) - 850_000 / 120) < 1e-6)
+})
+
+void test('no points anywhere: no best value; no deals: nothing', () => {
+  const { entries } = fixture()
+  const b = buildBreakdown(
+    entries.map((e) => ({ ...e, points: null })),
+    clock,
+  )
+  assert.equal(b.bestValue, null)
+  const empty = buildBreakdown([], clock)
+  assert.equal(empty.payroll, 0)
+  assert.equal(empty.biggest, null)
+  assert.equal(empty.bestValue, null)
+})
+
+void test('a breakdown has no proposal, expired deal or private text', () => {
+  const b = buildBreakdown(fixture().entries, clock)
+  const json = JSON.stringify(b)
+  for (const bad of ['gmNote', 'why', 'explanation', 'replacedAt', 'Gone']) {
+    assert.ok(!json.includes(bad), `breakdown has ${bad}`)
+  }
+})

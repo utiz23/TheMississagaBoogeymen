@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ContractsBoard } from '@/components/contracts/contracts-board'
 import { MemberLinks } from '@/components/ui/member-links'
 import { PRETEND_LINE } from '@/lib/contracts/format'
-import { loadPublicContracts } from '@/lib/contracts/load'
+import { loadCapBreakdown, loadPublicContracts } from '@/lib/contracts/load'
 
 export const metadata: Metadata = { title: 'Contracts — Club Stats' }
 
@@ -13,6 +13,7 @@ export const revalidate = 300
 /** Every approved pretend deal and the team total. Linked from /roster only (no top-nav link). */
 export default async function ContractsPage() {
   const { views, clock } = await loadPublicContracts()
+  const breakdown = clock === null ? null : await loadCapBreakdown(views, clock)
   return (
     <div className="mx-auto flex max-w-[1120px] flex-col gap-6">
       <div className="flex flex-col gap-1.5">
@@ -35,7 +36,11 @@ export default async function ContractsPage() {
         </p>
       </div>
       <MemberLinks>
-        <ContractsBoard views={views} seasonLabel={clock?.currentLabel ?? null} />
+        <ContractsBoard
+          views={views}
+          seasonLabel={clock?.currentLabel ?? null}
+          breakdown={breakdown}
+        />
       </MemberLinks>
     </div>
   )

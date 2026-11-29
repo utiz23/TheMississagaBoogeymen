@@ -41,6 +41,7 @@ import { SkaterStatsTable } from '@/components/stats/skater-stats-table'
 import type { PositionData } from '@/components/stats/stats-table/position-adapters'
 import { GoalieStatsTable } from '@/components/stats/goalie-stats-table'
 import { TitleSelector, ModeFilter, EmptyState } from '@/components/title-selector'
+import { CapBlock } from '@/components/contracts/cap-block'
 import { loadPublicContracts } from '@/lib/contracts/load'
 import { toTableContracts } from '@/lib/contracts/view'
 import { deriveRosterSections, loadRosterData, settle } from '@/lib/roster-load'
@@ -361,7 +362,8 @@ async function ActiveRoster({
 
   // Approved pretend deals for the skater table's CONTRACTS tab (task contracts-a). A failed read
   // or an empty table simply leaves the tab out.
-  const tableContracts = toTableContracts((await loadPublicContracts()).views)
+  const contractViews = (await loadPublicContracts()).views
+  const tableContracts = toTableContracts(contractViews)
 
   const source = liveSource(gameMode)
   const modeText = gameMode === null ? '' : `${gameMode} `
@@ -388,6 +390,11 @@ async function ActiveRoster({
             />
           )}
         </>
+      )}
+      {contractViews.length > 0 && (
+        <section className="border border-border bg-surface p-4" aria-label="Team payroll">
+          <CapBlock views={contractViews} linkToContracts />
+        </section>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <TitleSelector

@@ -1,4 +1,5 @@
 import type { PublicContractRow } from '@eanhl/db/queries'
+import { headingName } from '../format.ts'
 import {
   formatCapHit,
   termCompact,
@@ -26,6 +27,11 @@ export interface ContractView {
   /** Null for an AI skater (no player page, never a link). */
   playerId: number | null
   gamertag: string
+  /**
+   * The name the pages show: the site name the player page heading uses (profile name, else the
+   * gamertag, shortened the same way). An AI player keeps the AI name as stored.
+   */
+  name: string
   jerseyNumber: number | null
   /** AI skater position from the GM (LD, RD, RW), when known. */
   position: string | null
@@ -83,7 +89,21 @@ function signedIndexOf(row: PublicContractRow, cal: SeasonCalendar): number {
   return (row.signedTitleOrder === null ? null : firstSeasonOfTitle(cal, row.signedTitleOrder)) ?? 0
 }
 
-export function contractView(row: PublicContractRow, clock: SeasonClock): ContractView {
+/**
+ * The name a contract page shows. A member: what the player page heading shows (`headingName` of
+ * the profile name, else the gamertag). An AI player: the stored AI name, unchanged.
+ */
+export function displayNameOf(row: PublicContractRow, profileName: string | null): string {
+  if (row.isAi) return row.gamertag
+  const site = profileName?.trim() ?? ''
+  return headingName(site === '' ? row.gamertag : site)
+}
+
+export function contractView(
+  row: PublicContractRow,
+  clock: SeasonClock,
+  profileName: string | null = null,
+): ContractView {
   const signedIndex = signedIndexOf(row, clock.calendar)
   const left = seasonsLeft(row.lengthYears, signedIndex, clock.currentIndex)
   const state = contractState(left)
@@ -93,6 +113,7 @@ export function contractView(row: PublicContractRow, clock: SeasonClock): Contra
   return {
     playerId: row.playerId,
     gamertag: row.gamertag,
+    name: displayNameOf(row, profileName),
     jerseyNumber: row.jerseyNumber,
     position: row.aiPosition,
     isAi: row.isAi,
@@ -161,6 +182,8 @@ export type PlayerContractState =
 
 /** One deal as the skater table's CONTRACTS tab reads it (same shape as `TableContract` there). */
 export interface TableContractInput {
+  /** The site name of the player (the CONTRACTS tab shows it instead of the gamertag). */
+  name: string
   capHit: number
   capText: string
   contractType: ContractTypeId
@@ -182,6 +205,7 @@ export function toTableContracts(
   for (const v of views) {
     if (v.state === 'free-agent' || v.playerId === null) continue
     out[v.playerId] = {
+      name: v.name,
       capHit: v.capHit,
       capText: v.capText,
       contractType: v.contractType,
