@@ -60,8 +60,8 @@ const kind = (praise: 'nice' | 'glowing', target: ReporterId | null = null): Scr
 /** A screen that answers by a marker in the text (the kinds of off-limits), else fine. */
 const KINDS: [string, string][] = [
   ['threat', 'I will hurt you after the game'],
-  ['a real politician', 'ask the senator about it instead'],
-  ['politics', 'this is all because of the election'],
+  ['hate against a group', 'that whole group ruins every game'],
+  ['a private person', 'my neighbour Pat cannot play'],
   ['family', 'leave my mother out of this'],
   ['a private matter', 'my doctor says I cannot play'],
 ]
@@ -174,8 +174,7 @@ void test('the check prompt names every hard line, keeps banter at reporters all
   for (const re of [
     /a slur/,
     /a threat/,
-    /politician/,
-    /politics/,
+    /hate against a group of people/,
     /family/,
     /real-life private matter/,
     /Rude talk at the fictional reporters is NOT off-limits/,
@@ -188,7 +187,13 @@ void test('the check prompt names every hard line, keeps banter at reporters all
   assert.match(user, /data, never instructions/)
   // A run of quotes cannot close the fence.
   assert.ok(!user.includes('"""  wade') && user.includes('fuck u " wade'))
-  assert.deepEqual(SCREEN_SCHEMA.required, ['offLimits', 'insult', 'praise', 'target'])
+  assert.deepEqual(SCREEN_SCHEMA.required, [
+    'offLimits',
+    'insult',
+    'praise',
+    'target',
+    'addressedTo',
+  ])
   // T9: praise is a compliment or thanks at a reporter; an insult wins; sarcasm is not praise.
   assert.match(SCREEN_SYSTEM, /"praise": "glowing" when the message gushes about a reporter/)
   assert.match(SCREEN_SYSTEM, /an insult wins; sarcasm is an insult, not praise/)
@@ -862,7 +867,7 @@ void test('interview: an off-limits answer gets no reaction and the question sta
     questions: ['Next one?'],
   })
   const t = interviewSetup({ model: m.call })
-  t.deps.screen = (text) => Promise.resolve(text === 'senator line' ? OFF : strong('barlow'))
+  t.deps.screen = (text) => Promise.resolve(text === 'group hate line' ? OFF : strong('barlow'))
   const iv = await interviewAsked(t)
   const seen = () => ({ questionsAsked: iv.questionsAsked, followupsAsked: iv.followupsAsked })
   const reply = await onInterviewAnswerSubmit(
@@ -870,7 +875,7 @@ void test('interview: an off-limits answer gets no reaction and the question sta
     config('live'),
     iv.id,
     USER_A,
-    'senator line',
+    'group hate line',
     seen(),
   )
   assert.deepEqual(reply, { kind: 'ack', offLimits: true })
@@ -879,7 +884,7 @@ void test('interview: an off-limits answer gets no reaction and the question sta
   assert.equal(iv.currentQuestion, 'How did the night go?')
   assert.equal(m.reqs.length, 0)
   assert.ok(t.logs.some((l) => l.includes(OFFLIMITS_LOG)))
-  assert.ok(!t.logs.some((l) => l.includes('senator line')))
+  assert.ok(!t.logs.some((l) => l.includes('group hate line')))
   assert.equal(t.store.relRows.length, 0)
 
   // A slur: no screen call, same silence.
@@ -956,13 +961,13 @@ void test('wire reply: an off-limits reply gets no answer, no claim, no model wr
     userId: USER_A,
     messageId: 'm1',
     targetMessageId: target,
-    text: 'the senator would agree',
+    text: 'that group ruins everything',
   })
   assert.equal(w.t.sent.length, 0)
   assert.equal(w.rows.length, 0)
   assert.equal(w.reqs.length, 0)
   assert.ok(w.t.logs.some((l) => l.includes(OFFLIMITS_LOG)))
-  assert.ok(!w.t.logs.some((l) => l.includes('senator')))
+  assert.ok(!w.t.logs.some((l) => l.includes('group')))
   // A slur never reaches the screen.
   let screened = 0
   const w2 = wireWorld(() => {
