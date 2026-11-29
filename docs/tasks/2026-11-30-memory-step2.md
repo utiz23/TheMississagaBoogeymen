@@ -32,7 +32,7 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 | C11 voicing rules + switch filter + review   | D    | Merged               | `018f60a1` |                               |
 | C12 admin page                               | E    | Running              |            |                               |
 | C13 backfill/catch-up CLI                    | E    | Running              |            | backfill apply: operator gate |
-| C14 press offers (leftover)                  | E    | Running              |            |                               |
+| C14 press offers (leftover)                  | E    | Merged               | `9446069e` |                               |
 | C15 harness claims overlay + byline          | F    | Waiting              |            |                               |
 | C16 acceptance                               | G    | Waiting              |            | Verifier; operator sign-off   |
 
@@ -47,3 +47,4 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 - 2026-11-30 Lead3: C10 merged (`1984f5d5`; claim step in the memory pass, own try, dry run writes nothing; 18 pass tests, discord 1205 pass). Follow-up: `memory/cli.ts` text summary does not print the claim counts (JSON does).
 - 2026-11-30 Lead3: C11 merged (`018f60a1` + Lead commit wiring `getClaimSwitches` into `pressMemoryDeps` and news `memoryDeps`, plan step 3; the agent's brief had left those two files out). Claim voicing line and review rule 16 only when a claim line is offered; switch-OFF prompts byte-identical. Discord 1208 pass. Rules version to raise at deploy.
 - 2026-11-30 Lead3: C9 merged (`e3666c42`; hooks in scrum, interview, reply; Lead sent it back once: extraction now runs detached so the next question is never delayed; one switch-OFF test and one timing test per site). Discord 1241 pass. C14 started.
+- 2026-11-30 Lead3: C14 merged (`9446069e`; scrum and interview record offers, detached; replies none). Discord 1250 pass. C15 check: offers must not push contract-year or absence lines out of posts.
