@@ -68,7 +68,7 @@ PER GP. CURRENT keeps working. Goalie table: check the same view and fix it the 
   RW 5, W 23, D 83. Members keep their EA/card career totals.
 - **How it was checked (commands, numbers):** the SQL above (read only). Tests: db `position-model.test.js` 9/9 (new:
   ALL = union with no LW/RW double count; guest in no list and not in ALL, `onlyMembers`); `pnpm --filter @eanhl/db
-  test` 254/254 (does not run this file; run by name); web `test:unit` 920/920 (new: merge adds missing members,
+test` 254/254 (does not run this file; run by name); web `test:unit` 920/920 (new: merge adds missing members,
   career wins, no marker, note); web + db typecheck clean; prettier clean on changed files (`format:check` lists only
   old files); eslint clean on changed files. The member filter itself is SQL-side (`loadMemberIds`) and has no DB
   test (no Docker); the tests cover `onlyMembers` and the builders.
