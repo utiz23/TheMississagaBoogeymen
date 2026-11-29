@@ -1,6 +1,6 @@
 # Task: Roster cap summary: build mockup R3 (full strip)
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Web (`apps/web/src/components/contracts/`, `apps/web/src/lib/contracts/`)
 - **Risk:** low (a read-only view of existing data)
 - **Slug:** cap-r3 (branch `work/cap-r3`, worktree `.claude/worktrees/cap-r3`)
@@ -34,11 +34,24 @@ the new parts if that is simpler). Works at phone width (stacks).
 ## Log
 
 - 2026-11-29 Lead3: written from the operator's pick.
-- Resume: task agent starts; the Lead runs the preview.
+- 2026-11-29 task agent: built, checks green, committed. Resume: the Lead runs the preview on localhost, then merges.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Not done:**
-- **Git state:**
+- **What changed (visible effect):** `/roster` shows mockup R3 in place of the old cap block: five tiles (payroll with
+  used bar, cap space with "N more minimum deals", next season, biggest deal, best value), the labelled share bar
+  (hover, tap or keyboard focus shows the detail line; contract years orange; AI marked "AI G" / "AI RD" / "AI skater"),
+  and three panels (Forwards/Defence/Goalies/"Position not set" and Members vs AI; top 5 earners + "Other N deals";
+  "Comes off the books": Now and after each of the next 4 seasons with payroll and cap space left). Phone: tiles 2-wide
+  (payroll full width), panels stack. `/contracts` is unchanged (still uses CapBlock + CapBreakdownSection). If the
+  summary read fails, /roster falls back to the old CapBlock. Only visible text change on /contracts: the
+  "Position unknown" label now reads "Position not set".
+- **How it was checked (commands, numbers):** `pnpm --filter web typecheck` clean; `pnpm --filter web test:unit` 933 pass,
+  0 fail (cap.test.ts: 19 tests, 10 new: shares, by-position, members+AI, top earners+other, share bar all sum to the
+  payroll; steps match the deals' end seasons and the breakdown's comingOff; AI marks; contract-year count; best value;
+  over-the-cap; no private text); prettier clean on changed files (`pnpm format:check` lists 8+ old docs files only);
+  eslint clean on the 6 changed/new files. No screenshot: no dev server run here (the Lead runs the preview).
+- **Not done:** no visual check of the page in a browser; mockup's label for the "Room for" tile says "minimum deals"
+  ($850K each) not "entry-level", because entry-level hits can be up to $1M. Segment text threshold is 5% of payroll.
+- **Git state:** branch `work/cap-r3`, worktree `.claude/worktrees/cap-r3`, 2 code commits on `main` 756d9ab3 (rebased, no
+  conflict); report commit follows. Not pushed.
