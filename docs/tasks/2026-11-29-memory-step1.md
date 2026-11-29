@@ -1,6 +1,6 @@
 # Task: Bot memory, step 1 (journal, first storylines, cards, memory to every writer behind a switch)
 
-- **State:** Running
+- **State:** Deployed 2026-11-29, memory switch OFF (0091 on live; backfill applied: 25 events, 9 storylines; `web`, `press`, `news` at `dd7c74e7`; rollback `:rollback-he-2026-11-29-pre-memory`)
 - **Lane:** Database + Queries + Web + Discord (per plan task; each plan task lists its "May edit" paths)
 - **Risk:** high overall (new tables; every writer's prompt); each plan task medium or lower
 - **Slug:** memory-step1 (one branch and worktree per plan task: `work/mem-t<N>`, `.claude/worktrees/mem-t<N>`)
@@ -18,22 +18,22 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 
 ## Progress (Lead keeps this table current)
 
-| Plan task                                 | Wave | State                | Branch / commit | Notes                         |
-| ----------------------------------------- | ---- | -------------------- | --------------- | ----------------------------- |
-| T1 vocabulary + stubs                     | 1    | Merged               | `4ef1f690`      |                               |
-| T2 migration 0091 + schema                | 2    | Merged (not on live) | `94dafee7`      | operator gate for live        |
-| T3 absence/return/contract-year detectors | 2    | Merged               | `70633fe1`      |                               |
-| T4 Club Finals/feud/GM-note detectors     | 2    | Merged               | `feadb686`      |                               |
-| T5 storyline lifecycle + ranking          | 2    | Merged               | `8bb5ba9f`      |                               |
-| T6 cards + trust + press levels           | 2    | Merged               | `9a09cfb0`      |                               |
-| T7 assembly per writer                    | 3    | Merged               | `e9011fe0`      |                               |
-| T8 DB access layer + sources              | 3    | Merged               | `50c6b92b`      |                               |
-| T9 runner + backfill CLI                  | 4    | Merged               | `369ceca5`      | backfill apply: operator gate |
-| T10 loader + prompt block                 | 4    | Merged               | `c9ad6ece`      |                               |
-| T13 admin views + switch                  | 4    | Merged               | `75f022be`      |                               |
-| T11 wire news writers                     | 5    | Merged               | `b3de2f6e`      |                               |
-| T12 wire press writers                    | 5    | Merged               | `9e8d453c`      |                               |
-| T14 dry-run harness + acceptance          | 6    | Running              |                 | Verifier; operator sign-off   |
+| Plan task                                 | Wave | State                 | Branch / commit | Notes                         |
+| ----------------------------------------- | ---- | --------------------- | --------------- | ----------------------------- |
+| T1 vocabulary + stubs                     | 1    | Merged                | `4ef1f690`      |                               |
+| T2 migration 0091 + schema                | 2    | Merged (not on live)  | `94dafee7`      | operator gate for live        |
+| T3 absence/return/contract-year detectors | 2    | Merged                | `70633fe1`      |                               |
+| T4 Club Finals/feud/GM-note detectors     | 2    | Merged                | `feadb686`      |                               |
+| T5 storyline lifecycle + ranking          | 2    | Merged                | `8bb5ba9f`      |                               |
+| T6 cards + trust + press levels           | 2    | Merged                | `9a09cfb0`      |                               |
+| T7 assembly per writer                    | 3    | Merged                | `e9011fe0`      |                               |
+| T8 DB access layer + sources              | 3    | Merged                | `50c6b92b`      |                               |
+| T9 runner + backfill CLI                  | 4    | Merged                | `369ceca5`      | backfill apply: operator gate |
+| T10 loader + prompt block                 | 4    | Merged                | `c9ad6ece`      |                               |
+| T13 admin views + switch                  | 4    | Merged                | `75f022be`      |                               |
+| T11 wire news writers                     | 5    | Merged                | `b3de2f6e`      |                               |
+| T12 wire press writers                    | 5    | Merged                | `9e8d453c`      |                               |
+| T14 dry-run harness + acceptance          | 6    | Merged (+ T14b fixes) | `dd7c74e7`      | Verifier; operator sign-off   |
 
 ## Log
 
@@ -151,3 +151,12 @@ long pieces failed the existing code and review checks for reasons that are not 
 sentence, a "lesson" closing, a trend the sheet contradicts). Absent members (Joey, Z Wang) now reach the night and week blocks as trusted
 absence lines; no text used them. Every card prints a "Last game: ... (N days ago)" line that adds little (not changed). The scrum for Stick
 holds Joey's GM storyline back as a duplicate of the pinned angle, as intended.
+
+- 2026-11-29 Lead3: T14 merged (harness; partial acceptance) and T14b merged (club card best finish, notable-only
+  relationships, name scan incl. first names/nicknames, trusted absent-member naming per the operator, scrum pinned
+  once; discord 1157, web 961, memory 166 pass). Operator "apply 0091": applied on live (4 tables, switch OFF).
+  Deployed web, press, news (switch OFF; NEWS_MEMORY_PASS unset). Backfill from inside the news container: dry run,
+  then --apply: 25 events, 9 storylines (Joey and Z Wang absences, 3 Club Finals attempts incl. round-4 elimination
+  and attempt 3 closed, 4 contract years, Beev–Gord feud, GM "Joey IR").
+- Resume: (1) a small prompt nudge so writers use a fitting memory item, re-tested; (2) set NEWS_MEMORY_PASS=1 on HE so
+  the journal stays current; (3) operator turns the switch ON at /admin/press-box/memory and the Lead watches a night.

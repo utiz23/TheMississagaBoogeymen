@@ -36,7 +36,7 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [/gm ask, interview, note, heat for the Chel role](tasks/2026-11-22-press-gm-for-chel.md)                 | Discord                 | medium      | Ready                                                           | a task agent takes it (P2)                                                               |
 | [Contracts v2: NHL cap, club seasons, full backdated roster](tasks/2026-11-29-web-contracts-v2.md)        | Database/Queries/Web    | medium      | Live: 23 approved (expired four to history)                     | Lead: check card-back fit on more cards; part B next                                     |
 | [Contracts mockups: hero + player card options](tasks/2026-11-28-design-contracts-hero-card.md)           | Design (canvas)         | low         | Verify: 5 hero + 2 card boards on the canvas; no. 7 removed     | operator picks options                                                                   |
-| [Bot memory step 1 (journal, storylines, cards; 14 plan tasks)](tasks/2026-11-29-memory-step1.md)         | DB/Queries/Web/Discord  | high        | Running (wave 1: T1)                                            | waves 2-6; gates: migration, backfill, dry run, switch                                   |
+| [Bot memory step 1 (journal, storylines, cards; 14 plan tasks)](tasks/2026-11-29-memory-step1.md)         | DB/Queries/Web/Discord  | high        | Deployed, switch OFF (backfill done)                            | prompt nudge to use memory; NEWS_MEMORY_PASS=1; operator switches ON                     |
 
 ## Branches and worktrees from before v2
 
