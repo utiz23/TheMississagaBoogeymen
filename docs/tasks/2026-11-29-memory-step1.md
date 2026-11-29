@@ -27,10 +27,10 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T5 storyline lifecycle + ranking          | 2    | Merged               | `8bb5ba9f`      |                               |
 | T6 cards + trust + press levels           | 2    | Merged               | `9a09cfb0`      |                               |
 | T7 assembly per writer                    | 3    | Running              |                 |                               |
-| T8 DB access layer + sources              | 3    | Running              |                 |                               |
-| T9 runner + backfill CLI                  | 4    | Waiting              |                 | backfill apply: operator gate |
+| T8 DB access layer + sources              | 3    | Merged               | `50c6b92b`      |                               |
+| T9 runner + backfill CLI                  | 4    | Running              |                 | backfill apply: operator gate |
 | T10 loader + prompt block                 | 4    | Waiting              |                 |                               |
-| T13 admin views + switch                  | 4    | Waiting              |                 |                               |
+| T13 admin views + switch                  | 4    | Running              |                 |                               |
 | T11 wire news writers                     | 5    | Waiting              |                 |                               |
 | T12 wire press writers                    | 5    | Waiting              |                 |                               |
 | T14 dry-run harness + acceptance          | 6    | Waiting              |                 | Verifier; operator sign-off   |
@@ -50,3 +50,8 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   contradicted/rejected never plain). Lead fix: return storyline data now carries `gapDays` (T6 reads it). 101 memory
   tests pass. **Note for T7:** GM storyline and GM-note text is admin-typed and may name any player: treat it like
   the pinned block (not scrubbed by the card code). T7 started.
+- 2026-11-29 Lead3: T8 merged (`50c6b92b`, 23 tests; read-only source checks on live OK). **Notes for T9:**
+  `loadDeriveContext` throws when its read fails: skip that pass (log, no partial write). The storyline upsert
+  (ON CONFLICT, qualified columns) was never run on Postgres: T9 must run its runner once against a scratch copy on
+  HE (schema + 0091 + data of the source tables) before any live write. A new `gm` storyline gets `gm_priority` 2 on
+  insert only. T9 and T13 started.
