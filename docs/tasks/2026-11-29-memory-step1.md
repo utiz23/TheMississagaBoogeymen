@@ -31,7 +31,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T9 runner + backfill CLI                  | 4    | Merged               | `369ceca5`      | backfill apply: operator gate |
 | T10 loader + prompt block                 | 4    | Merged               | `c9ad6ece`      |                               |
 | T13 admin views + switch                  | 4    | Merged               | `75f022be`      |                               |
-| T11 wire news writers                     | 5    | Running              |                 |                               |
+| T11 wire news writers                     | 5    | Merged               | `b3de2f6e`      |                               |
 | T12 wire press writers                    | 5    | Running              |                 |                               |
 | T14 dry-run harness + acceptance          | 6    | Waiting              |                 | Verifier; operator sign-off   |
 
@@ -69,3 +69,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   **Notes for T11/T12:** wire `guardPlayersLoader(...)` into MemoryLoadDeps and pass the sheet response's
   `forbiddenNames` to `loadMemoryForWriter`, so GM text naming an out/absent member is blocked. T11, T12, T9b started.
 - 2026-11-29 T9b: closed-attempt fix on `work/mem-t9b`. An `active` attempt whose club season ended (or, with no season end, idle over 14 days) gives a terminal event of kind `club_finals_eliminated` with `data.outcome 'closed'` and key `finals_closed:<title>:<attempt>` (the live CHECK on `kind` has no new kind: no migration). Storyline resolves with outcome `closed`; the club card keeps the best finish. `detectClubFinals(attempts, now)`: Lead to pass `now` in `apps/discord/src/memory/pass.ts`.
+- 2026-11-29 Lead3: T9b merged (`1ab85eca` + Lead fix passing `now`; closed run = `club_finals_eliminated` with
+  outcome 'closed'; club card keeps the best finish). T11 merged (`b3de2f6e`; game post, game article, night, week;
+  switch-OFF prompts pinned by SHA-256; discord 1123 pass). **Note for T14:** a game post passes reporter null (several
+  reporters), so feud storylines reach only game articles, night and week; check the Beev–Gord acceptance there.
