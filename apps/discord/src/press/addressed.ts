@@ -4,6 +4,7 @@ import { containsName } from '../news/fact-check.ts'
 import { reactionItemText } from '../news/prompts.ts'
 import { escapeMarkdown } from '../message.ts'
 import type { PressConfig } from './config.ts'
+import { abuseTier, gradeInsult, maybeCondemnationWire } from './abuse.ts'
 import { OFFLIMITS_LOG, screenMessage } from './hard-lines.ts'
 import type { PressDeps } from './pass.ts'
 import { pressRecorder } from './question.ts'
@@ -436,7 +437,12 @@ export async function loadBotRoles(
 // ── The handler ─────────────────────────────────────────────────────────────
 
 /** Why the in-memory limits say no right now; null = go on. */
-function limited(deps: PressDeps, userId: string, reporter: ReporterId): string | null {
+function limited(
+  deps: PressDeps,
+  userId: string,
+  reporter: ReporterId,
+  skipMemberCooldown = false,
+): string | null {
   const s = stateOf(deps)
   const now = deps.now().getTime()
   s.answers = s.answers.filter((a) => now - a.at < HOUR_MS)
@@ -444,6 +450,7 @@ function limited(deps: PressDeps, userId: string, reporter: ReporterId): string 
     return `the hour limit of ${String(ADDRESSED_HOUR_LIMIT)}`
   }
   if (
+    !skipMemberCooldown &&
     s.answers.some(
       (a) =>
         a.userId === userId && a.reporter === reporter && now - a.at < ADDRESSED_MEMBER_COOLDOWN_MS,
@@ -512,6 +519,8 @@ async function handleAddressed(
     c.weak.length > 0 && c.bot === null && c.strong.length === 0
       ? { candidates: c.weak }
       : { candidates: [] },
+    // Abuse reactions: abuse aimed at a reporter character is graded, never silenced.
+    { gradeAbuse: true },
   )
   if (screened.offLimits) return deps.log(`${tag}: ${OFFLIMITS_LOG} (${screened.why})`)
 
@@ -524,18 +533,26 @@ async function handleAddressed(
   if (reporter === null && c.roleTag) reporter = asker
   if (reporter === null) return skip('not spoken to a reporter')
 
+  const insult = gradeInsult(deps, member.playerId, screened.insult)
   if (screened.reporter !== null) {
     await recordMessageSignals(deps, {
       playerId: member.playerId,
       reporter: screened.reporter,
-      insult: screened.insult,
+      insult,
       praise: screened.praise,
       pressLevel: member.pressLevel,
       where: `addressed message ${input.messageId}`,
     })
   }
 
-  const limit = limited(deps, input.userId, reporter)
+  // Only the reporter who was abused answers the abuse (see the Reply path).
+  const abuse = screened.reporter === reporter ? abuseTier(insult) : undefined
+  if (insult === 'severe' && abuse === undefined)
+    return skip('over the line, aimed at another reporter')
+
+  // Over the line is answered even inside the member's 10-minute cooldown with this reporter; the
+  // hour and night limits and the one claim per post still hold.
+  const limit = limited(deps, input.userId, reporter, abuse === 'severe')
   if (limit !== null) return skip(limit)
 
   const item = await latestPost(deps, config, st, reporter, fetchRecent)
@@ -568,6 +585,7 @@ async function handleAddressed(
       reply: c.text,
       kind: 'addressed',
       relationship: await relationshipLevel(deps, member.playerId, reporter, member.pressLevel),
+      ...(abuse === undefined ? {} : { abuse }),
     },
     pressRecorder(st),
     (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),
@@ -605,4 +623,19 @@ async function handleAddressed(
   await st.finishWireReply(claimId, { status: 'answered', answer: text, answerMessageId })
   stateOf(deps).answers.push({ at: deps.now().getTime(), userId: input.userId, reporter })
   deps.log(`${tag}: answered by ${reporter}`)
+  // Over the line: the desk may run one condemnation article (once a night, press level "full").
+  if (abuse === 'severe') {
+    await maybeCondemnationWire(deps, config, {
+      store: st,
+      playerId: member.playerId,
+      player: member.name,
+      pressLevel,
+      target: reporter,
+      night,
+      facts: res,
+      source: c.text,
+      isTest: config.mode === 'trial' || item.isTest,
+      log: deps.log,
+    })
+  }
 }

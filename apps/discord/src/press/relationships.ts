@@ -35,10 +35,11 @@ const reason = (err: unknown): string => (err instanceof Error ? err.message : S
 export type PressLevelNow = 'full' | 'easy' | 'out'
 
 /** The scrum answer's step for an insult or a compliment, as an event of the scale. */
-const INSULT_EVENT: Readonly<Record<Exclude<Insult, 'none'>, RelEvent>> = {
+const INSULT_EVENT: Readonly<Record<Exclude<Insult, 'none' | 'severe'>, RelEvent>> = {
   mild: 'insultMild',
   strong: 'insultStrong',
 }
+
 const PRAISE_EVENT: Readonly<Record<Exclude<Praise, 'none'>, RelEvent>> = {
   nice: 'praiseNice',
   glowing: 'praiseGlowing',
@@ -95,7 +96,15 @@ export async function recordMessageSignals(
     where: string
   },
 ): Promise<void> {
-  if (args.insult !== 'none') {
+  if (args.insult === 'severe') {
+    // Tier 3 (abuse reactions): a grave hit with the reporter (-8, a feud at once, the disposition
+    // does not soften it) and one mild step with every other reporter: the desk stands behind them.
+    await recordRelationship(deps, { ...args, event: 'insultSevere' })
+    for (const other of REPORTER_IDS) {
+      if (other === args.reporter) continue
+      await recordRelationship(deps, { ...args, reporter: other, event: 'insultMild' })
+    }
+  } else if (args.insult !== 'none') {
     await recordRelationship(deps, { ...args, event: INSULT_EVENT[args.insult] })
   } else if (args.praise !== 'none') {
     await recordRelationship(deps, { ...args, event: PRAISE_EVENT[args.praise] })
@@ -204,7 +213,7 @@ function namedReporter(text: string): ReporterId | null {
  */
 export function codeInsult(
   text: string,
-): { reporter: ReporterId; insult: Exclude<Insult, 'none'> } | null {
+): { reporter: ReporterId; insult: Exclude<Insult, 'none' | 'severe'> } | null {
   if (slurHit(text)) return null
   const strong = crudeHit(text)
   if (!strong && !RUDE.test(text)) return null

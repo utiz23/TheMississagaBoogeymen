@@ -1,5 +1,5 @@
 import {
-  REL_MAX_POINTS,
+  addedTotal,
   decayedPoints,
   relLevelAt,
   type NewsFactsResponse,
@@ -811,7 +811,6 @@ export class FakeStore implements PressStore {
     if (this.failRelationshipWrites) {
       return Promise.reject(new Error('relationship table missing'))
     }
-    const cap = (n: number): number => Math.max(-REL_MAX_POINTS, Math.min(REL_MAX_POINTS, n))
     const row = this.relRows.find(
       (r) => r.playerId === args.playerId && r.reporter === args.reporter,
     )
@@ -819,11 +818,11 @@ export class FakeStore implements PressStore {
       this.relRows.push({
         playerId: args.playerId,
         reporter: args.reporter,
-        points: cap(args.points),
+        points: addedTotal(null, args.at, args.points),
         lastEventAt: args.at,
       })
     } else {
-      row.points = cap(decayedPoints(row.points, row.lastEventAt, args.at) + args.points)
+      row.points = addedTotal(row, args.at, args.points)
       row.lastEventAt = args.at
     }
     return Promise.resolve()

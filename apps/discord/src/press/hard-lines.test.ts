@@ -495,10 +495,10 @@ void test('an insult adds feud points to the reporter named, else the asker; the
   const t = setup({ model: m.call, screen: () => Promise.resolve(strong('quill')) })
   const a = await asked(t)
   await submit(t, a.personId, a.userId, 'mara quill has no clue')
-  // Quill is a critic (-1): a strong insult (-2) lands as -2.5, on the NEGATIVE side.
+  // Quill is a critic (-1): a strong insult (-3) lands as -3.75, on the NEGATIVE side.
   assert.deepEqual(
     t.store.relRows.map((r) => [r.playerId, r.reporter, r.points]),
-    [[1, 'quill', -2.5]],
+    [[1, 'quill', -3.75]],
   )
   assert.equal(t.store.answerRows.length, 1)
 
@@ -574,7 +574,6 @@ void test('a feud and a glaze are one number: an insult after praise cancels it'
   await rec('praiseGlowing') // +6: fan
   assert.equal(await relationshipLevel(t.deps, 1, 'barlow', 'full'), 'fan')
   await rec('insultStrong')
-  await rec('insultStrong')
   await rec('insultStrong') // 0
   assert.equal(await relationshipLevel(t.deps, 1, 'barlow', 'full'), 'neutral')
   assert.equal(t.store.relRows.length, 1)
@@ -635,7 +634,7 @@ void test('"Go easy" (Skater B): negative points are stored, never used; the fav
     t.store.relRows.push({ playerId: 2, reporter: r, points: -12, lastEventAt: NOW })
   }
   await submit(t, personId, userId, 'barlow is useless')
-  assert.equal(t.store.relRows.find((r) => r.reporter === 'barlow')!.points, -2)
+  assert.equal(t.store.relRows.find((r) => r.reporter === 'barlow')!.points, -3)
   const judge = m.reqs.find((r) => r.schema === JUDGEMENT_SCHEMA)!
   assert.doesNotMatch(judge.user, /feud|friction|open war/)
   assert.deepEqual(await relationshipsFor(t.deps, 2, 'easy'), [])
@@ -756,18 +755,17 @@ void test('the scale follows the points both ways: add, fade, thresholds; the re
   assert.equal(await level(), 'neutral')
   await add('insultMild') // -1
   assert.equal(await level(), 'neutral')
-  await add('insultStrong') // -3
+  await add('insultStrong') // -4
   assert.equal(await level(), 'simmering')
-  await add('insultStrong') // -5
+  await add('insultStrong') // -7
   assert.equal(await level(), 'feud')
   await add('insultStrong')
-  await add('insultStrong')
-  await add('insultStrong') // -11, but Barlow's floor is feud
+  await add('insultStrong') // -13, capped at -12, but Barlow's floor is feud
   assert.equal(await level(), 'feud')
-  // Two weeks later (two half-lives): -11 -> -2.75: simmering.
-  const later = { ...t.deps, now: () => new Date(NOW.getTime() + 14 * 86_400_000) }
+  // A deep feud fades slowly (half-life 60 days at -12): 120 days later it is -3: simmering.
+  const later = { ...t.deps, now: () => new Date(NOW.getTime() + 120 * 86_400_000) }
   assert.equal(await relationshipLevel(later, 1, 'barlow', 'full'), 'simmering')
-  const muchLater = { ...t.deps, now: () => new Date(NOW.getTime() + 60 * 86_400_000) }
+  const muchLater = { ...t.deps, now: () => new Date(NOW.getTime() + 240 * 86_400_000) }
   assert.equal(await relationshipLevel(muchLater, 1, 'barlow', 'full'), 'neutral')
   assert.deepEqual(panelFeudReporters(await relationshipsFor(t.deps, 1, 'full')), ['barlow'])
   assert.deepEqual(panelFeudReporters(await relationshipsFor(later, 1, 'full')), [])
@@ -911,7 +909,7 @@ void test('interview: an off-limits answer gets no reaction and the question sta
   assert.equal(t.store.ivAnswers.length, 1)
   assert.deepEqual(
     t.store.relRows.map((r) => [r.playerId, r.reporter, r.points]),
-    [[1, 'barlow', -2]],
+    [[1, 'barlow', -3]],
   )
 })
 
@@ -1007,8 +1005,8 @@ void test('wire reply: an insult counts for the relationship even when the reply
   assert.equal(w.t.sent.length, 0)
   assert.deepEqual(
     w.t.store.relRows.map((r) => [r.playerId, r.reporter, r.points]),
-    // Mercer is a critic (-1): a strong insult (-2) lands as -2.5.
-    [[1, 'mercer', -2.5]],
+    // Mercer is a critic (-1): a strong insult (-3) lands as -3.75.
+    [[1, 'mercer', -3.75]],
   )
   const chosen = postFor(USER_A, true)
   await onWireReply(w.t.deps, w.cfg, {
@@ -1018,7 +1016,7 @@ void test('wire reply: an insult counts for the relationship even when the reply
     text: 'mercer is trash again',
   })
   assert.equal(w.t.sent.length, 1)
-  assert.equal(w.t.store.relRows[0]!.points, -5)
+  assert.equal(w.t.store.relRows[0]!.points, -7.5)
 })
 
 void test('wire reply: the relationship level reaches the writer; "Go easy" never gets the feud side; "Leave me out" nothing', async () => {
@@ -1098,8 +1096,8 @@ void test('a non-answer message in a press thread moves the scale (insult down, 
   })
   assert.deepEqual(
     t.store.relRows.map((r) => [r.playerId, r.reporter, r.points]),
-    // Pettibone is a critic (-2): a strong insult (-2) lands as -3.
-    [[1, 'pettibone', -3]],
+    // Pettibone is a critic (-2): a strong insult (-3) lands as -4.5.
+    [[1, 'pettibone', -4.5]],
   )
   assert.equal(t.sent.length, 0)
   assert.equal(t.modelCalls.length, 0)
@@ -1109,14 +1107,14 @@ void test('a non-answer message in a press thread moves the scale (insult down, 
     userId: USER_A,
     text: 'gord ur an asshole',
   })
-  assert.equal(t.store.relRows[0]!.points, -3)
+  assert.equal(t.store.relRows[0]!.points, -4.5)
   // A slur: no reaction, no points.
   await onThreadMessage(t.deps, cfg, {
     threadId: 'thread-1',
     userId: USER_A,
     text: 'gord you n1gger',
   })
-  assert.equal(t.store.relRows[0]!.points, -3)
+  assert.equal(t.store.relRows[0]!.points, -4.5)
   // "Leave me out" (Hank) and an unlinked user: none.
   t.store.discordIds.set(4, '200000000000000004')
   await onThreadMessage(t.deps, cfg, {
