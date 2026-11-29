@@ -151,7 +151,11 @@ export async function loadAbsenceInput(now: Date): Promise<AbsenceInput | null> 
 export function clubFinalsAttemptsSql(since: Date): SQL {
   return sql`
     select a.game_title_id, a.attempt, a.started_at, a.ended_at, a.status, a.round_reached,
-      a.rounds_won, a.wins, a.losses, a.last_match_id
+      a.rounds_won, a.wins, a.losses, a.last_match_id,
+      (select s.ends_at from club_seasons s
+        where s.game_title_id = a.game_title_id and s.starts_at <= a.ended_at
+          and (s.ends_at is null or s.ends_at > a.ended_at)
+        order by s.starts_at desc limit 1) as season_ends_at
     from club_finals_attempts a
     where a.ended_at >= ${iso(since)}::timestamptz
     order by a.game_title_id, a.attempt`
@@ -182,6 +186,7 @@ export async function loadClubFinalsInputs(sinceSeasonStart: Date): Promise<Fina
       wins: number | string
       losses: number | string
       last_match_id: number | string
+      season_ends_at: Date | string | null
     }>(clubFinalsAttemptsSql(sinceSeasonStart)),
     db.execute<{
       game_title_id: number | string
@@ -219,6 +224,7 @@ export async function loadClubFinalsInputs(sinceSeasonStart: Date): Promise<Fina
     wins: num(a.wins),
     losses: num(a.losses),
     lastMatchId: num(a.last_match_id),
+    seasonEndsAt: a.season_ends_at === null ? null : new Date(a.season_ends_at),
     games: gamesByAttempt.get(`${String(num(a.game_title_id))}:${String(num(a.attempt))}`) ?? [],
   }))
 }

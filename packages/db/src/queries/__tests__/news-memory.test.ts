@@ -357,6 +357,14 @@ void test('card reads qualify every column and are read-only', () => {
   assert.match(text(src.lastGamesSql(3, [7])), /distinct on \(s\.player_id\)/)
 })
 
+void test('club finals attempts carry the end of the club season holding the last game', () => {
+  const s = text(src.clubFinalsAttemptsSql(NOW))
+  assert.match(s, /from club_seasons s/)
+  assert.match(s, /s\.game_title_id = a\.game_title_id and s\.starts_at <= a\.ended_at/)
+  assert.match(s, /s\.ends_at is null or s\.ends_at > a\.ended_at/)
+  assert.match(s, /as season_ends_at/)
+})
+
 // ── Sources: pure helpers ────────────────────────────────────────────────────
 
 const season = (id: number, number: number, start: string, end: string | null): ClubSeasonRow => ({
