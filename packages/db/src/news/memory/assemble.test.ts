@@ -509,6 +509,62 @@ test('the Club Finals outcome on the club card is not repeated as a storyline', 
   assert.match(club.text, /eliminated in round 4 of Club Finals \(attempt 3\)/)
 })
 
+test('a closed Club Finals attempt is told as its own storyline; the best finish stays on the club card', () => {
+  const base = {
+    source: 'club_finals' as const,
+    trust: 'fact' as const,
+    night: '2026-11-19',
+    matchId: null,
+    gameTitleId: 7,
+    subjectPlayerIds: [],
+    subjectClub: true,
+    subjectReporter: null,
+    summary: 'x',
+    importance: 4 as const,
+    expiresAt: null,
+  }
+  const best: MemoryEvent = {
+    ...base,
+    id: 50,
+    dedupeKey: 'finals_eliminated:7:1',
+    kind: 'club_finals_eliminated',
+    occurredAt: new Date(NOW.getTime() - 16 * DAY),
+    data: { round: 4, attempt: 1 },
+  }
+  const closedEv: MemoryEvent = {
+    ...base,
+    id: 51,
+    dedupeKey: 'finals_closed:7:3',
+    kind: 'club_finals_eliminated',
+    occurredAt: new Date(NOW.getTime() - 10 * DAY),
+    data: { round: 2, attempt: 3, outcome: 'closed' },
+  }
+  const closed = story({
+    id: 3,
+    dedupeKey: 'club_finals:7:3',
+    kind: 'club_finals',
+    status: 'resolved',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    ageOutAt: new Date(NOW.getTime() + 4 * DAY),
+    data: { attempt: 3, round: 2, outcome: 'closed' },
+  })
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      club: { seasonLabel: 'Season 1', storylines: [closed], events: [best, closedEv] },
+      clubStorylines: [closed],
+    }),
+  )
+  const club = r.cards.find((c) => c.playerId === null)
+  assert.ok(club)
+  assert.match(club.text, /eliminated in round 4 of Club Finals \(attempt 1\)/)
+  assert.deepEqual(r.storylines, [
+    { id: 3, text: 'Club Finals closed with the run in round 2 (attempt 3)' },
+  ])
+  assert.doesNotMatch(club.text, /still alive|on a Club Finals run/)
+})
+
 function fatNote(id: number, playerId: number): MemoryEvent {
   return {
     id,

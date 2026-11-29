@@ -8,7 +8,12 @@ import { REL_LABELS, levelForPress, type RelLevel } from '../relationships.js'
 import { REPORTERS, type ReporterId } from '../reporters.js'
 import { nightKey, nightLabel } from '../keys.js'
 import { nightDaysBetween } from './dates.js'
-import { clubFinalsAttempt, renderEventLine, renderStorylineLine } from './render.js'
+import {
+  clubFinalsAttempt,
+  isFinalsClosed,
+  renderEventLine,
+  renderStorylineLine,
+} from './render.js'
 import type { MemoryEvent, MemoryStoryline } from './types.js'
 
 export interface CardPlayerInput {
@@ -214,6 +219,29 @@ export interface ClubCardInputs {
 
 const CLUB_STORYLINES = 3
 
+/** A title beats every elimination; a deeper round beats a shallower one. */
+function finishRank(e: MemoryEvent): number {
+  if (e.kind === 'club_finals_won') return 1000
+  return typeof e.data.round === 'number' ? e.data.round : 0
+}
+
+/** The club's best Club Finals finish (D14); a run closed by the season end is never a finish. */
+export function bestFinalsFinish(events: readonly MemoryEvent[]): MemoryEvent | undefined {
+  return events
+    .filter(
+      (e) =>
+        (e.kind === 'club_finals_eliminated' || e.kind === 'club_finals_won') &&
+        !isFinalsClosed(e) &&
+        (e.trust === 'fact' || e.trust === 'confirmed'),
+    )
+    .sort(
+      (a, b) =>
+        finishRank(b) - finishRank(a) ||
+        b.occurredAt.getTime() - a.occurredAt.getTime() ||
+        b.id - a.id,
+    )[0]
+}
+
 export function buildClubCard(inputs: ClubCardInputs, now: Date): MemoryCard {
   const lines: CardLine[] = []
   const names: ReadonlyMap<number, string> = new Map()
@@ -226,14 +254,9 @@ export function buildClubCard(inputs: ClubCardInputs, now: Date): MemoryCard {
     })
   }
 
-  // D14: the latest Club Finals outcome of the club season, with no age limit
-  const terminal = inputs.events
-    .filter(
-      (e) =>
-        (e.kind === 'club_finals_eliminated' || e.kind === 'club_finals_won') &&
-        (e.trust === 'fact' || e.trust === 'confirmed'),
-    )
-    .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime() || b.id - a.id)[0]
+  // D14: the best Club Finals finish of the club season, with no age limit. A run closed by the
+  // season end is not a finish: it never takes this line.
+  const terminal = bestFinalsFinish(inputs.events)
   let terminalAttempt: number | null = null
   if (terminal) {
     const text = renderEventLine(terminal, names, now)

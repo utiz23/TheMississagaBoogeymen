@@ -306,3 +306,53 @@ void test('a 12-line card renders to at most 600 characters on a whole line', ()
   const kept = text.split('\n')
   for (const [i, l] of kept.entries()) assert.equal(l, card.lines[i]!.text)
 })
+
+void test('club card: a closed attempt never replaces the best Club Finals finish', () => {
+  const best = ev({
+    id: 1,
+    kind: 'club_finals_eliminated',
+    dedupeKey: 'finals_eliminated:7:1',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    occurredAt: new Date(NOW.getTime() - 16 * DAY),
+    data: { attempt: 1, round: 4 },
+  })
+  const early = ev({
+    id: 2,
+    kind: 'club_finals_eliminated',
+    dedupeKey: 'finals_eliminated:7:2',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    occurredAt: new Date(NOW.getTime() - 15 * DAY),
+    data: { attempt: 2, round: 1 },
+  })
+  const closed = ev({
+    id: 3,
+    kind: 'club_finals_eliminated',
+    dedupeKey: 'finals_closed:7:3',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    occurredAt: new Date(NOW.getTime() - 10 * DAY),
+    data: { attempt: 3, round: 2, outcome: 'closed' },
+  })
+  const arc = story({
+    id: 4,
+    kind: 'club_finals',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    dedupeKey: 'club_finals:7:3',
+    status: 'resolved',
+    ageOutAt: new Date(NOW.getTime() + 4 * DAY),
+    data: { attempt: 3, outcome: 'closed', round: 2 },
+  })
+  const card = buildClubCard(
+    { seasonLabel: 'Season 1', storylines: [arc], events: [best, early, closed] },
+    NOW,
+  )
+  const text = renderCard(card)
+  assert.match(text, /eliminated in round 4 of Club Finals \(attempt 1\)/)
+  assert.doesNotMatch(text, /attempt 2/)
+  // the closed arc is its own, plain storyline line
+  assert.match(text, /Club Finals closed with the run in round 2 \(attempt 3\)/)
+  assert.deepEqual(card.storylineIds, [4])
+})

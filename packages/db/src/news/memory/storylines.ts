@@ -177,12 +177,15 @@ function deriveClubFinals(events: MemoryEvent[], ctx: DeriveContext): StorylineD
     const terminal = sorted.find(
       (e) => e.kind === 'club_finals_eliminated' || e.kind === 'club_finals_won',
     )
+    const closed = terminal !== undefined && terminal.data['outcome'] === 'closed'
     let reached = 1
     for (const e of sorted) {
       const r = numData(e, 'round')
       if (r === null) continue
       reached = Math.max(reached, e.kind === 'club_finals_round_won' ? r + 1 : r)
     }
+    // A closed run stopped where the attempt row says it was, not one round further.
+    if (closed) reached = numData(terminal, 'round') ?? reached
     const attempt = id.split(':')[1]!
     const ageOutAt = terminal ? addDays(terminal.occurredAt, MEMORY_LIMITS.finalsRecentDays) : null
     if (ageOutAt && ageOutAt.getTime() <= ctx.now.getTime()) continue // old arc: never created
@@ -194,7 +197,9 @@ function deriveClubFinals(events: MemoryEvent[], ctx: DeriveContext): StorylineD
     const title = terminal
       ? terminal.kind === 'club_finals_won'
         ? `Club Finals attempt ${attempt}: title won`
-        : `Club Finals attempt ${attempt}: eliminated in round ${reached}`
+        : closed
+          ? `Club Finals attempt ${attempt}: closed with the run in round ${reached}`
+          : `Club Finals attempt ${attempt}: eliminated in round ${reached}`
       : `Club Finals attempt ${attempt}: round ${reached}`
     out.push({
       dedupeKey: `club_finals:${id}`,
@@ -212,7 +217,13 @@ function deriveClubFinals(events: MemoryEvent[], ctx: DeriveContext): StorylineD
       data: {
         attempt: Number(attempt),
         round: reached,
-        outcome: terminal ? (terminal.kind === 'club_finals_won' ? 'won' : 'eliminated') : null,
+        outcome: terminal
+          ? terminal.kind === 'club_finals_won'
+            ? 'won'
+            : closed
+              ? 'closed'
+              : 'eliminated'
+          : null,
       },
       eventKeys: sorted.map((e) => e.dedupeKey),
     })

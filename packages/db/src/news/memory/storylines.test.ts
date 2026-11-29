@@ -361,3 +361,67 @@ void test('reconcile: a feud that reopens on a resolved row is upserted (reopene
   assert.equal(plan.upserts.length, 1)
   assert.notEqual(plan.upserts[0]!.status, 'resolved')
 })
+
+void test('a closed Club Finals attempt is resolved with outcome closed, not peaking', () => {
+  const closedAt = ago(10)
+  const events = [
+    ev({
+      kind: 'club_finals_run_started',
+      dedupeKey: 'finals_started:7:3',
+      occurredAt: ago(15),
+      subjectClub: true,
+      data: { attempt: 3 },
+    }),
+    ev({
+      kind: 'club_finals_round_won',
+      dedupeKey: 'finals_round_won:7:3:1',
+      occurredAt: ago(14.5),
+      subjectClub: true,
+      data: { round: 1 },
+    }),
+    ev({
+      kind: 'club_finals_round_won',
+      dedupeKey: 'finals_round_won:7:3:2',
+      occurredAt: ago(14),
+      subjectClub: true,
+      data: { round: 2 },
+    }),
+    ev({
+      kind: 'club_finals_eliminated',
+      dedupeKey: 'finals_closed:7:3',
+      occurredAt: closedAt,
+      subjectClub: true,
+      importance: 4,
+      data: { attempt: 3, round: 2, outcome: 'closed' },
+    }),
+  ]
+  const out = deriveStorylines(events, ctx())
+  assert.equal(out.length, 1)
+  const s = out[0]!
+  assert.equal(s.dedupeKey, 'club_finals:7:3')
+  assert.equal(s.status, 'resolved')
+  assert.equal(s.data['outcome'], 'closed')
+  assert.equal(s.data['round'], 2)
+  assert.equal(s.ageOutAt?.getTime(), closedAt.getTime() + 14 * DAY)
+  assert.match(s.title, /closed/)
+  assert.doesNotMatch(s.title, /eliminated|round 3/)
+  // the open "peaking" row of the same attempt is resolved, not left open
+  const open = asRows(deriveStorylines(events.slice(0, 3), ctx()))
+  assert.equal(open[0]!.status, 'peaking')
+  const plan = reconcileStorylines(open, out, NOW)
+  assert.deepEqual(plan.upserts, [])
+  assert.equal(plan.resolve.length, 1)
+})
+
+void test('a Club Finals attempt closed more than 14 days ago creates nothing', () => {
+  const events = [
+    ev({
+      kind: 'club_finals_eliminated',
+      dedupeKey: 'finals_closed:7:3',
+      occurredAt: ago(20),
+      subjectClub: true,
+      data: { attempt: 3, round: 2, outcome: 'closed' },
+    }),
+  ]
+  assert.deepEqual(deriveStorylines(events, ctx()), [])
+})

@@ -183,3 +183,28 @@ void test('numbersOfText', () => {
   assert.deepEqual(numbersOfText('3 and 3 and 12'), [3, 12])
   assert.deepEqual(numbersOfText('no digits'), [])
 })
+
+void test('a closed Club Finals attempt is said plainly, never as alive or eliminated', () => {
+  const closed = ev({
+    kind: 'club_finals_eliminated',
+    dedupeKey: 'finals_closed:1:3',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    data: { attempt: 3, round: 2, outcome: 'closed' },
+  })
+  assert.equal(
+    renderEventLine(closed, NAMES, NOW),
+    'Club Finals closed with the run in round 2 (attempt 3)',
+  )
+  const s = story({
+    kind: 'club_finals',
+    status: 'resolved',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    dedupeKey: 'club_finals:1:3',
+    data: { attempt: 3, round: 2, outcome: 'closed' },
+  })
+  const text = renderStorylineLine(s, NAMES, NOW)
+  assert.equal(text, 'Club Finals closed with the run in round 2 (attempt 3)')
+  assert.doesNotMatch(text, /alive|run on|eliminated/i)
+})

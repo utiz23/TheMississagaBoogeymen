@@ -55,12 +55,20 @@ function absenceText(name: string, lastGame: Date, now: Date): string {
   return `${name} has not played for ${days} days (last game ${nightLabel(nightKey(lastGame))})`
 }
 
+/** A Club Finals terminal event whose run was closed by the season end, not lost (`data.outcome`). */
+export function isFinalsClosed(e: { data: Record<string, unknown> }): boolean {
+  return e.data.outcome === 'closed'
+}
+
 function finalsOutcomeText(
-  kind: 'club_finals_eliminated' | 'club_finals_won',
+  kind: 'club_finals_eliminated' | 'club_finals_won' | 'club_finals_closed',
   round: number | null,
   attempt: number | null,
 ): string {
   const tail = attempt === null ? '' : ` (attempt ${attempt})`
+  if (kind === 'club_finals_closed') {
+    return `Club Finals closed with the run${round === null ? '' : ` in round ${round}`}${tail}`
+  }
   if (kind === 'club_finals_won') return `The club won the Club Finals title${tail}`
   const where = round === null ? '' : ` in round ${round}`
   return `The club was eliminated${where} of Club Finals${tail}`
@@ -110,9 +118,13 @@ export function renderStorylineLine(
       const attempt = clubFinalsAttempt(s)
       const round = num(d.round)
       const outcome = str(d.outcome)
-      if (outcome === 'eliminated' || outcome === 'won') {
+      if (outcome === 'eliminated' || outcome === 'won' || outcome === 'closed') {
         text = finalsOutcomeText(
-          outcome === 'won' ? 'club_finals_won' : 'club_finals_eliminated',
+          outcome === 'won'
+            ? 'club_finals_won'
+            : outcome === 'closed'
+              ? 'club_finals_closed'
+              : 'club_finals_eliminated',
           round,
           attempt,
         )
@@ -190,7 +202,11 @@ export function renderEventLine(
         : `The club won round ${r} of Club Finals${tail}`
     }
     case 'club_finals_eliminated':
-      return finalsOutcomeText('club_finals_eliminated', num(e.data.round), clubFinalsAttempt(e))
+      return finalsOutcomeText(
+        isFinalsClosed(e) ? 'club_finals_closed' : 'club_finals_eliminated',
+        num(e.data.round),
+        clubFinalsAttempt(e),
+      )
     case 'club_finals_won':
       return finalsOutcomeText('club_finals_won', num(e.data.round), clubFinalsAttempt(e))
     case 'feud_started': {

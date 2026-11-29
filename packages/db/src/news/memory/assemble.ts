@@ -8,6 +8,7 @@
 import type { PressLevel } from '../../schema/press-levels.js'
 import type { ReporterId } from '../reporters.js'
 import {
+  bestFinalsFinish,
   buildClubCard,
   buildPlayerCard,
   type CardInputs,
@@ -157,14 +158,8 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
   const blocked: Blocked[] = []
   const eligible: MemoryStoryline[] = []
 
-  // the latest Club Finals outcome sits on the club card; its own storyline would repeat it
-  const terminal = args.club.events
-    .filter(
-      (e) =>
-        (e.kind === 'club_finals_eliminated' || e.kind === 'club_finals_won') &&
-        (e.trust === 'fact' || e.trust === 'confirmed'),
-    )
-    .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime() || b.id - a.id)[0]
+  // the best Club Finals finish sits on the club card; its own storyline would repeat it
+  const terminal = bestFinalsFinish(args.club.events)
   const terminalAttempt = terminal ? clubFinalsAttempt(terminal) : null
 
   for (const s of [...byId.values()].sort((a, b) => a.id - b.id)) {

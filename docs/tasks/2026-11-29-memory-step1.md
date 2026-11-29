@@ -68,3 +68,4 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   merged (`75f022be`, 8 tests; /admin/press-box/memory, switch OFF, fail-soft before 0091). discord 1107, web 961 pass.
   **Notes for T11/T12:** wire `guardPlayersLoader(...)` into MemoryLoadDeps and pass the sheet response's
   `forbiddenNames` to `loadMemoryForWriter`, so GM text naming an out/absent member is blocked. T11, T12, T9b started.
+- 2026-11-29 T9b: closed-attempt fix on `work/mem-t9b`. An `active` attempt whose club season ended (or, with no season end, idle over 14 days) gives a terminal event of kind `club_finals_eliminated` with `data.outcome 'closed'` and key `finals_closed:<title>:<attempt>` (the live CHECK on `kind` has no new kind: no migration). Storyline resolves with outcome `closed`; the club card keeps the best finish. `detectClubFinals(attempts, now)`: Lead to pass `now` in `apps/discord/src/memory/pass.ts`.
