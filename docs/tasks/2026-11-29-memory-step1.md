@@ -76,3 +76,31 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 - 2026-11-29 Lead3: T12 merged (`9e8d453c`; scrum, interview, replies; switch-OFF hashes pinned; discord 1142 pass).
   Press offers are not noted (no freshness penalty from press writers in step 1); abuse replies get no memory.
   T14 started (acceptance on a scratch copy on HE until 0091 is applied on live).
+
+## Report: T14 dry-run harness and acceptance (task agent, 2026-11-29)
+
+Harness: `pnpm --filter @eanhl/discord build && node apps/discord/dist/memory/dryrun-cli.js (--match N | --night D | --week MONDAY) [--player ID] [--reporter ID] [--facts f.json]`
+(script `memory:dryrun`). Read only, no model. Branch `work/mem-t14`; 8 tests pass; typecheck green.
+Scratch copy `eanhl_scratch_mem14` on HE (schema + data, 0091, backfill apply x2: second run 0 new rows, 9 storylines, 25 events,
+switch ON in the scratch copy only) was DROPPED; tunnel, URL file and local web server are gone.
+
+Model samples (real calls, nothing posted): reply to Beev, scrum to Stick Menace, interview to Joey (night 2026-11-08), about $0.35.
+The Anthropic workspace then refused every call ("workspace API usage limits ... regain access 2026-12-01"), so the game post,
+game article, night and week TEXTS were not produced. Their MEMORY blocks (real loader, scratch data) were captured.
+**The limit is workspace-wide: check that the live news desk is not blocked.**
+
+| Check                               | Result                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Joey absence voiced (interview)     | PASS: question says the club played 52 games without him and "the hole you left"; block has "has not played for 21 days". Return: he is not back (GM: away until mid-December).                                                                                                                                                                                       |
+| Club Finals result on the club card | FAIL: no club card at all in any block. Cause: `loadClubCardInputs` reads club events only since the CURRENT club season start (2026-11-19); the round-4 elimination (match 3431, 11-12) is in Season 1, and the only later event is the "closed" run (excluded from the best finish). The block shows only "Club Finals closed with the run in round 2 (attempt 3)". |
+| Stick contract year at most once    | PASS for scrum (0 uses); not testable for posts (no text). Block offers it once per writer.                                                                                                                                                                                                                                                                           |
+| Beev-Gord feud visible              | PARTLY: block shows "Gord Pettibone and Beev: feud" on Beev's card (game article, night, week); the feud storyline is held as duplicate for Pettibone's own writers. Reply text is in feud voice. Posts/articles: no text.                                                                                                                                            |
+| No "N straight" pile-up             | NOT TESTED (no post/article/night text).                                                                                                                                                                                                                                                                                                                              |
+| No invented facts                   | PASS for the 3 texts: every number is on the sheet or the absence note (Beev 6 pts on 10 shots, 9 shots against, 2 per game; Stick 6 goals, 10-4, 14 shots; Joey 30 goals, 89 points, 60 games).                                                                                                                                                                      |
+
+Findings for the Lead (not fixed, outside T14 paths):
+
+1. Club card missing (above). Fix idea: read club events since the previous club season start (as the runner does), or no lower bound for the best finish.
+2. Player cards print every reporter's relationship line, including "warm" (about 6 lines per card, about 350 tokens per game block).
+3. GM storyline "Joey IR / Joey is away until mid-December" reached the scrum writer for Stick Menace: the GM-text name scan matches full names only ("Joey Flopfish"), not "Joey".
+4. The scrum prompt carries the pinned angle AND the memory copy of the pinned storyline (scrum `alreadyGiven` has no `pinnedStorylineKey`).
