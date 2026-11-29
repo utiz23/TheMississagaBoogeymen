@@ -68,6 +68,7 @@ import {
 import { relationshipDbStore } from './relationship-db.ts'
 import { backgroundDbStore } from './background-db.ts'
 import { interviewDbStore } from './interview-db.ts'
+import { pressMemoryDbStore } from './memory-db.ts'
 import { repliesDbStore } from './replies-db.ts'
 import { testScrumDbStore } from './test-scrum-db.ts'
 import { boxRequestDbStore } from './box-requests-db.ts'
@@ -87,6 +88,8 @@ export const pressDbStore: PressStore = {
   ...boxRequestDbStore,
   // The relationship methods (relationship-store.ts): found by `relationshipStoreOf`.
   ...relationshipDbStore,
+  // Bot memory (step 1, migration 0091): the loader behind the master switch; fails soft to no memory.
+  ...pressMemoryDbStore,
   getPressSettings,
   setMirrorFrom,
   newestNewsItemId: async () => (await listAdminNewsItems(1))[0]?.id ?? null,

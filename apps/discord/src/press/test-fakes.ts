@@ -2,6 +2,7 @@ import {
   addedTotal,
   decayedPoints,
   relLevelAt,
+  type MemoryForWriter,
   type NewsFactsResponse,
   type ReporterId,
 } from '@eanhl/db/news'
@@ -34,6 +35,7 @@ import type { MessageScreen, ScreenVerdict } from './hard-lines.ts'
 import type { ModelCall } from '../news/writer.ts'
 import { oct12Response } from '../news/test-fixtures.ts'
 import type { PressConfig } from './config.ts'
+import type { PressMemoryArgs } from './memory.ts'
 import { runPressPass, type PressDeps, type PressStore } from './pass.ts'
 import { PRESS_ACCEPT_MS } from './rules.ts'
 
@@ -222,6 +224,18 @@ export class FakeStore implements PressStore {
   pinnedError: Error | null = null
   getPinnedStoryline = () =>
     this.pinnedError !== null ? Promise.reject(this.pinnedError) : Promise.resolve(this.pinned)
+  /** Bot memory (step 1): what `loadMemory` returns; none by default (the switch is OFF). */
+  memory: MemoryForWriter | null = null
+  /** When set, the memory read fails with this error. */
+  memoryError: Error | null = null
+  /** Every `loadMemory` call, in order (the arguments the writer path passed). */
+  memoryCalls: PressMemoryArgs[] = []
+  loadMemory = (args: PressMemoryArgs) => {
+    this.memoryCalls.push(args)
+    return this.memoryError !== null
+      ? Promise.reject(this.memoryError)
+      : Promise.resolve(this.memory)
+  }
   listRecapItemsWithoutScrum = (args: { since: Date; mode: 'trial' | 'live'; limit: number }) => {
     const out: RecapItemWithoutScrum[] = []
     for (const n of [...this.items].sort((a, b) => a.id - b.id)) {

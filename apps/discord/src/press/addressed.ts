@@ -12,7 +12,13 @@ import { recordMessageSignals, relationshipLevel } from './relationships.ts'
 import { replyingTo } from './reply-ref.ts'
 import { replyStoreOf } from './replies-store.ts'
 import { extrasBudgetLeft } from './rules.ts'
-import { WIRE_REPLY_NIGHT_LIMIT, gate, inWireChain, writeWireReply } from './wire-replies.ts'
+import {
+  WIRE_REPLY_NIGHT_LIMIT,
+  gate,
+  inWireChain,
+  replyMemory,
+  writeWireReply,
+} from './wire-replies.ts'
 
 /**
  * Chat-addressed messages (2026-11-28). In the press channel a member sometimes types AT a
@@ -574,6 +580,13 @@ async function handleAddressed(
   }
 
   const pressLevel = member.pressLevel === 'easy' ? 'easy' : 'full'
+  const memory = await replyMemory(deps, {
+    abuse,
+    res,
+    reporter,
+    playerId: member.playerId,
+    tag,
+  })
   const text = await writeWireReply(
     deps.call,
     {
@@ -586,6 +599,7 @@ async function handleAddressed(
       kind: 'addressed',
       relationship: await relationshipLevel(deps, member.playerId, reporter, member.pressLevel),
       ...(abuse === undefined ? {} : { abuse }),
+      ...(memory === null ? {} : { memory }),
     },
     pressRecorder(st),
     (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),

@@ -8,6 +8,7 @@ import type {
   NewNewsInterviewAnswer,
   NewNewsItem,
 } from '@eanhl/db/queries'
+import type { LoadMemory } from './memory.ts'
 import type { PressStore } from './pass.ts'
 
 /**
@@ -73,6 +74,8 @@ export interface InterviewStore {
   /** Task interview-quality: the club's games and results on the nights after `night` (an old night's "since then"). */
   clubResultsAfterNight(night: string): Promise<ClubResultsAfterNight>
   insertNewsItem(item: NewNewsItem): Promise<number>
+  /** Bot memory (step 1): the same optional method as on `PressStore` (one object carries both). */
+  loadMemory?: LoadMemory
 }
 
 /** Every method an interview store must have (the guard checks each one). */

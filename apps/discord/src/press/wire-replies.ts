@@ -2,8 +2,10 @@ import {
   REPORTERS,
   mulberry32,
   levelForPress,
-  type RelLevel,
+  type MemoryForWriter,
   type NewsFacts,
+  type NewsFactsResponse,
+  type RelLevel,
   type ReporterId,
 } from '@eanhl/db/news'
 import type { ReactionItem } from '@eanhl/db/queries'
@@ -27,6 +29,8 @@ import {
 } from '../news/prompts.ts'
 import { harmEchoProblems } from '../news/condemnation.ts'
 import { writeChecked, type ModelCall } from '../news/writer.ts'
+import { memoryBlock, memoryNumbers, memoryTrusted } from '../memory/format.ts'
+import { alreadyGiven, pairKey, readPressMemory } from './memory.ts'
 import { escapeMarkdown } from '../message.ts'
 import { RELATIONSHIP_RULE, relationshipLine, type Recorder } from './asker.ts'
 import type { PressConfig } from './config.ts'
@@ -124,6 +128,12 @@ export interface WireReplyContext {
    * `severe` = over the line: one firm condemnation reply, never repeating the abuse.
    */
   abuse?: 'strong' | 'severe'
+  /**
+   * Bot memory (step 1): the member's card and what the reporter remembers (the member is the
+   * conversation partner, so it may name him). Absent (switch OFF, read failed, nothing to say, or
+   * an abuse reply) = the prompt is exactly as it was before memory.
+   */
+  memory?: MemoryForWriter
 }
 
 export const WIRE_REPLY_SCHEMA = {
@@ -183,6 +193,11 @@ function abuseLines(ctx: WireReplyContext): string[] {
   return []
 }
 
+function memoryLines(mem: MemoryForWriter | undefined): string[] {
+  const block = memoryBlock(mem ?? null)
+  return block === null ? [] : ['', block]
+}
+
 export function wireReplyPrompt(ctx: WireReplyContext): string {
   const r = REPORTERS[ctx.reporter]
   const name = ctx.member.name
@@ -210,6 +225,8 @@ export function wireReplyPrompt(ctx: WireReplyContext): string {
         : levelForPress(ctx.relationship, ctx.member.pressLevel),
       name,
     ),
+    // Bot memory: after the relationship line.
+    ...memoryLines(ctx.memory),
     '',
     ...abuseLines(ctx),
     `Task: answer ${name} in "text" (at most ${String(WIRE_REPLY_MAX_CHARS)} characters), or set "answer" to false and "text" to "" (rule 7).`,
@@ -256,6 +273,7 @@ export function wireReplyProblems(text: string, ctx: WireReplyContext): string[]
   }
   const allowed = allowedNumbers(ctx.facts)
   for (const n of numbersIn(ctx.post)) allowed.add(n)
+  for (const n of memoryNumbers(ctx.memory ?? null)) allowed.add(n)
   problems.push(...textNumberProblems(text, ctx.facts, allowed))
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
     if (numberTokens(sentence) > MAX_NUMBERS_PER_SENTENCE) {
@@ -344,7 +362,7 @@ export async function writeWireReply(
               `${name}'s message was abuse aimed at the reporter, a fictional character. The answer may call it out or condemn it as the reporter's rules say; that is not personal criticism. These ARE problems: repeating, quoting or describing the abuse (any wish of harm, threat or insult in it), naming any harm, a joke or amusement at an over-the-line message, a threat or insult aimed back, swearing, and anything about ${name}'s real life, family, looks or hockey play.`,
             ]),
       ],
-      trusted: { gmNotes: [], answers: [] },
+      trusted: { gmNotes: memoryTrusted(ctx.memory ?? null), answers: [] },
       maxWrites: WIRE_REPLY_MAX_WRITES,
       facts: ctx.facts,
       record,
@@ -399,6 +417,33 @@ export function gate(deps: PressDeps, item: ReactionItem): string | null {
     return 'a post older than 24 hours'
   }
   return null
+}
+
+/**
+ * Bot memory for a reply writer (a wire reply or an addressed message): the member's card and the
+ * reporter's relationship with him. None for an abuse reply (a firm line, nothing else) and when the
+ * read fails or the switch is OFF. The caller has already skipped a "Leave me out" member.
+ */
+export async function replyMemory(
+  deps: PressDeps,
+  a: {
+    abuse: 'strong' | 'severe' | undefined
+    res: NewsFactsResponse
+    reporter: ReporterId
+    playerId: number
+    tag: string
+  },
+): Promise<MemoryForWriter | null> {
+  if (a.abuse !== undefined) return null
+  return readPressMemory(deps.store, deps.log, a.tag, {
+    writer: 'reply',
+    now: deps.now(),
+    reporter: a.reporter,
+    facts: a.res.facts,
+    forbiddenNames: a.res.forbiddenNames,
+    conversationPlayerId: a.playerId,
+    already: alreadyGiven({ pairs: [pairKey(a.playerId, a.reporter)] }),
+  })
 }
 
 async function handleWireReply(
@@ -482,6 +527,13 @@ async function handleWireReply(
   if (claimId === null) return skip('already answered on this post')
 
   const pressLevel = member.pressLevel === 'easy' ? 'easy' : 'full'
+  const memory = await replyMemory(deps, {
+    abuse,
+    res,
+    reporter: item.reporter,
+    playerId: member.playerId,
+    tag,
+  })
   const text = await writeWireReply(
     deps.call,
     {
@@ -498,6 +550,7 @@ async function handleWireReply(
         member.pressLevel,
       ),
       ...(abuse === undefined ? {} : { abuse }),
+      ...(memory === null ? {} : { memory }),
     },
     pressRecorder(st),
     (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),

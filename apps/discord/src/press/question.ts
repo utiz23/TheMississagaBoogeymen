@@ -7,6 +7,7 @@ import { answerButton, type BotMessage } from '../bot-rest.ts'
 import { escapeMarkdown } from '../message.ts'
 import { costUsd } from '../news/cost.ts'
 import { pressForSheet } from '../news/press-material.ts'
+import { alreadyGiven, pairKey, readPressMemory } from './memory.ts'
 import { askQuestion, type AskContext, type Recorder, type ScrumHistoryEntry } from './asker.ts'
 import {
   lostBy,
@@ -252,6 +253,11 @@ export async function scrumAskContext(
     relationship?: RelLevel
     /** Task background-b2: confirmed background facts about the player (own facts only). */
     background?: readonly { part: string; text: string }[]
+    /**
+     * Bot memory (step 1): read the player's memory for the question writer. Set only by the
+     * question step (the judge gets none). Needs a player on the sheet.
+     */
+    memory?: { playerId: number; tag: string; log: (m: string) => void; now: Date }
   } = {},
 ): Promise<AskContext> {
   const easy = onSheet.pressLevel === 'easy'
@@ -283,10 +289,31 @@ export async function scrumAskContext(
       angle = null
     }
   }
+  const reporter = opts.reporter ?? scrum.reporter
+  const notes = pressForSheet(material, res.facts).gmNotes.filter(
+    (n) => n.matchId === scrum.matchId && !(easy && n.critical),
+  )
+  // Bot memory: the player's card and storylines, the one conversation partner who may be named.
+  // The desk notes and the relationship line are told already, so the memory does not repeat them.
+  const memory =
+    opts.memory === undefined
+      ? null
+      : await readPressMemory(store, opts.memory.log, opts.memory.tag, {
+          writer: 'scrum',
+          now: opts.memory.now,
+          reporter,
+          facts: res.facts,
+          forbiddenNames: res.forbiddenNames,
+          conversationPlayerId: opts.memory.playerId,
+          already: alreadyGiven({
+            pairs: [pairKey(opts.memory.playerId, reporter)],
+            gmNoteIds: notes.map((n) => n.id),
+          }),
+        })
   return {
     facts: res.facts,
     forbiddenNames: res.forbiddenNames,
-    reporter: opts.reporter ?? scrum.reporter,
+    reporter,
     heat: effectiveHeat(scrum.heat, onSheet.pressLevel).heat,
     player: {
       name: onSheet.name,
@@ -294,12 +321,7 @@ export async function scrumAskContext(
       ...(onSheet.bench === undefined ? {} : { bench: onSheet.bench }),
     },
     // "Go easy" means no criticism: a critical note is never used for them.
-    gmNotes: [
-      ...pressForSheet(material, res.facts)
-        .gmNotes.filter((n) => n.matchId === scrum.matchId && !(easy && n.critical))
-        .map((n) => n.note),
-      ...finalsNotes,
-    ],
+    gmNotes: [...notes.map((n) => n.note), ...finalsNotes],
     ...(moment === null ? {} : { moment }),
     ...(angle === null ? {} : { angle }),
     takes: res.takes,
@@ -311,6 +333,7 @@ export async function scrumAskContext(
     ...(opts.background === undefined || opts.background.length === 0
       ? {}
       : { background: opts.background }),
+    ...(memory === null ? {} : { memory }),
   }
 }
 
@@ -458,6 +481,17 @@ export async function startScrumQuestion(
         relationship,
         ...(topic === undefined ? {} : { gmTopic: topic }),
         ...(own.length === 0 ? {} : { background: own }),
+        // Bot memory: a player on the sheet only (a bench person or the coach did not play).
+        ...(person!.personRole === 'player' && person!.playerId !== null
+          ? {
+              memory: {
+                playerId: person!.playerId,
+                tag: `[press] question: person ${String(personId)}`,
+                log,
+                now,
+              },
+            }
+          : {}),
       }),
       pressRecorder(store),
       {

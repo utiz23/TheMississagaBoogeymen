@@ -2,6 +2,7 @@ import {
   REPORTERS,
   interviewBody,
   levelForPress,
+  type MemoryForWriter,
   type RelLevel,
   type NewsFacts,
   type NewsTake,
@@ -27,6 +28,7 @@ import {
   type TrustedMaterial,
 } from '../news/prompts.ts'
 import { MAX_WRITES, writeChecked, type ModelCall } from '../news/writer.ts'
+import { memoryBlock, memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import {
   ASK_MAX_WRITES,
   RELATIONSHIP_RULE,
@@ -98,6 +100,12 @@ export interface InterviewContext {
    * frames an absence or a return story and never says "tonight". Absent or null = a fresh night.
    */
   absence?: Absence | null
+  /**
+   * Bot memory (step 1): what the desk remembers about the interviewed player (his card and
+   * storylines, absence and return first). For the question writer only. Absent (switch OFF, read
+   * failed, nothing to say) = the prompt is exactly as it was before memory.
+   */
+  memory?: MemoryForWriter
 }
 
 /** A question: as many writes as a scrum question (`ASK_MAX_WRITES`, raised by the Lead on 2026-11-13). */
@@ -201,6 +209,9 @@ function questionPrompt(ctx: InterviewContext): string {
       ...ctx.background.map((f) => `- ${f.text}`),
     )
   }
+  // Bot memory: after the confirmed background.
+  const memory = memoryBlock(ctx.memory ?? null)
+  if (memory !== null) lines.push('', memory)
   lines.push('')
   if (ctx.history.length === 0) lines.push('The interview so far: no questions yet.')
   else {
@@ -286,8 +297,11 @@ function lineProblems(
 function allowedFor(
   ctx: Pick<InterviewContext, 'facts' | 'topic' | 'absence' | 'player'>,
   texts: string[],
+  /** Bot memory: the numbers of the printed memory lines (the question writer only). */
+  memory: ReadonlySet<number> = new Set<number>(),
 ): Set<number> {
   const allowed = allowedNumbers(ctx.facts)
+  for (const n of memory) allowed.add(n)
   const notes = absenceNotes(ctx.absence, ctx.player.name)
   for (const t of ctx.topic === null ? [...notes, ...texts] : [ctx.topic, ...notes, ...texts]) {
     for (const n of numbersIn(t)) allowed.add(n)
@@ -353,6 +367,7 @@ export async function askInterviewQuestion(
   const allowed = allowedFor(
     ctx,
     usable.map((a) => a.answer),
+    memoryNumbers(ctx.memory ?? null),
   )
   try {
     const r = await writeChecked({
@@ -392,6 +407,7 @@ export async function askInterviewQuestion(
         gmNotes: [
           ...(ctx.background ?? []).map((f) => f.text),
           ...absenceNotes(ctx.absence, ctx.player.name),
+          ...memoryTrusted(ctx.memory ?? null),
         ],
         answers: usable,
       },

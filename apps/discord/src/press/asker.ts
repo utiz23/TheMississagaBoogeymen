@@ -1,6 +1,7 @@
 import {
   REPORTERS,
   levelForPress,
+  type MemoryForWriter,
   type RelLevel,
   type NewsFacts,
   type NewsTake,
@@ -26,6 +27,7 @@ import {
   type TrustedMaterial,
 } from '../news/prompts.ts'
 import { redactTakes } from '../news/redact.ts'
+import { memoryBlock, memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import { writeChecked, type ModelCall } from '../news/writer.ts'
 import { MOMENT_TONE, type FinalsMoment } from '../club-finals.ts'
 import type { BenchRole } from './bench.ts'
@@ -98,6 +100,13 @@ export interface AskContext {
    * says how long ago it was). Absent = the sheet's own line.
    */
   when?: string
+  /**
+   * Bot memory (step 1): what the desk remembers about this player (his card and storylines), for
+   * the question writer only (the judge gets none). Absent (switch OFF, read failed, nothing to
+   * say) = the prompt is exactly as it was before memory. The player is the conversation partner,
+   * so the memory may name him.
+   */
+  memory?: MemoryForWriter
 }
 
 /**
@@ -332,7 +341,11 @@ function offeredTakes(ctx: AskContext): NewsTake[] {
   )
 }
 
-function contextLines(ctx: AskContext, history: AskContext['history']): string[] {
+function contextLines(
+  ctx: AskContext,
+  history: AskContext['history'],
+  withMemory = false,
+): string[] {
   const reporter = REPORTERS[ctx.reporter]
   const name = ctx.player.name
   const lines = ['Fact sheet (JSON):', sheet(ctx.facts), '', ctx.when ?? whenLine(ctx.facts), '']
@@ -361,6 +374,9 @@ function contextLines(ctx: AskContext, history: AskContext['history']): string[]
       ...ctx.background.map((f) => `- ${f.text}`),
     )
   }
+  // Bot memory: after the confirmed background, for the question writer only.
+  const memory = withMemory ? memoryBlock(ctx.memory ?? null) : null
+  if (memory !== null) lines.push('', memory)
   lines.push('')
   if (history.length === 0) lines.push('The scrum so far: no questions yet.')
   else {
@@ -435,7 +451,7 @@ export function angleLines(ctx: Pick<AskContext, 'angle' | 'player'>): string[] 
 
 function questionPrompt(ctx: AskContext): string {
   return [
-    ...contextLines(ctx, ctx.history),
+    ...contextLines(ctx, ctx.history, true),
     ...angleLines(ctx),
     ...questionExtras(ctx),
     '',
@@ -702,8 +718,14 @@ export async function askQuestion(
   const onFail = opts.onFail ?? (() => undefined)
   const reporter = REPORTERS[ctx.reporter]
   const allowed = allowedFor(ctx, ctx.gmTopic ?? null)
+  // Bot memory: its numbers are allowed and its lines are trusted material (the question writer only).
+  for (const n of memoryNumbers(ctx.memory ?? null)) allowed.add(n)
   const trusted: TrustedMaterial = {
-    gmNotes: [...ctx.gmNotes, ...(ctx.background ?? []).map((f) => f.text)],
+    gmNotes: [
+      ...ctx.gmNotes,
+      ...(ctx.background ?? []).map((f) => f.text),
+      ...memoryTrusted(ctx.memory ?? null),
+    ],
     answers: earlierAnswers(ctx, ctx.history),
   }
   try {

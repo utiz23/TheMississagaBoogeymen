@@ -62,6 +62,7 @@ import {
 import { ANSWER_MAX_CHARS, TEXT, type Reply } from './interactions.ts'
 import { SCRUM_SOURCE_WINDOW_MS, type PressDeps, type PressStore } from './pass.ts'
 import { latestPlayerMessage, rememberPlayerMessage } from './player-latest.ts'
+import { alreadyGiven, pairKey, readPressMemory } from './memory.ts'
 import { answerComponents, pressRecorder, safeWhy, threadLine } from './question.ts'
 import { replyingTo } from './reply-ref.ts'
 import { extrasBudgetLeft } from './rules.ts'
@@ -625,6 +626,21 @@ export async function askNext(
         deps.log(`[press] interview ${String(id)}: background question: ${reason(err)}`)
       }
     }
+    // Bot memory: the interviewed player's card and storylines (absence and return first). A player
+    // on the sheet only. Read only when no background question was planned (it never reaches that
+    // writer).
+    const memory =
+      plan === null && iv.personRole === 'player' && iv.playerId !== null
+        ? await readPressMemory(deps.store, deps.log, `[press] interview ${String(id)}`, {
+            writer: 'interview',
+            now: deps.now(),
+            reporter: iv.reporter,
+            facts: res.facts,
+            forbiddenNames: res.forbiddenNames,
+            conversationPlayerId: iv.playerId,
+            already: alreadyGiven({ pairs: [pairKey(iv.playerId, iv.reporter)] }),
+          })
+        : null
     question =
       plan?.text ??
       (await askInterviewQuestion(
@@ -646,6 +662,7 @@ export async function askNext(
           relationship,
           ...(own.length === 0 ? {} : { background: own }),
           absence,
+          ...(memory === null ? {} : { memory }),
         },
         pressRecorder(st),
       ))

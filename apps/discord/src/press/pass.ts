@@ -36,6 +36,7 @@ import type { PressConfig } from './config.ts'
 import { runInterviewPass } from './interview-pass.ts'
 import { runBoxRequests } from './box-requests.ts'
 import { latestPlayerMessage } from './player-latest.ts'
+import type { LoadMemory } from './memory.ts'
 import { threadLine } from './question.ts'
 import { isTestScrum } from './test-scrum-rules.ts'
 import { replyingTo } from './reply-ref.ts'
@@ -88,6 +89,12 @@ export interface PressStore {
    * scrum questions.
    */
   getPinnedStoryline?(): Promise<PinnedStoryline | null>
+  /**
+   * Bot memory (step 1): the writer's MEMORY (cards and storylines), or null when the master switch
+   * is OFF, a read fails or there is nothing to say. Optional: a store without it (an old fake, a
+   * database before migration 0091) runs every press writer without memory, exactly as before.
+   */
+  loadMemory?: LoadMemory
   listRecapItemsWithoutScrum(args: {
     since: Date
     mode: 'trial' | 'live'
