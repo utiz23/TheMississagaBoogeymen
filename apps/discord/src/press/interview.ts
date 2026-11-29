@@ -632,15 +632,22 @@ export async function askNext(
     // writer).
     const memory =
       plan === null && iv.personRole === 'player' && iv.playerId !== null
-        ? await readPressMemory(deps.store, deps.log, `[press] interview ${String(id)}`, {
-            writer: 'interview',
-            now: deps.now(),
-            reporter: iv.reporter,
-            facts: res.facts,
-            forbiddenNames: res.forbiddenNames,
-            conversationPlayerId: iv.playerId,
-            already: alreadyGiven({ pairs: [pairKey(iv.playerId, iv.reporter)] }),
-          })
+        ? await readPressMemory(
+            deps.store,
+            deps.log,
+            `[press] interview ${String(id)}`,
+            {
+              writer: 'interview',
+              now: deps.now(),
+              reporter: iv.reporter,
+              facts: res.facts,
+              forbiddenNames: res.forbiddenNames,
+              conversationPlayerId: iv.playerId,
+              already: alreadyGiven({ pairs: [pairKey(iv.playerId, iv.reporter)] }),
+            },
+            // Step 2 (C14): the offered storylines are recorded (a trial interview is a test).
+            { writer: 'interview', isTest: iv.isTest, at: deps.now() },
+          )
         : null
     question =
       plan?.text ??

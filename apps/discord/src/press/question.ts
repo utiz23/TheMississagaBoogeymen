@@ -302,20 +302,26 @@ export async function scrumAskContext(
   const memory =
     opts.memory === undefined
       ? null
-      : await readPressMemory(store, opts.memory.log, opts.memory.tag, {
-          writer: 'scrum',
-          now: opts.memory.now,
-          reporter,
-          facts: res.facts,
-          forbiddenNames: res.forbiddenNames,
-          conversationPlayerId: opts.memory.playerId,
-          already: alreadyGiven({
-            pairs: [pairKey(opts.memory.playerId, reporter)],
-            gmNoteIds: notes.map((n) => n.id),
-            // The prompt carries the pinned angle: the memory must not repeat it.
-            pinnedStorylineKey: pinnedKey,
-          }),
-        })
+      : await readPressMemory(
+          store,
+          opts.memory.log,
+          opts.memory.tag,
+          {
+            writer: 'scrum',
+            now: opts.memory.now,
+            reporter,
+            facts: res.facts,
+            forbiddenNames: res.forbiddenNames,
+            conversationPlayerId: opts.memory.playerId,
+            already: alreadyGiven({
+              pairs: [pairKey(opts.memory.playerId, reporter)],
+              gmNoteIds: notes.map((n) => n.id),
+              // The prompt carries the pinned angle: the memory must not repeat it.
+              pinnedStorylineKey: pinnedKey,
+            }),
+          },
+          { writer: 'scrum', isTest: scrum.isTest, at: opts.memory.now },
+        )
   return {
     facts: res.facts,
     forbiddenNames: res.forbiddenNames,

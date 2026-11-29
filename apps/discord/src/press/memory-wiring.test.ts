@@ -13,7 +13,7 @@ import { FALLBACK_QUESTION, askQuestion, judgeAnswer, type AskContext } from './
 import { interviewModel, interviewSetup } from './interview-fakes.ts'
 import { askInterviewQuestion, type InterviewContext } from './interview-asker.ts'
 import { onGmInterview, onInterviewAccept } from './interview.ts'
-import { alreadyGiven, pairKey, readPressMemory } from './memory.ts'
+import { alreadyGiven, pairKey, readPressMemory, type PressMemoryStore } from './memory.ts'
 import { runPressPass } from './pass.ts'
 import { startScrumQuestion } from './question.ts'
 import { withReplyStore } from './replies-fakes.ts'
@@ -515,4 +515,206 @@ void test('reply memory: an abuse reply gets no memory and does not call the loa
   assert.equal(w.t.store.memoryCalls.length, 0)
   assert.deepEqual(await replyMemory(w.t.deps, { ...base, abuse: undefined }), MEM)
   assert.equal(w.t.store.memoryCalls.length, 1)
+})
+
+// ── Offers (step 2, C14): the press writers record the storylines they were offered ──────────────
+
+type Offer = Parameters<NonNullable<PressMemoryStore['noteOffers']>>[0]
+const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+const OFFER_ARGS = {
+  writer: 'scrum',
+  now: new Date(0),
+  reporter: 'mercer',
+  facts: res.facts,
+  conversationPlayerId: 1,
+  already: alreadyGiven({}),
+} as const
+const TWO_STORIES: MemoryForWriter = { ...MEM, offeredStorylineIds: [5, 6] }
+const attach = (store: object, fn: (a: Offer) => Promise<void>) => {
+  ;(store as { noteOffers?: unknown }).noteOffers = fn
+}
+
+void test('readPressMemory: with an offer argument the memory and the offer go to noteOffers', async () => {
+  const notes: Offer[] = []
+  const store: PressMemoryStore = {
+    loadMemory: () => Promise.resolve(TWO_STORIES),
+    noteOffers: (a) => Promise.resolve(void notes.push(a)),
+  }
+  const at = new Date(5)
+  const out = await readPressMemory(store, () => {}, '[t]', OFFER_ARGS, {
+    writer: 'scrum',
+    isTest: true,
+    at,
+  })
+  assert.equal(out, TWO_STORIES)
+  assert.deepEqual(notes, [{ mem: TWO_STORIES, writer: 'scrum', isTest: true, at }])
+})
+
+void test('readPressMemory: no offer argument, a null memory or no noteOffers record nothing', async () => {
+  const notes: Offer[] = []
+  const noteOffers = (a: Offer) => Promise.resolve(void notes.push(a))
+  const offer = { writer: 'scrum', isTest: false, at: new Date(0) } as const
+  await readPressMemory(
+    { loadMemory: () => Promise.resolve(MEM), noteOffers },
+    () => {},
+    '[t]',
+    OFFER_ARGS,
+  )
+  await readPressMemory(
+    { loadMemory: () => Promise.resolve(null), noteOffers },
+    () => {},
+    '[t]',
+    OFFER_ARGS,
+    offer,
+  )
+  assert.deepEqual(notes, [])
+  const out = await readPressMemory(
+    { loadMemory: () => Promise.resolve(MEM) },
+    () => {},
+    '[t]',
+    OFFER_ARGS,
+    offer,
+  )
+  assert.equal(out, MEM)
+})
+
+void test('readPressMemory: a throwing or rejecting noteOffers is logged and the memory is unchanged', async () => {
+  const logs: string[] = []
+  const offer = { writer: 'interview', isTest: false, at: new Date(0) } as const
+  const rejecting = await readPressMemory(
+    {
+      loadMemory: () => Promise.resolve(MEM),
+      noteOffers: () => Promise.reject(new Error('db down')),
+    },
+    (m) => logs.push(m),
+    '[t]',
+    OFFER_ARGS,
+    offer,
+  )
+  const throwing = await readPressMemory(
+    {
+      loadMemory: () => Promise.resolve(MEM),
+      noteOffers: () => {
+        throw new Error('boom')
+      },
+    },
+    (m) => logs.push(m),
+    '[t]',
+    OFFER_ARGS,
+    offer,
+  )
+  await flush()
+  assert.equal(rejecting, MEM)
+  assert.equal(throwing, MEM)
+  assert.deepEqual([...logs].sort(), [
+    '[t]: memory offers not recorded (boom)',
+    '[t]: memory offers not recorded (db down)',
+  ])
+})
+
+void test('readPressMemory: a noteOffers that never settles does not hold the writer', async () => {
+  const out = await readPressMemory(
+    { loadMemory: () => Promise.resolve(MEM), noteOffers: () => new Promise<void>(() => {}) },
+    () => {},
+    '[t]',
+    OFFER_ARGS,
+    { writer: 'scrum', isTest: false, at: new Date(0) },
+  )
+  assert.equal(out, MEM)
+})
+
+void test('scrum path: the two offered storylines are recorded as scrum offers, live and test', async () => {
+  const notes: Offer[] = []
+  const { t } = await scrumWorld((s) => {
+    s.memory = TWO_STORIES
+    attach(s, (a) => Promise.resolve(void notes.push(a)))
+  })
+  await flush()
+  assert.equal(notes.length, 1)
+  assert.equal(notes[0]!.mem, TWO_STORIES)
+  assert.equal(notes[0]!.mem.offeredStorylineIds.length, 2)
+  assert.equal(notes[0]!.writer, 'scrum')
+  assert.equal(notes[0]!.isTest, false)
+  assert.equal(t.store.memoryCalls.length, 1)
+})
+
+void test('scrum path: a test scrum records its offers as test; a null memory records none', async () => {
+  const notes: Offer[] = []
+  await scrumWorld((s) => {
+    s.memory = TWO_STORIES
+    attach(s, (a) => Promise.resolve(void notes.push(a)))
+    for (const sc of s.scrums) sc.isTest = true
+  })
+  await flush()
+  assert.deepEqual(
+    notes.map((n) => [n.writer, n.isTest]),
+    [['scrum', true]],
+  )
+  const none: Offer[] = []
+  await scrumWorld((s) => {
+    s.memory = null
+    attach(s, (a) => Promise.resolve(void none.push(a)))
+  })
+  await flush()
+  assert.deepEqual(none, [])
+})
+
+void test('scrum path: a throwing noteOffers does not change the question', async () => {
+  const ok = await scrumWorld((s) => {
+    s.memory = TWO_STORIES
+  })
+  const bad = await scrumWorld((s) => {
+    s.memory = TWO_STORIES
+    attach(s, () => Promise.reject(new Error('db down')))
+  })
+  await flush()
+  const a = ok.m.reqs.find((r) => r.purpose === 'write')!
+  const b = bad.m.reqs.find((r) => r.purpose === 'write')!
+  assert.equal(a.user, b.user)
+  assert.ok(bad.t.logs.some((l) => /memory offers not recorded \(db down\)/.test(l)))
+})
+
+void test('interview path: the offers are recorded as interview offers; trial mode is a test', async () => {
+  const run = async (mode: 'live' | 'trial', memory: MemoryForWriter | null) => {
+    const notes: Offer[] = []
+    const m = interviewModel({ questions: ['How did the night go for you?'] })
+    const t = interviewSetup({ model: m.call })
+    t.store.memory = memory
+    attach(t.store, (a) => Promise.resolve(void notes.push(a)))
+    const cfg = config(mode)
+    await onGmInterview(t.deps, cfg, GM, { player: USER_A, reporter: 'barlow', topic: null })
+    await runPressPass(t.deps, cfg)
+    await onInterviewAccept(t.deps, cfg, 1, USER_A)
+    await flush()
+    return notes
+  }
+  const live = await run('live', TWO_STORIES)
+  assert.deepEqual(
+    live.map((n) => [n.writer, n.isTest, n.mem.offeredStorylineIds]),
+    [['interview', false, [5, 6]]],
+  )
+  const trial = await run('trial', TWO_STORIES)
+  assert.deepEqual(
+    trial.map((n) => [n.writer, n.isTest]),
+    [['interview', true]],
+  )
+  assert.deepEqual(await run('live', null), [])
+})
+
+void test('reply path: a reply read records no offers', async () => {
+  const notes: Offer[] = []
+  const w = replyWorld(MEM)
+  attach(w.t.store, (a) => Promise.resolve(void notes.push(a)))
+  assert.deepEqual(
+    await replyMemory(w.t.deps, {
+      res,
+      reporter: 'mercer',
+      playerId: 1,
+      tag: '[t]',
+      abuse: undefined,
+    }),
+    MEM,
+  )
+  await flush()
+  assert.deepEqual(notes, [])
 })

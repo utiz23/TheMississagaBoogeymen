@@ -14,7 +14,12 @@ import {
   recordStorylineOffers,
   storylineCoverage,
 } from '@eanhl/db/queries'
-import { guardPlayersLoader, loadMemoryForWriter, type MemoryLoadDeps } from '../memory/load.ts'
+import {
+  guardPlayersLoader,
+  loadMemoryForWriter,
+  noteMemoryOffers,
+  type MemoryLoadDeps,
+} from '../memory/load.ts'
 import type { PressMemoryStore } from './memory.ts'
 
 /** Gamertag and nicknames of the press roster, by player id (the GM-text name scan). */
@@ -48,5 +53,13 @@ export const pressMemoryDbStore: Required<PressMemoryStore> = {
     loadMemoryForWriter(
       pressMemoryDeps((m) => console.error(`[press] ${m}`)),
       args,
+    ),
+  noteOffers: (a) =>
+    noteMemoryOffers(
+      pressMemoryDeps((m) => console.error(`[press] ${m}`)),
+      a.mem,
+      a.writer,
+      a.isTest,
+      a.at,
     ),
 }
