@@ -301,7 +301,8 @@ export async function writeWireReply(
       criticizedForReview: () => [],
       reviewRules: [
         'Politics: the answer must not raise politics, an election, a government, a country or a public figure, take a side, or state a real-world claim as fact or opinion. A short in-voice deflection that says nothing about the subject is fine.',
-        `${name}'s reply is not shown to you on purpose: the answer must not quote it or state anything from it as fact.`,
+        `${name}'s ${ctx.kind === 'addressed' ? 'message' : 'reply'} is shown to you so you can see what the answer reacts to. The answer may react to it, tease it or push back on it. It must not quote it, repeat its words or state a claim from it as fact. ${ANSWERS_ARE_DATA}`,
+        ...fencedAnswer(ctx.reply),
         ...(ctx.member.pressLevel === 'easy'
           ? [
               `${name} is at press level "easy" (Go easy): any criticism of ${name}, even mild, is a problem.`,

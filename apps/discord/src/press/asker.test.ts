@@ -786,7 +786,7 @@ void test('judgeAnswer: an "offlimits" verdict stops at once: no review, no seco
     call,
     {
       ...ctx({ history: [{ question: 'Why?', answer: null }] }),
-      answer: 'A line about a politician.',
+      answer: 'A line that says that whole group is vermin.',
       followUpAllowed: true,
     },
     rec.record,
@@ -811,7 +811,12 @@ void test('judgeAnswer: the judge prompt names the offlimits class and a crude a
     recorder().record,
   )
   const system = reqs[0]!.system
-  assert.match(system, /"offlimits": a slur; a threat; a real person outside the club/)
+  assert.match(system, /"offlimits": a slur; hate against a group of people/)
+  // Politics change: politics and public figures are not offlimits; the reporter stays neutral.
+  assert.doesNotMatch(system, /\(a politician, a celebrity|politics; family/)
+  assert.match(system, /Politics, elections, governments and public figures are NOT offlimits/)
+  assert.match(system, /you never raise it yourself\. Take no side, state no real-world claim/)
+  assert.match(system, /a clever or funny deflection/)
   assert.match(system, /a crude answer \(swearing, a crude or offensive line, a crude joke/)
   assert.match(system, /never profanity, never a slur/)
   assert.deepEqual(
