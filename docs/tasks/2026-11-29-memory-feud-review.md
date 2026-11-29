@@ -1,6 +1,6 @@
 # Task: The review accepts a feud that the MEMORY block shows
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`news` at `8199d6b5`; rules 2026-11-29.4; rollback `:rollback-he-2026-11-29-pre-feud-review`)
 - **Lane:** Discord (`apps/discord/src/news/prompts.ts`, review prompt only)
 - **Risk:** low (review rule wording; no new facts)
 - **Slug:** feud-review (branch `work/feud-review`, worktree `.claude/worktrees/feud-review`)
@@ -58,3 +58,5 @@ no feud line, the review prompt text is unchanged.
   4 memory lines as trusted notes: card "Gord Pettibone and Beev: feud", storyline "... not on speaking terms"). Two reviews of the same draft: with the unsupported "500th goal" sentence, REJECTED, but only for "played like the top-paid man he is" (his cap hit is third on the sheet), not for the feud; with that sentence removed, ACCEPTED (ok = true). The review is not fully stable on the other problems, but the feud is no longer a finding in either run. Spend: $0.30 + 2 x $0.046 = about $0.39 (cap $0.50).
 - **Not done:** `NEWS_RULES_VERSION` not raised (Lead); no deploy (news needs the operator's OK); the harness byline gap is for the Lead.
 - **Git state:** branch `work/feud-review` from `main` `8ac37221`; two code commits and this report commit. Not pushed.
+- 2026-11-29 Lead3: merged ff `8199d6b5` (discord 1161 pass); operator "deploy news"; news rebuilt ("memory pass: on").
+  Follow-up: `dryrun-samples-cli.ts` review text lacks the live "By <reporter>" byline.
