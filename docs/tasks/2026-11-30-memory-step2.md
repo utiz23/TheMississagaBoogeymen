@@ -22,11 +22,11 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 | -------------------------------------------- | ---- | -------------------- | ---------- | ----------------------------- |
 | C1 vocabulary + stubs                        | A    | Merged               | `010f75c1` |                               |
 | C3 migration 0092 + schema                   | B    | Merged (not on live) | `0aee0d37` | operator gate for live        |
-| C4 claim checks (pure)                       | B    | Running              |            |                               |
-| C5 extraction + per-answer flow              | B    | Running              |            |                               |
-| C6 contradicted detector + render + assembly | C    | Waiting              |            |                               |
+| C4 claim checks (pure)                       | B    | Merged               | `6c9ce761` |                               |
+| C5 extraction + per-answer flow              | B    | Merged               | `b4f5ac39` |                               |
+| C6 contradicted detector + render + assembly | C    | Running              |            |                               |
 | C7 DB access for claims                      | C    | Running              |            |                               |
-| C8 admin writes (confirm/reject/add/switch)  | C    | Waiting              |            |                               |
+| C8 admin writes (confirm/reject/add/switch)  | C    | Running              |            |                               |
 | C9 hook scrum/interview/reply                | D    | Waiting              |            |                               |
 | C10 memory pass claim check                  | D    | Waiting              |            |                               |
 | C11 voicing rules + switch filter + review   | D    | Waiting              |            |                               |
@@ -41,3 +41,4 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 - 2026-11-30 Lead3: written; C1 started.
 - 2026-11-30 Lead3: C1 merged (`010f75c1`). Wave B started: C3, C4, C5.
 - 2026-11-30 Lead3: C3 merged (`0aee0d37`; 0092: claims_extract + claims_to_writers OFF, news_memory_claim_runs; scratch x2 on HE, dropped). C7 started.
+- 2026-11-30 Lead3: C4 merged (`6c9ce761`, claim checks, 22 tests) and C5 merged (`b4f5ac39`, extraction + flow, 34 tests); db/discord typecheck clean, discord 1195 pass. C6 and C8 started (C7 running).
