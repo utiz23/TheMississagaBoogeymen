@@ -224,13 +224,12 @@ void test('card order, caps and refs', () => {
   assert.ok(refs.includes('deal:7'))
   assert.ok(refs.includes('relationship:7:barlow'))
   assert.ok(refs.includes('gm_note:31'))
-  assert.ok(refs.includes('last_game:7'))
+  assert.ok(!refs.includes('last_game:7')) // the "Last game" line is gone
   const order = card.lines.map((l) => l.kind)
-  assert.ok(order.indexOf('storyline') < order.indexOf('last_game'))
-  assert.ok(order.indexOf('last_game') < order.indexOf('deal'))
+  assert.ok(order.indexOf('storyline') < order.indexOf('deal'))
   assert.ok(order.indexOf('deal') < order.indexOf('relationship'))
   assert.ok(order.indexOf('relationship') < order.indexOf('gm_note'))
-  assert.match(renderCard(card), /Last game: Friday, November 27 \(2 days ago\)/)
+  assert.doesNotMatch(renderCard(card), /Last game/)
 })
 
 void test('resolved or closed storylines of state kinds are never stated; recent finals outcome is', () => {

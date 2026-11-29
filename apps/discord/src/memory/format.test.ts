@@ -129,11 +129,11 @@ void test('memoryBlock: the limits per writer', () => {
     memoryBlock(FULL, w)!
       .split('\n')
       .find((l) => l.includes('How to use them:'))!
-  assert.ok(use('game_post').includes('Never more than one line in a post'))
+  assert.ok(use('game_post').includes('at most one line in a post'))
   assert.ok(use('game_post').includes('no line twice'))
-  assert.ok(use('game_article').includes('never more than two lines'))
-  assert.ok(use('night').includes('never more than two lines'))
-  assert.ok(use('week').includes('up to three lines'))
+  assert.ok(use('game_article').includes('two at most'))
+  assert.ok(use('night').includes('two at most'))
+  assert.ok(use('week').includes('three at most'))
   assert.ok(use('scrum').includes('One memory angle in a question, never two'))
   assert.ok(use('interview').includes('One memory angle in a question, never two'))
   assert.ok(use('reply').includes('about the person you answer'))

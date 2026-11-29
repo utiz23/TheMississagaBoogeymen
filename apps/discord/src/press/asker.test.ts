@@ -1012,6 +1012,43 @@ void test('contractQuestionProblems: only with a contrast or a contract year, at
     ),
     [],
   )
+  // A contract-year line in the player's memory is a story as well (memory-led contract question).
+  const memContract = {
+    cards: [],
+    storylines: [{ id: 6, text: 'Skater A is in the last season of his deal' }],
+    numbers: [],
+    offeredStorylineIds: [6],
+    blocked: [],
+    chars: 40,
+  }
+  assert.deepEqual(
+    contractQuestionProblems(
+      'Skater A, last contract year. Does it change anything?',
+      {
+        ...ctx(),
+        memory: memContract,
+      },
+      [],
+    ),
+    [],
+  )
+  // ...but still only one contract question per scrum, and never for another player's line.
+  assert.match(
+    contractQuestionProblems(
+      'Skater A, last contract year. Does it change anything?',
+      { ...ctx(), memory: memContract },
+      ['Skater B, how is the cap hit sitting with you?'],
+    ).join(' '),
+    /already asked in this scrum/,
+  )
+  assert.equal(
+    contractQuestionProblems(
+      'Skater B, last contract year. Does it change anything?',
+      { ...ctx(), player: { name: 'Skater B', pressLevel: 'full' }, memory: memContract },
+      [],
+    ).length,
+    1,
+  )
   // The second contract question of a scrum.
   assert.match(
     contractQuestionProblems(q1, ctxWithDeal('top pay, quiet night'), [

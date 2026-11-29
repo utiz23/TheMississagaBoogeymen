@@ -214,6 +214,21 @@ export const STANDOUT_RULE =
 export const CONTRACT_RULE =
   '18. Contracts. "games[].players[].contract" is the pretend deal the GM set for the player: a game inside the club, never real money, a real owner or a real agent. Use only its words and numbers, exactly as written: the type ("typeText"), the cap hit ("capText"), the length in club seasons ("termText": a club season is about 70 days, never years), "seasonsLeft", "status" ("contract year" = the last season of the deal), "payRank" of "payrollSize" (1 = the biggest cap hit) and "contrast" (pay against this game: "top pay, quiet night", "top pay, big night", "low pay, big night"). Never write a dollar amount that is not a "capText" or "perPoint" of that line; never round, convert or compare salaries; never name another player\'s deal; never say why the GM set a deal. Ask about the contract in at most ONE question of the whole scrum or interview (count the questions already put), and only when it fits this player\'s night: his line has a "contrast", or "status" is "contract year" and his line has a form or a night to ask about. Without a "contract" on his line, ask nothing about contracts. A "top pay, quiet night" is that player\'s story of the night: when no contract question was asked yet, ask it (after the desk\'s topic and a standout, before any routine number): put the pay and the night side by side, fairly and pointedly (for example the cap hit and the points of that game), as a hockey question, never a joke about money; at press level "easy" no criticism, so no quiet-night contrast. The other contrasts and a contract year are optional: use one only when it makes a better question than the routine one. A "low pay, big night": ask about the night and the value; a low salary is never mocked. Never say "overpaid", "underpaid", "bargain" or "bust". A topic from the desk still comes first.'
 
+/**
+ * The memory block holds a contract-year line about this player (the line starts with his name).
+ * Memory only: the sheet's own deal is read separately. Never makes a contrast.
+ */
+export function memoryHasContractYear(
+  mem: MemoryForWriter | null | undefined,
+  playerName: string,
+): boolean {
+  const name = playerName.trim().toLowerCase()
+  return memoryTrusted(mem ?? null).some((t) => {
+    const l = t.trim().toLowerCase()
+    return l.startsWith(name) && l.includes('last season of his deal')
+  })
+}
+
 /** Words that make a question a contract question. */
 const CONTRACT_QUESTION =
   /\b(contracts?|cap hits?|payroll|salary|salaries|free agen(?:t|cy)|one-way|two-way|2-way|entry-level|per point|paid|pay cheque)\b|\$\s?\d/i
@@ -225,7 +240,12 @@ const CONTRACT_QUESTION =
  */
 export function contractQuestionProblems(
   text: string,
-  ctx: { facts: NewsFacts; player: { name: string; pressLevel: 'full' | 'easy' } },
+  ctx: {
+    facts: NewsFacts
+    player: { name: string; pressLevel: 'full' | 'easy' }
+    /** The memory the question writer got: a contract-year line in it is a story as well. */
+    memory?: MemoryForWriter | undefined
+  },
   earlier: readonly string[],
 ): string[] {
   if (!CONTRACT_QUESTION.test(text)) return []
@@ -233,11 +253,12 @@ export function contractQuestionProblems(
   const lines = ctx.facts.games.flatMap((g) =>
     g.players.filter((p) => p.name === ctx.player.name && p.contract !== null),
   )
-  const storyline = lines.some(
-    (p) =>
-      p.contract !== null &&
-      (p.contract.contrast !== null || p.contract.status === 'contract year'),
-  )
+  const storyline =
+    lines.some(
+      (p) =>
+        p.contract !== null &&
+        (p.contract.contrast !== null || p.contract.status === 'contract year'),
+    ) || memoryHasContractYear(ctx.memory, ctx.player.name)
   if (!storyline) {
     problems.push(
       `Ask about a contract only when ${ctx.player.name}'s line has a pay-versus-play contrast or a contract year. Ask about the game instead.`,

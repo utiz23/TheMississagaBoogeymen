@@ -6,8 +6,6 @@
 import type { PressLevel } from '../../schema/press-levels.js'
 import { REL_LABELS, levelForPress, type RelLevel } from '../relationships.js'
 import { REPORTERS, type ReporterId } from '../reporters.js'
-import { nightKey, nightLabel } from '../keys.js'
-import { nightDaysBetween } from './dates.js'
 import {
   clubFinalsAttempt,
   isFinalsClosed,
@@ -37,7 +35,7 @@ export interface CardInputs {
   relationships: { reporter: ReporterId; level: RelLevel }[] // levels now, from listRelationships
 }
 export interface CardLine {
-  kind: 'identity' | 'deal' | 'last_game' | 'storyline' | 'event' | 'relationship' | 'gm_note'
+  kind: 'identity' | 'deal' | 'storyline' | 'event' | 'relationship' | 'gm_note'
   text: string
   ref: string // stable key for de-duplication: 'storyline:12', 'gm_note:7', 'relationship:5:pettibone', 'deal:5'
 }
@@ -158,17 +156,7 @@ export function buildPlayerCard(
     })
   }
 
-  // last game (the absence line already says it)
-  const hasAbsence = storylines.some((s) => s.kind === 'absence')
-  if (player.lastGame && !hasAbsence) {
-    const days = nightDaysBetween(player.lastGame.playedAt, now)
-    const ago = days <= 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`
-    lines.push({
-      kind: 'last_game',
-      text: `Last game: ${nightLabel(nightKey(player.lastGame.playedAt))} (${ago})`,
-      ref: `last_game:${player.playerId}`,
-    })
-  }
+  // No "last game" line: it added nothing but noise (the absence storyline says it when it matters).
 
   // deal: state words and cap text only
   if (player.deal) {

@@ -625,7 +625,7 @@ function fatNote(id: number, playerId: number): MemoryEvent {
     subjectPlayerIds: [playerId],
     subjectClub: false,
     subjectReporter: null,
-    summary: `Note ${id} ${'n'.repeat(170)}`,
+    summary: `Note ${id} ${'n'.repeat(190)}`,
     data: { noteId: id, critical: false },
     importance: 3,
     expiresAt: new Date(NOW.getTime() + 10 * DAY),
