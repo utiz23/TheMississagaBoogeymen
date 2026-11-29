@@ -142,5 +142,5 @@ depending on the severity of the feud."
   - Tier-3 abuse in a scrum or interview answer stays silent with no points (old behaviour), by design (those paths cannot answer it).
   - The admin page and any text that says "7 day half-life" were not searched outside these paths.
   - Tier 2 reply tone in the sample is dry rather than cold; tier-1 sample quotes numbers from the fixture sheet (fine, fixture data).
-- **Git state:** branch `work/abuse-reactions`, worktree `.claude/worktrees/abuse-reactions`; commits `d30202cf` (db relationships),
-  `5049171b` (press and news), plus the task-file commit. Not pushed.
+- **Git state:** branch `work/abuse-reactions`, worktree `.claude/worktrees/abuse-reactions`; commits `168442b6` (db relationships),
+  `5027c20f` (press and news), plus the task-file commit. Not pushed.
