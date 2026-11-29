@@ -29,10 +29,10 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T7 assembly per writer                    | 3    | Merged               | `e9011fe0`      |                               |
 | T8 DB access layer + sources              | 3    | Merged               | `50c6b92b`      |                               |
 | T9 runner + backfill CLI                  | 4    | Merged               | `369ceca5`      | backfill apply: operator gate |
-| T10 loader + prompt block                 | 4    | Running              |                 |                               |
-| T13 admin views + switch                  | 4    | Running              |                 |                               |
-| T11 wire news writers                     | 5    | Waiting              |                 |                               |
-| T12 wire press writers                    | 5    | Waiting              |                 |                               |
+| T10 loader + prompt block                 | 4    | Merged               | `c9ad6ece`      |                               |
+| T13 admin views + switch                  | 4    | Merged               | `75f022be`      |                               |
+| T11 wire news writers                     | 5    | Running              |                 |                               |
+| T12 wire press writers                    | 5    | Running              |                 |                               |
 | T14 dry-run harness + acceptance          | 6    | Waiting              |                 | Verifier; operator sign-off   |
 
 ## Log
@@ -64,3 +64,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   out, D14 club-card line to check in T14). **Bug found:** live `club_finals_attempts` attempt 3 is still `active`
   (Club Finals closed with Season 1 on 11-19), so its storyline stays "peaking" forever. Fix task T9b started: an
   attempt still active after its club season ended counts as over ("Club Finals closed").
+- 2026-11-29 Lead3: T10 merged (`c9ad6ece`, 18 tests; memory block null when switch OFF or any read fails) and T13
+  merged (`75f022be`, 8 tests; /admin/press-box/memory, switch OFF, fail-soft before 0091). discord 1107, web 961 pass.
+  **Notes for T11/T12:** wire `guardPlayersLoader(...)` into MemoryLoadDeps and pass the sheet response's
+  `forbiddenNames` to `loadMemoryForWriter`, so GM text naming an out/absent member is blocked. T11, T12, T9b started.
