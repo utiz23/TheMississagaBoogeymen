@@ -986,6 +986,7 @@ void test('contracts: the rule is in the scrum system prompt, after the standout
   )
   assert.match(CONTRACT_RULE, /at most ONE question of the whole scrum or interview/)
   assert.match(CONTRACT_RULE, /a low salary is never mocked/)
+  assert.match(CONTRACT_RULE, /"top pay, quiet night" is that player's story of the night/)
   assert.match(CONTRACT_RULE, /never say why the GM set a deal/)
   assert.match(CONTRACT_RULE, /Never say "overpaid", "underpaid", "bargain" or "bust"/)
   assert.ok(system.indexOf('17. Standouts first') < system.indexOf('18. Contracts.'))
