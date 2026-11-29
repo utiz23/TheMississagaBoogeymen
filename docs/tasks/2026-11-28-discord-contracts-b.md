@@ -127,8 +127,23 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     scrum on 3480 with 4 players + a second Silky question (reporters never repeated): exactly 1 of 5 questions is a
     contract question. 4 independent first questions to Silky (3480, quiet night, 4 reporters): all 4 bring the
     contrast up. 3 questions on 3482 (top pay big night, low pay big night): none used the contract (the standout /
-    streak went first, as the rules say). Sample questions, news posts and the dry-run scripts are in the Lead's
-    message; scripts at scratchpad `dryrun-contracts-b-*.tmp.ts`.
+    streak went first, as the rules say). Scripts at scratchpad `dryrun-contracts-b-*.tmp.ts`. Samples:
+    - Pettibone (hot) to Silky, 3480: "Frankly, the sheet is blunt. $13.4M cap hit, second-biggest of 11 on the
+      payroll. Tonight: 0 points, 3 shots, a 3-2 loss to the New York Hockey Giants. Six hits, fine. What does a
+      top-pay defenceman owe this team on a night like that?"
+    - Mercer (hot) to Silky: "Silky, $13.4M is the second-biggest cap hit on this roster. Against New York Hockey
+      Giants it bought zero points in a 3-2 loss. So where was the proof tonight that the top pay is more than
+      spin?"
+    - Voss (cool) to Silky: "Six hits from you in a 3-2 loss where the Boogeymen out-shot New York Hockey Giants
+      25-12. You carry a $13.4M cap hit, second-biggest of 11, and finished without a point. What did your night
+      give the team that the scoresheet does not show?"
+    - Wire post on 3482 (Quill, front-office item): "The front office set the roster: Joey Flopfish at $14.45M,
+      Silky at $13.4M, Stick Menace at $12.85M. Stick Menace answered with 9 points, the most by a club member in
+      one 6s game since the site began tracking 6s games. Third-highest cap hit, highest output."
+    - Wire post on 3482 (Vale, value): "Beev put up 6 points on an $850K Entry-level (2-way) deal. That cap hit
+      ranks 10 of 11 on the payroll, and the kid still played like pure fire against Shoe Leg Eagles."
+    - Not used by the model in those 3 first-run questions (3482): Stick Menace, Beev, Silky (standout and streak
+      went first).
 - **Tried, no gain:** first rule text asked for a contract question only "when it fits": on 3480 the model asked
   about it in 1 of 5 and skipped it for 3 players with a contrast; the rule now says a `top pay, quiet night` is the
   player's story when no contract question was asked yet (4 of 4 then used it).
@@ -141,8 +156,8 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   - `apps/discord/src/news/test-fixtures.ts` got `contractNews` (type needs it); not in the "May edit" list, test
     support only.
   - Known: "the sheet is blunt" slipped into one dry-run question (old weak spot, not from contracts).
-- **Git state:** branch `work/contracts-b`, rebased on `main` 7dc811f7, not pushed. Commits: d0817b09-style db,
-  web, discord, follow-ups (see `git log main..work/contracts-b`).
+- **Git state:** branch `work/contracts-b`, rebased on `main` 7dc811f7, not pushed. 7 commits (db, web, discord, 3
+  follow-ups, this report); see `git log main..work/contracts-b`.
 
 ## Verifier result (Verifier fills)
 
