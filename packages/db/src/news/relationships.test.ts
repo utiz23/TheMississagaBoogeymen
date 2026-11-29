@@ -5,7 +5,9 @@ import {
   REL_LEVELS,
   REL_MAX_POINTS,
   REL_THRESHOLDS,
+  addedTotal,
   clampToRange,
+  decayHalfLifeDays,
   decayedPoints,
   eventPoints,
   leanOf,
@@ -14,6 +16,7 @@ import {
   relAtLeast,
   relLevelAt,
   relLevelOf,
+  repairFactor,
   stepFactor,
 } from './relationships.js'
 import { REPORTERS, REPORTER_IDS } from './reporters.js'
@@ -21,13 +24,83 @@ import { REPORTERS, REPORTER_IDS } from './reporters.js'
 const T0 = new Date('2026-11-14T12:00:00Z')
 const after = (days: number) => new Date(T0.getTime() + days * 86_400_000)
 
-void test('points fade toward zero by half every 7 days, on both sides', () => {
+void test('favour points fade by half every 7 days; feud points fade slower the deeper the beef', () => {
   assert.equal(decayedPoints(8, T0, T0), 8)
   assert.ok(Math.abs(decayedPoints(8, T0, after(7)) - 4) < 1e-9)
-  assert.ok(Math.abs(decayedPoints(-8, T0, after(7)) + 4) < 1e-9)
   assert.ok(Math.abs(decayedPoints(8, T0, after(14)) - 2) < 1e-9)
+  // Feud side: half-life 21 days at a simmer, 30 at a feud, 60 at open war, joined by straight lines.
+  assert.equal(decayHalfLifeDays(5), 7)
+  assert.equal(decayHalfLifeDays(-1), 21)
+  assert.equal(decayHalfLifeDays(-2), 21)
+  assert.equal(decayHalfLifeDays(-5), 30)
+  assert.equal(decayHalfLifeDays(-10), 60)
+  assert.equal(decayHalfLifeDays(-12), 60)
+  assert.ok(Math.abs(decayHalfLifeDays(-3.5) - 25.5) < 1e-9)
+  assert.ok(Math.abs(decayedPoints(-5, T0, after(30)) + 2.5) < 1e-9)
+  assert.ok(Math.abs(decayedPoints(-10, T0, after(60)) + 5) < 1e-9)
+  assert.ok(Math.abs(decayedPoints(-2, T0, after(21)) + 1) < 1e-9)
   // A clock that runs backwards never raises the points.
   assert.equal(decayedPoints(-8, T0, after(-1)), -8)
+})
+
+void test('days until a feud reads neutral (|points| under 2): simmer weeks, feud weeks, war months', () => {
+  const daysToNeutral = (points: number): number => {
+    let d = 0
+    while (Math.abs(decayedPoints(points, T0, after(d))) >= REL_THRESHOLDS.simmering) d++
+    return d
+  }
+  // Old rule (7-day half-life): -3 -> 4 days, -6 -> 11, -12 -> 18.
+  const table = { simmer: daysToNeutral(-3), feud: daysToNeutral(-6), war: daysToNeutral(-12) }
+  assert.ok(table.simmer >= 10 && table.simmer <= 21, `simmer ${table.simmer}`)
+  assert.ok(table.feud >= 42 && table.feud <= 63, `feud ${table.feud}`)
+  assert.ok(table.war >= 90, `war ${table.war}`)
+})
+
+void test('the fade is smooth and falling: more negative stays more negative, no step at a level border', () => {
+  for (let p = -12; p < -0.1; p += 0.1) {
+    for (const d of [1, 10, 40, 100]) {
+      assert.ok(decayedPoints(p, T0, after(d)) <= decayedPoints(p + 0.05, T0, after(d)) + 1e-9)
+    }
+  }
+  let prev = decayedPoints(-12, T0, T0)
+  for (let d = 0.25; d <= 200; d += 0.25) {
+    const now = decayedPoints(-12, T0, after(d))
+    assert.ok(now >= prev - 1e-12, `rises at day ${d}`)
+    assert.ok(now - prev < 0.2, `jumps at day ${d}`)
+    prev = now
+  }
+})
+
+void test('repair counts less on a feud: x1 at a simmer, x0.5 at a feud, x0.33 at war; insults never', () => {
+  assert.equal(repairFactor(0, 1), 1)
+  assert.equal(repairFactor(3, 1), 1)
+  assert.equal(repairFactor(-2, 1), 1)
+  assert.equal(repairFactor(-5, 1), 0.5)
+  assert.equal(repairFactor(-10, 1), 0.33)
+  assert.equal(repairFactor(-12, 1), 0.33)
+  assert.equal(repairFactor(-5, -3), 1)
+  // addedTotal fades, cuts the repair, caps.
+  assert.equal(addedTotal(null, T0, 2), 2)
+  assert.ok(Math.abs(addedTotal({ points: -5, lastEventAt: T0 }, T0, 2) + 4) < 1e-9)
+  assert.ok(Math.abs(addedTotal({ points: -10, lastEventAt: T0 }, T0, 2) + 9.34) < 1e-9)
+  assert.equal(addedTotal({ points: -11, lastEventAt: T0 }, T0, -5), -REL_MAX_POINTS)
+  assert.equal(addedTotal({ points: 11, lastEventAt: T0 }, T0, 5), REL_MAX_POINTS)
+})
+
+void test('a grave abuse is a feud at once for every reporter that can feud, and never for Rink', () => {
+  assert.equal(EVENT_POINTS.insultSevere, -8)
+  for (const id of REPORTER_IDS) {
+    if (id === 'rink') {
+      assert.equal(eventPoints(id, 'insultSevere'), 0)
+      continue
+    }
+    assert.equal(eventPoints(id, 'insultSevere'), -8, id)
+    const row = { points: eventPoints(id, 'insultSevere'), lastEventAt: T0 }
+    // At least a feud, or the deepest level the reporter's range allows (Voss stops higher).
+    const level = relLevelAt(row, id, T0)
+    const reach = clampToRange('feud', REPORTERS[id].range)
+    assert.ok(relAtLeast(reach, level) && level !== 'neutral', `${id} reads ${level}`)
+  }
 })
 
 void test('points never exceed the cap on either side', () => {
@@ -66,16 +139,21 @@ void test('T5 thresholds are kept on the negative side (-2 / -5 / -10)', () => {
 void test('one number: a reporter cannot feud and glaze the same player at once', () => {
   // Glazed (+10), then three strong insults (-6) land on the same number.
   const total = 10 + 3 * EVENT_POINTS.insultStrong
-  assert.equal(relLevelOf(total), 'warm')
+  assert.equal(relLevelOf(total), 'neutral')
+  assert.equal(relLevelOf(10 + EVENT_POINTS.insultStrong), 'fan')
   assert.ok(relAtLeast('glazing', 'warm'))
   assert.ok(!relAtLeast('feud', 'neutral'))
 })
 
-void test('a feud cools off, a glaze cools off: war a week later is a feud, two weeks a simmer', () => {
+void test('a feud cools off slowly, a glaze cools off fast: war steps down over weeks, a glaze in days', () => {
   const war = { points: -10, lastEventAt: T0 }
-  // Barlow: disposition 0, no lean, range feud..fan: use Mercer (floor war) for the full ladder.
+  // Pettibone (floor war) shows the full ladder.
   assert.equal(relLevelAt(war, 'pettibone', T0), 'war')
-  assert.equal(relLevelAt({ points: -12, lastEventAt: T0 }, 'pettibone', after(7)), 'feud')
+  const w12 = { points: -12, lastEventAt: T0 }
+  assert.equal(relLevelAt(w12, 'pettibone', after(7)), 'war')
+  assert.equal(relLevelAt(w12, 'pettibone', after(30)), 'feud')
+  assert.equal(relLevelAt(w12, 'pettibone', after(120)), 'simmering')
+  assert.equal(relLevelAt(w12, 'pettibone', after(300)), 'neutral')
   const glaze = { points: 10, lastEventAt: T0 }
   assert.equal(relLevelAt(glaze, 'vale', T0), 'glazing')
   assert.equal(relLevelAt(glaze, 'vale', after(7)), 'fan')
@@ -96,7 +174,7 @@ void test('dispositions scale the steps and give a lean', () => {
   // And the reverse for an insult.
   assert.equal(eventPoints('vale', 'insultMild'), -0.5)
   assert.equal(eventPoints('pettibone', 'insultMild'), -1.5)
-  assert.equal(eventPoints('barlow', 'insultStrong'), -2)
+  assert.equal(eventPoints('barlow', 'insultStrong'), -3)
 })
 
 void test('a homer glazes easily and a critic almost never', () => {

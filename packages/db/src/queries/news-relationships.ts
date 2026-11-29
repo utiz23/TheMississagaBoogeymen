@@ -1,6 +1,12 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { db } from '../client.js'
-import { REL_HALF_LIFE_DAYS, REL_MAX_POINTS, type RelLevel } from '../news/relationships.js'
+import {
+  REL_FEUD_HALF_LIFE_ANCHORS,
+  REL_HALF_LIFE_DAYS,
+  REL_MAX_POINTS,
+  REL_REPAIR_ANCHORS,
+  type RelLevel,
+} from '../news/relationships.js'
 import { effectiveLevel, shownPoints } from './press-box.js'
 import { refreshReporterOverrides } from './reporter-overrides.js'
 import type { NewsReporterId } from '../schema/index.js'
@@ -12,13 +18,43 @@ import type { NewsReporterId } from '../schema/index.js'
 const DISPLAY_NAME = sql.raw(`coalesce(nullif(btrim(pp.player_name), ''), p.gamertag)`)
 const num = (v: string | number): number => Number(v)
 
-/** Rows older than this have faded below every level and are not read. */
-const REL_READ_DAYS = 90
+/**
+ * Rows older than this have faded below every level and are not read (open war at the cap needs about
+ * 215 days to fall under the first level, 2026-11-29 decay rule).
+ */
+const REL_READ_DAYS = 240
+
+/** A straight-line table as a SQL `case` on a numeric expression (the SQL twin of `piecewiseLinear`). */
+function pwlSql(x: SQL, anchors: readonly (readonly [number, number])[]): SQL {
+  const raw = (n: number): SQL => sql.raw(String(n))
+  const parts: SQL[] = []
+  let prev: readonly [number, number] | undefined
+  for (const [x1, y1] of anchors) {
+    if (prev === undefined) {
+      parts.push(sql`when ${x} <= ${raw(x1)} then ${raw(y1)}`)
+    } else {
+      const [x0, y0] = prev
+      parts.push(
+        sql`when ${x} <= ${raw(x1)} then ${raw(y0)} + (${x} - ${raw(x0)}) * ${raw((y1 - y0) / (x1 - x0))}`,
+      )
+    }
+    prev = [x1, y1]
+  }
+  return sql`(case ${sql.join(parts, sql` `)} else ${raw(prev === undefined ? 0 : prev[1])} end)`
+}
+
+const OLD = sql.raw('news_press_relationships.points')
+/** The stored total, capped (the SQL twin of the cap in `decayedPoints`). */
+const CAPPED = sql`greatest(-${sql.raw(String(REL_MAX_POINTS))}, least(${sql.raw(String(REL_MAX_POINTS))}, ${OLD}))`
+/** Half-life in days of the stored total: favour 7, feud 21 to 60 by depth (`decayHalfLifeDays`). */
+const HALF_LIFE = sql`(case when ${CAPPED} < 0 then ${pwlSql(sql`(-${CAPPED})`, REL_FEUD_HALF_LIFE_ANCHORS)} else ${sql.raw(String(REL_HALF_LIFE_DAYS))} end)`
 
 /**
  * Adds the SIGNED `points` to the pair, in one statement. The stored total is faded to `at` first
- * (toward zero), the new total is capped at +-`REL_MAX_POINTS`, and `last_event_at` moves to `at`.
- * Table-qualified columns: the existing row is `news_press_relationships`.
+ * (toward zero; a feud fades slower the deeper it is), a favour step on a feud is cut (`repairFactor`),
+ * the new total is capped at +-`REL_MAX_POINTS`, and `last_event_at` moves to `at`. The SQL twin of
+ * `addedTotal` in `news/relationships.ts`. Table-qualified columns: the existing row is
+ * `news_press_relationships`.
  */
 export function addRelationshipPointsSql(args: {
   playerId: number
@@ -27,6 +63,15 @@ export function addRelationshipPointsSql(args: {
   at: Date
 }): SQL {
   const at = args.at.toISOString()
+  // The stored total faded to `at` (the bound `at` is repeated where it is used).
+  const faded = sql`(${CAPPED} * power(0.5::numeric,
+    greatest(0, extract(epoch from (${at}::timestamptz - news_press_relationships.last_event_at)))::numeric
+      / (${HALF_LIFE}::numeric * 86400)))`
+  // A favour step on a feud counts less; every other step counts in full.
+  const share =
+    args.points > 0
+      ? sql`(case when ${faded} < 0 then ${pwlSql(sql`(-${faded})`, REL_REPAIR_ANCHORS)} else 1 end)`
+      : sql`1`
   return sql`
     insert into news_press_relationships (player_id, reporter, points, last_event_at, updated_at)
     values (${args.playerId}, ${args.reporter},
@@ -34,9 +79,7 @@ export function addRelationshipPointsSql(args: {
       ${at}::timestamptz, ${at}::timestamptz)
     on conflict (player_id, reporter) do update set
       points = greatest(-${REL_MAX_POINTS}::numeric, least(${REL_MAX_POINTS}::numeric,
-        news_press_relationships.points * power(0.5::numeric,
-          greatest(0, extract(epoch from (${at}::timestamptz - news_press_relationships.last_event_at)))::numeric
-            / (${REL_HALF_LIFE_DAYS}::numeric * 86400)) + ${args.points}::numeric)),
+        ${faded} + ${args.points}::numeric * ${share})),
       last_event_at = ${at}::timestamptz,
       updated_at = ${at}::timestamptz
     where news_press_relationships.frozen = false`

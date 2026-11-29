@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PgDialect, getTableConfig } from 'drizzle-orm/pg-core'
+import { decayedPoints } from '../../news/relationships.js'
 import { newsPressBoxAudit, newsPressBoxRequests, newsPressSettings } from '../../schema/index.js'
 
 process.env.DATABASE_URL = 'postgresql://news-test:unused@127.0.0.1:1/unused'
@@ -16,6 +17,8 @@ const dialect = new PgDialect()
 const flat = (s: string) => s.replace(/\s+/g, ' ')
 const NOW = new Date('2026-11-14T12:00:00Z')
 const DAY = 86_400_000
+/** -8 faded for 7 days under the feud-side half-life (48 days at that depth): about -7.23. */
+const FADED7 = decayedPoints(-8, NOW, new Date(NOW.getTime() + 7 * DAY))
 
 const state = (over: Partial<import('../press-box.js').RelationshipState> = {}) => ({
   points: -8,
@@ -33,10 +36,11 @@ void test('effectiveLevel: the points give the level; a pinned level wins', () =
   assert.equal(q.pointsLevel(state({ overrideLevel: 'warm' }), 'pettibone', NOW), 'feud')
 })
 
-void test('a frozen pair does not fade; an unfrozen one halves in 7 days', () => {
+void test('a frozen pair does not fade; an unfrozen feud fades by its depth-based half-life', () => {
   const later = new Date(NOW.getTime() + 7 * DAY)
   assert.equal(q.shownPoints(state({ frozen: true }), later), -8)
-  assert.ok(Math.abs(q.shownPoints(state(), later) - -4) < 1e-9)
+  assert.ok(Math.abs(q.shownPoints(state(), later) - FADED7) < 1e-9)
+  assert.ok(FADED7 < -7 && FADED7 > -7.5)
   assert.equal(q.pointsLevel(state({ frozen: true }), 'pettibone', later), 'feud')
 })
 
@@ -50,11 +54,11 @@ void test('cool down halves the faded points and stamps now; reset zeroes them',
     now: at,
   })
   assert.ok(cool.ok)
-  // -8 faded for 7 days = -4, halved = -2.
-  assert.equal(cool.next.points, -2)
+  // -8 faded for 7 days, halved.
+  assert.equal(cool.next.points, Math.round((FADED7 / 2) * 100) / 100)
   assert.equal(cool.next.lastEventAt.getTime(), at.getTime())
   assert.equal(cool.auditKind, 'relationship_cooldown')
-  assert.match(cool.summary, /feud -4\.0.* -> simmering -2\.0/)
+  assert.match(cool.summary, /feud -7\.2.* -> simmering -3\.6/)
   const reset = q.planRelationshipAction({
     state: state(),
     reporter: 'pettibone',
@@ -99,7 +103,7 @@ void test('freeze keeps the faded points as they are now; unfreeze lets them mov
   })
   assert.ok(frozen.ok)
   assert.equal(frozen.next.frozen, true)
-  assert.equal(frozen.next.points, -4)
+  assert.equal(frozen.next.points, Math.round(FADED7 * 100) / 100)
   assert.equal(frozen.auditKind, 'relationship_freeze')
   const again = q.planRelationshipAction({
     state: frozen.next,
@@ -119,7 +123,11 @@ void test('freeze keeps the faded points as they are now; unfreeze lets them mov
   })
   assert.ok(unfrozen.ok)
   assert.equal(unfrozen.next.frozen, false)
-  assert.equal(unfrozen.next.points, -4, 'points unchanged: they fade from the unfreeze on')
+  assert.equal(
+    unfrozen.next.points,
+    frozen.next.points,
+    'points unchanged: they fade from the unfreeze on',
+  )
   assert.equal(unfrozen.next.lastEventAt.getTime(), later.getTime())
   assert.equal(unfrozen.auditKind, 'relationship_unfreeze')
   assert.equal(

@@ -86,20 +86,25 @@ void test('addRelationshipPoints: one signed upsert that fades toward zero, adds
   )
   assert.match(f, /on conflict \(player_id, reporter\) do update set/)
   // The existing row's columns are qualified by the table name.
-  assert.match(f, /news_press_relationships\.points \* power\(0\.5::numeric/)
+  assert.match(f, /news_press_relationships\.points\)\) \* power\(0\.5::numeric/)
   assert.match(f, /news_press_relationships\.last_event_at/)
   // Capped on both sides.
+  assert.match(f, /greatest\(-\$\d+::numeric, least\(\$\d+::numeric, \(greatest\(-12, least\(12, /)
+  // Feud side: the half-life grows with the depth (21 / 30 / 60 days); favour side stays 7.
+  assert.match(f, /else 7 end\)::numeric \* 86400/)
   assert.match(
     f,
-    /greatest\(-\$\d+::numeric, least\(\$\d+::numeric, news_press_relationships\.points/,
+    /when \(-greatest\(-12, least\(12, news_press_relationships\.points\)\)\) <= 2 then 21/,
   )
+  assert.match(f, /<= 10 then 30 \+ \(\(-greatest/)
+  // A negative step has no repair cut.
+  assert.match(f, /\* 1\)\), last_event_at/)
   // Press Box (0080): a frozen pair takes no new points.
   assert.match(f, /where news_press_relationships\.frozen = false/)
   assert.ok(params.includes(4))
   assert.ok(params.includes('mercer'))
   assert.ok(params.includes(-2))
   assert.ok(params.includes(12))
-  assert.ok(params.includes(7))
   assert.ok(params.includes(at.toISOString()))
 })
 

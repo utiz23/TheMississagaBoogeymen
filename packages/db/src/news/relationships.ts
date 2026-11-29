@@ -1,7 +1,10 @@
 /**
  * Press relationships (T9, migration 0078; replaces T5's feud-only points).
  * One signed number per player and reporter: negative = the feud side,
- * positive = the favour side. Points fade toward zero by half every 7 days.
+ * positive = the favour side. Favour points fade toward zero by half every 7 days.
+ * Feud points fade slower the deeper the beef is (`decayHalfLifeDays`: 21 days at a
+ * simmer, 30 at a feud, 60 at open war), so a beef lasts weeks or months, not days
+ * (operator 2026-11-29). Repair counts less on a bad relationship (`repairFactor`).
  * The level is read in code from the faded points, never stored. Pure code,
  * shared by the press service (questions, replies), the news writers (recap,
  * weekly column) and the web admin line.
@@ -13,7 +16,8 @@
  * - T5's feud thresholds stay on the negative side (-2, -5, -10); the favour
  *   side mirrors them (+2, +5, +10). The stored total is capped at +-12, so a
  *   spam night cannot become a month-long war or a month-long glaze.
- * - An event is worth `EVENT_POINTS`: a mild insult -1, a strong one -2; a
+ * - An event is worth `EVENT_POINTS`: a mild insult -1, a strong one -3, an abuse
+ *   that crosses the line -8 (not scaled by the disposition); a
  *   thank-you or a compliment +1, a glowing one +2; a strong answer +1; a big
  *   night in the reporter's taste +1.
  * - Each reporter has a disposition (homer +2 ... critic -2): up steps are
@@ -35,7 +39,28 @@ export type RelLevel = (typeof REL_LEVELS)[number]
 export type NegativeLevel = 'simmering' | 'feud' | 'war'
 export type PositiveLevel = 'warm' | 'fan' | 'glazing'
 
+/** The half-life of favour points (and the base of the old rule). */
 export const REL_HALF_LIFE_DAYS = 7
+/**
+ * The half-life of feud points by the depth of the stored total: (depth, days), joined by straight
+ * lines, flat before the first and after the last. Depth 2 / 5 / 10 are the simmering, feud and war
+ * thresholds. The half-life depends on the total stored at the last event, so the faded value is a
+ * smooth, falling function of time with no jump at a level border.
+ */
+export const REL_FEUD_HALF_LIFE_ANCHORS: readonly (readonly [number, number])[] = [
+  [2, 21],
+  [5, 30],
+  [10, 60],
+]
+/**
+ * The share of a favour step that counts, by the depth of the feud it repairs: (depth, factor), joined
+ * by straight lines (1 at a simmer or better, 0.5 at a feud, 0.33 at war).
+ */
+export const REL_REPAIR_ANCHORS: readonly (readonly [number, number])[] = [
+  [2, 1],
+  [5, 0.5],
+  [10, 0.33],
+]
 export const REL_MAX_POINTS = 12
 /** Magnitude of the thresholds on each side (negative side: -2, -5, -10). */
 export const REL_THRESHOLDS = {
@@ -50,7 +75,9 @@ export const REL_THRESHOLDS = {
 /** Base points of each event kind (negative = the feud side), before the reporter's disposition. */
 export const EVENT_POINTS = {
   insultMild: -1,
-  insultStrong: -2,
+  insultStrong: -3,
+  /** Abuse over the line aimed at a reporter (a wish of harm, a threat, sustained abuse): a feud at once. */
+  insultSevere: -8,
   praiseNice: 1,
   praiseGlowing: 2,
   strongAnswer: 1,
@@ -77,11 +104,56 @@ const DAY_MS = 86_400_000
 
 const indexOf = (level: RelLevel): number => REL_LEVELS.indexOf(level)
 
-/** The faded signed points (toward zero; never beyond the cap; a clock running backwards changes nothing). */
+/** A value on a straight-line table of (x, y) anchors, flat before the first and after the last. */
+export function piecewiseLinear(
+  x: number,
+  anchors: readonly (readonly [number, number])[],
+): number {
+  let prev: readonly [number, number] | undefined
+  for (const point of anchors) {
+    if (prev === undefined) {
+      if (x <= point[0]) return point[1]
+    } else if (x <= point[0]) {
+      return prev[1] + ((x - prev[0]) * (point[1] - prev[1])) / (point[0] - prev[0])
+    }
+    prev = point
+  }
+  return prev === undefined ? 0 : prev[1]
+}
+
+/** The half-life in days of a stored total: 7 on the favour side, 21 to 60 on the feud side (deeper = slower). */
+export function decayHalfLifeDays(points: number): number {
+  return points < 0 ? piecewiseLinear(-points, REL_FEUD_HALF_LIFE_ANCHORS) : REL_HALF_LIFE_DAYS
+}
+
+/**
+ * The faded signed points (toward zero; never beyond the cap; a clock running backwards changes
+ * nothing). `points` is the total as of `lastEventAt`; the half-life is read from it, so old rows
+ * follow the current rule.
+ */
 export function decayedPoints(points: number, lastEventAt: Date, now: Date): number {
   const days = Math.max(0, now.getTime() - lastEventAt.getTime()) / DAY_MS
   const capped = Math.max(-REL_MAX_POINTS, Math.min(REL_MAX_POINTS, points))
-  return capped * Math.pow(0.5, days / REL_HALF_LIFE_DAYS)
+  return capped * Math.pow(0.5, days / decayHalfLifeDays(capped))
+}
+
+/** The share of a step that counts: a favour step on a feud is cut (0.5 at a feud, 0.33 at war); every other step counts in full. */
+export function repairFactor(fadedPoints: number, step: number): number {
+  return step > 0 && fadedPoints < 0 ? piecewiseLinear(-fadedPoints, REL_REPAIR_ANCHORS) : 1
+}
+
+/**
+ * The stored total after one step: the old total faded to `at`, plus the step (cut when it repairs a
+ * feud), capped. The SQL upsert (`addRelationshipPointsSql`) does the same.
+ */
+export function addedTotal(
+  row: { points: number; lastEventAt: Date } | null,
+  at: Date,
+  step: number,
+): number {
+  const faded = row === null ? 0 : decayedPoints(row.points, row.lastEventAt, at)
+  const total = faded + step * repairFactor(faded, step)
+  return Math.max(-REL_MAX_POINTS, Math.min(REL_MAX_POINTS, total))
 }
 
 /** The level of a (faded) signed total, before any reporter's range. */
@@ -147,7 +219,9 @@ export function eventPoints(reporter: ReporterId, event: RelEvent): number {
   const { floor, ceiling } = rangeOf(reporter)
   if (base < 0 && !isNegative(floor)) return 0
   if (base > 0 && !isPositive(ceiling)) return 0
-  const factor = stepFactor(base > 0 ? 'up' : 'down', dispositionOf(reporter))
+  // A grave abuse hits every reporter the same: the disposition does not soften it.
+  const factor =
+    event === 'insultSevere' ? 1 : stepFactor(base > 0 ? 'up' : 'down', dispositionOf(reporter))
   return Math.round(base * factor * 100) / 100
 }
 
