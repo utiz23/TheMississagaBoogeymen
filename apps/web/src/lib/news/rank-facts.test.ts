@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import {
   emptyPlayerExtras,
   parseNewsFactsResponse,
+  type NewsDealLine,
   type NewsFacts,
   type NewsGameFacts,
+  type NewsPlayerContract,
   type NewsPlayerLine,
 } from '@eanhl/db/news'
 import { MAX_TOP_FACTS, rankFacts, runningKey, scoreText } from './rank-facts.ts'
@@ -134,6 +136,7 @@ const sheet = (games: NewsGameFacts[], over: Partial<NewsFacts> = {}): NewsFacts
   stances: [],
   scorecards: [],
   topFacts: [],
+  contractNews: { signings: [], frontOffice: false, ranDown: [] },
   ...over,
 })
 
@@ -499,4 +502,213 @@ void test('rankFacts: a single-game club record leads ahead of a long point stre
   assert.ok(!top.some((x) => /record/i.test(x.text)))
   const parsed = parseNewsFactsResponse({ facts: { ...f, topFacts: top }, forbiddenNames: [] })
   assert.deepEqual(parsed.facts.topFacts, top)
+})
+
+// ── Task contracts-b: pay against play, signings, deals that ran down ───────────────────────────
+
+const deal = (over: Partial<NewsPlayerContract> = {}): NewsPlayerContract => ({
+  type: 'one-way',
+  typeText: 'One-way',
+  capHit: 12_850_000,
+  capText: '$12.85M',
+  seasons: 6,
+  termText: '6 seasons',
+  seasonsLeft: 4,
+  status: 'signed',
+  payRank: 3,
+  payrollSize: 11,
+  pay: 'top pay',
+  contrast: null,
+  perPoint: null,
+  approvedNight: '2026-11-28',
+  ...over,
+})
+
+const byId = (facts: NewsFacts, id: string) => rankFacts(facts).find((f) => f.id === id)
+
+void test('rank: a top-paid player with a quiet night is a pay-vs-play fact (halved at "easy")', () => {
+  const p = line({
+    playerId: 2,
+    name: 'Silky',
+    position: 'D',
+    contract: deal({ payRank: 2, contrast: 'top pay, quiet night' }),
+  })
+  const f = byId(sheet([game({ players: [p] })]), 'g501:p2:pay:quiet')
+  assert.ok(f)
+  assert.equal(f.weight, 55)
+  assert.equal(f.subject, 'Silky')
+  assert.equal(
+    f.text,
+    'Pay vs play: Silky ($12.85M One-way, cap hit rank 2 of 11 on the payroll): 0 points vs Shake N Bake, a quiet night for him',
+  )
+  const easy = byId(
+    sheet([game({ players: [p] })], {
+      people: [{ playerId: 2, name: 'Silky', pressLevel: 'easy' }],
+    }),
+    'g501:p2:pay:quiet',
+  )
+  assert.equal(easy?.weight, 28)
+})
+
+void test('rank: a low-paid player with a big night, a top-paid one with a big night', () => {
+  const low = line({
+    playerId: 8,
+    name: 'Beev',
+    goals: 2,
+    assists: 2,
+    contract: deal({
+      capHit: 850_000,
+      capText: '$850K',
+      typeText: '2-way deal',
+      payRank: 10,
+      pay: 'low pay',
+      contrast: 'low pay, big night',
+      perPoint: '$212.5K',
+    }),
+  })
+  const top = line({
+    playerId: 3,
+    name: 'Stick Menace',
+    goals: 3,
+    assists: 1,
+    contract: deal({ contrast: 'top pay, big night' }),
+  })
+  const facts = sheet([game({ players: [low, top] })])
+  assert.equal(byId(facts, 'g501:p8:pay:value')?.weight, 50)
+  assert.match(
+    byId(facts, 'g501:p8:pay:value')?.text ?? '',
+    /4 points .* a big night on a low-paid deal$/,
+  )
+  assert.equal(byId(facts, 'g501:p3:pay:big')?.weight, 40)
+})
+
+void test('rank: a goalie line says saves, goals against and save %, not points', () => {
+  const g = line({
+    playerId: 9,
+    name: 'Wall',
+    position: 'G',
+    isGoalie: true,
+    saves: 14,
+    goalsAgainst: 5,
+    savePct: 73.7,
+    contract: deal({ contrast: 'top pay, quiet night' }),
+  })
+  const f = byId(sheet([game({ players: [g] })]), 'g501:p9:pay:quiet')
+  assert.match(f?.text ?? '', /14 saves, 5 goals against, 73\.7% vs Shake N Bake/)
+})
+
+void test('rank: no contract line, no pay fact; a mid-pay or typical line has none either', () => {
+  const none = line({ playerId: 1, name: 'Erb', goals: 3 })
+  const mid = line({
+    playerId: 4,
+    name: 'Ord',
+    contract: deal({ pay: 'mid pay', payRank: 5, contrast: null }),
+  })
+  const ids = rankFacts(sheet([game({ players: [none, mid] })])).map((f) => f.id)
+  assert.ok(!ids.some((i) => i.includes(':pay:')))
+})
+
+void test('rank: a contract-year player: his form or a non-typical night, nothing otherwise', () => {
+  const year = deal({ status: 'contract year', seasonsLeft: 1, pay: 'low pay' })
+  const heating = line({ playerId: 5, name: 'Camrazz', form: 'heating up', contract: year })
+  const typical = line({ playerId: 6, name: 'Joe', contract: year, norm: normFor(1, {}) })
+  const quiet = line({
+    playerId: 7,
+    name: 'Scoot',
+    contract: year,
+    norm: normFor(1, { points: 'quiet for him' }),
+  })
+  const facts = sheet([game({ players: [heating, typical, quiet] })])
+  assert.match(
+    byId(facts, 'g501:p5:contract-year')?.text ?? '',
+    /last season of a \$12\.85M One-way \(a contract year\): heating up$/,
+  )
+  assert.equal(byId(facts, 'g501:p6:contract-year'), undefined)
+  assert.equal(byId(facts, 'g501:p7:contract-year')?.weight, 30)
+})
+
+void test('rank: the best value of the game needs 2 members with 2+ points on a deal', () => {
+  const a = line({
+    playerId: 8,
+    name: 'Beev',
+    goals: 2,
+    assists: 1,
+    contract: deal({ capHit: 850_000, capText: '$850K', perPoint: '$283.3K' }),
+  })
+  const b = line({
+    playerId: 3,
+    name: 'Stick Menace',
+    goals: 4,
+    assists: 5,
+    contract: deal({ perPoint: '$1.4M' }),
+  })
+  const both = byId(sheet([game({ players: [a, b] })]), 'g501:contracts:best-value')
+  assert.equal(both?.subject, 'Beev')
+  assert.equal(both?.weight, 40)
+  assert.match(
+    both?.text ?? '',
+    /Beev, 3 points on a \$850K cap hit, \$283\.3K of cap hit per point/,
+  )
+  assert.equal(byId(sheet([game({ players: [a] })]), 'g501:contracts:best-value'), undefined)
+})
+
+const dealLine = (over: Partial<NewsDealLine> = {}): NewsDealLine => ({
+  name: 'Beev',
+  kind: 'member',
+  typeText: '2-way deal',
+  capText: '$850K',
+  seasons: 1,
+  termText: '1 season',
+  status: 'contract year',
+  ...over,
+})
+
+void test('rank: one signing is a fact; a roster-wide set is ONE front-office fact', () => {
+  const one = sheet([game()], {
+    contractNews: { signings: [dealLine()], frontOffice: false, ranDown: [] },
+  })
+  assert.equal(
+    byId(one, 'contracts:signing:Beev')?.text,
+    'Signing: Beev, 2-way deal, 1 season, $850K cap hit',
+  )
+  const many = sheet([game()], {
+    contractNews: {
+      signings: [
+        dealLine({ name: 'Joey', capText: '$14.45M', typeText: 'One-way' }),
+        dealLine({ name: 'Silky', capText: '$13.4M', typeText: 'One-way' }),
+        dealLine({ name: 'Stick', capText: '$12.85M', typeText: 'One-way' }),
+        dealLine({ name: 'Beev' }),
+      ],
+      frontOffice: true,
+      ranDown: [],
+    },
+  })
+  const ids = rankFacts(many).map((f) => f.id)
+  assert.deepEqual(
+    ids.filter((i) => i.startsWith('contracts:')),
+    ['contracts:front-office'],
+  )
+  assert.match(
+    byId(many, 'contracts:front-office')?.text ?? '',
+    /^Front office sets the roster: 4 deals approved since the club's last game; the biggest: Joey \$14\.45M One-way; Silky \$13\.4M One-way; Stick \$12\.85M One-way$/,
+  )
+})
+
+void test('rank: deals that ran down on a title first night are one fact', () => {
+  const facts = sheet([game()], {
+    gameTitleName: 'NHL 28',
+    contractNews: {
+      signings: [],
+      frontOffice: false,
+      ranDown: [
+        dealLine({ name: 'Ord', status: 'free agent' }),
+        dealLine({ name: 'Pratt', status: 'free agent', capText: '$900K' }),
+      ],
+    },
+  })
+  assert.equal(
+    byId(facts, 'contracts:ran-down')?.text,
+    'Deals ran down before NHL 28, now free agents: Ord ($850K 2-way deal); Pratt ($900K 2-way deal)',
+  )
+  assert.equal(byId(facts, 'contracts:ran-down')?.weight, 50)
 })

@@ -20,6 +20,11 @@
 //    35  other team notes; first hat trick of the season
 //    25 + 10 x (goals - average), 20 + 8 x (points - average),
 //    15 + 8 x (assists - average)  "big for him" lines
+//    55  a top-paid player with a quiet night (task contracts-b; x0.5 at press level "easy");
+//        50 a low-paid player with a big night; 40 a top-paid player with a big night, the
+//        best value of the night (cap hit per point), a front-office signing set;
+//        50 deals that ran down on a title's first night; 45 one signing;
+//        30 a contract-year player's form or night
 //    30  a club debut; the night swept or lost
 //    25  a season high; first goal of the season; a slump ended (+1/game)
 //    20  a thread still open; a return; an AI goalie steal; revenge rematch
@@ -80,6 +85,14 @@ export const WEIGHT_SINGLE_GAME_RECORD = 90
 export const WEIGHT_SINGLE_GAME_RECORD_TIED = 65
 export const WEIGHT_PERSONAL_BEST = 55
 export const WEIGHT_PERSONAL_BEST_OTHER = 45
+export const WEIGHT_PAY_QUIET = 55
+export const WEIGHT_PAY_LOW_BIG = 50
+export const WEIGHT_PAY_TOP_BIG = 40
+export const WEIGHT_BEST_VALUE = 40
+export const WEIGHT_CONTRACT_YEAR = 30
+export const WEIGHT_SIGNING = 45
+export const WEIGHT_FRONT_OFFICE = 40
+export const WEIGHT_RAN_DOWN = 50
 export const WEIGHT_BLOWOUT_BASE = 40
 export const WEIGHT_BLOWOUT_PER_GOAL = 3
 export const WEIGHT_BLOWOUT_MAX = 75
@@ -143,6 +156,92 @@ function standoutWeight(st: NewsStandout): number {
   return ['goals', 'assists', 'points', 'saves'].includes(st.stat)
     ? WEIGHT_PERSONAL_BEST
     : WEIGHT_PERSONAL_BEST_OTHER
+}
+
+/** A line's night in numbers, for a pay fact: points for a skater, saves, goals against and save % for a goalie. */
+function nightText(p: NewsPlayerLine): string {
+  if (p.isGoalie) {
+    if (p.saves === null || p.goalsAgainst === null || p.savePct === null) return 'a start in net'
+    return `${s(p.saves)} saves, ${s(p.goalsAgainst)} goals against, ${s(p.savePct)}%`
+  }
+  return statText('points', p.points)
+}
+
+/** The deal in words for a pay fact: "$12.85M one-way, rank 3 of 11 on the payroll". */
+function dealText(c: NonNullable<NewsPlayerLine['contract']>): string {
+  const place =
+    c.payRank !== null && c.payrollSize !== null
+      ? `, cap hit rank ${s(c.payRank)} of ${s(c.payrollSize)} on the payroll`
+      : ''
+  return `${c.capText} ${c.typeText}${place}`
+}
+
+/**
+ * Pay against play (task contracts-b, operator 2026-11-29). Words come from the sheet's contract
+ * line only. A low salary is never the story by itself: only with a big night.
+ */
+function contractFacts(g: NewsGameFacts, p: NewsPlayerLine, push: Push): void {
+  const c = p.contract
+  if (c === null) return
+  const id = (part: string) => `g${s(g.matchId)}:p${s(p.playerId)}:${part}`
+  const who = p.name
+  const vs = ` vs ${g.opponentName}`
+  const night = nightText(p)
+  if (c.contrast === 'top pay, quiet night') {
+    push(
+      id('pay:quiet'),
+      `Pay vs play: ${who} (${dealText(c)}): ${night}${vs}, a quiet night for him`,
+      WEIGHT_PAY_QUIET,
+      who,
+      true,
+    )
+  } else if (c.contrast === 'top pay, big night') {
+    push(
+      id('pay:big'),
+      `Pay vs play: ${who} (${dealText(c)}): ${night}${vs}, a big night from a top-paid player`,
+      WEIGHT_PAY_TOP_BIG,
+      who,
+    )
+  } else if (c.contrast === 'low pay, big night') {
+    push(
+      id('pay:value'),
+      `Pay vs play: ${who} (${dealText(c)}): ${night}${vs}, a big night on a low-paid deal`,
+      WEIGHT_PAY_LOW_BIG,
+      who,
+    )
+  }
+  // A contract-year player's form or night: the deal runs out after this club season.
+  if (c.status === 'contract year') {
+    const label = p.norm?.labels.points
+    const read =
+      p.form !== null ? p.form : label === 'big for him' || label === 'quiet for him' ? label : null
+    if (read !== null) {
+      push(
+        id('contract-year'),
+        `${who}: in the last season of a ${c.capText} ${c.typeText} (a contract year): ${read}`,
+        WEIGHT_CONTRACT_YEAR,
+        who,
+        read === 'cooling off' || read === 'quiet for him',
+      )
+    }
+  }
+}
+
+/** The best value of the game: the lowest cap hit per point among members with 2+ points (at least 2 of them). */
+function bestValueFact(g: NewsGameFacts, push: Push): void {
+  const rows = g.players.flatMap((p) =>
+    p.contract !== null && p.contract.perPoint !== null && p.points >= 2 && !p.isGoalie
+      ? [{ p, c: p.contract, per: p.contract.capHit / p.points }]
+      : [],
+  )
+  if (rows.length < 2) return
+  const best = rows.reduce((a, b) => (b.per < a.per ? b : a))
+  push(
+    `g${s(g.matchId)}:contracts:best-value`,
+    `Best value of the game: ${best.p.name}, ${statText('points', best.p.points)} on a ${best.c.capText} cap hit, ${best.c.perPoint ?? ''} of cap hit per point`,
+    WEIGHT_BEST_VALUE,
+    best.p.name,
+  )
 }
 
 function playerFacts(
@@ -382,7 +481,47 @@ function gameFacts(facts: NewsFacts, g: NewsGameFacts, push: Push): void {
     )
   }
   const people = new Set(facts.people.map((x) => x.name))
-  for (const p of g.players) playerFacts(g, p, push, facts.gameTitleName, people)
+  for (const p of g.players) {
+    playerFacts(g, p, push, facts.gameTitleName, people)
+    contractFacts(g, p, push)
+  }
+  bestValueFact(g, push)
+}
+
+/** Deal news of the sheet (task contracts-b): one front-office item for a roster-wide set, else one fact per signing. */
+function contractNewsFacts(facts: NewsFacts, push: Push): void {
+  const n = facts.contractNews
+  if (n.signings.length > 0) {
+    if (n.frontOffice) {
+      const top = n.signings
+        .slice(0, 3)
+        .map((d) => `${d.name} ${d.capText} ${d.typeText}`)
+        .join('; ')
+      push(
+        'contracts:front-office',
+        `Front office sets the roster: ${s(n.signings.length)} deals approved since the club's last game; the biggest: ${top}`,
+        WEIGHT_FRONT_OFFICE,
+        null,
+      )
+    } else {
+      for (const d of n.signings) {
+        push(
+          `contracts:signing:${d.name}`,
+          `Signing: ${d.name}, ${d.typeText}, ${d.termText}, ${d.capText} cap hit`,
+          WEIGHT_SIGNING,
+          d.kind === 'member' ? d.name : null,
+        )
+      }
+    }
+  }
+  if (n.ranDown.length > 0) {
+    push(
+      'contracts:ran-down',
+      `Deals ran down before ${facts.gameTitleName}, now free agents: ${n.ranDown.map((d) => `${d.name} (${d.capText} ${d.typeText})`).join('; ')}`,
+      WEIGHT_RAN_DOWN,
+      null,
+    )
+  }
 }
 
 /**
@@ -423,6 +562,7 @@ export function rankFacts(facts: NewsFacts): NewsTopFact[] {
   }
   for (const u of facts.unlocks)
     push(`unlock:${u.name}:${u.text}`, `${u.name}: ${u.text}`, 5, u.name)
+  contractNewsFacts(facts, push)
   // Running facts: the latest per key wins (the facts are in sheet order).
   const latest = new Map<string, number>()
   out.forEach((f, i) => {

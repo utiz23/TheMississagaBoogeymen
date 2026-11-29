@@ -24,6 +24,8 @@ import {
   listNewsTitleSeasonTotals,
   listNewsClubRecordLines,
   listNewsSingleGameRows,
+  listApprovedContracts,
+  previousGamePlayedAt,
   listNewsProfiles,
   listPlayerTitleTotals,
   listRecentNightSummaries,
@@ -77,6 +79,8 @@ import {
 } from './threads'
 import { applyNewRecords, buildRecords, publicRecords, type SeasonLineInput } from './records'
 import { applyStandouts } from './standouts'
+import { loadSeasonClock } from '@/lib/contracts/load'
+import { applyContracts, buildContractNews, buildDealBook } from './contracts'
 import {
   applyPlayerFacts,
   playerGameFromRow,
@@ -220,6 +224,26 @@ function normInputOf(g: LoadedGame, endedEarly: boolean): NormGameInput {
     ppOpportunities: g.match.ppOpportunities,
     ppGoalsAgainst: g.match.ppGoalsAgainst,
     ppOpportunitiesAgainst: g.match.ppOpportunitiesAgainst,
+  }
+}
+
+/**
+ * The approved deals read at `at` (the sheet's last game), with the season clock of that moment
+ * and the end of the club's previous game. Null when the deals cannot be read: the sheet then has
+ * no contract facts.
+ */
+async function loadContractData(firstMatchId: number, at: Date) {
+  try {
+    const [rows, clock, previousPlayedAt] = await Promise.all([
+      listApprovedContracts(),
+      loadSeasonClock(at),
+      previousGamePlayedAt(firstMatchId),
+    ])
+    if (clock === null) return null
+    return { book: buildDealBook(rows, clock), clock, previousPlayedAt }
+  } catch (e) {
+    console.warn('news facts: contracts not read', e instanceof Error ? e.message : String(e))
+    return null
   }
 }
 
@@ -413,11 +437,31 @@ async function loadSheet(
     (id) => holderOf.get(id)?.name ?? null,
   )
 
+  // Pretend contracts (task contracts-b): the approved deals at the sheet's last game, the
+  // players' pay against their night, signings since the club's previous game. A failed read
+  // leaves the sheet without contract facts (the desk goes on).
+  const dealsAt = last.match.playedAt
+  const contractData = await loadContractData(first.match.id, dealsAt)
+  const withDeals =
+    contractData === null ? withRecords : applyContracts(withRecords, contractData.book)
+  const contractNews =
+    contractData === null
+      ? undefined
+      : buildContractNews({
+          book: contractData.book,
+          clock: contractData.clock,
+          nameOf: (id) => nameById.get(id) ?? holderOf.get(id)?.name ?? null,
+          lastPlayedAt: dealsAt,
+          previousPlayedAt: contractData.previousPlayedAt,
+          titleFirstNight: normGames.every((g) => g.night === nightKey(first.match.playedAt)),
+          titleOrder: current?.releaseOrder ?? null,
+        })
+
   // Open threads (C2.8): derived from the title's games and the named
   // players' rows; the stances reporters took on them are stored.
   const threads = buildThreads({
     prior: normGames.map((r) => threadGameFromRow(r, titleGameFromRow(r).endedEarly)),
-    sheet: withRecords.map(threadGameFromFacts),
+    sheet: withDeals.map(threadGameFromFacts),
     people,
     history,
     gameTitleId,
@@ -457,7 +501,7 @@ async function loadSheet(
     kind,
     key,
     gameTitleName,
-    games: withRecords,
+    games: withDeals,
     norms: normed.norms,
     records: publicRecords(records),
     threads,
@@ -467,6 +511,7 @@ async function loadSheet(
     milestones: buildMilestones(totals.before, totals.after, people),
     recentNights: recent,
     people,
+    ...(contractNews === undefined ? {} : { contractNews }),
     ...week,
   })
   // Fact ranking (C2.7): every fact of the finished sheet, most important first.

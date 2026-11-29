@@ -7,6 +7,7 @@ import type { UnlockDescription } from '@eanhl/db/discord'
 import {
   CLUB_LORE,
   aiGoalieLabel,
+  emptyContractNews,
   emptyPlayerExtras,
   milestoneCrossed,
   nightKey,
@@ -23,6 +24,7 @@ import {
   type NewsModeNorms,
   type NewsPerson,
   type NewsPlayerLine,
+  type NewsContractNews,
   type NewsScorecardLine,
   type NewsThread,
   type NewsThreadStance,
@@ -790,6 +792,8 @@ export function buildFacts(args: {
   stances?: NewsThreadStance[]
   /** Week sheets only (default []). */
   scorecards?: NewsScorecardLine[]
+  /** Deal news (task contracts-b); default none. */
+  contractNews?: NewsContractNews
 }): NewsFacts {
   const nightTotals = {
     goalsFor: 0,
@@ -833,6 +837,7 @@ export function buildFacts(args: {
     scorecards: args.scorecards ?? [],
     // Set by `rankFacts` once the sheet is complete (the loader).
     topFacts: [],
+    contractNews: args.contractNews ?? emptyContractNews(),
   }
 }
 
