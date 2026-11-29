@@ -1,6 +1,6 @@
 # Task: Cap breakdown (roster page + fuller breakdown) and player names on contract views
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web` at `4b1674c2`; rollback `:rollback-he-2026-11-29-pre-cap-table`)
 - **Lane:** Web (`apps/web/src/components/contracts/`, `apps/web/src/app/contracts/`, `apps/web/src/app/roster/page.tsx`)
 - **Risk:** low (read-only views of existing data)
 - **Slug:** cap-breakdown (branch `work/cap-breakdown`, worktree `.claude/worktrees/cap-breakdown`)
@@ -48,6 +48,8 @@
 - 2026-11-29 Lead3: preview on live data (read only): cap block on /roster and breakdown on /contracts OK; found
   Jimmy Cap missing (22 of 23 deals); fixed in the shared public read (`196a9d35`, also fixes live /contracts).
   Re-check: 23 deals, $84.25M, AI 12 deals. Merged ff `196a9d35` (web 918/918). Waits for the web deploy.
+- 2026-11-29 Lead3: operator previewed both on localhost (live data, read only); "deploy web". Merged ff
+  `4b1674c2`; rollback tag; web rebuilt; pages 200; cap block on /roster live.
 
 ## Report (task agent fills when state = Verify)
 

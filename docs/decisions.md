@@ -65,6 +65,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 6. Done recently
 
+- 2026-11-29: cap block on /roster + payroll breakdown on /contracts (site names) · skater table members only, ALL TIME fixed · contracts v2 (23 deals).
 - 2026-11-29: press thread joins retry after a 429 (Barlow in 9 of 9 threads after restart) · chel replies live (11-28).
 - 2026-11-28: single-game records live (press, news) · contracts part A live (no deals until the GM approves).
 - 2026-11-28: nav dropdowns live (smoother menus; every member in the Roster menu, jersey order).
@@ -74,6 +75,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · table "a" (members only everywhere) · "deploy web" → cap breakdown + table fix live. Front office brainstorm: negotiations public in chel ("its a spectacle"), dialogue tree then AI takes over, GM override.
 - 2026-11-29 · "approve all ai contracts" → 10 AI deals approved (Lead, SQL). "players I said we are letting expire are still there" → expired four moved to history (not shown). "c" → cap block on /roster + fuller breakdown (task cap-breakdown).
 - 2026-11-29 · "a" (fix size rule: D vs D, AI goalies $2M-$3M) · "when you are done deploy all and send it to the admin contract page for approval" · "include explanations as to why" → "admin only" · games page: "cut the search club part" → done.
 - 2026-11-29 · contracts v2: "1a 2a 3a"; roster = 11 real + Lehmann, Wagner + Jennings, Petrov, Martinez, Nagy, Wilson, Dvorak, Lee, Jimmy Cap; expired "adolph, lioin, mjw, bosh", "the rest are not"; terms "b" (all in club seasons, ~70 days); backdated; sized on all-title stats.

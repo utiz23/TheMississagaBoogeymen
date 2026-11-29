@@ -1,6 +1,6 @@
 # Task: Roster skater table: "All time" view cuts off most rows
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web` at `4b1674c2`; rollback `:rollback-he-2026-11-29-pre-cap-table`)
 - **Lane:** Web (`apps/web/src/components/stats/`, `apps/web/src/app/roster/page.tsx`) + Queries only if the cause is there
 - **Risk:** low (a display bug)
 - **Slug:** roster-alltime (branch `work/roster-alltime`, worktree `.claude/worktrees/roster-alltime`)
@@ -57,7 +57,8 @@ PER GP. CURRENT keeps working. Goalie table: check the same view and fix it the 
   rows miss (`mergeAllTimeRows`); the career row wins for a member in both. Added rows drop the "at this position"
   marker; the source gets a note. On live data today all 13 members already have career rows, so nothing is added.
   The CONTRACTS tab is not touched. Goalies: no change.
-- Resume: Lead runs the preview for the operator, then merges.
+- 2026-11-29 Lead3: operator previewed both on localhost (live data, read only); "deploy web". Merged ff
+  `4b1674c2`; rollback tag; web rebuilt; pages 200; cap block on /roster live.
 
 ## Report (task agent fills when state = Verify)
 
