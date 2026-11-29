@@ -2,7 +2,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PublicContractRow } from '@eanhl/db/queries'
-import { buildBreakdown, capGroupOf, groupOfView, type CapEntry } from './cap.ts'
+import {
+  buildBreakdown,
+  buildCapSummary,
+  capGroupOf,
+  groupOfView,
+  positionCode,
+  type CapEntry,
+} from './cap.ts'
+import { CAP_LIMIT, MIN_CAP_HIT } from './size.ts'
 import { buildCalendarFromTitles, seasonIndexOf, type SeasonCalendar } from './seasons.ts'
 import { contractView, summarize, type ContractView, type SeasonClock } from './view.ts'
 
@@ -260,4 +268,143 @@ void test('an AI deal with a player id (Jimmy Cap) counts as AI, is in the split
   assert.equal(sum(b.byGroup), b.payroll)
   // Points never make an AI player the best value.
   assert.equal(b.bestValue?.view.name, 'Beev')
+})
+
+void test('position codes: EA names and GM codes become short codes', () => {
+  assert.equal(positionCode('leftWing', 'F'), 'LW')
+  assert.equal(positionCode('rightWing', 'F'), 'RW')
+  assert.equal(positionCode('center', 'F'), 'C')
+  assert.equal(positionCode('defenseMen', 'D'), 'D')
+  assert.equal(positionCode('goalie', 'G'), 'G')
+  assert.equal(positionCode('RD', 'D'), 'RD')
+  assert.equal(positionCode(null, 'U'), '')
+  assert.equal(positionCode(null, 'F'), 'F')
+})
+
+void test('summary: payroll, space and every panel add up to the payroll the cap block shows', () => {
+  const { entries, views } = fixture()
+  const s = buildCapSummary(entries, clock)
+  const payroll = summarize(views).payroll
+  const sum = (xs: { total: number }[]) => xs.reduce((t, x) => t + x.total, 0)
+  assert.equal(s.payroll, payroll)
+  assert.equal(s.capLimit, CAP_LIMIT)
+  assert.equal(s.capSpace, summarize(views).capSpace)
+  assert.equal(s.deals, 7)
+  assert.equal(
+    s.segments.reduce((t, x) => t + x.capHit, 0),
+    payroll,
+    'share bar',
+  )
+  assert.equal(sum(s.byGroup), payroll, 'by position')
+  assert.equal(s.real.total + s.ai.total, payroll, 'members + AI')
+  assert.equal(
+    s.topEarners.top.reduce((t, x) => t + x.capHit, 0) + s.topEarners.otherTotal,
+    payroll,
+    'top earners + other',
+  )
+  assert.equal(s.topEarners.top.length + s.topEarners.otherCount, 7)
+  assert.equal(s.minimumDealsLeft, Math.floor(s.capSpace / MIN_CAP_HIT))
+  assert.ok(!s.segments.some((x) => x.name === 'Gone'), 'the free agent is not on the books')
+})
+
+void test('summary: share bar is biggest first; shares add to 100 within rounding', () => {
+  const s = buildCapSummary(fixture().entries, clock)
+  const caps = s.segments.map((x) => x.capHit)
+  assert.deepEqual(
+    caps,
+    [...caps].sort((a, b) => b - a),
+  )
+  assert.equal(s.biggest?.name, 'Silky')
+  const total = s.segments.reduce((t, x) => t + x.sharePct, 0)
+  assert.ok(Math.abs(total - 100) < 0.5, `shares add to ${String(total)}`)
+  const keys = new Set(s.segments.map((x) => x.key))
+  assert.equal(keys.size, s.segments.length, 'block keys are unique')
+})
+
+void test('summary: AI is marked and the AI skater with no position is its own slice', () => {
+  const s = buildCapSummary(fixture().entries, clock)
+  const by = (n: string) => s.segments.find((x) => x.name === n)
+  assert.equal(by('Matteo Lehmann')?.positionText, 'AI G')
+  assert.equal(by('Nagy')?.positionText, 'AI RD')
+  assert.equal(by('Lee')?.positionText, 'AI skater')
+  assert.equal(by('Lee')?.isAi, true)
+  assert.equal(by('Silky')?.isAi, false)
+  const none = s.byGroup.find((g) => g.group === 'U')
+  assert.equal(none?.label, 'Position not set')
+  assert.equal(none?.total, 900_000)
+})
+
+void test('summary: contract-year blocks are flagged and counted from the last-season deals', () => {
+  const s = buildCapSummary(fixture().entries, clock)
+  const flagged = s.segments.filter((x) => x.contractYear)
+  assert.deepEqual(flagged.map((x) => x.name).sort(), ['Erb', 'Lee'])
+  assert.equal(s.contractYear.count, 2)
+  assert.equal(s.contractYear.total, 6_900_000)
+  assert.equal(s.contractYear.label, 'Season 2, NHL 27')
+  assert.ok(s.segments.find((x) => x.name === 'Erb')?.endsText.endsWith('contract year'))
+})
+
+void test('summary: each step takes off the deals that end that season and matches the end seasons', () => {
+  const { entries, views } = fixture()
+  const s = buildCapSummary(entries, clock)
+  const payroll = summarize(views).payroll
+  const b = buildBreakdown(entries, clock)
+  assert.equal(s.steps.length, 1 + 4)
+  assert.equal(s.steps[0]!.when, 'Now')
+  assert.equal(s.steps[0]!.left, payroll)
+  // Season 2 -> deals with 1 season left (Erb 6M, Lee 0.9M) are gone after S2.
+  assert.equal(s.steps[1]!.when, 'After S2')
+  assert.equal(s.steps[1]!.off, 6_900_000)
+  assert.equal(s.steps[1]!.left, payroll - 6_900_000)
+  assert.equal(s.nextSeason.left, payroll - 6_900_000)
+  assert.equal(s.nextSeason.space, CAP_LIMIT - (payroll - 6_900_000))
+  // Raz (7 seasons) is the only deal still on the books after S5.
+  assert.equal(s.steps[4]!.left, 2_000_000)
+  s.steps.slice(1).forEach((step, i) => {
+    assert.equal(step.off, b.comingOff[i]!.total, `off at ${step.when}`)
+    assert.equal(step.space, CAP_LIMIT - step.left)
+  })
+  // Each deal ends in exactly one step, or later: nothing is dropped or counted twice.
+  const offAll = s.steps.reduce((t, x) => t + x.off, 0)
+  assert.equal(offAll + s.steps[4]!.left, payroll)
+  const laterDeals = entries.filter((e) => e.view.yearsLeft > 4)
+  assert.equal(
+    s.steps[4]!.left,
+    laterDeals.reduce((t, e) => t + e.view.capHit, 0),
+  )
+})
+
+void test('summary: a step names the title only when it differs from now', () => {
+  const s = buildCapSummary(fixture().entries, clock, CAP_LIMIT, 4)
+  // Now = Season 2, NHL 27; five seasons per title, so S5 is still NHL 27.
+  assert.deepEqual(
+    s.steps.map((x) => x.when),
+    ['Now', 'After S2', 'After S3', 'After S4', 'After S5'],
+  )
+  const far = buildCapSummary(fixture().entries, clock, CAP_LIMIT, 5)
+  assert.equal(far.steps[5]!.when, 'After S1 NHL 28')
+})
+
+void test('summary: best value, tiles and an over-the-cap payroll', () => {
+  const { entries } = fixture()
+  const s = buildCapSummary(entries, clock)
+  assert.equal(s.bestValue?.segment.name, 'Beev')
+  assert.equal(s.bestValue?.points, 120)
+  assert.equal(s.bestValue?.leftText, '2 seasons left')
+  const small = buildCapSummary(entries, clock, 10_000_000)
+  assert.ok(small.capSpace < 0)
+  assert.equal(small.minimumDealsLeft, 0)
+  assert.equal(small.usedPct, Math.round((small.payroll / 10_000_000) * 100))
+  const empty = buildCapSummary([], clock)
+  assert.equal(empty.deals, 0)
+  assert.equal(empty.payroll, 0)
+  assert.equal(empty.biggest, null)
+  assert.equal(empty.bestValue, null)
+})
+
+void test('summary carries no proposal, expired deal or private text', () => {
+  const json = JSON.stringify(buildCapSummary(fixture().entries, clock))
+  for (const bad of ['gmNote', 'why', 'explanation', 'replacedAt', 'Gone']) {
+    assert.ok(!json.includes(bad), `summary has ${bad}`)
+  }
 })

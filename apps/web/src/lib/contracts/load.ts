@@ -8,7 +8,14 @@ import {
   listNewsProfiles,
   listPlayerPreferredPositions,
 } from '@eanhl/db/queries'
-import { buildBreakdown, groupOfView, type CapBreakdown } from './cap.ts'
+import {
+  buildBreakdown,
+  buildCapSummary,
+  groupOfView,
+  type CapBreakdown,
+  type CapEntry,
+  type CapSummary,
+} from './cap.ts'
 import { mergeHistory } from './history.ts'
 import { proposeAll, type Proposal, type ProposalClock, type ProposalInput } from './proposal.ts'
 import { currentSeasonIndex, makeCalendar, seasonAt, type CalendarSeason } from './seasons.ts'
@@ -91,14 +98,13 @@ export async function loadPublicContracts(): Promise<{
 }
 
 /**
- * The payroll breakdown of these deals: positions (the profile's preferred position, else the
- * position EA reports) and this title's points. A failed read leaves members in the unknown group
- * and out of the value pick; it never blanks the page.
+ * Each deal with its position and this title's points. A failed read leaves members in the unknown
+ * group and out of the value pick; it never blanks the page.
  */
-export async function loadCapBreakdown(
+async function loadCapEntries(
   views: readonly ContractView[],
   clock: SeasonClock & { currentTitleId: number },
-): Promise<CapBreakdown> {
+): Promise<CapEntry[]> {
   const [preferred, skaters] = await Promise.all([
     listPlayerPreferredPositions().catch(() => new Map<number, string>()),
     getEASkaterStats(clock.currentTitleId).catch(() => []),
@@ -106,14 +112,31 @@ export async function loadCapBreakdown(
   const eaPosition = new Map(skaters.map((s) => [s.playerId, s.position] as const))
   const points = new Map(skaters.map((s) => [s.playerId, s.points] as const))
   const positionOf = (id: number) => preferred.get(id) ?? eaPosition.get(id) ?? null
-  return buildBreakdown(
-    views.map((view) => ({
-      view,
-      group: groupOfView(view, positionOf),
-      points: view.playerId === null ? null : (points.get(view.playerId) ?? null),
-    })),
-    clock,
-  )
+  return views.map((view) => ({
+    view,
+    group: groupOfView(view, positionOf),
+    points: view.playerId === null ? null : (points.get(view.playerId) ?? null),
+    position: view.position ?? (view.playerId === null ? null : positionOf(view.playerId)),
+  }))
+}
+
+/**
+ * The payroll breakdown of these deals: positions (the profile's preferred position, else the
+ * position EA reports) and this title's points.
+ */
+export async function loadCapBreakdown(
+  views: readonly ContractView[],
+  clock: SeasonClock & { currentTitleId: number },
+): Promise<CapBreakdown> {
+  return buildBreakdown(await loadCapEntries(views, clock), clock)
+}
+
+/** The roster cap summary (tiles, share bar, panels) of these deals. */
+export async function loadCapSummary(
+  views: readonly ContractView[],
+  clock: SeasonClock & { currentTitleId: number },
+): Promise<CapSummary> {
+  return buildCapSummary(await loadCapEntries(views, clock), clock)
 }
 
 export async function loadPlayerContract(playerId: number): Promise<PlayerContractState> {
