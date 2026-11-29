@@ -1,6 +1,6 @@
 # Task: Pretend player contracts, part B (bots and news use them)
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Queries (`packages/db/src/news/`) + Web (`apps/web/src/lib/news/`) + Discord (press and news prompt rules)
 - **Risk:** medium (public bot text about teammates' deals)
 - **Slug:** contracts-b (branch `work/contracts-b`, worktree `.claude/worktrees/contracts-b`)
@@ -75,14 +75,74 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 
 - 2026-11-28 16:17 Lead3: written with part A, from the operator's "7 c, 8 b, 9 a".
 - Resume: starts after part A is deployed (rebase on `main` first).
+- 2026-11-29 02:41 task agent: built on `work/contracts-b` (rebased on `main` 7dc811f7). Fact sheet, ranking, writer and
+  scrum rules, fact check, tests. Dry run done with real model calls (nothing posted, nothing stored, about $1.39).
+  State Verify. Resume: the Verifier compares the sheet lines with the table; the Lead merges, raises
+  `NEWS_RULES_VERSION`, deploys `web`, then `press` and `news` (operator OK).
 
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):**
+  - Fact sheet (`@eanhl/db/news` contract + `apps/web/src/lib/news/contracts.ts`, `load-facts.ts`): every member line
+    has `contract` (type, cap hit as `capText`, length in club seasons, seasons left, status contract year / signed /
+    free agent, `payRank` of `payrollSize`, `pay` top / mid / low, `contrast`, `perPoint`, `approvedNight`). Guests
+    and members without an approved deal: `null`. AI goalie line: its deal, no tier. The deals come from
+    `listApprovedContracts` (public columns only; `why`, `explanation`, `gm_note` never selected; `contracts.ts` not
+    touched). The clock is the season clock at the sheet's last game.
+  - Pay tiers: payroll = live deals of members (AI and free agents out, 6 or more needed). `top pay` = 3 biggest cap
+    hits, `low pay` = under the median, else `mid pay`. `contrast`: `top pay, quiet night` (norm label "quiet for
+    him", or 0 points for a player who averages 1+; goalie under 85% on 10+ shots), `top pay, big night`,
+    `low pay, big night` (norm label "big for him" or 3+ points; goalie 92%+ on 15+ shots). None for a game that
+    ended early.
+  - Ranked facts: "Pay vs play" quiet night 55 (none for a member at press level easy), low pay big night 50, top pay
+    big night 40, best value of the game 40 (needs 2 members with 2+ points), contract-year form 30, signing 45, one
+    front-office item (4+ signings) 40, deals that ran down 50.
+  - `contractNews` on the sheet: signings = deals approved after the club's previous game (new read
+    `previousGamePlayedAt`) up to the sheet's last game; 4+ = `frontOffice` (the 23-deal backfill is ONE item at the
+    next game, match 3482); `ranDown` on a title's first night = members whose deals ended before the title (fixture
+    test, NHL 28).
+  - Writers: news rule 41 (CONTRACTS) + review item 15; scrum and interview rule 18 (`CONTRACT_RULE`): at most one
+    contract question per scrum or interview (code check `contractQuestionProblems`), only for a line with a contrast
+    or a contract year, quiet night with top pay is the player's story, never mock a low salary, never real money.
+  - Fact check: a dollar amount must be a cap hit on the sheet ($850K, $850,000 and "850 thousand" are one value); no
+    "overpaid / underpaid / bargain"; "contract year" and "free agent" only with that status; names in
+    `contractNews` may be mentioned; `approvedNight` is a date, not a stat.
 - **How it was checked (commands, numbers):**
-- **Tried, no gain:**
+  - `pnpm --filter @eanhl/db build`; db tests `dist/news/contract.test.js`, `dist/queries/__tests__/news.test.js`,
+    `contracts.test.js` and `pnpm --filter @eanhl/db test`: 256 pass, 0 fail (122 in the three files).
+  - typecheck `@eanhl/db`, `web`, `@eanhl/discord`: clean. `pnpm --filter web test:unit`: 942 pass, 0 fail.
+    `pnpm --filter @eanhl/discord test`: 1051 pass, 0 fail. `prettier --check` on every changed file: clean.
+    eslint on changed files: no new error on the added lines (the old red files stay red, test files add
+    non-null assertions like their neighbours).
+  - SQL of `previousGamePlayedAt` run read-only on live for match 3482: 2026-11-29 06:45:48+00 (= match 3481).
+  - Sheets: live production sheets of matches 3482 and 3480 (current `main`) + the live approved deals (read-only
+    psql) through the new code. Files: scratchpad `sheet-3482-contracts.json`, `sheet-3480-contracts.json`.
+    Match 3482 (11-29 01:35): Stick Menace $12.85M one-way 6 seasons, rank 3 of 11, top pay, big night, 9 points,
+    $1.43M per point; Beev (gamertag Ordinary_Samich) $850K entry-level (2-way) 12 seasons, 1 left = contract year,
+    rank 10, low pay, big night, 6 points, $142K per point; Erb $11M mid pay; Silky $13.4M rank 2 top pay, big night
+    (3 points). `contractNews`: 23 signings, `frontOffice` true. Match 3480 (11-29 00:13): Silky $13.4M rank 2, top
+    pay, QUIET night (0 points, he averages 1.3), no signings. Every cap hit, type and length equals the approved
+    row of the live table (ids 15, 21, 27, 33, 40, 58 ...); the Verifier compares with tolerance 0.
+  - Dry run, real model calls (claude-opus-5-5, nothing posted or stored), cost about $1.39 of $1.50:
+    scrum on 3480 with 4 players + a second Silky question (reporters never repeated): exactly 1 of 5 questions is a
+    contract question. 4 independent first questions to Silky (3480, quiet night, 4 reporters): all 4 bring the
+    contrast up. 3 questions on 3482 (top pay big night, low pay big night): none used the contract (the standout /
+    streak went first, as the rules say). Sample questions, news posts and the dry-run scripts are in the Lead's
+    message; scripts at scratchpad `dryrun-contracts-b-*.tmp.ts`.
+- **Tried, no gain:** first rule text asked for a contract question only "when it fits": on 3480 the model asked
+  about it in 1 of 5 and skipped it for 3 players with a contrast; the rule now says a `top pay, quiet night` is the
+  player's story when no contract question was asked yet (4 of 4 then used it).
 - **Not done:**
-- **Git state:**
+  - A separate signing item (its own news job, "GM signs Beev"): it needs `apps/discord/src/news/cycle.ts` and a job
+    kind, outside "May edit". The signings are now ranked facts of the next game's sheet, so a post or article can
+    carry them (the sample front-office post is below). Needs a Lead decision if a stand-alone item is wanted.
+  - `NEWS_RULES_VERSION` (Lead, at merge). No `web` build run (rule). Full sheet from my branch's web app not run
+    (the sheets above are the live sheets plus the new code on top).
+  - `apps/discord/src/news/test-fixtures.ts` got `contractNews` (type needs it); not in the "May edit" list, test
+    support only.
+  - Known: "the sheet is blunt" slipped into one dry-run question (old weak spot, not from contracts).
+- **Git state:** branch `work/contracts-b`, rebased on `main` 7dc811f7, not pushed. Commits: d0817b09-style db,
+  web, discord, follow-ups (see `git log main..work/contracts-b`).
 
 ## Verifier result (Verifier fills)
 
