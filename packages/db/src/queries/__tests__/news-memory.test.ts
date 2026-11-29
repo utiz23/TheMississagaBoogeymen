@@ -337,6 +337,32 @@ void test('club games and the active title use the counted-game and active-title
   assert.match(text(src.activeTitleSql()), /where g\.is_active/)
 })
 
+void test('club card events: the best Club Finals finish is read across all seasons of the title', () => {
+  const args = src.clubFinishEventsArgs(3, NOW)
+  assert.equal(args.since, undefined) // no season-start lower bound
+  assert.deepEqual(args.kinds, ['club_finals_eliminated', 'club_finals_won'])
+  assert.deepEqual(args.trust, ['fact', 'confirmed'])
+  const s = flat(q.listMemoryEventsQuery(args).toSQL().sql)
+  assert.match(s, /"game_title_id" = \$\d+/)
+  assert.match(s, /"subject_club" = \$\d+/)
+  assert.doesNotMatch(s, /"occurred_at" >= /)
+})
+
+void test('club card events: season events and finish events merge by id, newest first, no repeats', () => {
+  const ev = (id: number, at: string) =>
+    ({ id, occurredAt: new Date(at) }) as unknown as Parameters<
+      typeof src.mergeClubCardEvents
+    >[0][number]
+  const merged = src.mergeClubCardEvents(
+    [ev(5, '2026-11-25T00:00:00Z'), ev(3, '2026-11-20T00:00:00Z')],
+    [ev(3, '2026-11-20T00:00:00Z'), ev(1, '2026-11-12T00:00:00Z')],
+  )
+  assert.deepEqual(
+    merged.map((e) => e.id),
+    [5, 3, 1],
+  )
+})
+
 void test('open feuds: the newest feud event per pair decides, by row id', () => {
   const s = text(src.openFeudsSql())
   assert.match(s, /distinct on \(e\.subject_player_ids\[1\], e\.subject_reporter\)/)

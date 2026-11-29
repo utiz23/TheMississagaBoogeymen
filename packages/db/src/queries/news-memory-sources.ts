@@ -13,6 +13,7 @@ import type {
   FinalsGameInput,
   GmNoteInput,
   MemberGames,
+  MemoryEvent,
   OpenFeud,
 } from '../news/memory/index.js'
 import type { ReporterId } from '../news/reporters.js'
@@ -21,7 +22,7 @@ import { listApprovedContracts } from './contracts.js'
 import { listClubSeasons, type ClubSeasonRow } from './contract-history.js'
 import { MEMBER_CONDITION } from './club-members.js'
 import { listRelationships } from './news-relationships.js'
-import { listMemoryEvents, listMemoryStorylines } from './news-memory.js'
+import { listMemoryEvents, listMemoryStorylines, type ListMemoryEventsArgs } from './news-memory.js'
 
 // Bot memory, rollout step 1: the inputs the pure detectors and the card builders need, read from
 // the existing tables. Every function here is READ-ONLY. A counted game is `result <> 'DNF'`, the
@@ -580,23 +581,53 @@ export async function loadCardInputs(playerIds: number[], now: Date): Promise<Ca
   })
 }
 
+/** The read for the club's best Club Finals finish: every season of the title, no lower bound. */
+export function clubFinishEventsArgs(titleId: number, now: Date): ListMemoryEventsArgs {
+  return {
+    subjectClub: true,
+    kinds: ['club_finals_eliminated', 'club_finals_won'],
+    trust: ['fact', 'confirmed'],
+    gameTitleId: titleId,
+    now,
+    limit: 50,
+  }
+}
+
+/** Two event lists as one, each event once (by id), newest first. */
+export function mergeClubCardEvents(
+  a: readonly MemoryEvent[],
+  b: readonly MemoryEvent[],
+): MemoryEvent[] {
+  const byId = new Map<number, MemoryEvent>()
+  for (const e of [...a, ...b]) byId.set(e.id, e)
+  return [...byId.values()].sort(
+    (x, y) => y.occurredAt.getTime() - x.occurredAt.getTime() || y.id - x.id,
+  )
+}
+
 /**
  * The club card's inputs: the running season's label, the active club-wide storylines and the
- * club-wide events of the running season (or the last 60 days when no season has started).
+ * club-wide events of the running season (or the last 60 days when no season has started), plus
+ * the title's Club Finals finishes of ALL its seasons: the best finish is not bound to the season.
  */
 export async function loadClubCardInputs(now: Date): Promise<ClubCardInputs> {
   const seasons = await listClubSeasons()
   const place = currentSeasonPlace(seasons, now)
   const current = place === null ? undefined : seasons[place]
   const since = current?.startsAt ?? new Date(now.getTime() - 60 * DAY_MS)
-  const [storylines, events] = await Promise.all([
+  const titles = await db.execute<{ id: number | string }>(activeTitleSql())
+  const titleRow = titles[0]
+  const [storylines, events, finishes] = await Promise.all([
     listMemoryStorylines({ now, activeOnly: true, subjectClub: true }),
     listMemoryEvents({ subjectClub: true, since, now, limit: 50 }),
+    titleRow === undefined
+      ? Promise.resolve([] as MemoryEvent[])
+      : listMemoryEvents(clubFinishEventsArgs(num(titleRow.id), now)),
   ])
   return {
     seasonLabel:
       current === undefined ? null : `Season ${String(current.number)}, ${current.titleName}`,
     storylines,
-    events,
+    events: mergeClubCardEvents(events, finishes),
   }
 }

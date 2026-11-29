@@ -159,6 +159,8 @@ export interface ListMemoryEventsArgs {
   subjectClub?: boolean
   kinds?: MemoryEventKind[]
   trust?: MemoryTrust[]
+  /** Events of one game title (the club card's best Club Finals finish spans all its seasons). */
+  gameTitleId?: number
   since?: Date
   includeExpired?: boolean
   now: Date
@@ -172,6 +174,7 @@ export function listMemoryEventsQuery(args: ListMemoryEventsArgs) {
     args.subjectClub === undefined ? undefined : eq(t.subjectClub, args.subjectClub),
     args.kinds === undefined ? undefined : inArray(t.kind, args.kinds),
     args.trust === undefined ? undefined : inArray(t.trust, args.trust),
+    args.gameTitleId === undefined ? undefined : eq(t.gameTitleId, args.gameTitleId),
     args.since === undefined ? undefined : gte(t.occurredAt, args.since),
     args.includeExpired === true ? undefined : or(isNull(t.expiresAt), gt(t.expiresAt, args.now)),
   ]
