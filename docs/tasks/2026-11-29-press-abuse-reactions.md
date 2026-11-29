@@ -1,6 +1,6 @@
 # Task: Graded reactions to abuse aimed at the reporters
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`press`, `news` at `e4eea5eb`; rules 2026-11-29.2; rollback `:rollback-he-2026-11-29-pre-abuse`)
 - **Lane:** Discord (`apps/discord/src/press/`, `apps/discord/src/news/` for the wire/article)
 - **Risk:** medium (public bot text about teammates; a change to the safety screen)
 - **Slug:** abuse-reactions (branch `work/abuse-reactions`, worktree `.claude/worktrees/abuse-reactions`)
@@ -78,6 +78,9 @@ depending on the severity of the feud."
 - Resume: task agent starts.
 - 2026-11-29 Lead3: scope addition (relationship fade, repair, strong -3, tier-3 -8) added to Goal and Paths.
 - 2026-11-29 task agent: built on `work/abuse-reactions`; dry run done (about $0.21); State Verify.
+- 2026-11-29 Lead3: operator approved samples + "deploy press". Rebased; rules 2026-11-29.2; discord 1081, web 953, db 260
+  pass. Merged ff `e4eea5eb`; press + news rebuilt; Barlow 11 of 11 threads. `web` not rebuilt (admin relationship
+  levels use the old fade until the next web deploy).
 
 ## Report (task agent fills when state = Verify)
 

@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · "both, deploy press and he says works" → abuse tiers + slower feuds live; memory direction approved (journal, automatic storylines, memory cards); player claims stored as "he says", checked against data, GM can confirm.
 - 2026-11-29 · in-game "Season 2 | Club Finals start in: 33 days" (screenshot 11-29) → Season 2 ends 2027-01-14 (club_seasons 27). Front office: "the front office bots decide, but I can override". Beev–Gord feud: "yes" → set −8 (11-29). "news posts can be by front office, agent, media" → front office design. Stats tables use names: "yes".
 - 2026-11-29 · front office: "I like the characters, including the agent (reps all players)"; mini-game, no fleecing; "15% is good, check-ins public"; "deal goes through at once, if everyone agrees"; front office talks to the media. Stick Menace: "his deal expires at the end of this season" → deal 33 shortened 6→4 seasons (ends S2 NHL 27). Abuse: graded reactions (task abuse-reactions).
 - 2026-11-29 · "I like r3" · "have the contracts be a story line point" · "make proposed fixes based on joeys interview" · "deploy all three" → live. Front office: "lets tweak it so there are characters for the gm and coach" (design in progress).
