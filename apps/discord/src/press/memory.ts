@@ -24,9 +24,12 @@ export function alreadyGiven(args: {
   pairs?: readonly string[]
   /** Ids of GM notes already in the desk notes. */
   gmNoteIds?: readonly number[]
+  /** `gm:pin:<id>` when the prompt already carries the pinned storyline (the scrum's angle). */
+  pinnedStorylineKey?: string | null
 }): AlreadyGiven {
   return {
     ...EMPTY_ALREADY,
+    pinnedStorylineKey: args.pinnedStorylineKey ?? null,
     relationshipPairs: new Set(args.pairs ?? []),
     gmNoteIds: new Set(args.gmNoteIds ?? []),
   }

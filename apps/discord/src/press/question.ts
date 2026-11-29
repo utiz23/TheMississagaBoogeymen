@@ -281,10 +281,14 @@ export async function scrumAskContext(
   // Press Box L3: the pinned storyline as a suggested angle. A read error leaves it out: the question
   // is written as before.
   let angle: { title: string; angle: string } | null = null
+  let pinnedKey: string | null = null
   if (store.getPinnedStoryline !== undefined) {
     try {
       const p = pinnedForSheet(await store.getPinnedStoryline(), res.forbiddenNames)
-      if (p !== null) angle = { title: p.title, angle: p.angle }
+      if (p !== null) {
+        angle = { title: p.title, angle: p.angle }
+        pinnedKey = `gm:pin:${String(p.id)}`
+      }
     } catch {
       angle = null
     }
@@ -308,6 +312,8 @@ export async function scrumAskContext(
           already: alreadyGiven({
             pairs: [pairKey(opts.memory.playerId, reporter)],
             gmNoteIds: notes.map((n) => n.id),
+            // The prompt carries the pinned angle: the memory must not repeat it.
+            pinnedStorylineKey: pinnedKey,
           }),
         })
   return {

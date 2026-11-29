@@ -333,6 +333,18 @@ void test('scrum path: the loader is asked for Skater A as conversation partner,
   assert.ok(write.user.includes('Skater A: back after 47 days away.'))
 })
 
+void test('scrum path: the pinned storyline key is passed as already given (the prompt carries the angle)', async () => {
+  const { t } = await scrumWorld((s) => {
+    s.memory = MEM
+    s.pinned = { id: 12, title: 'Title', angle: 'An angle', stances: [] }
+  })
+  assert.equal(t.store.memoryCalls[0]!.already.pinnedStorylineKey, 'gm:pin:12')
+  const none = await scrumWorld((s) => {
+    s.memory = MEM
+  })
+  assert.equal(none.t.store.memoryCalls[0]!.already.pinnedStorylineKey, null)
+})
+
 void test('scrum path: switch OFF (loader returns null) and no loader at all give the same prompt as before', async () => {
   const off = await scrumWorld()
   const none = await scrumWorld((s) => {
