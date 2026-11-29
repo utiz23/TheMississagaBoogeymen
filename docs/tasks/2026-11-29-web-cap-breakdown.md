@@ -1,6 +1,6 @@
 # Task: Cap breakdown (roster page + fuller breakdown) and player names on contract views
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Web (`apps/web/src/components/contracts/`, `apps/web/src/app/contracts/`, `apps/web/src/app/roster/page.tsx`)
 - **Risk:** low (read-only views of existing data)
 - **Slug:** cap-breakdown (branch `work/cap-breakdown`, worktree `.claude/worktrees/cap-breakdown`)
@@ -45,10 +45,31 @@
 - 2026-11-29 Lead3: written. Live: 23 approved deals (13 real, 2 AI goalies, 10 AI skaters); expired four moved to
   history (status replaced) on the operator's word.
 - Resume: task agent starts.
+- 2026-11-29 Task agent: built on work/cap-breakdown. Needs screenshots (Lead: read-only preview) before merge.
+- Resume: Lead takes screenshots of /roster and /contracts, repeats the checks, merges.
 
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Not done:**
-- **Git state:**
+  - `/roster`: the "Team payroll vs the cap" block (payroll, % used, cap space, share bar) shows above
+    the skater table (live titles only), with a prefetched "All contracts" link. It is one shared
+    component (`components/contracts/cap-block.tsx`), also used on `/contracts`: same numbers.
+  - `/contracts`: new "Payroll breakdown": by position (forwards / defence / goalies; "Position unknown"
+    only when someone is in it), team members vs AI, what comes off the books at the end of each of
+    the next 4 seasons (amount and names, plus a "Later" row for longer deals), biggest deal, best
+    value ($ per point, members with points this title; AI and free agents never count).
+  - Names: contract views, the cap block, the breakdown and the CONTRACTS tab show the site name
+    (`player_profiles.player_name`, shortened by `headingName`, else the gamertag). AI players keep
+    their AI name. Names come from the existing `listNewsProfiles`; no db package change.
+  - Running approved deals only; no proposal, expired deal, `why`, `explanation` or `gm_note` is read.
+- **How it was checked (commands, numbers):** `pnpm --filter web typecheck` clean; `pnpm --filter web
+test:unit` 917 pass, 0 fail (10 new: 9 in `cap.test.ts`, 1 names test in `view.test.ts`); the tests
+  prove by-position, members-vs-AI and off-the-books sums each equal the payroll; eslint on changed
+  files exit 0; prettier clean on changed files (`pnpm format:check` lists only old files outside this
+  diff). `pnpm --filter web build` not run (rule). Screenshots: asked the Lead for a read-only preview.
+- **Not done:** screenshots (need the Lead's preview). Positions of members come from the profile's
+  preferred position, else EA's position; AI skaters with no position from the GM show under
+  "Position unknown" (not guessed). Best value uses the current title's EA season points. The mock-up
+  file named in the brief was not found, so the layout follows the existing contracts page style.
+- **Git state:** branch `work/cap-breakdown`, worktree `.claude/worktrees/cap-breakdown`, rebased on
+  `main`, not pushed.
