@@ -65,6 +65,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 6. Done recently
 
+- 2026-11-29: press thread joins retry after a 429 (Barlow in 9 of 9 threads after restart) · chel replies live (11-28).
 - 2026-11-28: single-game records live (press, news) · contracts part A live (no deals until the GM approves).
 - 2026-11-28: nav dropdowns live (smoother menus; every member in the Roster menu, jersey order).
 - 2026-11-21: Game Score page live (`/game-score`) · Club Finals off the home page · CF4 dropped.

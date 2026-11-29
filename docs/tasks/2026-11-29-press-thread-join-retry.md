@@ -1,6 +1,6 @@
 # Task: Press start: thread joins retry after Discord 429
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`press` at `9c566316`; rollback `:rollback-he-2026-11-29-pre-thread-join`)
 - **Lane:** Discord (`apps/discord/src/press/`)
 - **Risk:** low (start-up behaviour of the press bots; no data change)
 - **Slug:** press-thread-join (branch `work/press-thread-join`, worktree `.claude/worktrees/press-thread-join`)
@@ -43,6 +43,8 @@ in. The start-up log ends with "Barlow is in N of N open threads" (or names how 
 
 - 2026-11-29 Lead3: written from the press start-up logs.
 - 2026-11-29 task agent: done, State Verify. Branch rebased on main (no drift).
+- 2026-11-29 Lead3: merged ff `9c566316` (1041 tests); operator "deploy press"; rollback tag; press rebuilt. Start log: one
+  429, "retry 1 of 3 in 787 ms", then "Barlow is in 9 of 9 open threads".
 
 ## Report (task agent fills when state = Verify)
 
