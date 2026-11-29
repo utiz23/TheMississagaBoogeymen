@@ -1,6 +1,6 @@
 import type { PressLevel } from '@eanhl/db/schema'
-import { MEMORY_EVENT_KINDS, MEMORY_TRUST } from '@eanhl/db/news'
-import type { MemoryEventKind, MemoryTrust } from '@eanhl/db/news'
+import { MEMORY_EVENT_KINDS, MEMORY_TRUST, claimDataOf } from '@eanhl/db/news'
+import type { ClaimData, MemoryEvent, MemoryEventKind, MemoryTrust } from '@eanhl/db/news'
 
 /**
  * Pure helpers for the Press Box memory page (bot memory, step 1). No database import, so a test
@@ -81,3 +81,75 @@ export function parseJournalFilters(
 
 /** Shown in place of a section when migration 0091 is not applied. */
 export const TABLES_MISSING_TEXT = 'Memory tables are not applied yet.'
+
+/**
+ * One stored claim on the Claims section (bot memory, step 2). A claim about a player on "Leave
+ * me out" is masked: no name, no statement, no evidence and no buttons, as for the journal.
+ */
+export interface ClaimRow {
+  id: number
+  subject: string | null
+  /** The whole sentence "<Name> says he ...". `null` when masked. */
+  statement: string | null
+  trust: string
+  /** `unchecked`, `agrees` or `contradicted` (what the game data says). */
+  result: string
+  /** The check in words. `null` when there is none, or when masked. */
+  evidence: string | null
+  night: string | null
+  /** Where he said it: scrum, interview or reply. */
+  source: string
+  masked: boolean
+}
+
+/** The check of a claim in plain words, or `null` when the claim has no evidence yet. */
+export function claimEvidenceText(data: ClaimData): string | null {
+  const e = data.evidence
+  if (e === null) return null
+  if (e.kind === 'position') {
+    const played = e.played.length === 0 ? 'none yet' : e.played.join(', ')
+    return `Said he plays ${e.claimed}. Games after the claim: ${played}.`
+  }
+  if (e.kind === 'availability') {
+    return e.playedBefore === 0
+      ? 'No counted game in the 7 days before the claim.'
+      : `Played ${String(e.playedBefore)} counted game${e.playedBefore === 1 ? '' : 's'} in the 7 days before the claim.`
+  }
+  return `Said ${String(e.claimed)} ${e.stat}; the data shows ${String(e.actual)}.`
+}
+
+/** Only a claim a button may act on: not masked. */
+export const claimCanDecide = (row: Pick<ClaimRow, 'masked'>): boolean => !row.masked
+
+/**
+ * The claim rows for the page, newest first as listed. `null` in, `null` out (could not be read).
+ * A claim with any subject on "Leave me out" (or with no subject at all) is masked.
+ */
+export function buildClaimRows(
+  events: readonly MemoryEvent[] | null,
+  names: ReadonlyMap<number, string>,
+  outIds: ReadonlySet<number>,
+): ClaimRow[] | null {
+  if (events === null) return null
+  return events.map((e): ClaimRow => {
+    const data = claimDataOf(e)
+    const m = maskedRow(e.subjectPlayerIds, names, outIds)
+    const masked = m.masked || e.subjectPlayerIds.length === 0
+    const subject = masked ? null : m.subjects.join(', ')
+    const base = {
+      id: e.id,
+      trust: e.trust,
+      result: data?.result ?? 'unchecked',
+      night: e.night,
+      source: (data?.sourceKind ?? e.source).replace(/_/g, ' '),
+    }
+    if (masked) return { ...base, subject: null, statement: null, evidence: null, masked: true }
+    return {
+      ...base,
+      subject,
+      statement: data === null ? e.summary : `${subject ?? ''} says ${data.statement}`,
+      evidence: data === null ? null : claimEvidenceText(data),
+      masked: false,
+    }
+  })
+}

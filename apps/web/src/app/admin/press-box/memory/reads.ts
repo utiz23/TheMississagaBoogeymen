@@ -1,4 +1,5 @@
 import {
+  getClaimSwitches,
   getMemoryToWriters,
   listMemoryEvents,
   listMemoryStorylines,
@@ -20,7 +21,16 @@ import {
   type MemoryStoryline,
 } from '@eanhl/db/news'
 import type { PressLevel } from '@eanhl/db/schema'
-import { maskedRow, visibleCards, type CardSlot, type JournalFilters } from '../memory-data'
+import {
+  buildClaimRows,
+  maskedRow,
+  visibleCards,
+  type CardSlot,
+  type ClaimRow,
+  type JournalFilters,
+} from '../memory-data'
+
+export type { ClaimRow }
 
 /**
  * The reads of the Press Box memory page (bot memory, step 1). Read only. Every part fails soft:
@@ -69,6 +79,12 @@ export interface MemoryPageData {
   storylines: StorylineRowView[] | null
   cards: CardView[] | null
   clubCard: string | null
+  /** Stored claims (bot memory, step 2), newest first, 50. `null` = could not be read (0092). */
+  claims: ClaimRow[] | null
+  /** The two claim switches; both OFF when the columns are missing or the read fails. */
+  claimSwitches: { extract: boolean; toWriters: boolean }
+  /** Players an event may be about: the roster minus "Leave me out". */
+  eventPlayers: { playerId: number; name: string }[]
 }
 
 const soft = async <T>(p: Promise<T>): Promise<T | null> => {
@@ -80,11 +96,13 @@ const soft = async <T>(p: Promise<T>): Promise<T | null> => {
 }
 
 export async function loadMemoryPage(now: Date, filters: JournalFilters): Promise<MemoryPageData> {
-  const [probe, switchOn, audit, roster] = await Promise.all([
+  const [probe, switchOn, audit, roster, claimSwitches] = await Promise.all([
     soft(listMemoryEvents({ now, limit: 1 })),
     getMemoryToWriters(),
     soft(listPressBoxAudit(200)),
     soft(listPressRoster()),
+    // Never throws: both false when migration 0092 is not applied.
+    getClaimSwitches(),
   ])
   const tablesReady = probe !== null
   const switchChange = audit?.find((a) => a.kind === 'memory_switch') ?? null
@@ -100,6 +118,9 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     storylines: null,
     cards: null,
     clubCard: null,
+    claims: null,
+    claimSwitches,
+    eventPlayers: [],
   }
   if (!tablesReady) return base
 
@@ -112,7 +133,7 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     ...[...levels].filter(([, level]) => level === 'out').map(([id]) => id),
   ])
 
-  const [events, storylines, coverage, cardInputs, clubInputs] = await Promise.all([
+  const [events, storylines, coverage, cardInputs, clubInputs, claimEvents] = await Promise.all([
     soft(
       listMemoryEvents({
         now,
@@ -131,12 +152,21 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
       ),
     ),
     soft(loadClubCardInputs(now)),
+    soft(
+      listMemoryEvents({
+        now,
+        limit: 50,
+        kinds: ['claim'],
+        trust: ['claim', 'contradicted', 'confirmed', 'rejected'],
+      }),
+    ),
   ])
 
   const subjectIds = [
     ...new Set([
       ...(events ?? []).flatMap((e) => e.subjectPlayerIds),
       ...(storylines ?? []).flatMap((s) => s.subjectPlayerIds),
+      ...(claimEvents ?? []).flatMap((e) => e.subjectPlayerIds),
     ]),
   ]
   const names = (await soft(loadDisplayNames(subjectIds))) ?? new Map<number, string>()
@@ -211,5 +241,9 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     storylines: storyView,
     cards,
     clubCard: clubInputs === null ? null : renderCard(buildClubCard(clubInputs, now)),
+    claims: buildClaimRows(claimEvents, names, outIds),
+    eventPlayers: slots.flatMap((s) =>
+      s.kind === 'card' ? [{ playerId: s.playerId, name: s.name }] : [],
+    ),
   }
 }
