@@ -119,7 +119,10 @@ function deriveAbsenceAndReturn(events: MemoryEvent[], ctx: DeriveContext): Stor
       lastEventAt: r.occurredAt,
       ageOutAt: fifth,
       importance: r.importance,
-      data: { returnMatchId },
+      data: {
+        returnMatchId,
+        gapDays: typeof r.data['gapDays'] === 'number' ? r.data['gapDays'] : null,
+      },
       eventKeys: [r.dedupeKey],
     })
   }
