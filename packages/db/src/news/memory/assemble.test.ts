@@ -1,0 +1,633 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  ABSENT_NAMING_LIVE,
+  assembleMemory,
+  type AlreadyGiven,
+  type AssembleArgs,
+} from './assemble.js'
+import type { CardInputs } from './card.js'
+import type { MemoryEvent, MemoryStoryline, MemoryWriter } from './types.js'
+
+const NOW = new Date('2026-11-29T12:00:00-07:00')
+const DAY = 24 * 3600 * 1000
+
+const NAMES: Record<number, string> = {
+  1: 'Player A',
+  2: 'Player B',
+  3: 'Player C',
+  4: 'Player D',
+  5: 'Player E',
+  6: 'Player F',
+  7: 'Player G',
+  8: 'Player H',
+  9: 'Player Z',
+}
+
+function story(over: Partial<MemoryStoryline>): MemoryStoryline {
+  return {
+    id: 1,
+    dedupeKey: 's:1',
+    kind: 'contract_year',
+    status: 'building',
+    title: 'title',
+    angle: '',
+    subjectPlayerIds: [1],
+    subjectClub: false,
+    subjectReporter: null,
+    openedAt: new Date(NOW.getTime() - 3 * DAY),
+    lastEventAt: new Date(NOW.getTime() - 3 * DAY),
+    ageOutAt: null,
+    importance: 3,
+    data: {},
+    eventIds: [],
+    resolvedAt: null,
+    closedByGm: false,
+    gmPriority: 0,
+    ...over,
+  }
+}
+
+function cardIn(
+  id: number,
+  over: Partial<CardInputs['player']> = {},
+  storylines: MemoryStoryline[] = [],
+): CardInputs {
+  return {
+    player: {
+      playerId: id,
+      name: NAMES[id] ?? `Player ${id}`,
+      pressLevel: 'full',
+      position: 'F',
+      role: null,
+      deal: { typeText: 'Standard', capText: '$1.0M', seasonsLeft: 2, state: 'active' },
+      lastGame: { matchId: 100 + id, playedAt: new Date(NOW.getTime() - 2 * DAY) },
+      ...over,
+    },
+    events: [],
+    storylines,
+    relationships: [],
+  }
+}
+
+const NONE: AlreadyGiven = {
+  pinnedStorylineKey: null,
+  relationshipPairs: new Set(),
+  clubFinalsAttempts: new Set(),
+  returnPlayerIds: new Set(),
+  contractPlayerIds: new Set(),
+  gmNoteIds: new Set(),
+}
+
+function args(over: Partial<AssembleArgs> & { writer: MemoryWriter }): AssembleArgs {
+  return {
+    now: NOW,
+    reporter: 'barlow',
+    sheetPlayerIds: new Set([1, 2, 3, 4, 5, 6, 7, 8]),
+    focusPlayerIds: [1, 2, 3, 4, 5, 6, 7, 8],
+    conversationPlayerId: null,
+    playerCards: [1, 2, 3, 4, 5, 6, 7, 8].map((id) => cardIn(id)),
+    club: { seasonLabel: null, storylines: [], events: [] },
+    clubStorylines: [],
+    coveredLast7d: new Map(),
+    already: NONE,
+    ...over,
+  }
+}
+
+function allText(r: ReturnType<typeof assembleMemory>): string {
+  return [...r.cards.map((c) => c.text), ...r.storylines.map((s) => s.text)].join('\n')
+}
+
+test('the naming rule is off in step 1', () => {
+  assert.equal(ABSENT_NAMING_LIVE, false)
+})
+
+test('an absence storyline of a member not on the sheet is blocked for posts and nights, kept for the interview partner', () => {
+  const absent = story({
+    id: 5,
+    kind: 'absence',
+    subjectPlayerIds: [9],
+    data: { lastNight: '2026-11-10' },
+  })
+  const cards = [cardIn(1), cardIn(9, {}, [absent])]
+  for (const writer of ['game_post', 'night'] as const) {
+    const r = assembleMemory(
+      args({ writer, playerCards: cards, focusPlayerIds: [1], sheetPlayerIds: new Set([1]) }),
+    )
+    assert.deepEqual(
+      r.blocked.filter((b) => b.storylineId === 5),
+      [{ storylineId: 5, reason: 'absent_member' }],
+    )
+    assert.ok(!allText(r).includes('Player Z'))
+  }
+  const r = assembleMemory(
+    args({
+      writer: 'interview',
+      playerCards: cards,
+      focusPlayerIds: [9],
+      sheetPlayerIds: new Set(),
+      conversationPlayerId: 9,
+    }),
+  )
+  assert.deepEqual(r.offeredStorylineIds, [5])
+  assert.match(r.storylines[0]!.text, /Player Z has not played for/)
+})
+
+test('a storyline whose subject is on the sheet passes', () => {
+  const s = story({ id: 6, kind: 'contract_year', subjectPlayerIds: [2] })
+  const r = assembleMemory(
+    args({ writer: 'game_post', playerCards: [cardIn(1), cardIn(2, {}, [s])] }),
+  )
+  assert.deepEqual(r.offeredStorylineIds, [6])
+})
+
+test('a player left off the sheet never appears, not even as the second subject of a storyline', () => {
+  const feud = story({
+    id: 7,
+    kind: 'feud',
+    subjectPlayerIds: [1, 9],
+    subjectReporter: 'barlow',
+    data: { level: 'war' },
+  })
+  const out = cardIn(9, { pressLevel: 'out' }, [feud])
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: [cardIn(1, {}, [feud]), out],
+      sheetPlayerIds: new Set([1]),
+      focusPlayerIds: [1, 9],
+    }),
+  )
+  assert.ok(!allText(r).includes('Player Z'))
+  assert.ok(!r.offeredStorylineIds.includes(7))
+  assert.deepEqual(
+    r.blocked.filter((b) => b.storylineId === 7),
+    [{ storylineId: 7, reason: 'out' }],
+  )
+})
+
+test('press out: a GM storyline that names an out player by text is blocked', () => {
+  const gm = story({
+    id: 8,
+    kind: 'gm',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    title: 'Trade talk',
+    angle: 'Player Z is being shopped around',
+  })
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: [cardIn(1), cardIn(9, { pressLevel: 'out' })],
+      sheetPlayerIds: new Set([1]),
+      focusPlayerIds: [1],
+      clubStorylines: [gm],
+    }),
+  )
+  assert.ok(!allText(r).includes('Player Z'))
+  assert.deepEqual(
+    r.blocked.filter((b) => b.storylineId === 8),
+    [{ storylineId: 8, reason: 'out' }],
+  )
+})
+
+test('a GM storyline with no known names passes and is club-wide', () => {
+  const gm = story({
+    id: 9,
+    kind: 'gm',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    title: 'Playoff push',
+    angle: 'Win the division',
+  })
+  const r = assembleMemory(args({ writer: 'night', clubStorylines: [gm] }))
+  assert.deepEqual(r.storylines, [{ id: 9, text: 'Playoff push: Win the division' }])
+})
+
+test('go easy: critical storylines and critical GM notes stay out for an easy player', () => {
+  const slump = story({ id: 10, kind: 'slump', subjectPlayerIds: [2] })
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: [cardIn(1), cardIn(2, { pressLevel: 'easy' }, [slump])],
+    }),
+  )
+  assert.deepEqual(r.offeredStorylineIds, [])
+  assert.deepEqual(
+    r.blocked.filter((b) => b.storylineId === 10),
+    [{ storylineId: 10, reason: 'out' }],
+  )
+})
+
+test('a feud of reporter B is dropped for reporter A, kept for B, dropped for B when the pair is already told', () => {
+  const feud = story({
+    id: 11,
+    kind: 'feud',
+    subjectPlayerIds: [1],
+    subjectReporter: 'voss',
+    data: { level: 'war' },
+  })
+  const base = { writer: 'game_post' as const, playerCards: [cardIn(1, {}, [feud])] }
+  const forA = assembleMemory(args({ ...base, reporter: 'barlow' }))
+  assert.deepEqual(forA.offeredStorylineIds, [])
+  const forB = assembleMemory(args({ ...base, reporter: 'voss' }))
+  assert.deepEqual(forB.offeredStorylineIds, [11])
+  const told = assembleMemory(
+    args({
+      ...base,
+      reporter: 'voss',
+      already: { ...NONE, relationshipPairs: new Set(['1:voss']) },
+    }),
+  )
+  assert.deepEqual(told.offeredStorylineIds, [])
+  assert.deepEqual(told.blocked, [{ storylineId: 11, reason: 'duplicate' }])
+})
+
+test('caps: 7 candidate players give 4 cards for a game post, 6 for a night', () => {
+  const ids = [1, 2, 3, 4, 5, 6, 7]
+  const base = {
+    playerCards: ids.map((id) => cardIn(id)),
+    focusPlayerIds: ids,
+  }
+  assert.equal(assembleMemory(args({ writer: 'game_post', ...base })).cards.length, 4)
+  assert.equal(assembleMemory(args({ writer: 'game_article', ...base })).cards.length, 4)
+  assert.equal(assembleMemory(args({ writer: 'night', ...base })).cards.length, 6)
+  assert.deepEqual(
+    assembleMemory(args({ writer: 'game_post', ...base })).cards.map((c) => c.playerId),
+    [1, 2, 3, 4],
+  )
+})
+
+function nine(): MemoryStoryline[] {
+  return [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) =>
+    story({
+      id: i,
+      kind: 'contract_year',
+      subjectPlayerIds: [(i % 8) + 1],
+      importance: i <= 5 ? 3 : 4, // 6 to 9 rank higher
+    }),
+  )
+}
+
+test('caps: 9 storylines give 2 for a game and 5 for a night; the lowest ranked are cut', () => {
+  const list = nine()
+  const base = { clubStorylines: list.map((s) => ({ ...s })) }
+  const game = assembleMemory(args({ writer: 'game_post', ...base }))
+  assert.equal(game.storylines.length, 2)
+  assert.deepEqual(game.offeredStorylineIds, [6, 7])
+  const night = assembleMemory(args({ writer: 'night', ...base }))
+  assert.equal(night.storylines.length, 5)
+  assert.deepEqual(night.offeredStorylineIds, [6, 7, 8, 9, 1])
+  assert.equal(night.blocked.filter((b) => b.reason === 'cap').length, 4)
+})
+
+test('a storyline covered 4 times loses to a fresh one of lower importance', () => {
+  const stale = story({ id: 1, subjectPlayerIds: [1], importance: 4 })
+  const fresh = story({ id: 2, subjectPlayerIds: [2], importance: 3 })
+  const covered = new Map([[1, 4]]) // penalty 32 beats the 10-point importance edge
+  const r = assembleMemory(
+    args({
+      writer: 'scrum',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      clubStorylines: [stale, fresh],
+      coveredLast7d: covered,
+    }),
+  )
+  // scrum only gets the partner's storylines: use a night to compare both
+  const night = assembleMemory(
+    args({
+      writer: 'night',
+      clubStorylines: [stale, fresh],
+      coveredLast7d: covered,
+      playerCards: [cardIn(1, {}, [stale]), cardIn(2, {}, [fresh])],
+    }),
+  )
+  assert.deepEqual(night.offeredStorylineIds, [2, 1])
+  assert.deepEqual(r.offeredStorylineIds, [1])
+})
+
+test('an ask writer gets only the partner storylines (and the GM storyline), not other players', () => {
+  const mine = story({ id: 1, subjectPlayerIds: [1] })
+  const other = story({ id: 2, subjectPlayerIds: [2], importance: 5 })
+  const r = assembleMemory(
+    args({
+      writer: 'scrum',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      playerCards: [cardIn(1, {}, [mine]), cardIn(2, {}, [other])],
+    }),
+  )
+  assert.deepEqual(r.offeredStorylineIds, [1])
+  assert.equal(r.cards.length, 1)
+  assert.equal(r.cards[0]!.playerId, 1)
+})
+
+test('interview: absence and return come first', () => {
+  const a = story({
+    id: 1,
+    kind: 'contract_year',
+    subjectPlayerIds: [1],
+    importance: 5,
+  })
+  const ret = story({
+    id: 2,
+    kind: 'return',
+    subjectPlayerIds: [1],
+    importance: 2,
+    data: { gapDays: 14 },
+  })
+  const abs = story({
+    id: 3,
+    kind: 'absence',
+    subjectPlayerIds: [1],
+    importance: 1,
+    data: { lastNight: '2026-11-01' },
+  })
+  const r = assembleMemory(
+    args({
+      writer: 'interview',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      playerCards: [cardIn(1, {}, [a, ret, abs])],
+    }),
+  )
+  assert.deepEqual(r.offeredStorylineIds, [2, 3])
+})
+
+test('reply: card only, no storylines, no club card', () => {
+  const s = story({ id: 1, subjectPlayerIds: [1] })
+  const r = assembleMemory(
+    args({
+      writer: 'reply',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      playerCards: [cardIn(1, {}, [s])],
+      club: { seasonLabel: 'Season 3', storylines: [], events: [] },
+    }),
+  )
+  assert.deepEqual(r.storylines, [])
+  assert.equal(r.cards.length, 1)
+  assert.equal(r.cards[0]!.playerId, 1)
+})
+
+test('the relationship line is omitted for askers and for pairs already told', () => {
+  const withRel = (): CardInputs => ({
+    ...cardIn(1),
+    relationships: [{ reporter: 'voss', level: 'feud' }],
+  })
+  const game = assembleMemory(args({ writer: 'game_post', playerCards: [withRel()] }))
+  assert.match(game.cards[0]!.text, /Talia Voss and Player A: feud/)
+  const told = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [withRel()],
+      already: { ...NONE, relationshipPairs: new Set(['1:voss']) },
+    }),
+  )
+  assert.ok(!/Voss/.test(told.cards[0]!.text))
+  for (const writer of ['scrum', 'interview', 'reply'] as const) {
+    const ask = assembleMemory(
+      args({ writer, conversationPlayerId: 1, focusPlayerIds: [1], playerCards: [withRel()] }),
+    )
+    assert.ok(!/Voss/.test(ask.cards[0]!.text), writer)
+  }
+})
+
+test('duplicates: pinned mirror, finals attempt, return, deal line, GM note', () => {
+  const pin = story({
+    id: 1,
+    dedupeKey: 'gm:pin:3',
+    kind: 'gm',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    title: 'Pinned',
+  })
+  const finals = story({
+    id: 2,
+    dedupeKey: 'club_finals:12:3',
+    kind: 'club_finals',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    data: { attempt: 3, round: 2, outcome: null },
+  })
+  const ret = story({ id: 3, kind: 'return', subjectPlayerIds: [1], data: { gapDays: 12 } })
+  const open = story({ id: 4, kind: 'contract_year', subjectPlayerIds: [2] })
+  const note: MemoryEvent = {
+    id: 40,
+    dedupeKey: 'gm_note:7',
+    kind: 'gm_note',
+    source: 'gm_note',
+    trust: 'fact',
+    occurredAt: new Date(NOW.getTime() - DAY),
+    night: '2026-11-28',
+    matchId: null,
+    gameTitleId: 1,
+    subjectPlayerIds: [1],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'Needs a rest day',
+    data: { noteId: 7, critical: false },
+    importance: 3,
+    expiresAt: new Date(NOW.getTime() + 10 * DAY),
+  }
+  const cards = [{ ...cardIn(1, {}, [ret]), events: [note] }, cardIn(2, {}, [open])]
+  const mk = (already: AlreadyGiven) =>
+    assembleMemory(
+      args({
+        writer: 'night',
+        playerCards: cards,
+        focusPlayerIds: [1, 2],
+        clubStorylines: [pin, finals],
+        already,
+      }),
+    )
+  const plain = mk(NONE)
+  assert.deepEqual([...plain.offeredStorylineIds].sort(), [1, 2, 3, 4])
+  assert.match(plain.cards[0]!.text, /Deal:/)
+  assert.match(plain.cards[0]!.text, /GM note: Needs a rest day/)
+
+  const dedup = mk({
+    pinnedStorylineKey: 'gm:pin:3',
+    relationshipPairs: new Set(),
+    clubFinalsAttempts: new Set(['12:3']),
+    returnPlayerIds: new Set([1]),
+    contractPlayerIds: new Set([1, 2]),
+    gmNoteIds: new Set([7]),
+  })
+  assert.deepEqual(dedup.offeredStorylineIds, [4])
+  assert.deepEqual(
+    dedup.blocked
+      .filter((b) => b.reason === 'duplicate')
+      .map((b) => b.storylineId)
+      .sort(),
+    [1, 2, 3],
+  )
+  assert.ok(!dedup.cards.some((c) => /Deal:/.test(c.text)))
+  assert.ok(!allText(dedup).includes('Needs a rest day'))
+})
+
+test('the Club Finals outcome on the club card is not repeated as a storyline', () => {
+  const finals = story({
+    id: 2,
+    dedupeKey: 'club_finals:12:3',
+    kind: 'club_finals',
+    status: 'resolved',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    data: { attempt: 3, round: 4, outcome: 'eliminated' },
+  })
+  const ev: MemoryEvent = {
+    id: 50,
+    dedupeKey: 'finals_eliminated:12:3',
+    kind: 'club_finals_eliminated',
+    source: 'club_finals',
+    trust: 'fact',
+    occurredAt: new Date(NOW.getTime() - 3 * DAY),
+    night: '2026-11-26',
+    matchId: null,
+    gameTitleId: 12,
+    subjectPlayerIds: [],
+    subjectClub: true,
+    subjectReporter: null,
+    summary: 'out',
+    data: { round: 4, attempt: 3 },
+    importance: 4,
+    expiresAt: null,
+  }
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      club: { seasonLabel: 'Season 3', storylines: [finals], events: [ev] },
+      clubStorylines: [finals],
+    }),
+  )
+  assert.deepEqual(r.storylines, [])
+  const club = r.cards.find((c) => c.playerId === null)
+  assert.ok(club)
+  assert.match(club.text, /eliminated in round 4 of Club Finals \(attempt 3\)/)
+})
+
+function fatNote(id: number, playerId: number): MemoryEvent {
+  return {
+    id,
+    dedupeKey: `gm_note:${id}`,
+    kind: 'gm_note',
+    source: 'gm_note',
+    trust: 'fact',
+    occurredAt: new Date(NOW.getTime() - DAY),
+    night: '2026-11-28',
+    matchId: null,
+    gameTitleId: 1,
+    subjectPlayerIds: [playerId],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: `Note ${id} ${'n'.repeat(170)}`,
+    data: { noteId: id, critical: false },
+    importance: 3,
+    expiresAt: new Date(NOW.getTime() + 10 * DAY),
+  }
+}
+const FINALS_WON: MemoryEvent = {
+  id: 900,
+  dedupeKey: 'finals_won:1:1',
+  kind: 'club_finals_won',
+  source: 'club_finals',
+  trust: 'fact',
+  occurredAt: new Date(NOW.getTime() - DAY),
+  night: '2026-11-28',
+  matchId: null,
+  gameTitleId: 1,
+  subjectPlayerIds: [],
+  subjectClub: true,
+  subjectReporter: null,
+  summary: 'won',
+  data: { attempt: 1 },
+  importance: 5,
+  expiresAt: null,
+}
+function gmLine(id: number, importance: 1 | 2 | 3 | 4 | 5): MemoryStoryline {
+  return story({
+    id,
+    kind: 'gm',
+    dedupeKey: `gm:x:${id}`,
+    subjectPlayerIds: [],
+    subjectClub: true,
+    importance,
+    title: `Storyline ${id}`,
+    angle: 'y'.repeat(150),
+  })
+}
+function fatCard(id: number): CardInputs {
+  return { ...cardIn(id), events: [fatNote(id * 10, id), fatNote(id * 10 + 1, id)] }
+}
+
+test('over the char cap: club card first, then the lowest storyline, then cards; whole lines only', () => {
+  let clubOnlyDropped = false
+  let storylineCut = false
+  for (let n = 1; n <= 4; n++) {
+    const r = assembleMemory(
+      args({
+        writer: 'game_post', // block cap 1800, 2 storylines
+        club: { seasonLabel: 'Season 3', storylines: [], events: [FINALS_WON] },
+        clubStorylines: [gmLine(1, 5), gmLine(2, 4)],
+        playerCards: Array.from({ length: n }, (_, i) => fatCard(i + 1)),
+        focusPlayerIds: [1, 2, 3, 4].slice(0, n),
+      }),
+    )
+    assert.ok(r.chars <= 1800, `n=${n} chars=${r.chars}`)
+    const cap = r.blocked.filter((b) => b.reason === 'cap').map((b) => b.storylineId)
+    const hasClub = r.cards.some((c) => c.playerId === null)
+    if (cap.length > 0) assert.equal(hasClub, false) // a storyline goes only after the club card
+    if (!hasClub && r.storylines.length === 2) clubOnlyDropped = true
+    if (cap.length > 0) {
+      storylineCut = true
+      assert.ok(cap.includes(2)) // the lower ranked one goes first
+      if (cap.length === 1) assert.deepEqual(r.offeredStorylineIds, [1])
+    }
+    for (const c of r.cards) assert.ok(c.text.length <= 600)
+    for (const sl of r.storylines) assert.ok(sl.text.endsWith('y')) // never half a line
+  }
+  assert.ok(clubOnlyDropped, 'some size drops only the club card')
+  assert.ok(storylineCut, 'some size also cuts a storyline')
+})
+
+test('over the cap with only cards left: the first (partner) card stays, later cards go', () => {
+  const r = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [1, 2, 3, 4].map((id) => fatCard(id)),
+      focusPlayerIds: [1, 2, 3, 4],
+    }),
+  )
+  assert.ok(r.chars <= 1800)
+  assert.equal(r.cards[0]!.playerId, 1)
+  assert.ok(r.cards.length < 4)
+})
+
+test('numbers equal the numbers of all text; an empty result is empty', () => {
+  const s = story({ id: 1, kind: 'return', subjectPlayerIds: [1], data: { gapDays: 14 } })
+  const r = assembleMemory(args({ writer: 'night', playerCards: [cardIn(1, {}, [s])] }))
+  assert.ok(r.numbers.includes(14))
+  assert.deepEqual(r.numbers, [...new Set(allText(r).match(/\d+/g)!.map(Number))])
+  assert.equal(r.chars, allText(r).length)
+
+  const empty = assembleMemory(
+    args({ writer: 'night', playerCards: [], focusPlayerIds: [], sheetPlayerIds: new Set() }),
+  )
+  assert.deepEqual(empty, {
+    cards: [],
+    storylines: [],
+    numbers: [],
+    offeredStorylineIds: [],
+    blocked: [],
+    chars: 0,
+  })
+})
+
+test('pure: equal args give deep-equal output', () => {
+  const s = story({ id: 1, subjectPlayerIds: [1] })
+  const a = () => args({ writer: 'night', playerCards: [cardIn(1, {}, [s]), cardIn(2)] })
+  assert.deepEqual(assembleMemory(a()), assembleMemory(a()))
+})
