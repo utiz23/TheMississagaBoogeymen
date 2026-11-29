@@ -1,6 +1,6 @@
 # Task: Contracts v2: NHL cap, club seasons, full backdated roster
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web` at `0bee41d7`; 0089 + 0090 on live; 27 proposals written; rollback `:rollback-he-2026-11-29-pre-contracts-why`); waits for the GM's "Approve all"
 - **Lane:** Database (`0089`) + Queries + Web (`apps/web/src/lib/contracts/`, contract pages and admin)
 - **Risk:** medium (a migration; replaces the 7 live deals; public text about teammates)
 - **Slug:** contracts-v2 (branch `work/contracts-v2`, worktree `.claude/worktrees/contracts-v2`)
@@ -131,8 +131,12 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   `positions` (the stats are the first read's; the positions came from a second read-only query). No schema change.
 - 2026-11-29 task agent (operator: "include explanations as to why"): branch `work/contracts-why`, migration 0090 (file only),
   `explanation` per deal, `--explain`, admin "Why this deal". Public pages show none of it. See "Why section".
-- Resume: the Lead runs checks, reads migration 0089 (scratch run), and gets the operator's OK to apply it; then `--write`
-  the backfill, then the GM clicks "Approve all".
+- 2026-11-29 Lead3: operator "when you are done deploy all and send it to the admin contract page for approval" +
+  "include explanations as to why" (admin only). 0089 dry-run twice on a scratch copy on HE (dropped), applied live
+  (27 seasons, 25 estimated); web deployed (`642442d6`, incl. games search box removal). 0090 applied; web deployed
+  (`0bee41d7`). Backfill read-only run on live = planned table (23 running, 4 expired, $84.25M); `--write`: 93 rows,
+  27 proposed + 66 history, all with explanations. Note: the CLI does not exit after it finishes (open DB pool).
+- Resume: the GM presses "Approve all" on /admin/contracts; then the Lead checks public pages and the card-back fit.
 
 ## Report (task agent fills when state = Verify)
 
