@@ -8,6 +8,7 @@
 //   rejected          -> never reaches a writer
 import { nightKey, nightLabel } from '../keys.js'
 import { REPORTERS, type ReporterId } from '../reporters.js'
+import type { ClaimEvidenceSummary, ClaimGroup, ClaimStat } from './claim-types.js'
 import { nightDaysBetween } from './dates.js'
 import { MEMORY_LIMITS, type MemoryEvent, type MemoryStoryline } from './types.js'
 import type { MemoryCard } from './card.js'
@@ -80,6 +81,64 @@ function feudText(reporter: string, name: string, level: unknown): string {
     : `${reporter} and ${name} are not on speaking terms`
 }
 
+const GROUP_WORD: Record<ClaimGroup, string> = { F: 'forward', D: 'defence', G: 'goal' }
+const STAT_WORD: Record<ClaimStat, readonly [string, string]> = {
+  goals: ['goal', 'goals'],
+  assists: ['assist', 'assists'],
+  points: ['point', 'points'],
+}
+
+const isGroup = (v: unknown): v is ClaimGroup => v === 'F' || v === 'D' || v === 'G'
+const isStat = (v: unknown): v is ClaimStat => v === 'goals' || v === 'assists' || v === 'points'
+
+/** Defensive read of `data.evidence` of a claim_contradicted storyline; a bad shape gives null. */
+function claimEvidenceOf(v: unknown): ClaimEvidenceSummary | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+  const e = v as Record<string, unknown>
+  if (e.kind === 'position') {
+    if (!isGroup(e.claimed) || !Array.isArray(e.played)) return null
+    if (e.played.length === 0 || !e.played.every(isGroup)) return null
+    return { kind: 'position', claimed: e.claimed, played: e.played as ClaimGroup[] }
+  }
+  if (e.kind === 'availability') {
+    const n = num(e.playedBefore)
+    return n !== null && Number.isInteger(n) && n >= 1
+      ? { kind: 'availability', playedBefore: n }
+      : null
+  }
+  if (e.kind === 'stat') {
+    const claimed = num(e.claimed)
+    const actual = num(e.actual)
+    return isStat(e.stat) && claimed !== null && actual !== null
+      ? { kind: 'stat', stat: e.stat, claimed, actual }
+      : null
+  }
+  return null
+}
+
+/** The ", but ..." tail of a contradicted claim, from the stored evidence only. */
+function claimButClause(ev: ClaimEvidenceSummary | null): string {
+  if (ev === null) return ', but the data says otherwise'
+  switch (ev.kind) {
+    case 'position': {
+      const n = ev.played.length
+      const first = ev.played[0]!
+      if (ev.played.every((g) => g === first)) {
+        return n === 1
+          ? `, but his last game was at ${GROUP_WORD[first]}`
+          : `, but his last ${n} games were at ${GROUP_WORD[first]}`
+      }
+      return `, but none of his last ${n} games was at ${GROUP_WORD[ev.claimed]}`
+    }
+    case 'availability':
+      return `, but he played ${ev.playedBefore} ${ev.playedBefore === 1 ? 'game' : 'games'} in the week before`
+    case 'stat': {
+      const [one, many] = STAT_WORD[ev.stat]
+      return `, but the data shows ${ev.actual} ${ev.actual === 1 ? one : many}`
+    }
+  }
+}
+
 function limit(text: string, max: number): string {
   if (text.length <= max) return text
   const cut = text.slice(0, max - 1)
@@ -144,9 +203,14 @@ export function renderStorylineLine(
     }
     case 'claim_contradicted': {
       const statement = str(d.statement)
-      text = statement
-        ? `${name} says ${statement}, but the data says otherwise`
-        : `${name} made a claim that the data contradicts`
+      if (statement === null) {
+        text = `${name} made a claim that the data contradicts`
+        break
+      }
+      // If the line is too long, the statement gives way, never the data clause.
+      const clause = claimButClause(claimEvidenceOf(d.evidence))
+      const room = MEMORY_LIMITS.storylineChars - `${name} says `.length - clause.length
+      text = `${name} says ${room >= 10 ? limit(statement, room) : statement}${clause}`
       break
     }
     case 'gm': {
@@ -177,6 +241,17 @@ export function renderEventLine(
   if (e.trust === 'claim') {
     const statement = str(e.data.statement)
     return name && statement ? `${name} says ${statement}` : null
+  }
+
+  // a claim the GM confirmed is plain text (his word): "he has ..." becomes "<Name> has ..."
+  if (e.kind === 'claim') {
+    const statement = str(e.data.statement)
+    if (name && statement) {
+      if (statement.startsWith('he ')) return `${name} ${statement.slice(3)}`
+      if (statement.startsWith('his ')) return `${name}'s ${statement.slice(4)}`
+      return `${name}: ${statement}`
+    }
+    // no statement stored: the one-sentence summary below
   }
 
   // fact or confirmed: plain text

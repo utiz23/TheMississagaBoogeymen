@@ -208,3 +208,115 @@ void test('a closed Club Finals attempt is said plainly, never as alive or elimi
   assert.equal(text, 'Club Finals closed with the run in round 2 (attempt 3)')
   assert.doesNotMatch(text, /alive|run on|eliminated/i)
 })
+
+// ---- claim rendering (memory step 2, C6) ----
+
+const claimStory = (data: Record<string, unknown>): MemoryStoryline =>
+  story({ kind: 'claim_contradicted', data: { statement: 'he plays defence now', ...data } })
+
+void test('claim_contradicted: position, every later game at one other group', () => {
+  const s = claimStory({ evidence: { kind: 'position', claimed: 'D', played: ['F', 'F', 'F'] } })
+  assert.equal(
+    renderStorylineLine(s, NAMES, NOW),
+    'Player A says he plays defence now, but his last 3 games were at forward',
+  )
+  const g = claimStory({ evidence: { kind: 'position', claimed: 'F', played: ['G', 'G'] } })
+  assert.equal(
+    renderStorylineLine(g, NAMES, NOW),
+    'Player A says he plays defence now, but his last 2 games were at goal',
+  )
+  const d = claimStory({ evidence: { kind: 'position', claimed: 'F', played: ['D', 'D'] } })
+  assert.match(renderStorylineLine(d, NAMES, NOW), /but his last 2 games were at defence$/)
+})
+
+void test('claim_contradicted: position, mixed later games', () => {
+  const s = claimStory({ evidence: { kind: 'position', claimed: 'D', played: ['F', 'G', 'F'] } })
+  assert.equal(
+    renderStorylineLine(s, NAMES, NOW),
+    'Player A says he plays defence now, but none of his last 3 games was at defence',
+  )
+})
+
+void test('claim_contradicted: availability and stat evidence', () => {
+  const a = claimStory({
+    statement: 'he has been out for two weeks',
+    evidence: { kind: 'availability', playedBefore: 4 },
+  })
+  assert.equal(
+    renderStorylineLine(a, NAMES, NOW),
+    'Player A says he has been out for two weeks, but he played 4 games in the week before',
+  )
+  const one = claimStory({ evidence: { kind: 'availability', playedBefore: 1 } })
+  assert.match(renderStorylineLine(one, NAMES, NOW), /but he played 1 game in the week before$/)
+  const st = claimStory({
+    statement: 'he has 30 goals',
+    evidence: { kind: 'stat', stat: 'goals', claimed: 30, actual: 12 },
+  })
+  assert.equal(
+    renderStorylineLine(st, NAMES, NOW),
+    'Player A says he has 30 goals, but the data shows 12 goals',
+  )
+  const pts = claimStory({
+    statement: 'he has 50 points',
+    evidence: { kind: 'stat', stat: 'points', claimed: 50, actual: 1 },
+  })
+  assert.match(renderStorylineLine(pts, NAMES, NOW), /but the data shows 1 point$/)
+})
+
+void test('claim_contradicted: no or bad evidence keeps the step-1 fallback; digits come from data only', () => {
+  assert.equal(
+    renderStorylineLine(claimStory({ evidence: null }), NAMES, NOW),
+    'Player A says he plays defence now, but the data says otherwise',
+  )
+  assert.equal(
+    renderStorylineLine(claimStory({ evidence: { kind: 'position', claimed: 'X' } }), NAMES, NOW),
+    'Player A says he plays defence now, but the data says otherwise',
+  )
+  const text = renderStorylineLine(
+    claimStory({ evidence: { kind: 'stat', stat: 'assists', claimed: 30, actual: 12 } }),
+    NAMES,
+    NOW,
+  )
+  assert.deepEqual(numbersOfText(text), [12])
+})
+
+void test('claim_contradicted: a long statement is cut, never the data clause', () => {
+  const long = `he ${'plays all over the ice '.repeat(10)}`.trim()
+  const text = renderStorylineLine(
+    claimStory({
+      statement: long,
+      evidence: { kind: 'position', claimed: 'D', played: ['F', 'F'] },
+    }),
+    NAMES,
+    NOW,
+  )
+  assert.ok(text.length <= 200)
+  assert.match(text, /^Player A says he plays all over/)
+  assert.match(text, /, but his last 2 games were at forward$/)
+})
+
+void test('a confirmed claim reads as plain text; trust claim stays attributed', () => {
+  const confirmed = (statement: string): string | null =>
+    renderEventLine(ev({ kind: 'claim', trust: 'confirmed', data: { statement } }), NAMES, NOW)
+  assert.equal(confirmed('he has moved to defence'), 'Player A has moved to defence')
+  assert.equal(confirmed('his deal is up'), "Player A's deal is up")
+  assert.equal(confirmed('the line is hot'), 'Player A: the line is hot')
+  assert.equal(
+    renderEventLine(
+      ev({ kind: 'claim', trust: 'claim', data: { statement: 'he has moved to defence' } }),
+      NAMES,
+      NOW,
+    ),
+    'Player A says he has moved to defence',
+  )
+  for (const trust of ['contradicted', 'rejected'] as const) {
+    assert.equal(
+      renderEventLine(
+        ev({ kind: 'claim', trust, data: { statement: 'he has moved to defence' } }),
+        NAMES,
+        NOW,
+      ),
+      null,
+    )
+  }
+})

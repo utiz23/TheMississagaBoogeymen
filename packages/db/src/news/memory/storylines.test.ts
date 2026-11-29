@@ -425,3 +425,103 @@ void test('a Club Finals attempt closed more than 14 days ago creates nothing', 
   ]
   assert.deepEqual(deriveStorylines(events, ctx()), [])
 })
+
+// ---- claim_contradicted (memory step 2, C6) ----
+
+const claimEv = (
+  over: Partial<MemoryEvent> & { data?: Record<string, unknown> } = {},
+): MemoryEvent => {
+  const { data, ...rest } = over
+  return ev({
+    kind: 'claim',
+    source: 'press_answer',
+    trust: 'contradicted',
+    dedupeKey: 'claim:scrum:41:0',
+    occurredAt: ago(5),
+    subjectPlayerIds: [11],
+    importance: 3,
+    summary: 'Player A says he plays defence now',
+    data: {
+      statement: 'he plays defence now',
+      check: { kind: 'position', group: 'D' },
+      sourceKind: 'scrum',
+      answerId: 41,
+      index: 0,
+      reporter: null,
+      result: 'contradicted',
+      checkedAt: ago(2).toISOString(),
+      contradictedAt: ago(2).toISOString(),
+      evidence: { kind: 'position', claimed: 'D', played: ['F', 'F'] },
+      ...data,
+    },
+    ...rest,
+  })
+}
+
+void test('a contradicted claim gives one claim_contradicted draft with the planned keys', () => {
+  const out = deriveStorylines([claimEv()], ctx())
+  assert.equal(out.length, 1)
+  const s = out[0]!
+  assert.equal(s.dedupeKey, 'claim_contradicted:claim:scrum:41:0')
+  assert.equal(s.kind, 'claim_contradicted')
+  assert.equal(s.status, 'building')
+  assert.equal(s.importance, 3)
+  assert.deepEqual(s.subjectPlayerIds, [11])
+  assert.equal(s.subjectClub, false)
+  assert.equal(s.subjectReporter, null)
+  assert.equal(s.openedAt.getTime(), ago(2).getTime())
+  assert.equal(s.lastEventAt.getTime(), ago(2).getTime())
+  assert.equal(s.ageOutAt?.getTime(), ago(2).getTime() + 14 * DAY)
+  assert.deepEqual(s.data, {
+    statement: 'he plays defence now',
+    claimKey: 'claim:scrum:41:0',
+    evidence: { kind: 'position', claimed: 'D', played: ['F', 'F'] },
+  })
+  assert.deepEqual(s.eventKeys, ['claim:scrum:41:0'])
+  assert.ok(s.title.length >= 1 && s.title.length <= 80)
+})
+
+void test('contradictedAt falls back to occurredAt when the claim data has none', () => {
+  const out = deriveStorylines([claimEv({ data: { contradictedAt: null } })], ctx())
+  assert.equal(out[0]!.openedAt.getTime(), ago(5).getTime())
+  assert.equal(out[0]!.ageOutAt?.getTime(), ago(5).getTime() + 14 * DAY)
+})
+
+void test('claims that are not contradicted, expired or malformed give no storyline', () => {
+  for (const trust of ['claim', 'confirmed', 'rejected', 'fact'] as const) {
+    assert.deepEqual(deriveStorylines([claimEv({ trust })], ctx()), [], trust)
+  }
+  // 14 days after contradictedAt is over
+  const old = claimEv({ data: { contradictedAt: ago(15).toISOString() } })
+  assert.deepEqual(deriveStorylines([old], ctx()), [])
+  // the event itself expired
+  assert.deepEqual(deriveStorylines([claimEv({ expiresAt: ago(1) })], ctx()), [])
+  // no or two subject players
+  assert.deepEqual(deriveStorylines([claimEv({ subjectPlayerIds: [] })], ctx()), [])
+  assert.deepEqual(deriveStorylines([claimEv({ subjectPlayerIds: [11, 12] })], ctx()), [])
+  // bad data shape
+  assert.deepEqual(deriveStorylines([claimEv({ data: { statement: 5 } })], ctx()), [])
+})
+
+void test('deriveStorylines gives identical claim drafts on a second run', () => {
+  const events = [claimEv(), absence(12)]
+  assert.deepEqual(deriveStorylines(events, ctx()), deriveStorylines(events, ctx()))
+})
+
+void test('reconcile resolves the stored claim storyline once the claim is no longer contradicted', () => {
+  const rows = asRows(deriveStorylines([claimEv()], ctx()))
+  assert.equal(rows[0]!.kind, 'claim_contradicted')
+  // unchanged: empty plan
+  const same = reconcileStorylines(rows, deriveStorylines([claimEv()], ctx()), NOW)
+  assert.deepEqual(same, { upserts: [], resolve: [] })
+  // the GM rejected it: no draft any more
+  const plan = reconcileStorylines(
+    rows,
+    deriveStorylines([claimEv({ trust: 'rejected' })], ctx()),
+    NOW,
+  )
+  assert.deepEqual(plan.upserts, [])
+  assert.equal(plan.resolve.length, 1)
+  assert.equal(plan.resolve[0]!.dedupeKey, 'claim_contradicted:claim:scrum:41:0')
+  assert.equal(plan.resolve[0]!.resolvedAt.getTime(), NOW.getTime())
+})

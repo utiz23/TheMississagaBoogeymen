@@ -16,9 +16,16 @@ import {
   type MemoryCard,
 } from './card.js'
 import { rankStorylines } from './rank.js'
-import { clubFinalsAttempt, numbersOfText, renderCard, renderStorylineLine } from './render.js'
+import {
+  clubFinalsAttempt,
+  numbersOfText,
+  renderCard,
+  renderEventLine,
+  renderStorylineLine,
+} from './render.js'
 import {
   MEMORY_LIMITS,
+  type MemoryEvent,
   type MemoryStoryline,
   type MemoryWriter,
   type StorylineKind,
@@ -29,7 +36,8 @@ import {
  * in this game or conversation MAY be named when the line about him is TRUSTED: a GM storyline
  * (admin-written) or a data-derived storyline (absence, return, contract year, feud, Club Finals).
  * A `claim` or `contradicted` line about him (claim_contradicted, and the reserved slump,
- * position change, streak and record kinds) stays out of other writers until step 2's claim rules.
+ * position change, streak and record kinds) stays out of other writers (step 2 keeps this rule:
+ * claim_contradicted is not on the list below). His own interview and scrum still get it.
  * "Leave me out" players are never named, whatever the kind.
  */
 export const ABSENT_MEMBER_TRUSTED_KINDS: readonly StorylineKind[] = [
@@ -75,6 +83,11 @@ export interface MemoryForWriter {
    * The fact check accepts exactly these names besides the sheet's, and only for this writer.
    */
   namedPlayers?: string[]
+  /**
+   * Printed lines that are a "<Name> says ..." claim line or a contradicted-claim storyline.
+   * Zero means the claim voicing rules need not be added to the prompt.
+   */
+  claimLineCount: number
   chars: number
 }
 
@@ -280,6 +293,8 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
   const cardById = new Map(args.playerCards.map((c) => [c.player.playerId, c]))
   const focus = isAsk ? (partner === null ? [] : [partner]) : [...new Set(args.focusPlayerIds)]
   const cards: MemoryForWriter['cards'] = []
+  const eventsById = new Map<number, MemoryEvent>()
+  for (const c of args.playerCards) for (const e of c.events) eventsById.set(e.id, e)
   const selectedFor = (id: number): MemoryStoryline[] =>
     selected.filter((s) => s.subjectPlayerIds.includes(id))
 
@@ -303,6 +318,15 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
     if (card === null) continue
     const text = renderCleanCard(card, (line) => {
       if (line.kind === 'storyline') return false
+      if (line.kind === 'event') {
+        // a claim line about a member who is not in the scene never reaches this writer
+        const ev = eventsById.get(Number(line.ref.split(':')[1]))
+        if (ev && ev.kind === 'claim' && ev.subjectPlayerIds.some((pid) => !inScene(pid))) {
+          return false
+        }
+        // admin-added events may name anyone, never an "out" player
+        return outMentioned(line.text) === undefined
+      }
       if (line.kind === 'deal') return !already.contractPlayerIds.has(id)
       if (line.kind === 'gm_note') {
         const noteId = Number(line.ref.split(':')[1])
@@ -350,6 +374,20 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
 
   const all = [...cards.map((c) => c.text), ...lines.map((l) => l.text)]
   const joined = all.join('\n')
+  // claim lines still printed after the cap: "says" event lines (matched by their rendered text)
+  // plus contradicted-claim storylines
+  const saysLines = new Set<string>()
+  for (const c of args.playerCards) {
+    for (const e of c.events) {
+      if (e.kind !== 'claim' || e.trust !== 'claim') continue
+      const text = renderEventLine(e, new Map([[c.player.playerId, c.player.name]]), now)
+      if (text !== null) saysLines.add(text)
+    }
+  }
+  const kindOf = new Map(selected.map((s) => [s.id, s.kind]))
+  const claimLineCount =
+    cards.reduce((n, c) => n + c.text.split('\n').filter((l) => saysLines.has(l)).length, 0) +
+    lines.filter((l) => kindOf.get(l.id) === 'claim_contradicted').length
   const namedPlayers = [...printable]
     .filter(([id, name]) =>
       nameVariants(name, args.nameAliases?.get(id)).some((v) => mentions(joined, v)),
@@ -362,6 +400,7 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
     offeredStorylineIds: lines.map((l) => l.id),
     blocked,
     namedPlayers,
+    claimLineCount,
     chars: joined.length,
   }
 }

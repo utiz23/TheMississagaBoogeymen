@@ -725,6 +725,7 @@ test('numbers equal the numbers of all text; an empty result is empty', () => {
     offeredStorylineIds: [],
     blocked: [],
     namedPlayers: [],
+    claimLineCount: 0,
     chars: 0,
   })
 })
@@ -833,4 +834,211 @@ test('a GM note on a card that names an out player by first name is cut from the
     }),
   )
   assert.ok(!allText(r).includes('Joey'))
+})
+
+// ---- claims (memory step 2, C6) ----
+
+const POS_EVIDENCE = { kind: 'position', claimed: 'D', played: ['F', 'F'] }
+
+function claimStory(over: Partial<MemoryStoryline>): MemoryStoryline {
+  return story({
+    id: 30,
+    dedupeKey: 'claim_contradicted:claim:scrum:41:0',
+    kind: 'claim_contradicted',
+    importance: 3,
+    data: {
+      statement: 'he plays defence now',
+      claimKey: 'claim:scrum:41:0',
+      evidence: POS_EVIDENCE,
+    },
+    ...over,
+  })
+}
+
+function claimEvent(over: Partial<MemoryEvent>): MemoryEvent {
+  return {
+    id: 90,
+    dedupeKey: 'claim:scrum:50:0',
+    kind: 'claim',
+    source: 'press_answer',
+    trust: 'claim',
+    occurredAt: new Date(NOW.getTime() - 2 * DAY),
+    night: '2026-11-27',
+    matchId: null,
+    gameTitleId: 1,
+    subjectPlayerIds: [1],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'Player A says he has been on IR',
+    data: { statement: 'he has been on IR' },
+    importance: 2,
+    expiresAt: new Date(NOW.getTime() + 20 * DAY),
+    ...over,
+  }
+}
+
+test('claim_contradicted about an absent member: blocked for a game post, not offered to a scrum with another player, offered to his interview', () => {
+  const s = claimStory({ subjectPlayerIds: [9] })
+  const cards = [cardIn(1), cardIn(9, {}, [s])]
+  const post = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: cards,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+      clubStorylines: [s],
+    }),
+  )
+  assert.deepEqual(post.blocked, [{ storylineId: 30, reason: 'absent_member' }])
+  assert.equal(post.claimLineCount, 0)
+  assert.ok(!allText(post).includes('Player Z'))
+
+  const scrum = assembleMemory(
+    args({
+      writer: 'scrum',
+      playerCards: cards,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+      conversationPlayerId: 1,
+      clubStorylines: [s],
+    }),
+  )
+  assert.deepEqual(scrum.offeredStorylineIds, [])
+  assert.ok(!allText(scrum).includes('Player Z'))
+
+  const own = assembleMemory(
+    args({
+      writer: 'interview',
+      playerCards: cards,
+      focusPlayerIds: [9],
+      sheetPlayerIds: new Set(),
+      conversationPlayerId: 9,
+    }),
+  )
+  assert.deepEqual(own.offeredStorylineIds, [30])
+  assert.equal(
+    own.storylines[0]!.text,
+    'Player Z says he plays defence now, but his last 2 games were at forward',
+  )
+})
+
+test('claim_contradicted: a "go easy" subject and a "leave me out" subject are blocked', () => {
+  const easy = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [cardIn(1, { pressLevel: 'easy' }, [claimStory({ subjectPlayerIds: [1] })])],
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+    }),
+  )
+  assert.deepEqual(easy.offeredStorylineIds, [])
+  assert.deepEqual(easy.blocked, [{ storylineId: 30, reason: 'out' }])
+  assert.equal(easy.claimLineCount, 0)
+
+  const out = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [
+        cardIn(1),
+        cardIn(9, { pressLevel: 'out' }, [claimStory({ subjectPlayerIds: [9] })]),
+      ],
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+      clubStorylines: [claimStory({ subjectPlayerIds: [9] })],
+    }),
+  )
+  assert.deepEqual(out.offeredStorylineIds, [])
+  assert.deepEqual(out.blocked, [{ storylineId: 30, reason: 'out' }])
+  assert.ok(!allText(out).includes('Player Z'))
+})
+
+test('a claim event on an in-scene card prints once as "<Name> says ..."', () => {
+  const card = { ...cardIn(1), events: [claimEvent({})] }
+  const r = assembleMemory(args({ writer: 'game_post', playerCards: [card], focusPlayerIds: [1] }))
+  const text = allText(r)
+  assert.equal(text.split('Player A says he has been on IR').length - 1, 1)
+  assert.equal(r.claimLineCount, 1)
+})
+
+test('a claim event of a member who is not in the scene reaches no other writer', () => {
+  const card = { ...cardIn(9), events: [claimEvent({ subjectPlayerIds: [9] })] }
+  for (const writer of ['game_post', 'night', 'scrum'] as const) {
+    const r = assembleMemory(
+      args({
+        writer,
+        playerCards: [cardIn(1), card],
+        focusPlayerIds: writer === 'scrum' ? [1] : [1, 9],
+        sheetPlayerIds: new Set([1]),
+        conversationPlayerId: writer === 'scrum' ? 1 : null,
+      }),
+    )
+    // even when he sits in the focus list, his claim line is not printed
+    assert.ok(!allText(r).includes('says he has been on IR'), writer)
+    assert.equal(r.claimLineCount, 0, writer)
+  }
+})
+
+test('a gm_admin_event line that names an out player is dropped; one that does not stays', () => {
+  const gmEvent = (id: number, summary: string): MemoryEvent =>
+    claimEvent({
+      id,
+      dedupeKey: `gm_admin_event:${id}`,
+      kind: 'gm_admin_event',
+      source: 'gm_admin',
+      trust: 'fact',
+      importance: 3,
+      summary,
+      data: {},
+    })
+  const card = {
+    ...cardIn(1),
+    events: [gmEvent(91, 'Player A beat Joey in a bet'), gmEvent(92, 'Player A won the bet')],
+  }
+  const r = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [card, OUT],
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+    }),
+  )
+  assert.ok(!allText(r).includes('Joey'))
+  assert.match(allText(r), /Player A won the bet/)
+  assert.equal(r.claimLineCount, 0)
+})
+
+test('claimLineCount counts says-lines and printed contradicted storylines only', () => {
+  const says = claimEvent({})
+  const confirmed = claimEvent({
+    id: 93,
+    dedupeKey: 'claim:scrum:51:0',
+    trust: 'confirmed',
+    data: { statement: 'his deal is up' },
+    occurredAt: new Date(NOW.getTime() - 1 * DAY),
+  })
+  const contra = claimStory({ subjectPlayerIds: [1] })
+  const withClaims = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [{ ...cardIn(1, {}, [contra]), events: [says] }],
+      focusPlayerIds: [1],
+    }),
+  )
+  assert.equal(withClaims.claimLineCount, 2)
+  assert.match(allText(withClaims), /Player A says he has been on IR/)
+  assert.match(allText(withClaims), /Player A says he plays defence now, but his last 2 games/)
+
+  // a confirmed claim is plain and not a claim line
+  const plain = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [{ ...cardIn(1), events: [confirmed] }],
+      focusPlayerIds: [1],
+    }),
+  )
+  assert.match(allText(plain), /Player A's deal is up/)
+  assert.equal(plain.claimLineCount, 0)
+
+  const none = assembleMemory(args({ writer: 'game_post' }))
+  assert.equal(none.claimLineCount, 0)
 })

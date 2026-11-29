@@ -2,6 +2,7 @@
 // stored events plus context always give the same drafts, so the backfill and a normal pass
 // share this code and a re-run is safe. Drafts carry no "now"-dependent numbers (days away
 // are rendered at read time), so an unchanged storyline never churns `updated_at`.
+import { claimDataOf, claimStorylineKey } from './claim-types.js'
 import { MEMORY_LIMITS } from './types.js'
 import type {
   MemoryEvent,
@@ -271,6 +272,42 @@ function deriveFeuds(events: MemoryEvent[], ctx: DeriveContext): StorylineDraft[
   return out
 }
 
+/** One storyline per contradicted claim of one player, for 14 days after the check said so. */
+export function deriveClaimContradicted(
+  events: MemoryEvent[],
+  ctx: DeriveContext,
+): StorylineDraft[] {
+  const out: StorylineDraft[] = []
+  for (const e of events) {
+    if (e.kind !== 'claim' || e.trust !== 'contradicted') continue
+    if (e.expiresAt && e.expiresAt.getTime() <= ctx.now.getTime()) continue
+    if (e.subjectPlayerIds.length !== 1) continue
+    const claim = claimDataOf(e)
+    if (!claim) continue
+    const parsed = claim.contradictedAt ? new Date(claim.contradictedAt) : null
+    const contradictedAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : e.occurredAt
+    const ageOutAt = addDays(contradictedAt, MEMORY_LIMITS.claimContradictedDays)
+    if (ageOutAt.getTime() <= ctx.now.getTime()) continue
+    out.push({
+      dedupeKey: claimStorylineKey(e.dedupeKey),
+      kind: 'claim_contradicted',
+      status: 'building',
+      title: cut(e.summary.trim() || claim.statement, 80),
+      angle: '',
+      subjectPlayerIds: [e.subjectPlayerIds[0]!],
+      subjectClub: false,
+      subjectReporter: null,
+      openedAt: contradictedAt,
+      lastEventAt: contradictedAt,
+      ageOutAt,
+      importance: 3,
+      data: { statement: claim.statement, claimKey: e.dedupeKey, evidence: claim.evidence },
+      eventKeys: [e.dedupeKey],
+    })
+  }
+  return out
+}
+
 function deriveGm(ctx: DeriveContext): StorylineDraft[] {
   const pin = ctx.gmPin
   if (!pin) return []
@@ -301,6 +338,7 @@ export function deriveStorylines(events: MemoryEvent[], ctx: DeriveContext): Sto
     ...deriveContractYears(events, ctx),
     ...deriveClubFinals(events, ctx),
     ...deriveFeuds(events, ctx),
+    ...deriveClaimContradicted(events, ctx),
     ...deriveGm(ctx),
   ].sort((a, b) => (a.dedupeKey < b.dedupeKey ? -1 : a.dedupeKey > b.dedupeKey ? 1 : 0))
 }
@@ -313,6 +351,7 @@ const RESOLVABLE_KINDS: ReadonlySet<StorylineKind> = new Set<StorylineKind>([
   'contract_year',
   'club_finals',
   'feud',
+  'claim_contradicted',
   'gm',
 ])
 
