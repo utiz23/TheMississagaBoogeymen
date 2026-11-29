@@ -12,7 +12,9 @@ import {
   type OfferedAnswer,
 } from './interview-asker.ts'
 import { interviewModel } from './interview-fakes.ts'
-import { CONTRACT_RULE, STANDOUT_RULE } from './asker.ts'
+import { CONTRACT_RULE, STANDOUT_RULE, judgeAnswer, type JudgeContext } from './asker.ts'
+import type { Absence } from './interview-absence.ts'
+import { judgeExtras } from './interview-asker.ts'
 
 const res = oct12Response('night')
 const noRecord = () => Promise.resolve()
@@ -289,4 +291,136 @@ void test('question writer: a desk topic is question 1, and later questions leav
   assert.ok(w0)
   assert.match(w0.user, /The desk set no topic for this interview/)
   assert.doesNotMatch(w0.user, /This is question 1|do not ask about it again/)
+})
+
+// ── Task interview-quality ──────────────────────────────────────────────────
+
+/** Skater A's last game was 21 days ago; the club played 7 games since (3-3-1). */
+const OLD_NIGHT: Absence = {
+  night: '2026-10-12',
+  days: 21,
+  club: { games: 7, wins: 3, losses: 3, otl: 1 },
+}
+
+void test('old night: the prompt carries the time check and frames an absence; "tonight" is refused', async () => {
+  const m = interviewModel({
+    questions: [
+      'Tonight you took 14 shots. What was that about?',
+      'You are back after 21 days, Skater A. What has changed?',
+    ],
+  })
+  const q = await askInterviewQuestion(m.call, ctx({ absence: OLD_NIGHT }), noRecord)
+  assert.equal(q, 'You are back after 21 days, Skater A. What has changed?')
+  const writes = m.reqs.filter((r) => r.purpose === 'write')
+  assert.equal(writes.length, 2)
+  const first = writes[0]!.user
+  assert.match(first, /Time check:/)
+  assert.match(first, /was 21 days ago/)
+  assert.match(first, /the club played 7 games \(3-3-1\)/)
+  assert.match(first, /Frame this interview as an absence or a return/)
+  assert.doesNotMatch(first, /The night: /)
+  assert.match(first, /The night on the sheet: .*21 days ago \(not tonight\)/)
+  // The rewrite names the problem.
+  assert.match(writes[1]!.user, /says "Tonight", but the night on the sheet was 21 days ago/)
+  // The reviewer gets the time check as a trusted desk note.
+  const review = m.reqs.find((r) => r.purpose === 'review')!
+  assert.match(review.user, /was 21 days ago/)
+  // The rules carry the order change.
+  assert.match(writes[0]!.system, /2a\. A time check/)
+})
+
+void test('old night: the time check numbers are allowed (7 games is on no sheet line), a fresh night is unchanged', async () => {
+  const m = interviewModel({ questions: ['The club played 7 games since your last one. Ready?'] })
+  assert.equal(
+    await askInterviewQuestion(m.call, ctx({ absence: OLD_NIGHT }), noRecord),
+    'The club played 7 games since your last one. Ready?',
+  )
+  const fresh = interviewModel({ questions: ['The club played 7 games. Ready?'] })
+  assert.equal(await askInterviewQuestion(fresh.call, ctx(), noRecord), null)
+  const w = fresh.reqs.find((r) => r.purpose === 'write')!
+  assert.doesNotMatch(w.user, /Time check/)
+  assert.match(w.user, /The night: /)
+})
+
+void test('either-or cap: the third "X or Y?" is sent back; the prompt tells the budget and a shape', async () => {
+  const history = [
+    { question: 'Was it skill, or luck?', answer: 'skill', usability: 'usable' as const },
+    { question: 'Real proof or a hot hand?', answer: 'proof', usability: 'usable' as const },
+  ]
+  const m = interviewModel({
+    questions: [
+      'Is the record chase alive, or a museum piece?',
+      'Take me back to the last time you felt locked in. What changed?',
+    ],
+  })
+  const q = await askInterviewQuestion(m.call, ctx({ history, position: 3 }), noRecord)
+  assert.equal(q, 'Take me back to the last time you felt locked in. What changed?')
+  const writes = m.reqs.filter((r) => r.purpose === 'write')
+  assert.match(writes[0]!.user, /Either-or questions \("X or Y\?"\) so far: 2/)
+  assert.match(writes[0]!.user, /This question must NOT be an either-or/)
+  assert.match(writes[0]!.user, /A shape to try for this question:/)
+  assert.match(writes[0]!.user, /Read his last answer first/)
+  assert.match(writes[1]!.user, /already asked 2/)
+  assert.match(writes[0]!.system, /At most TWO either-or questions/)
+  assert.match(writes[0]!.system, /Follow his story/)
+})
+
+void test('follow-up: numbers of two facts are sent back, one fact passes; an old night bans "tonight"', async () => {
+  // Fixture: game 1 has 14 shots for, 29 against (team line) and a 2-6 score.
+  const base: JudgeContext = {
+    facts: res.facts,
+    forbiddenNames: res.forbiddenNames,
+    reporter: 'pettibone',
+    heat: 'normal',
+    player: { name: 'Skater A', pressLevel: 'full' },
+    gmNotes: [],
+    takes: [],
+    history: [{ question: 'Real proof?', answer: null }],
+    questionNumber: 1,
+    answer: 'its real proof, we find those open shots',
+    followUpAllowed: true,
+    followUpMode: 'chased',
+  }
+  const judged = (followUp: string) => ({
+    usability: 'usable',
+    chase: 'strong',
+    followUp,
+    quality: 'ok',
+    closing: 'Fair enough.',
+  })
+  const extras = (absence: Absence | null) =>
+    judgeExtras({
+      facts: res.facts,
+      name: 'Skater A',
+      answer: base.answer,
+      history: base.history,
+      absence,
+    })
+  // 29 shots against (game 1) and 16 shots against (game 2) are on the sheet, but they are two facts.
+  const m = interviewModel({
+    judgements: [
+      judged('You had 29 shots against in one game and 16 in the other. Why?'),
+      judged('You were out-shot 29 to 14 in that game. What did you see?'),
+    ],
+  })
+  const out = await judgeAnswer(m.call, { ...base, ...extras(null) }, noRecord)
+  assert.equal(out.followUp, 'You were out-shot 29 to 14 in that game. What did you see?')
+  assert.match(
+    m.reqs.filter((r) => r.purpose === 'write')[1]!.user,
+    /puts numbers of different facts together/,
+  )
+  const guide = m.reqs.find((r) => r.purpose === 'write')!.user
+  assert.match(guide, /Interview follow-up rules:/)
+  assert.match(guide, /never join the numbers of two different facts/)
+  const review = m.reqs.find((r) => r.purpose === 'review')!
+  assert.match(review.user, /must not join the numbers of two different facts/)
+
+  const old = interviewModel({
+    judgements: [judged('Tonight you took 14 shots. Why?'), judged('Why did you take 14 shots?')],
+  })
+  const out2 = await judgeAnswer(old.call, { ...base, ...extras(OLD_NIGHT) }, noRecord)
+  assert.equal(out2.followUp, 'Why did you take 14 shots?')
+  const w = old.reqs.filter((r) => r.purpose === 'write')
+  assert.match(w[0]!.user, /was 21 days ago/)
+  assert.match(w[1]!.user, /says "Tonight"/)
 })

@@ -1,5 +1,6 @@
 import type { ReporterId } from '@eanhl/db/news'
 import type {
+  ClubResultsAfterNight,
   InterviewAnswer,
   InterviewDetail,
   InterviewUpdate,
@@ -69,6 +70,8 @@ export interface InterviewStore {
   lastInterviewReporter(): Promise<ReporterId | null>
   latestPlayerNight(playerId: number, since: Date): Promise<string | null>
   nightForAutoInterview(since: Date, isTest: boolean): Promise<string | null>
+  /** Task interview-quality: the club's games and results on the nights after `night` (an old night's "since then"). */
+  clubResultsAfterNight(night: string): Promise<ClubResultsAfterNight>
   insertNewsItem(item: NewNewsItem): Promise<number>
 }
 
@@ -97,6 +100,7 @@ const METHODS: readonly (keyof InterviewStore)[] = [
   'lastInterviewReporter',
   'latestPlayerNight',
   'nightForAutoInterview',
+  'clubResultsAfterNight',
   'insertNewsItem',
 ]
 

@@ -5,6 +5,7 @@ import { articleSlug } from '../news/messages.ts'
 import { NEWS_RULES_VERSION } from '../news/rules-version.ts'
 import type { PressConfig } from './config.ts'
 import { articleBody, writeInterviewArticle, type OfferedAnswer } from './interview-asker.ts'
+import { loadAbsence } from './interview-absence.ts'
 import {
   INTERVIEW_ANSWER_MS,
   INTERVIEW_AUTO_LIMIT_MS,
@@ -142,7 +143,11 @@ export async function runInterviewPass(
     for (const iv of await st.listInterviewsToOffer()) {
       if (!(await st.claimInterviewOffer(iv.id, deps.now()))) continue
       try {
-        const messageId = await deps.discord.send(iv.reporter, iv.channelId, offerMessage(iv))
+        const messageId = await deps.discord.send(
+          iv.reporter,
+          iv.channelId,
+          offerMessage(iv, deps.now()),
+        )
         await st.updateInterview(iv.id, { offerMessageId: messageId })
         summary.offers++
       } catch (err: unknown) {
@@ -254,6 +259,7 @@ async function writeArticle(
       },
       // The "background" marker is not a topic the article may mention.
       topic: isBackgroundTopic(iv.topic) ? null : iv.topic,
+      absence: await loadAbsence(st, iv.night, now),
     },
     offered,
     pressRecorder(st),

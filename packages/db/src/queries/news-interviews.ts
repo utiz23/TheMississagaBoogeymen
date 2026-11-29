@@ -496,6 +496,37 @@ export async function latestPlayerNight(playerId: number, since: Date): Promise<
 }
 
 /**
+ * The club's counted games after a night (task interview-quality): how many the club played in the
+ * active title on nights after `night` (a `YYYY-MM-DD` key), and the result split. An interview on an
+ * old night says so with these numbers ("since then the club played 31 games, 17-12-2").
+ */
+export function clubResultsAfterNightSql(night: string): SQL {
+  return sql`
+    select count(*)::int as games,
+      (count(*) filter (where m.result = 'WIN'))::int as wins,
+      (count(*) filter (where m.result = 'LOSS'))::int as losses,
+      (count(*) filter (where m.result = 'OTL'))::int as otl
+    from matches m
+    join game_titles g on g.id = m.game_title_id and g.is_active
+    where m.result <> 'DNF' and ${nightKeySql('m')} > ${night}::date`
+}
+
+export interface ClubResultsAfterNight {
+  games: number
+  wins: number
+  losses: number
+  otl: number
+}
+
+export async function clubResultsAfterNight(night: string): Promise<ClubResultsAfterNight> {
+  const rows = await db.execute<{ games: number; wins: number; losses: number; otl: number }>(
+    clubResultsAfterNightSql(night),
+  )
+  const r = rows[0]
+  return { games: r?.games ?? 0, wins: r?.wins ?? 0, losses: r?.losses ?? 0, otl: r?.otl ?? 0 }
+}
+
+/**
  * The newest night recap (the night article of a `night` job) since `since`
  * whose night has no automatic interview in this mode yet. Live (`isTest`
  * false): real items only. Trial: test items too.

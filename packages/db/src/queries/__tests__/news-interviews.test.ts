@@ -201,6 +201,15 @@ void test("latest player night: active title, not DNF, the player's games, Edmon
   assert.match(s, /at time zone 'America\/Edmonton'\) - interval '6 hours'/)
 })
 
+void test('club results after a night: active title, not DNF, nights after the key, result split', () => {
+  const s = flat(dialect.sqlToQuery(q.clubResultsAfterNightSql('2026-11-08')).sql)
+  assert.match(s, /join game_titles g on g\.id = m\.game_title_id and g\.is_active/)
+  assert.match(s, /m\.result <> 'DNF'/)
+  assert.match(s, /at time zone 'America\/Edmonton'\) - interval '6 hours'\)::date > \$1::date/)
+  assert.match(s, /filter \(where m\.result = 'WIN'\)/)
+  assert.match(s, /filter \(where m\.result = 'OTL'\)/)
+})
+
 void test('automatic source: a night job article, not deleted, no auto offer yet; live = real items only', () => {
   const live = flat(dialect.sqlToQuery(q.nightForAutoInterviewSql(AT, false)).sql)
   assert.match(live, /join news_jobs j on j\.id = n\.job_id and j\.kind = 'night'/)

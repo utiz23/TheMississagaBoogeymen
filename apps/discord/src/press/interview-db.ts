@@ -5,6 +5,7 @@ import {
   claimInterviewFollowup,
   claimInterviewOffer,
   claimInterviewQuestion,
+  clubResultsAfterNight,
   countAutoInterviewsSince,
   countPlayerInterviewsSince,
   endInterview,
@@ -51,5 +52,6 @@ export const interviewDbStore: InterviewStore = {
   lastInterviewReporter,
   latestPlayerNight,
   nightForAutoInterview,
+  clubResultsAfterNight,
   insertNewsItem,
 }

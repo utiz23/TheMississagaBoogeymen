@@ -14,6 +14,7 @@ import {
   onInterviewCommand,
 } from './interview.ts'
 import { JUDGEMENT_SCHEMA } from './asker.ts'
+import { daysSinceNight } from './interview-absence.ts'
 import { TEXT } from './interactions.ts'
 import { runPressPass } from './pass.ts'
 import { FakeStore, GM, NIGHT, NOW, USER_A, USER_B, config } from './test-fakes.ts'
@@ -557,4 +558,43 @@ void test('an answer naming a forbidden person is never echoed and is unusable w
   assert.equal(t.store.ivAnswers[0]!.usability, 'unusable')
   assert.ok(!m.reqs.slice(before).some((r) => r.schema === JUDGEMENT_SCHEMA))
   assert.equal(t.sent.at(-2)!.msg.content, `<@${USER_A}> Noted. Moving on.`)
+})
+
+void test('old night (task interview-quality): the offer says so, the questions get the time check and the club since', async () => {
+  const m = interviewModel({
+    questions: ['You have been away three weeks, Skater A. What did you miss most?'],
+  })
+  const t = interviewSetup({ model: m.call })
+  const cfg = config('live')
+  const later = new Date(NOW.getTime() + 21 * 86_400_000)
+  t.deps.now = () => later
+  t.store.clubResults = { games: 7, wins: 3, losses: 3, otl: 1 }
+  const days = daysSinceNight(NIGHT, later)
+  assert.ok(days > 7)
+  await gmOffer(t, cfg)
+  const offer = t.sent[0]!.msg.content
+  assert.match(
+    offer,
+    new RegExp(
+      `Your last game was .*${String(days)} days ago, so the questions start from your season and career\\.`,
+    ),
+  )
+  assert.match(offer, /Tap Accept within 30 minutes\.$/)
+  await onInterviewAccept(t.deps, cfg, 1, USER_A)
+  const write = m.reqs.find((r) => r.purpose === 'write')!
+  assert.match(write.user, new RegExp(`was ${String(days)} days ago`))
+  assert.match(write.user, /the club played 7 games \(3-3-1\)/)
+  assert.equal(
+    t.sent.at(-1)!.msg.content,
+    `<@${USER_A}> You have been away three weeks, Skater A. What did you miss most?`,
+  )
+})
+
+void test('fresh night: the offer has no last-game note (the lines are unchanged)', async () => {
+  const t = interviewSetup({
+    model: interviewModel({ questions: ['How did the night go for you?'] }).call,
+  })
+  const cfg = config('live')
+  await gmOffer(t, cfg)
+  assert.doesNotMatch(t.sent[0]!.msg.content, /Your last game was/)
 })

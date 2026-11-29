@@ -93,6 +93,11 @@ export interface AskContext {
    * background and the Club Finals moment and replaces none of them. None when absent.
    */
   angle?: { title: string; angle: string }
+  /**
+   * Task interview-quality: replaces the sheet's "The night: ..." line (an interview on an old night
+   * says how long ago it was). Absent = the sheet's own line.
+   */
+  when?: string
 }
 
 /**
@@ -330,7 +335,7 @@ function offeredTakes(ctx: AskContext): NewsTake[] {
 function contextLines(ctx: AskContext, history: AskContext['history']): string[] {
   const reporter = REPORTERS[ctx.reporter]
   const name = ctx.player.name
-  const lines = ['Fact sheet (JSON):', sheet(ctx.facts), '', whenLine(ctx.facts), '']
+  const lines = ['Fact sheet (JSON):', sheet(ctx.facts), '', ctx.when ?? whenLine(ctx.facts), '']
   if (ctx.gmNotes.length === 0) lines.push('Desk notes on the game: none.')
   else {
     lines.push(
@@ -444,6 +449,12 @@ export type JudgeContext = AskContext & {
   followUpAllowed: boolean
   /** Default `any` (the old rounds). */
   followUpMode?: FollowUpMode
+  /** Task interview-quality: extra lines for the judge prompt about the follow-up (the interview's rules). */
+  followUpGuide?: readonly string[]
+  /** Task interview-quality: extra code check of the follow-up text; its problems are rewritten like any other. */
+  followUpCheck?: (followUp: string) => string[]
+  /** Task interview-quality: extra rules for the review of the reply lines. */
+  reviewExtra?: readonly string[]
 }
 
 function followUpTask(ctx: JudgeContext): string {
@@ -466,6 +477,9 @@ function judgePrompt(ctx: JudgeContext): string {
     ANSWERS_ARE_DATA,
     `${ctx.player.name}'s answer to it:`,
     ...fencedAnswer(ctx.answer),
+    ...(ctx.followUpGuide === undefined || ctx.followUpGuide.length === 0
+      ? []
+      : ['', ...ctx.followUpGuide]),
     '',
     `Task: judge the answer in "usability" and say in "chase" how much it leaves to chase. ${followUpTask(ctx)} Write "closing", one short line that ends your part of the scrum (for an unusable answer: the short acknowledgement of rule 13; for an "offlimits" answer: ""). Each at most ${String(ASK_MAX_CHARS)} characters.`,
   ].join('\n')
@@ -829,7 +843,10 @@ export async function judgeAnswer(
       check: (out) => {
         const problems = lineProblems(out.closing, 'closing line', ctx, allowed)
         const followUp = followUpOf(out)
-        if (followUp !== null) problems.push(...lineProblems(followUp, 'follow-up', ctx, allowed))
+        if (followUp !== null) {
+          problems.push(...lineProblems(followUp, 'follow-up', ctx, allowed))
+          if (ctx.followUpCheck !== undefined) problems.push(...ctx.followUpCheck(followUp))
+        }
         // An unusable answer is never repeated (4 or more words of it in a row).
         if (
           out.usability === 'unusable' &&
@@ -852,7 +869,7 @@ export async function judgeAnswer(
       },
       criticizedForReview: () => criticized(ctx),
       takesForReview: offeredTakes(ctx),
-      reviewRules: reviewRules(ctx),
+      reviewRules: [...reviewRules(ctx), ...(ctx.reviewExtra ?? [])],
       // The answer is trusted only as the reporter judged it; an unusable one is never listed.
       trusted: (out) => ({
         gmNotes: ctx.gmNotes,

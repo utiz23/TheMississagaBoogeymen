@@ -1,6 +1,7 @@
 import {
   REPORTERS,
   REPORTER_IDS,
+  nightLabel,
   type NewsFactsResponse,
   type NewsGameFacts,
   type ReporterId,
@@ -35,7 +36,8 @@ import {
   type BackgroundPlan,
 } from './background-ask.ts'
 import { backgroundStoreOf } from './background-store.ts'
-import { askInterviewQuestion } from './interview-asker.ts'
+import { askInterviewQuestion, judgeExtras } from './interview-asker.ts'
+import { STALE_NIGHT_DAYS, daysSinceNight, loadAbsence } from './interview-absence.ts'
 import {
   INTERVIEW_ANSWER_MS,
   INTERVIEW_NIGHT_LOOKBACK_MS,
@@ -333,9 +335,26 @@ export async function onGmInterview(
   )
 }
 
+/**
+ * Task interview-quality: when the player's last game is old, the offer and the opening line say so
+ * (the questions then start from the season and the career, not from that night).
+ */
+export function lastGameNote(night: string | undefined, now: Date | undefined): string {
+  if (night === undefined || now === undefined) return ''
+  const days = daysSinceNight(night, now)
+  if (days <= STALE_NIGHT_DAYS) return ''
+  return ` Your last game was ${nightLabel(night)}, ${String(days)} days ago, so the questions start from your season and career.`
+}
+
 /** The opening line of a player's own interview (no Accept: they asked for it). */
-function openingMessage(iv: { reporter: ReporterId; discordUserId: string; isTest: boolean }) {
-  const text = `<@${iv.discordUserId}> — ${reporterName(iv.reporter)} sits down with you: about ${String(INTERVIEW_QUESTIONS)} questions in the thread, then a Q&A on the site.`
+function openingMessage(iv: {
+  reporter: ReporterId
+  discordUserId: string
+  isTest: boolean
+  night?: string
+  now?: Date
+}) {
+  const text = `<@${iv.discordUserId}> — ${reporterName(iv.reporter)} sits down with you: about ${String(INTERVIEW_QUESTIONS)} questions in the thread, then a Q&A on the site.${lastGameNote(iv.night, iv.now)}`
   return {
     content: iv.isTest ? `(trial) ${text}` : text,
     allowed_mentions: { parse: [] as never[], users: [iv.discordUserId] },
@@ -343,13 +362,17 @@ function openingMessage(iv: { reporter: ReporterId; discordUserId: string; isTes
 }
 
 /** The offer of a GM or automatic interview, with the Accept button. */
-export function offerMessage(iv: {
-  id: number
-  reporter: ReporterId
-  discordUserId: string
-  isTest: boolean
-}): BotMessage {
-  const text = `<@${iv.discordUserId}> — ${reporterName(iv.reporter)} would like a sit-down interview: about ${String(INTERVIEW_QUESTIONS)} questions in a thread, then a Q&A on the site. Tap Accept within 30 minutes.`
+export function offerMessage(
+  iv: {
+    id: number
+    reporter: ReporterId
+    discordUserId: string
+    isTest: boolean
+    night?: string
+  },
+  now?: Date,
+): BotMessage {
+  const text = `<@${iv.discordUserId}> — ${reporterName(iv.reporter)} would like a sit-down interview: about ${String(INTERVIEW_QUESTIONS)} questions in a thread, then a Q&A on the site.${lastGameNote(iv.night, now)} Tap Accept within 30 minutes.`
   return {
     content: iv.isTest ? `(trial) ${text}` : text,
     allowed_mentions: { parse: [], users: [iv.discordUserId] },
@@ -414,7 +437,7 @@ export async function onInterviewCommand(
     const messageId = await deps.discord.send(
       prepared.reporter,
       config.channelId,
-      openingMessage({ ...prepared, isTest: trial }),
+      openingMessage({ ...prepared, isTest: trial, night: prepared.night, now }),
     )
     await st.updateInterview(id, { offerMessageId: messageId })
   } catch (err: unknown) {
@@ -558,6 +581,8 @@ export async function askNext(
     const relationship = await relationshipLevel(deps, iv.playerId, iv.reporter, person.pressLevel)
     const backgroundMode = isBackgroundTopic(iv.topic)
     const history = interviewHistory(await st.listInterviewAnswers(id))
+    // An old night (more than 7 days): the writer frames an absence or a return, never "tonight".
+    const absence = await loadAbsence(st, iv.night, deps.now())
     // Background question (task background-b2): NO cap per interview (operator, 2026-11-14). In a
     // "background" interview every planned question may be one; in any other they are mixed in
     // (never the opener). A member only, and only when the admin switch is on. Any failure asks
@@ -620,6 +645,7 @@ export async function askNext(
           position,
           relationship,
           ...(own.length === 0 ? {} : { background: own }),
+          absence,
         },
         pressRecorder(st),
       ))
@@ -768,6 +794,7 @@ async function judge(
     const earlier = await st.listInterviewAnswers(iv.id)
     const history = [...interviewHistory(earlier), { question, answer: null }]
     const relationship = await relationshipLevel(deps, iv.playerId, iv.reporter, person.pressLevel)
+    const absence = await loadAbsence(st, iv.night, deps.now())
     const out = await judgeAnswer(
       deps.call,
       {
@@ -780,7 +807,6 @@ async function judge(
           pressLevel: person.pressLevel,
           ...(person.bench === undefined ? {} : { bench: person.bench }),
         },
-        gmNotes: [],
         takes: res.takes,
         history,
         questionNumber: itemsAsked(iv),
@@ -788,6 +814,13 @@ async function judge(
         followUpAllowed: interviewFollowUpAllowed(iv),
         followUpMode: 'chased',
         relationship,
+        ...judgeExtras({
+          facts: res.facts,
+          name: person.name,
+          answer,
+          history,
+          absence,
+        }),
       },
       pressRecorder(st),
       (text, verdictKept) => {

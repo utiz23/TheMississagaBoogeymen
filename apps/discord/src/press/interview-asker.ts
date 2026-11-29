@@ -36,11 +36,28 @@ import {
   benchLines,
   contractQuestionProblems,
   relationshipLine,
+  type JudgeContext,
   type Recorder,
   type ScrumHistoryEntry,
 } from './asker.ts'
 import type { BenchRole } from './bench.ts'
 import { briefProblems, repeatsBrief } from './brief.ts'
+import {
+  absenceFraming,
+  absenceLines,
+  absenceNote,
+  absenceNotes,
+  absenceWhen,
+  nowWordProblems,
+  type Absence,
+} from './interview-absence.ts'
+import {
+  FOLLOW_STORY_LINE,
+  FOLLOW_UP_GUIDE,
+  eitherOrProblems,
+  followUpNumberProblems,
+  shapeLines,
+} from './interview-shape.ts'
 import { INTERVIEW_ARTICLE_MIN_ANSWERS, INTERVIEW_QUESTIONS } from './interview-rules.ts'
 
 /**
@@ -76,6 +93,11 @@ export interface InterviewContext {
    * proposed or rejected one; none for "Leave me out"). Context only, never the player's words.
    */
   background?: readonly { part: string; text: string }[]
+  /**
+   * Task interview-quality: set when the interview's night is old (more than 7 days): the writer then
+   * frames an absence or a return story and never says "tonight". Absent or null = a fresh night.
+   */
+  absence?: Absence | null
 }
 
 /** A question: as many writes as a scrum question (`ASK_MAX_WRITES`, raised by the Lead on 2026-11-13). */
@@ -93,10 +115,14 @@ const QUESTION_SCHEMA = {
 const INTERVIEW_INTRO =
   "You are a reporter of the Boogeymen News Desk in a sit-down interview. The Boogeymen are a small club of friends who play EA NHL Pro Clubs together. The desk's reporters are fictional; the player you interview is a real teammate, in a thread of the club's Discord. You get the fact sheet of the player's latest night as JSON, the topic the desk wants covered (if any) and the interview so far. Answer only in the JSON format you are given."
 
-/** Rules 1–2 of an interview (rules 3–10 are the scrum's, word for word). */
+/** Rules 1–2 of an interview (rules 3–10 are the scrum's, word for word), then the interview's craft rules 2a–2d. */
 export const INTERVIEW_RULES: readonly string[] = [
   '1. Write as the reporter you are told to write as. Keep the voice of the reporter. This is one long interview with one player: you ask every question.',
   `2. Ask one question only. Ask about the player's games on the fact sheet, their season ("seasonTotals"), their streaks, bests, firsts and milestones on the sheet, the club's records and threads that name them, or the desk's topic. About ${String(INTERVIEW_QUESTIONS)} questions in all: when the desk set a topic, question 1 is about the topic; then the latest night, the season and the bigger picture (without a topic, start with the latest night). One angle per question; never repeat an angle the interview already asked. Hockey only: never ask about real life, looks, family, work, health or the person.`,
+  '2a. A time check in the request (the night on the sheet is more than 7 days old) changes the order: the interview is an absence or a return story. The season, the career, the club records and the return lead; the old night is background, at most one question. Never write "tonight", "last night", "yesterday" or "this week" about it.',
+  '2b. Vary the shape. At most TWO either-or questions ("X or Y?", "proof or luck?") in the whole interview; the request says how many are used. The others are open questions ("how", "what", "why", "walk me through"), a setup that invites a story, a number to react to, a callback to his own earlier answer or a look ahead. A sharp reporter keeps the edge in the tone, not in an either-or.',
+  '2c. Follow his story. Read his last answer first. When it opened something new (a position change, a new role, a long time away, a teammate, a goal), the next question follows it with curiosity: ask him to tell it, before any challenge. A challenge may come one question later. Take the hockey side only; never ask about an injury itself, health or real life.',
+  '2d. Never mix facts. When you restate a number, keep it with its own subject exactly as the fact sheet words it; never put the number of one fact on another. A callback uses only what he said.',
 ]
 
 function systemPrompt(reporter: ReporterId): string {
@@ -140,7 +166,15 @@ export function topicOrderLine(position: number): string {
 function questionPrompt(ctx: InterviewContext): string {
   const reporter = REPORTERS[ctx.reporter]
   const name = ctx.player.name
-  const lines = ['Fact sheet (JSON):', sheet(ctx.facts), '', whenLine(ctx.facts), '']
+  const absence = ctx.absence ?? null
+  const lines = [
+    'Fact sheet (JSON):',
+    sheet(ctx.facts),
+    '',
+    absence === null ? whenLine(ctx.facts) : absenceWhen(absence),
+    '',
+  ]
+  if (absence !== null) lines.push(...absenceLines(absence, name), '')
   if (ctx.topic === null) lines.push('The desk set no topic for this interview.')
   else {
     lines.push(
@@ -183,6 +217,9 @@ function questionPrompt(ctx: InterviewContext): string {
     }
   }
   lines.push(
+    '',
+    ...shapeLines(ctx.history, ctx.position),
+    ...(ctx.history.some((h) => h.answer !== null) ? [FOLLOW_STORY_LINE] : []),
     '',
     `You are ${reporter.name} (id "${reporter.id}") of ${reporter.outlet}. You interview ${name}.`,
     'Heat: normal. Be fair and direct.',
@@ -246,9 +283,13 @@ function lineProblems(
 }
 
 /** The sheet's numbers, the topic's and those of the answers the desk may use. */
-function allowedFor(ctx: Pick<InterviewContext, 'facts' | 'topic'>, texts: string[]): Set<number> {
+function allowedFor(
+  ctx: Pick<InterviewContext, 'facts' | 'topic' | 'absence' | 'player'>,
+  texts: string[],
+): Set<number> {
   const allowed = allowedNumbers(ctx.facts)
-  for (const t of ctx.topic === null ? texts : [ctx.topic, ...texts]) {
+  const notes = absenceNotes(ctx.absence, ctx.player.name)
+  for (const t of ctx.topic === null ? [...notes, ...texts] : [ctx.topic, ...notes, ...texts]) {
     for (const n of numbersIn(t)) allowed.add(n)
   }
   return allowed
@@ -328,6 +369,8 @@ export async function askInterviewQuestion(
             ctx,
             ctx.history.map((h) => h.question),
           ),
+          ...eitherOrProblems(out.question, ctx.history),
+          ...nowWordProblems(out.question, ctx.absence),
         ]
         const chars = Array.from(out.question).length
         if (chars > INTERVIEW_QUESTION_MAX_CHARS) {
@@ -345,7 +388,13 @@ export async function askInterviewQuestion(
       criticizedForReview: () => [],
       takesForReview: interviewTakes(ctx),
       reviewRules: [...easyRules(ctx), ...topicReviewRules(ctx)],
-      trusted: { gmNotes: (ctx.background ?? []).map((f) => f.text), answers: usable },
+      trusted: {
+        gmNotes: [
+          ...(ctx.background ?? []).map((f) => f.text),
+          ...absenceNotes(ctx.absence, ctx.player.name),
+        ],
+        answers: usable,
+      },
       maxWrites: INTERVIEW_MAX_WRITES,
       facts: ctx.facts,
       record,
@@ -353,6 +402,34 @@ export async function askInterviewQuestion(
     return r.ok ? r.out.question : null
   } catch {
     return null
+  }
+}
+
+/**
+ * Task interview-quality: what the interview adds to the scrum judge's context for a follow-up: the
+ * old-night time check (as the "when" line and a desk note), the follow-up guide, the code check
+ * (numbers of one fact only, the either-or cap, no "tonight" for an old night) and the review rule.
+ * `history` is the interview so far with the question being answered last.
+ */
+export function judgeExtras(args: {
+  facts: NewsFacts
+  name: string
+  answer: string
+  history: readonly ScrumHistoryEntry[]
+  absence: Absence | null
+}): Pick<JudgeContext, 'when' | 'gmNotes' | 'followUpGuide' | 'followUpCheck' | 'reviewExtra'> {
+  return {
+    ...(args.absence === null ? {} : { when: absenceWhen(args.absence) }),
+    gmNotes: absenceNotes(args.absence, args.name),
+    followUpGuide: [...FOLLOW_UP_GUIDE, ...(args.absence === null ? [] : [absenceFraming()])],
+    followUpCheck: (followUp) => [
+      ...followUpNumberProblems(followUp, args.answer, args.facts),
+      ...eitherOrProblems(followUp, args.history),
+      ...nowWordProblems(followUp, args.absence),
+    ],
+    reviewExtra: [
+      'A follow-up that restates a number must keep it with its own subject as the fact sheet words it. It must not join the numbers of two different facts, and must not misstate what the player said.',
+    ],
   }
 }
 
@@ -425,7 +502,7 @@ function articleSystemPrompt(reporter: ReporterId): string {
 }
 
 function articlePrompt(
-  ctx: Pick<InterviewContext, 'facts' | 'reporter' | 'player' | 'topic'>,
+  ctx: Pick<InterviewContext, 'facts' | 'reporter' | 'player' | 'topic' | 'absence'>,
   offered: readonly OfferedAnswer[],
 ): string {
   const reporter = REPORTERS[ctx.reporter]
@@ -434,8 +511,15 @@ function articlePrompt(
     'Fact sheet (JSON):',
     sheet(ctx.facts),
     '',
-    whenLine(ctx.facts),
+    ctx.absence == null ? whenLine(ctx.facts) : absenceWhen(ctx.absence),
     '',
+    ...(ctx.absence == null
+      ? []
+      : [
+          `Time check: ${absenceNote(ctx.absence, name)}`,
+          'The night on the sheet is old: the intro and the headline never call it "tonight", "last night", "yesterday" or "this week". The interview is about an absence or a return.',
+          '',
+        ]),
     ctx.topic === null
       ? 'The desk set no topic for this interview.'
       : `The topic the desk wanted covered (never say where it came from): ${ctx.topic}`,
@@ -506,11 +590,14 @@ const QUOTE_MARKS = /["“”]/
 /** The code check of an article (the review then reads the meaning). */
 export function articleProblems(
   a: InterviewArticle,
-  ctx: Pick<InterviewContext, 'facts' | 'forbiddenNames' | 'player' | 'topic'>,
+  ctx: Pick<InterviewContext, 'facts' | 'forbiddenNames' | 'player' | 'topic' | 'absence'>,
   offered: readonly OfferedAnswer[],
 ): string[] {
   const problems: string[] = []
   const allowed = allowedFor(ctx, [])
+  for (const text of [a.headline, a.dek, ...a.intro]) {
+    problems.push(...nowWordProblems(text, ctx.absence))
+  }
   if (Array.from(a.headline).length > ARTICLE_HEADLINE_MAX_CHARS) {
     problems.push(`The headline is longer than ${String(ARTICLE_HEADLINE_MAX_CHARS)} characters.`)
   }
@@ -618,7 +705,7 @@ export async function writeInterviewArticle(
   call: ModelCall,
   ctx: Pick<
     InterviewContext,
-    'facts' | 'forbiddenNames' | 'player' | 'topic' | 'reporter' | 'takes'
+    'facts' | 'forbiddenNames' | 'player' | 'topic' | 'reporter' | 'takes' | 'absence'
   >,
   offered: readonly OfferedAnswer[],
   record: Recorder,
@@ -644,7 +731,7 @@ export async function writeInterviewArticle(
         ...easyRules(ctx),
       ],
       trusted: {
-        gmNotes: [],
+        gmNotes: absenceNotes(ctx.absence, ctx.player.name),
         answers: offered.map((a) => ({
           player: ctx.player.name,
           question: a.question,

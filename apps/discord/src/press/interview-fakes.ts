@@ -288,6 +288,9 @@ export class InterviewFakeStore extends FakeStore implements InterviewStore {
   lastInterviewReporter = () =>
     Promise.resolve((this.interviews.at(-1)?.reporter ?? null) as ReporterId | null)
   latestPlayerNight = (playerId: number) => Promise.resolve(this.playerNights.get(playerId) ?? null)
+  /** The club's games after a night (`clubResultsAfterNight`); tests set it for an old night. */
+  clubResults = { games: 0, wins: 0, losses: 0, otl: 0 }
+  clubResultsAfterNight = () => Promise.resolve(this.clubResults)
   nightForAutoInterview = (since: Date, isTest: boolean) => {
     const hit = [...this.nightRecaps]
       .filter((n) => n.createdAt > since && (isTest || !n.isTest))
