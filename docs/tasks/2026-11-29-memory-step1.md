@@ -28,7 +28,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T6 cards + trust + press levels           | 2    | Merged               | `9a09cfb0`      |                               |
 | T7 assembly per writer                    | 3    | Merged               | `e9011fe0`      |                               |
 | T8 DB access layer + sources              | 3    | Merged               | `50c6b92b`      |                               |
-| T9 runner + backfill CLI                  | 4    | Running              |                 | backfill apply: operator gate |
+| T9 runner + backfill CLI                  | 4    | Merged               | `369ceca5`      | backfill apply: operator gate |
 | T10 loader + prompt block                 | 4    | Running              |                 |                               |
 | T13 admin views + switch                  | 4    | Running              |                 |                               |
 | T11 wire news writers                     | 5    | Waiting              |                 |                               |
@@ -59,3 +59,8 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   block chars 1800/3500/1500/900). **Note for T10:** the GM-text name scan only knows players present in
   `playerCards`: the loader must also pass the names of out and absent players so a GM storyline naming them is
   blocked. T10 started.
+- 2026-11-29 Lead3: T9 merged (`369ceca5`; discord 1089 pass). Scratch backfill on HE (dropped): idempotent, 24 events,
+  9 storylines; Joey absence, Stick contract year, Beev–Gord feud present; round-4 elimination event present (arc aged
+  out, D14 club-card line to check in T14). **Bug found:** live `club_finals_attempts` attempt 3 is still `active`
+  (Club Finals closed with Season 1 on 11-19), so its storyline stays "peaking" forever. Fix task T9b started: an
+  attempt still active after its club season ended counts as over ("Club Finals closed").
