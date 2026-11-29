@@ -44,9 +44,10 @@
 
 - 2026-11-29 Lead3: written. Live: 23 approved deals (13 real, 2 AI goalies, 10 AI skaters); expired four moved to
   history (status replaced) on the operator's word.
-- Resume: task agent starts.
 - 2026-11-29 Task agent: built on work/cap-breakdown. Needs screenshots (Lead: read-only preview) before merge.
-- Resume: Lead takes screenshots of /roster and /contracts, repeats the checks, merges.
+- 2026-11-29 Lead3: preview on live data (read only): cap block on /roster and breakdown on /contracts OK; found
+  Jimmy Cap missing (22 of 23 deals); fixed in the shared public read (`196a9d35`, also fixes live /contracts).
+  Re-check: 23 deals, $84.25M, AI 12 deals. Merged ff `196a9d35` (web 918/918). Waits for the web deploy.
 
 ## Report (task agent fills when state = Verify)
 
