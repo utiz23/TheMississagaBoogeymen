@@ -39,7 +39,7 @@ type PressLevel = 'full' | 'easy' | 'out'
 
 /** Thin interface over the db functions, so tests use a fake. */
 export interface MemoryStore {
-  /** Start of the running club season (Club Finals inputs are read from here). */
+  /** Start of the previous club season of the title (Club Finals inputs are read from here). */
   finalsSince(now: Date): Promise<Date>
   loadAbsenceInput(now: Date): Promise<AbsenceInput | null>
   loadClubFinalsInputs(since: Date): Promise<FinalsAttemptInput[]>
@@ -238,7 +238,13 @@ export async function createDbMemoryStore(): Promise<MemoryStore> {
       const seasons = await q.listClubSeasons()
       const place = q.currentSeasonPlace(seasons, now)
       const current = place === null ? undefined : seasons[place]
-      return current?.startsAt ?? new Date(now.getTime() - 70 * DAY_MS)
+      if (place === null || current === undefined) return new Date(now.getTime() - 70 * DAY_MS)
+      // The previous season of the same title too: a run that ended just before a season
+      // boundary (the elimination on 2026-11-12, season 2 began 11-19) must still be seen.
+      const previous = place > 0 ? seasons[place - 1] : undefined
+      return previous !== undefined && previous.gameTitleId === current.gameTitleId
+        ? previous.startsAt
+        : current.startsAt
     },
     loadAbsenceInput: q.loadAbsenceInput,
     loadClubFinalsInputs: q.loadClubFinalsInputs,
