@@ -1378,6 +1378,33 @@ void test('review prompt: a memory feud line of the writing reporter and that pl
     },
   })
   assert.ok(war.includes('between Dex Mercer and Beev'))
+  // The player card form ("<Reporter> and <Player>: feud" / ": open war"), also inside a two-line card.
+  const card = buildReviewPrompt({
+    facts: oct12Facts(),
+    text: 'x',
+    criticized: [],
+    trusted: {
+      gmNotes: [
+        'Beev (forward, Rookie)\nGord Pettibone and Beev: feud',
+        'Dex Mercer and Erb: open war',
+      ],
+      answers: [],
+    },
+  })
+  assert.ok(card.includes('between Gord Pettibone and Beev'))
+  assert.ok(card.includes('between Dex Mercer and Erb'))
+  // Simmering, warm, fan and glazing are not feuds.
+  assert.ok(
+    !buildReviewPrompt({
+      facts: oct12Facts(),
+      text: 'x',
+      criticized: [],
+      trusted: {
+        gmNotes: ['Gord Pettibone and Beev: simmering', 'Dex Mercer and Erb: fan'],
+        answers: [],
+      },
+    }).includes('feud or war between'),
+  )
   // Without a feud line the review text stays exactly as it was.
   for (const trusted of [
     undefined,

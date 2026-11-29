@@ -938,17 +938,20 @@ export interface NoteFeud {
 }
 
 /**
- * The feuds and wars the desk notes show: "<Reporter> and <Player> are not on speaking terms" or
- * "... are at open war", for a reporter of the desk. Other notes (and other names) give none.
+ * The feuds and wars the desk notes show, for a reporter of the desk: the storyline form
+ * "<Reporter> and <Player> are not on speaking terms" / "... are at open war", and the player card
+ * form "<Reporter> and <Player>: feud" / ": open war" (one line of a card). Other notes, other
+ * names and the softer levels (simmering, warm, fan, glazing) give none.
  */
 export function feudsOfNotes(notes: readonly string[]): NoteFeud[] {
   const found: NoteFeud[] = []
-  for (const note of notes) {
+  for (const line of notes.flatMap((n) => n.split('\n'))) {
     for (const id of REPORTER_IDS) {
       const name = REPORTERS[id].name
-      const m = new RegExp(
-        `(?:^|\\s|:)${name} and (.+?) are (?:not on speaking terms|at open war)(?:$|\\s|\\.|\\()`,
-      ).exec(note)
+      const m =
+        new RegExp(
+          `(?:^|\\s|:)${name} and (.+?) are (?:not on speaking terms|at open war)(?:$|\\s|\\.|\\()`,
+        ).exec(line) ?? new RegExp(`^${name} and (.+?): (?:feud|open war)\\s*$`).exec(line)
       const player = m?.[1]
       if (player !== undefined && !found.some((f) => f.reporter === name && f.player === player))
         found.push({ reporter: name, player })
