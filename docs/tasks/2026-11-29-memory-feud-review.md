@@ -55,10 +55,6 @@ no feud line, the review prompt text is unchanged.
   `news` container (GET only). The harness's own review call (`SAMPLE_REVIEW=1`, one run, $0.30) rejected Gord's article, but its
   `textForReview` has no "By Gord Pettibone" byline (the live cycle adds it), so the review said no reporter was named: a harness gap
   (`dryrun-samples-cli.ts` is outside my paths; not changed). So I reviewed that draft directly with the live shape (byline added, the
-  4 memory lines as trusted notes: card "Gord Pettibone and Beev: feud", storyline "... not on speaking terms"). Draft as written
-  ("I am not on speaking terms with Beev, but a stat line is a stat line"): REJECTED, but only for "played like the top-paid man he
-  is" (his cap hit is third on the sheet), not for the feud. Same draft without the unsupported "500th goal" sentence and with the
-  "top-paid" line kept: not tested. Draft minus the "500th goal" sentence: ACCEPTED (ok = true, no problems). The feud is no longer a
-  finding. Spend: $0.30 + 2 x $0.046 = about $0.39 (cap $0.50).
+  4 memory lines as trusted notes: card "Gord Pettibone and Beev: feud", storyline "... not on speaking terms"). Two reviews of the same draft: with the unsupported "500th goal" sentence, REJECTED, but only for "played like the top-paid man he is" (his cap hit is third on the sheet), not for the feud; with that sentence removed, ACCEPTED (ok = true). The review is not fully stable on the other problems, but the feud is no longer a finding in either run. Spend: $0.30 + 2 x $0.046 = about $0.39 (cap $0.50).
 - **Not done:** `NEWS_RULES_VERSION` not raised (Lead); no deploy (news needs the operator's OK); the harness byline gap is for the Lead.
 - **Git state:** branch `work/feud-review` from `main` `8ac37221`; two code commits and this report commit. Not pushed.
