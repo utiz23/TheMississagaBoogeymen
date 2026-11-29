@@ -357,7 +357,7 @@ function dollarValue(whole: string, frac: string | undefined, unit: string | und
 }
 
 function dollarsIn(text: string): number[] {
-  return [...text.matchAll(DOLLARS)].map((m) => dollarValue(m[1]!, m[2], m[3]))
+  return [...text.matchAll(DOLLARS)].map((m) => dollarValue(m[1] ?? '0', m[2], m[3]))
 }
 
 /** Every dollar amount the sheet has: a deal's `capHit` and any "$..." in its texts ("capText", "perPoint", ranked facts). */

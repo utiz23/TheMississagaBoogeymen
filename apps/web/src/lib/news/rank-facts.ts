@@ -220,8 +220,7 @@ function contractFacts(
   // A contract-year player's form or night: the deal runs out after this club season.
   if (c.status === 'contract year') {
     const label = p.norm?.labels.points
-    const read =
-      p.form !== null ? p.form : label === 'big for him' || label === 'quiet for him' ? label : null
+    const read = p.form ?? (label === 'big for him' || label === 'quiet for him' ? label : null)
     if (read !== null) {
       push(
         id('contract-year'),
