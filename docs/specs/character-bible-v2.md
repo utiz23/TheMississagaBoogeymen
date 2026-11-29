@@ -38,8 +38,10 @@ conflict with this header, this header wins.**
 
 # Boogeymen — Character Bible v2
 
-**Status:** Living creative document — 29 November 2026  
-**Development approach:** One character at a time; revisit chemistry as the ensemble develops.  
+**Status:** Living creative document — 29 November 2026
+
+**Development approach:** One character at a time; revisit chemistry as the ensemble develops.
+
 **Approved creative profiles:** Gord Pettibone, Dex Mercer, Rico Vale, Sully Price, Wade Barlow, Mickey Callahan (core direction), Talia Voss, Kate Foster, Mara Quill, June Halberd, Lyle Bergstrom, Father Rink, Ray Dufresne, Dot Vasquez, Hal Brennan, Bunk McAllister, Eddie Simmonds, Adrian Beckett, Viktor Sokolov and Jack Donovan. **Next:** ensemble chemistry and reciprocal relationship review. Final configuration and deployment pending.
 
 ## Shared creative foundation
@@ -1293,7 +1295,8 @@ Core identity and all sixteen creative decisions approved. Existing configuratio
 
 # 13 — Ray Dufresne
 
-**Role:** General Manager, Boogeymen Hockey Club  
+**Role:** General Manager, Boogeymen Hockey Club
+
 **Status:** Approved creative identity; institutional implementation pending.
 
 ## 1. Core identity and psychology
