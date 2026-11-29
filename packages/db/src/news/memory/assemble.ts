@@ -259,6 +259,7 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
             ),
       },
       now,
+      { reporter },
     )
     if (card === null) continue
     const text = renderCleanCard(card, (line) => {

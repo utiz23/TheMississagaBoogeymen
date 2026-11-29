@@ -106,7 +106,26 @@ function eventLive(e: MemoryEvent, now: Date): boolean {
   return true
 }
 
-export function buildPlayerCard(inputs: CardInputs, now: Date): MemoryCard | null {
+/** Relationship lines on one card: only the notable ones, the strongest first. */
+const CARD_RELATIONSHIPS = 2
+/** How far a notable level is from neutral. Warm and simmering are not notable. */
+const RELATIONSHIP_STRENGTH: Partial<Record<RelLevel, number>> = {
+  war: 3,
+  glazing: 3,
+  feud: 2,
+  fan: 2,
+}
+
+export interface PlayerCardOptions {
+  /** The writing or asking reporter: his own notable relationship with the player always stays. */
+  reporter?: ReporterId | null
+}
+
+export function buildPlayerCard(
+  inputs: CardInputs,
+  now: Date,
+  options: PlayerCardOptions = {},
+): MemoryCard | null {
   const { player } = inputs
   if (player.pressLevel === 'out') return null
   const easy = player.pressLevel === 'easy'
@@ -160,16 +179,23 @@ export function buildPlayerCard(inputs: CardInputs, now: Date): MemoryCard | nul
     })
   }
 
-  // relationships of note: easy players see the feud side as neutral, and neutral says nothing
-  for (const r of inputs.relationships) {
+  // relationships of note: feud or war, fan or glazing; at most two, the strongest first, and the
+  // writer's own always kept. Easy players see the feud side as neutral, and neutral says nothing.
+  const notable = inputs.relationships.flatMap((r) => {
     const level = easy ? levelForPress(r.level, 'easy') : r.level
-    if (level === 'neutral') continue
+    const strength = RELATIONSHIP_STRENGTH[level]
     const reporter = REPORTERS[r.reporter]?.name
-    if (!reporter) continue
+    return strength === undefined || !reporter ? [] : [{ r, level, strength, reporter }]
+  })
+  const own = notable.filter((n) => n.r.reporter === options.reporter)
+  const others = notable
+    .filter((n) => n.r.reporter !== options.reporter)
+    .sort((a, b) => b.strength - a.strength || a.r.reporter.localeCompare(b.r.reporter))
+  for (const n of [...own, ...others].slice(0, Math.max(CARD_RELATIONSHIPS, own.length))) {
     lines.push({
       kind: 'relationship',
-      text: `${reporter} and ${player.name}: ${REL_LABELS[level]}`,
-      ref: `relationship:${player.playerId}:${r.reporter}`,
+      text: `${n.reporter} and ${player.name}: ${REL_LABELS[n.level]}`,
+      ref: `relationship:${player.playerId}:${n.r.reporter}`,
     })
   }
 

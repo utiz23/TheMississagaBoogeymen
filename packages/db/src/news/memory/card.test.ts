@@ -123,7 +123,7 @@ void test('club card never prints a player: player-subject storylines are droppe
   assert.doesNotMatch(text, /Player B/)
 })
 
-void test('easy drops slump, contradicted, feud, war relationship and critical note; keeps contract year and warm', () => {
+void test('easy drops slump, contradicted, feud, war relationship and critical note; keeps contract year and a fan', () => {
   const full = {
     storylines: [
       story({ id: 1, kind: 'contract_year' }),
@@ -133,7 +133,7 @@ void test('easy drops slump, contradicted, feud, war relationship and critical n
     ],
     relationships: [
       { reporter: 'barlow' as const, level: 'war' as const },
-      { reporter: 'vale' as const, level: 'warm' as const },
+      { reporter: 'vale' as const, level: 'fan' as const },
     ],
     events: [
       ev({ id: 10, data: { critical: true, noteId: 1 }, summary: 'Call him out' }),
@@ -144,7 +144,7 @@ void test('easy drops slump, contradicted, feud, war relationship and critical n
   const easyText = renderCard(easy)
   assert.deepEqual(easy.storylineIds, [1])
   assert.match(easyText, /last season of his deal/)
-  assert.match(easyText, /warm/)
+  assert.match(easyText, /: fan/)
   assert.doesNotMatch(easyText, /open war|speaking terms|Cold|data says otherwise|Call him out/)
   assert.match(easyText, /Give him time/)
   assert.equal(easy.lines.filter((l) => l.kind === 'relationship').length, 1)
@@ -154,6 +154,57 @@ void test('easy drops slump, contradicted, feud, war relationship and critical n
   assert.deepEqual([...fullCard.storylineIds].sort(), [2, 3, 4])
   assert.match(fullText, /open war/)
   assert.match(fullText, /Call him out/)
+})
+
+const relLines = (card: NonNullable<ReturnType<typeof buildPlayerCard>>): string[] =>
+  card.lines.filter((l) => l.kind === 'relationship').map((l) => l.ref)
+
+void test('relationships: only feud, war, fan and glazing; warm, simmering and neutral are left out', () => {
+  const card = buildPlayerCard(
+    inputs({
+      relationships: [
+        { reporter: 'barlow', level: 'warm' },
+        { reporter: 'vale', level: 'simmering' },
+        { reporter: 'quill', level: 'neutral' },
+        { reporter: 'mercer', level: 'feud' },
+      ],
+    }),
+    NOW,
+  )!
+  assert.deepEqual(relLines(card), ['relationship:7:mercer'])
+})
+
+void test('relationships: at most 2 per card, strongest first (war and glazing before feud and fan)', () => {
+  const card = buildPlayerCard(
+    inputs({
+      relationships: [
+        { reporter: 'barlow', level: 'fan' },
+        { reporter: 'vale', level: 'feud' },
+        { reporter: 'quill', level: 'war' },
+        { reporter: 'mercer', level: 'glazing' },
+      ],
+    }),
+    NOW,
+  )!
+  assert.deepEqual(relLines(card).sort(), ['relationship:7:mercer', 'relationship:7:quill'])
+})
+
+void test("relationships: the writer's own notable relationship is always kept, even when weaker", () => {
+  const rels = [
+    { reporter: 'quill' as const, level: 'war' as const },
+    { reporter: 'mercer' as const, level: 'glazing' as const },
+    { reporter: 'barlow' as const, level: 'fan' as const },
+  ]
+  const own = buildPlayerCard(inputs({ relationships: rels }), NOW, { reporter: 'barlow' })!
+  assert.ok(relLines(own).includes('relationship:7:barlow'))
+  assert.equal(relLines(own).length, 2)
+  // the writer's own relationship is not notable (warm): nothing is added for him
+  const quiet = buildPlayerCard(
+    inputs({ relationships: [{ reporter: 'barlow', level: 'warm' }] }),
+    NOW,
+    { reporter: 'barlow' },
+  )!
+  assert.deepEqual(relLines(quiet), [])
 })
 
 void test('card order, caps and refs', () => {
