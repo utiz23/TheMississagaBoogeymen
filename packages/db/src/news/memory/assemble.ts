@@ -17,10 +17,29 @@ import {
 } from './card.js'
 import { rankStorylines } from './rank.js'
 import { clubFinalsAttempt, numbersOfText, renderCard, renderStorylineLine } from './render.js'
-import { MEMORY_LIMITS, type MemoryStoryline, type MemoryWriter } from './types.js'
+import {
+  MEMORY_LIMITS,
+  type MemoryStoryline,
+  type MemoryWriter,
+  type StorylineKind,
+} from './types.js'
 
-/** Spec 9.5: "may name an absent member" does not go live in step 1; it flips in step 2 with the claim trust rules. */
-export const ABSENT_NAMING_LIVE = false
+/**
+ * Naming rule (operator, 2026-11-29, replacing spec 9.5's "not live in step 1"): a member who is not
+ * in this game or conversation MAY be named when the line about him is TRUSTED: a GM storyline
+ * (admin-written) or a data-derived storyline (absence, return, contract year, feud, Club Finals).
+ * A `claim` or `contradicted` line about him (claim_contradicted, and the reserved slump,
+ * position change, streak and record kinds) stays out of other writers until step 2's claim rules.
+ * "Leave me out" players are never named, whatever the kind.
+ */
+export const ABSENT_MEMBER_TRUSTED_KINDS: readonly StorylineKind[] = [
+  'absence',
+  'return',
+  'contract_year',
+  'feud',
+  'club_finals',
+  'gm',
+]
 
 export interface AlreadyGiven {
   pinnedStorylineKey: string | null // 'gm:pin:<id>' when the writer already gets the pinned block
@@ -42,6 +61,8 @@ export interface AssembleArgs {
   clubStorylines: MemoryStoryline[] // club-wide and subject-less storylines
   coveredLast7d: ReadonlyMap<number, number>
   already: AlreadyGiven
+  /** Gamertag and nicknames (news_player_aliases) by player id: more names the GM-text scan knows. */
+  nameAliases?: ReadonlyMap<number, readonly string[]>
 }
 export interface MemoryForWriter {
   cards: { playerId: number | null; name: string; text: string }[] // playerId null = the club card
@@ -49,6 +70,11 @@ export interface MemoryForWriter {
   numbers: number[] // every number of the text above (for the fact check)
   offeredStorylineIds: number[]
   blocked: { storylineId: number; reason: 'absent_member' | 'out' | 'duplicate' | 'cap' }[]
+  /**
+   * Site names of the players the printed lines name (full name, first name, gamertag or nickname).
+   * The fact check accepts exactly these names besides the sheet's, and only for this writer.
+   */
+  namedPlayers: string[]
   chars: number
 }
 
@@ -128,24 +154,39 @@ function mentions(text: string, name: string): boolean {
   return new RegExp(`(?<![\\w])${escapeRegExp(n)}(?![\\w])`, 'i').test(text)
 }
 
+/** Every way a text may name a player: site name, its first word, gamertag and nicknames. */
+function nameVariants(name: string, aliases: readonly string[] | undefined): string[] {
+  const first = name.trim().split(/\s+/)[0] ?? ''
+  return [name, first.length >= 3 ? first : '', ...(aliases ?? [])].filter(
+    (v) => v.trim().length >= 2,
+  )
+}
+
 export function assembleMemory(args: AssembleArgs): MemoryForWriter {
   const { writer, now, reporter, already } = args
   const isAsk = ASK_WRITERS.includes(writer)
   const conv = args.conversationPlayerId
 
-  const allowed = (id: number): boolean =>
-    args.sheetPlayerIds.has(id) || id === conv || ABSENT_NAMING_LIVE
+  // in the game or the conversation: the only people whose OWN lines (cards, claims) reach a writer
+  const inScene = (id: number): boolean => args.sheetPlayerIds.has(id) || id === conv
   const pressOf = new Map<number, PressLevel>()
   const nameOf = new Map<number, string>()
   for (const c of args.playerCards) {
     pressOf.set(c.player.playerId, c.player.pressLevel)
     nameOf.set(c.player.playerId, c.player.name)
   }
-  // names a writer may print: allowed and not "out"
+  // names a writer may print: every known member who is not "out" (a member not in the scene is
+  // named only through a trusted line, see ABSENT_MEMBER_TRUSTED_KINDS)
   const printable = new Map<number, string>()
   for (const [id, name] of nameOf) {
-    if (allowed(id) && pressOf.get(id) !== 'out') printable.set(id, name)
+    if (pressOf.get(id) !== 'out') printable.set(id, name)
   }
+  // "Leave me out" players: every spelling a GM text may use for them
+  const outVariants = [...nameOf]
+    .filter(([id]) => pressOf.get(id) === 'out')
+    .map(([id, name]) => ({ id, variants: nameVariants(name, args.nameAliases?.get(id)) }))
+  const outMentioned = (text: string): number | undefined =>
+    outVariants.find((o) => o.variants.some((v) => mentions(text, v)))?.id
 
   const partner = isAsk ? (conv ?? args.focusPlayerIds[0] ?? null) : null
 
@@ -179,7 +220,10 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
       blocked.push({ storylineId: s.id, reason: 'out' })
       continue
     }
-    if (s.subjectPlayerIds.some((id) => !allowed(id))) {
+    if (
+      s.subjectPlayerIds.some((id) => !inScene(id)) &&
+      !ABSENT_MEMBER_TRUSTED_KINDS.includes(s.kind)
+    ) {
       blocked.push({ storylineId: s.id, reason: 'absent_member' })
       continue
     }
@@ -189,14 +233,9 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
       continue
     }
     if (s.kind === 'gm') {
-      // admin-typed text may name anyone; scan it for the players we know and must not name
-      const text = `${s.title} ${s.angle}`
-      const hit = [...nameOf].find(([id, name]) => !printable.has(id) && mentions(text, name))
-      if (hit) {
-        blocked.push({
-          storylineId: s.id,
-          reason: pressOf.get(hit[0]) === 'out' ? 'out' : 'absent_member',
-        })
+      // admin-typed text may name anyone: it may name an absent member, never an "out" player
+      if (outMentioned(`${s.title} ${s.angle}`) !== undefined) {
+        blocked.push({ storylineId: s.id, reason: 'out' })
         continue
       }
     }
@@ -268,10 +307,8 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
       if (line.kind === 'gm_note') {
         const noteId = Number(line.ref.split(':')[1])
         if (already.gmNoteIds.has(noteId)) return false
-        // admin text: do not let a note carry a name we must not print
-        return ![...nameOf].some(
-          ([other, name]) => other !== id && !printable.has(other) && mentions(line.text, name),
-        )
+        // admin text: it may name an absent member, never an "out" player
+        return outMentioned(line.text) === undefined
       }
       return true
     })
@@ -312,13 +349,20 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
   }
 
   const all = [...cards.map((c) => c.text), ...lines.map((l) => l.text)]
+  const joined = all.join('\n')
+  const namedPlayers = [...printable]
+    .filter(([id, name]) =>
+      nameVariants(name, args.nameAliases?.get(id)).some((v) => mentions(joined, v)),
+    )
+    .map(([, name]) => name)
   return {
     cards,
     storylines: lines,
     numbers: numbersOfText(all.join('\n')),
     offeredStorylineIds: lines.map((l) => l.id),
     blocked,
-    chars: all.join('\n').length,
+    namedPlayers,
+    chars: joined.length,
   }
 }
 

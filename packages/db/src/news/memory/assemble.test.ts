@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ABSENT_NAMING_LIVE,
+  ABSENT_MEMBER_TRUSTED_KINDS,
   assembleMemory,
   type AlreadyGiven,
   type AssembleArgs,
@@ -99,11 +99,19 @@ function allText(r: ReturnType<typeof assembleMemory>): string {
   return [...r.cards.map((c) => c.text), ...r.storylines.map((s) => s.text)].join('\n')
 }
 
-test('the naming rule is off in step 1', () => {
-  assert.equal(ABSENT_NAMING_LIVE, false)
+test('operator rule 2026-11-29: a member not in the game may be named by a trusted line only', () => {
+  assert.deepEqual([...ABSENT_MEMBER_TRUSTED_KINDS].sort(), [
+    'absence',
+    'club_finals',
+    'contract_year',
+    'feud',
+    'gm',
+    'return',
+  ])
+  assert.ok(!(ABSENT_MEMBER_TRUSTED_KINDS as readonly string[]).includes('claim_contradicted'))
 })
 
-test('an absence storyline of a member not on the sheet is blocked for posts and nights, kept for the interview partner', () => {
+test('an absence storyline of a member not on the sheet is told (named) to posts and nights, and listed in namedPlayers', () => {
   const absent = story({
     id: 5,
     kind: 'absence',
@@ -115,11 +123,9 @@ test('an absence storyline of a member not on the sheet is blocked for posts and
     const r = assembleMemory(
       args({ writer, playerCards: cards, focusPlayerIds: [1], sheetPlayerIds: new Set([1]) }),
     )
-    assert.deepEqual(
-      r.blocked.filter((b) => b.storylineId === 5),
-      [{ storylineId: 5, reason: 'absent_member' }],
-    )
-    assert.ok(!allText(r).includes('Player Z'))
+    assert.deepEqual(r.offeredStorylineIds, [5])
+    assert.match(allText(r), /Player Z has not played for/)
+    assert.ok(r.namedPlayers.includes('Player Z'))
   }
   const r = assembleMemory(
     args({
@@ -132,6 +138,46 @@ test('an absence storyline of a member not on the sheet is blocked for posts and
   )
   assert.deepEqual(r.offeredStorylineIds, [5])
   assert.match(r.storylines[0]!.text, /Player Z has not played for/)
+})
+
+test('a claim or data-quirk storyline about a member not in the game stays out of other writers (step 2 rules)', () => {
+  const claim = story({
+    id: 5,
+    kind: 'claim_contradicted',
+    subjectPlayerIds: [9],
+    data: { statement: 'I play defence now' },
+  })
+  const slump = story({ id: 6, kind: 'slump', subjectPlayerIds: [9] })
+  const cards = [cardIn(1), cardIn(9, {}, [claim, slump])]
+  for (const writer of ['game_post', 'night', 'scrum'] as const) {
+    const r = assembleMemory(
+      args({
+        writer,
+        playerCards: cards,
+        focusPlayerIds: [1],
+        sheetPlayerIds: new Set([1]),
+        conversationPlayerId: writer === 'scrum' ? 1 : null,
+        clubStorylines: [claim, slump],
+      }),
+    )
+    assert.ok(!allText(r).includes('Player Z'), writer)
+    assert.deepEqual(
+      r.blocked.filter((b) => b.storylineId === 5 || b.storylineId === 6).map((b) => b.reason),
+      writer === 'scrum' ? [] : ['absent_member', 'absent_member'],
+      writer,
+    )
+  }
+  // the same claim about the conversation partner is his own business: the interview gets it
+  const own = assembleMemory(
+    args({
+      writer: 'interview',
+      playerCards: cards,
+      focusPlayerIds: [9],
+      sheetPlayerIds: new Set(),
+      conversationPlayerId: 9,
+    }),
+  )
+  assert.ok(own.offeredStorylineIds.includes(5))
 })
 
 test('a storyline whose subject is on the sheet passes', () => {
@@ -678,6 +724,7 @@ test('numbers equal the numbers of all text; an empty result is empty', () => {
     numbers: [],
     offeredStorylineIds: [],
     blocked: [],
+    namedPlayers: [],
     chars: 0,
   })
 })
@@ -686,4 +733,104 @@ test('pure: equal args give deep-equal output', () => {
   const s = story({ id: 1, subjectPlayerIds: [1] })
   const a = () => args({ writer: 'night', playerCards: [cardIn(1, {}, [s]), cardIn(2)] })
   assert.deepEqual(assembleMemory(a()), assembleMemory(a()))
+})
+
+// ---- GM text: names of "Leave me out" players (full name, gamertag, first word, nickname) ----
+
+const OUT = cardIn(9, { name: 'Joey Flopfish', pressLevel: 'out' })
+const GM_TEXT = (text: string): MemoryStoryline =>
+  story({
+    id: 20,
+    kind: 'gm',
+    subjectPlayerIds: [],
+    subjectClub: true,
+    title: text,
+    angle: '',
+  })
+
+test('a GM storyline naming an out player by first name, gamertag or nickname is blocked as out', () => {
+  const aliases = new Map([[9, ['xX_Flop_Xx', 'big j']]])
+  for (const text of [
+    'Joey is away until mid-December',
+    'JOEY IR',
+    'Joey: Flopfish is on the shelf',
+    'xx_flop_xx is gone',
+    'ask about Big J soon',
+  ]) {
+    const r = assembleMemory(
+      args({
+        writer: 'night',
+        playerCards: [cardIn(1), OUT],
+        sheetPlayerIds: new Set([1]),
+        focusPlayerIds: [1],
+        clubStorylines: [GM_TEXT(text)],
+        nameAliases: aliases,
+      }),
+    )
+    assert.deepEqual(r.offeredStorylineIds, [], text)
+    assert.deepEqual(r.blocked, [{ storylineId: 20, reason: 'out' }], text)
+  }
+})
+
+test('a first name matches whole words only; a nickname only when the alias is known', () => {
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: [cardIn(1), OUT],
+      sheetPlayerIds: new Set([1]),
+      focusPlayerIds: [1],
+      clubStorylines: [GM_TEXT('Joeys fans are loud and the big jump pays')],
+      nameAliases: new Map([[9, ['big j']]]),
+    }),
+  )
+  assert.deepEqual(r.offeredStorylineIds, [20])
+})
+
+test('a GM storyline naming an ABSENT (not out) member passes and the name is listed for the fact check', () => {
+  const absent = cardIn(9, { name: 'Joey Flopfish' })
+  for (const writer of ['night', 'scrum'] as const) {
+    const r = assembleMemory(
+      args({
+        writer,
+        playerCards: [cardIn(1), absent],
+        sheetPlayerIds: new Set([1]),
+        focusPlayerIds: [1],
+        conversationPlayerId: writer === 'scrum' ? 1 : null,
+        clubStorylines: [GM_TEXT('Joey IR: Joey is away until mid-December')],
+      }),
+    )
+    assert.deepEqual(r.offeredStorylineIds, [20], writer)
+    assert.ok(r.namedPlayers.includes('Joey Flopfish'), writer)
+  }
+})
+
+test('a GM note on a card that names an out player by first name is cut from the card', () => {
+  const note: MemoryEvent = {
+    id: 3,
+    dedupeKey: 'gm_note:3',
+    kind: 'gm_note',
+    source: 'gm_note',
+    trust: 'fact',
+    occurredAt: new Date(NOW.getTime() - DAY),
+    night: '2026-11-28',
+    matchId: null,
+    gameTitleId: 1,
+    subjectPlayerIds: [1],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'Back Joey up this week',
+    data: { noteId: 3 },
+    importance: 3,
+    expiresAt: new Date(NOW.getTime() + 10 * DAY),
+  }
+  const card = { ...cardIn(1), events: [note] }
+  const r = assembleMemory(
+    args({
+      writer: 'game_post',
+      playerCards: [card, OUT],
+      sheetPlayerIds: new Set([1]),
+      focusPlayerIds: [1],
+    }),
+  )
+  assert.ok(!allText(r).includes('Joey'))
 })
