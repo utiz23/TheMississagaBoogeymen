@@ -1,6 +1,6 @@
 # Task: Interview quality: time-aware sheets, varied questions, follow the player's story
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`press` at `70491aea`; rules 2026-11-29.1; rollback `:rollback-he-2026-11-29-pre-r3-b-iq`)
 - **Lane:** Discord (`apps/discord/src/press/`) + Web/Queries (the interview's facts) only as needed
 - **Risk:** medium (public bot text)
 - **Slug:** interview-quality (branch `work/interview-quality`, worktree `.claude/worktrees/interview-quality`)
@@ -65,7 +65,10 @@ Joey: "seems like he only knows about my last 3 games, I havent played in more t
 
 - 2026-11-29 Lead3: written from interview 7 and Joey's feedback.
 - 2026-11-29 task agent: built on `work/interview-quality` (commit f5ce8218), dry-run replay and contrast done, Report written, State Verify.
-- Resume: the Lead repeats the checks, reads the Report and the transcripts, then asks the operator for the gate; deploy = `press` (+ `discord` image) only, no `web` deploy; raise `NEWS_RULES_VERSION` at merge.
+- 2026-11-29 Lead3: operator "deploy all three". R3 merged; contracts-b rebased; interview-quality rebased on it
+  (conflict in interview-asker: kept both checks); rules 2026-11-29.1; web 951, discord 1066, db 256+287 pass (3 db
+  files need a DATABASE_URL, same on main). Merged ff `70491aea`; web, press, news rebuilt. Live sheet 3480 has
+  contract lines; Barlow in 11 of 11 threads.
 
 ## Report (task agent fills when state = Verify)
 

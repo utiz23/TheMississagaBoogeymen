@@ -1,6 +1,6 @@
 # Task: Roster cap summary: build mockup R3 (full strip)
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web` at `70491aea`; rollback `:rollback-he-2026-11-29-pre-r3-b-iq`)
 - **Lane:** Web (`apps/web/src/components/contracts/`, `apps/web/src/lib/contracts/`)
 - **Risk:** low (a read-only view of existing data)
 - **Slug:** cap-r3 (branch `work/cap-r3`, worktree `.claude/worktrees/cap-r3`)
@@ -35,6 +35,10 @@ the new parts if that is simpler). Works at phone width (stacks).
 
 - 2026-11-29 Lead3: written from the operator's pick.
 - 2026-11-29 task agent: built, checks green, committed. Resume: the Lead runs the preview on localhost, then merges.
+- 2026-11-29 Lead3: operator "deploy all three". R3 merged; contracts-b rebased; interview-quality rebased on it
+  (conflict in interview-asker: kept both checks); rules 2026-11-29.1; web 951, discord 1066, db 256+287 pass (3 db
+  files need a DATABASE_URL, same on main). Merged ff `70491aea`; web, press, news rebuilt. Live sheet 3480 has
+  contract lines; Barlow in 11 of 11 threads.
 
 ## Report (task agent fills when state = Verify)
 

@@ -65,6 +65,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 6. Done recently
 
+- 2026-11-29: roster cap summary R3 · bots use contracts (pay vs play) · interview fixes (time-aware, varied questions) — all live.
 - 2026-11-29: cap block on /roster + payroll breakdown on /contracts (site names) · skater table members only, ALL TIME fixed · contracts v2 (23 deals).
 - 2026-11-29: press thread joins retry after a 429 (Barlow in 9 of 9 threads after restart) · chel replies live (11-28).
 - 2026-11-28: single-game records live (press, news) · contracts part A live (no deals until the GM approves).
@@ -75,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · "I like r3" · "have the contracts be a story line point" · "make proposed fixes based on joeys interview" · "deploy all three" → live. Front office: "lets tweak it so there are characters for the gm and coach" (design in progress).
 - 2026-11-29 · "deploy web" → ALL TIME + ALL has every column (43, + Breakaways tab) — live. Beev's plane-crash jab at Gord was screened off-limits; operator: "make an exception and have gord answer" → "1": one manual Gord reply posted (Discord message 1576508949669216327). The off-limits rule itself is unchanged.
 - 2026-11-29 · table "a" (members only everywhere) · "deploy web" → cap breakdown + table fix live. Front office brainstorm: negotiations public in chel ("its a spectacle"), dialogue tree then AI takes over, GM override.
 - 2026-11-29 · "approve all ai contracts" → 10 AI deals approved (Lead, SQL). "players I said we are letting expire are still there" → expired four moved to history (not shown). "c" → cap block on /roster + fuller breakdown (task cap-breakdown).

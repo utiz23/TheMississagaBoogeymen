@@ -1,6 +1,6 @@
 # Task: Pretend player contracts, part B (bots and news use them)
 
-- **State:** Verify
+- **State:** Deployed 2026-11-29 (`web`, `press`, `news` at `70491aea`; rules 2026-11-29.1; rollback `:rollback-he-2026-11-29-pre-r3-b-iq`)
 - **Lane:** Queries (`packages/db/src/news/`) + Web (`apps/web/src/lib/news/`) + Discord (press and news prompt rules)
 - **Risk:** medium (public bot text about teammates' deals)
 - **Slug:** contracts-b (branch `work/contracts-b`, worktree `.claude/worktrees/contracts-b`)
@@ -74,11 +74,14 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 ## Log
 
 - 2026-11-28 16:17 Lead3: written with part A, from the operator's "7 c, 8 b, 9 a".
-- Resume: starts after part A is deployed (rebase on `main` first).
 - 2026-11-29 02:41 task agent: built on `work/contracts-b` (rebased on `main` 7dc811f7). Fact sheet, ranking, writer and
   scrum rules, fact check, tests. Dry run done with real model calls (nothing posted, nothing stored, about $1.39).
   State Verify. Resume: the Verifier compares the sheet lines with the table; the Lead merges, raises
   `NEWS_RULES_VERSION`, deploys `web`, then `press` and `news` (operator OK).
+- 2026-11-29 Lead3: operator "deploy all three". R3 merged; contracts-b rebased; interview-quality rebased on it
+  (conflict in interview-asker: kept both checks); rules 2026-11-29.1; web 951, discord 1066, db 256+287 pass (3 db
+  files need a DATABASE_URL, same on main). Merged ff `70491aea`; web, press, news rebuilt. Live sheet 3480 has
+  contract lines; Barlow in 11 of 11 threads.
 
 ## Report (task agent fills when state = Verify)
 
