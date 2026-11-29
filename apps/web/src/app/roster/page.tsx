@@ -42,7 +42,8 @@ import type { PositionData } from '@/components/stats/stats-table/position-adapt
 import { GoalieStatsTable } from '@/components/stats/goalie-stats-table'
 import { TitleSelector, ModeFilter, EmptyState } from '@/components/title-selector'
 import { CapBlock } from '@/components/contracts/cap-block'
-import { loadPublicContracts } from '@/lib/contracts/load'
+import { CapStrip } from '@/components/contracts/cap-strip'
+import { loadCapSummary, loadPublicContracts } from '@/lib/contracts/load'
 import { toTableContracts } from '@/lib/contracts/view'
 import { deriveRosterSections, loadRosterData, settle } from '@/lib/roster-load'
 import { liveSource, careerSource, ARCHIVE_CLUB_MEMBER_SOURCE } from '@/lib/stats-sources'
@@ -362,7 +363,12 @@ async function ActiveRoster({
 
   // Approved pretend deals for the skater table's CONTRACTS tab (task contracts-a). A failed read
   // or an empty table simply leaves the tab out.
-  const contractViews = (await loadPublicContracts()).views
+  const { views: contractViews, clock: contractClock } = await loadPublicContracts()
+  // The cap summary adds positions and points; a failed read leaves the strip out.
+  const capSummary =
+    contractClock === null
+      ? null
+      : await loadCapSummary(contractViews, contractClock).catch(() => null)
   const tableContracts = toTableContracts(contractViews)
 
   const source = liveSource(gameMode)
@@ -391,9 +397,17 @@ async function ActiveRoster({
           )}
         </>
       )}
-      {contractViews.length > 0 && (
+      {capSummary === null && contractViews.length > 0 && (
         <section className="border border-border bg-surface p-4" aria-label="Team payroll">
           <CapBlock views={contractViews} linkToContracts />
+        </section>
+      )}
+      {capSummary !== null && capSummary.deals > 0 && (
+        <section
+          className="border border-border bg-surface p-4 sm:px-6 sm:py-5"
+          aria-label="Team payroll"
+        >
+          <CapStrip summary={capSummary} linkToContracts />
         </section>
       )}
       <div className="flex flex-wrap items-center gap-3">
