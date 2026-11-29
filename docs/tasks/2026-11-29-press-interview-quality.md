@@ -120,7 +120,7 @@ Joey: "seems like he only knows about my last 3 games, I havent played in more t
   2. Q: "Eight shots against The Dons114, when your norm is 4.7 a game. That backs your slot story, I will give you that. So tell me what you actually did differently to get open there, because 'the guys found me' sounds like spin until you show the work."
 - **Not done / limits:**
   - The follow-up number check cannot catch a coincidence of values: on the real 11-08 sheet, interview 7's own follow-up ("Three games ... 21 to 16") still passes, because the game's score 3-2 and its shots 21/16 sit in one fact. It does catch numbers from different facts (tested on a small sheet and in the judge test). The prompt guide and the review rule carry the rest; it is not a proof.
-  - The dry run answered 4 of 5 answers with SAMPLE text; only 2 were Joey's real words. The replay judged only answer 1 (cost). Relationships, takes and confirmed background were not set in the replay (neutral).
+  - In the replay 3 of the 5 answers are SAMPLE text; only 2 are Joey's real words. The replay judged only answer 1 (cost). Relationships, takes and confirmed background were not set in the replay (neutral).
   - Not run: worker integration tests, the pre-push OCR suite (no Docker); no `pnpm --filter web build`. A real Discord check of the offer text is the operator's trial.
   - `NEWS_RULES_VERSION` not raised (the Lead, at merge). Deploy: `press` only (the discord image); the `web` image is untouched.
 - **Git state:** branch `work/interview-quality`, on top of `main` (7dc811f7), commit f5ce8218 (code and tests) plus the docs commit with this Report. Not pushed.
