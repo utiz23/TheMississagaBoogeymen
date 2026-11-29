@@ -138,7 +138,7 @@ export function formatDryRun(r: DryRunReport): string {
       out.push(`  read failed (${run.error}): this writer would run without memory`)
       continue
     }
-    const block = memoryBlock(run.mem)
+    const block = memoryBlock(run.mem, run.plan.writer)
     if (block === null || run.mem === null) {
       out.push('  no MEMORY block (nothing to say)')
     } else {

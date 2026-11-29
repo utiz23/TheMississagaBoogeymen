@@ -1,0 +1,298 @@
+/**
+ * Memory dry run WITH a model: what each writer would WRITE when the memory block is on. For
+ * checking the "when to use a line" rules. It writes nothing (no table, no switch, no Discord) and
+ * records no offer: the database is only read, and the memory switch is forced ON in this process
+ * only (`getMemoryToWriters` is replaced; `setMemoryToWriters` is never called). The review call
+ * is skipped (a stub answers "ok") to save money: the program checks (numbers, names, forbidden
+ * names) still run. Every draft is printed, accepted or not.
+ *
+ *   DATABASE_URL=...?default_transaction_read_only=on ANTHROPIC_API_KEY=... \
+ *     node dist/memory/dryrun-samples-cli.js game_post:facts-game.json game_article:facts-game.json:pettibone \
+ *       night:facts-night.json:barlow scrum:facts-night.json:mercer:3 interview:facts-night.json:pettibone:5
+ *
+ * Each argument is `kind:factsFile[:reporter[:playerId]]` with kind game_post, game_article,
+ * night, scrum or interview. Env: NEWS_MODEL (default claude-sonnet-5-5), SAMPLE_WRITES (writes per
+ * piece, default 2), SAMPLE_MAX_USD (stop above this spend, default 1.2). The key is read from the
+ * environment only and never printed.
+ */
+import { readFileSync } from 'node:fs'
+import Anthropic from '@anthropic-ai/sdk'
+import {
+  REPORTERS,
+  REPORTER_IDS,
+  parseNewsFactsResponse,
+  planBuzz,
+  type MemoryForWriter,
+  type MemoryWriter,
+  type NewsFactsResponse,
+  type ReporterId,
+} from '@eanhl/db/news'
+import { costUsd } from '../news/cost.ts'
+import { assignGamePosts } from '../news/assign.ts'
+import { checkArticleFacts, checkGamePosts } from '../news/fact-check.ts'
+import { ARTICLE_SCHEMA, GAME_POSTS_SCHEMA, parseArticle, parseGamePosts } from '../news/outputs.ts'
+import {
+  buildArticleUserPrompt,
+  buildGameArticleUserPrompt,
+  buildGameUserPrompt,
+  buildSystemPrompt,
+} from '../news/prompts.ts'
+import { classifyGame } from '../news/situation.ts'
+import { anthropicModelCall, writeChecked, type ModelCall } from '../news/writer.ts'
+import { askQuestion } from '../press/asker.ts'
+import { askInterviewQuestion } from '../press/interview-asker.ts'
+import { alreadyGiven } from '../press/memory.ts'
+import { pressMemoryDeps } from '../press/memory-db.ts'
+import { memoryNames, memoryNumbers, memoryTrusted } from './format.ts'
+import { loadMemoryForWriter } from './load.ts'
+
+const KINDS = ['game_post', 'game_article', 'night', 'scrum', 'interview'] as const
+type Kind = (typeof KINDS)[number]
+
+const apiKey = process.env['ANTHROPIC_API_KEY'] ?? ''
+if (apiKey === '' || (process.env['DATABASE_URL'] ?? '') === '') {
+  console.error('dryrun-samples: set ANTHROPIC_API_KEY and DATABASE_URL (read only).')
+  process.exit(2)
+}
+const model = process.env['NEWS_MODEL'] ?? 'claude-sonnet-5-5'
+const writesPerPiece = Number.parseInt(process.env['SAMPLE_WRITES'] ?? '2', 10)
+const maxUsd = Number.parseFloat(process.env['SAMPLE_MAX_USD'] ?? '1.2')
+
+let spent = 0
+const client = new Anthropic({ apiKey })
+const real = anthropicModelCall(client, model)
+const drafts: string[] = []
+/** Real model for writes; a stub "ok" for reviews; stops when the spend cap is reached. */
+const call: ModelCall = async (req) => {
+  if (req.purpose === 'review') {
+    return {
+      json: { ok: true, problems: [] },
+      refused: false,
+      model,
+      usage: { input_tokens: 0, output_tokens: 0 },
+    }
+  }
+  if (spent >= maxUsd) throw new Error(`spend cap reached ($${spent.toFixed(2)})`)
+  const r = await real(req)
+  spent += costUsd(r.model, r.usage)
+  drafts.push(JSON.stringify(r.json))
+  return r
+}
+const record = (): Promise<void> => Promise.resolve()
+
+const q = await import('@eanhl/db/queries')
+const base = pressMemoryDeps((m) => {
+  console.error(m)
+})
+const now = new Date()
+const pinned = await q.getPinnedStoryline().catch(() => null)
+
+async function memoryFor(
+  writer: MemoryWriter,
+  res: NewsFactsResponse,
+  reporter: ReporterId | null,
+  conversationPlayerId: number | null,
+): Promise<MemoryForWriter | null> {
+  const deps = {
+    ...base,
+    // forced ON in this process only; the real switch is never written
+    getMemoryToWriters: () => Promise.resolve(true),
+    recordStorylineOffers: () => Promise.reject(new Error('dry run: nothing is recorded')),
+  }
+  return loadMemoryForWriter(deps, {
+    writer,
+    now,
+    reporter,
+    facts: res.facts,
+    conversationPlayerId,
+    forbiddenNames: res.forbiddenNames,
+    already: alreadyGiven({
+      pinnedStorylineKey: pinned === null ? null : `gm:pin:${String(pinned.id)}`,
+    }),
+  })
+}
+
+const extra = (mem: MemoryForWriter | null) => ({
+  extraNumbers: memoryNumbers(mem),
+  ...(memoryNames(mem).length === 0 ? {} : { extraNames: memoryNames(mem) }),
+})
+const trustedOf = (mem: MemoryForWriter | null) => ({
+  gmNotes: memoryTrusted(mem),
+  answers: [],
+})
+const DESK = { criticizedTonight: [], zeroCalledTonight: [], zeroCalledPrevious: [], ownRecent: {} }
+const system = (): string => buildSystemPrompt(Object.values(REPORTERS))
+
+function show(title: string, mem: MemoryForWriter | null, text: string, accepted: string): void {
+  console.log(`\n${'='.repeat(78)}\n${title}  [${accepted}]`)
+  if (mem === null) console.log('memory: none')
+  else {
+    console.log(
+      `memory offered: ${String(mem.cards.length)} cards, ${String(mem.storylines.length)} storylines`,
+    )
+    for (const c of mem.cards) console.log(`  card | ${c.text.replace(/\n/g, ' / ')}`)
+    for (const s of mem.storylines) console.log(`  story| ${s.text}`)
+  }
+  console.log('---\n' + text)
+}
+
+for (const arg of process.argv.slice(2)) {
+  const [kindRaw, file, reporterRaw, playerRaw] = arg.split(':')
+  const kind = KINDS.find((k) => k === kindRaw)
+  const reporter = REPORTER_IDS.find((r) => r === reporterRaw) ?? 'barlow'
+  if (kind === undefined || file === undefined) {
+    console.error(`bad sample: ${arg}`)
+    continue
+  }
+  const res = parseNewsFactsResponse(JSON.parse(readFileSync(file, 'utf8')))
+  const { facts, forbiddenNames } = res
+  const before = spent
+  drafts.length = 0
+  try {
+    if (kind === 'game_post' && facts.kind === 'game') {
+      const game = facts.games[0]
+      if (game === undefined) throw new Error('no game on the sheet')
+      const mem = await memoryFor('game_post', res, null, null)
+      const plan = planBuzz(game, facts)
+      const posts = assignGamePosts({
+        game,
+        facts,
+        situation: classifyGame(game),
+        plan,
+        now,
+        night: facts.key,
+        activity: [],
+        takes: [],
+      })
+      const order = posts.map((p) => p.reporter)
+      const r = await writeChecked({
+        call,
+        system: system(),
+        user: buildGameUserPrompt({
+          facts,
+          posts,
+          ctx: { ...DESK, ...(mem ? { memory: mem } : {}) },
+        }),
+        schema: GAME_POSTS_SCHEMA,
+        parse: (v) => parseGamePosts(v, order),
+        check: (out) =>
+          checkGamePosts(out.posts, facts, forbiddenNames, [], {
+            replies: posts.map((p) => p.replyTo !== null),
+            zeroCalledTonight: [],
+            zeroCalledPrevious: [],
+            offeredTakes: posts.map(() => []),
+            ...extra(mem),
+          }),
+        textForReview: (out) => out.posts.map((p) => p.text).join('\n'),
+        criticizedForReview: (out) => [...new Set(out.posts.flatMap((p) => p.criticized))],
+        trusted: trustedOf(mem),
+        maxWrites: writesPerPiece,
+        facts,
+        record,
+      })
+      const text = r.ok
+        ? r.out.posts.map((p) => `${REPORTERS[p.reporter].name}: ${p.text}`).join('\n\n')
+        : `NOT ACCEPTED: ${r.reason}\nlast draft: ${drafts[drafts.length - 1] ?? ''}`
+      show(`game_post match ${String(game.matchId)}`, mem, text, r.ok ? 'accepted' : 'not accepted')
+    } else if (
+      (kind === 'game_article' || kind === 'night') &&
+      (facts.kind === 'game' || facts.kind === 'night')
+    ) {
+      const mem = await memoryFor(kind === 'night' ? 'night' : 'game_article', res, reporter, null)
+      const rep = REPORTERS[reporter]
+      const ctx = { ...DESK, ...(mem ? { memory: mem } : {}) }
+      const user =
+        kind === 'night'
+          ? buildArticleUserPrompt({ facts, reporter: rep, ctx })
+          : buildGameArticleUserPrompt({ facts, reporter: rep, kind: 'game', ctx })
+      const r = await writeChecked({
+        call,
+        system: system(),
+        user,
+        schema: ARTICLE_SCHEMA,
+        parse: parseArticle,
+        check: (x) =>
+          checkArticleFacts(x, facts, forbiddenNames, [], {
+            reporter,
+            ...(kind === 'game_article' ? { length: 'game-story' as const } : {}),
+            zeroCalledTonight: [],
+            zeroCalledPrevious: [],
+            offeredTakes: [],
+            ...extra(mem),
+          }),
+        textForReview: (x) => [x.headline, x.dek, ...x.paragraphs].join('\n\n'),
+        criticizedForReview: (x) => x.criticized,
+        trusted: trustedOf(mem),
+        maxWrites: writesPerPiece,
+        facts,
+        record,
+      })
+      const text = r.ok
+        ? [r.out.headline, r.out.dek, ...r.out.paragraphs].join('\n\n')
+        : `NOT ACCEPTED: ${r.reason}\nlast draft: ${drafts[drafts.length - 1] ?? ''}`
+      show(`${kind} ${facts.key}, ${reporter}`, mem, text, r.ok ? 'accepted' : 'not accepted')
+    } else if (kind === 'scrum' || kind === 'interview') {
+      const playerId = Number.parseInt(playerRaw ?? '', 10)
+      const person = facts.people.find((p) => p.playerId === playerId)
+      const name =
+        person?.name ??
+        (await q
+          .loadDisplayNames([playerId])
+          .then((m) => m.get(playerId) ?? `player ${String(playerId)}`))
+      const mem = await memoryFor(kind, res, reporter, playerId)
+      const player = { name: name ?? `player ${String(playerId)}`, pressLevel: 'full' as const }
+      let fails = ''
+      const text =
+        kind === 'scrum'
+          ? await askQuestion(
+              call,
+              {
+                facts,
+                forbiddenNames,
+                reporter,
+                heat: 'normal',
+                player,
+                gmNotes: [],
+                takes: [],
+                history: [],
+                questionNumber: 1,
+                ...(mem ? { memory: mem } : {}),
+              },
+              record,
+              { onFail: (w) => (fails = w), fallback: () => 'FALLBACK' },
+            )
+          : await askInterviewQuestion(
+              call,
+              {
+                facts,
+                forbiddenNames,
+                takes: [],
+                reporter,
+                player,
+                topic: null,
+                history: [],
+                position: 1,
+                ...(mem ? { memory: mem } : {}),
+              },
+              record,
+            ).then((t) => {
+              if (t === null) fails = 'no question (checks failed)'
+              return t ?? 'NO QUESTION'
+            })
+      show(
+        `${kind} to ${player.name}, ${reporter}`,
+        mem,
+        text,
+        fails === '' ? 'accepted' : `fallback: ${fails}`,
+      )
+      if (fails !== '') console.log(`drafts: ${drafts.join(' | ')}`)
+    } else {
+      console.error(`sample ${arg}: the facts file does not fit the kind`)
+    }
+  } catch (e) {
+    console.error(`sample ${arg} failed: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  console.log(`cost of this piece: $${(spent - before).toFixed(3)} (total $${spent.toFixed(3)})`)
+}
+console.log(`\nTOTAL SPEND $${spent.toFixed(3)} on ${model}`)
+process.exit(0)
