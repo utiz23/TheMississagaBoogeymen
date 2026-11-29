@@ -36,7 +36,7 @@ import {
   type BackgroundPlan,
 } from './background-ask.ts'
 import { backgroundStoreOf } from './background-store.ts'
-import { mineAnswerClaims } from './claims-store.ts'
+import { startAnswerClaims } from './claims-store.ts'
 import { askInterviewQuestion, judgeExtras } from './interview-asker.ts'
 import { STALE_NIGHT_DAYS, daysSinceNight, loadAbsence } from './interview-absence.ts'
 import {
@@ -1010,9 +1010,10 @@ export async function onInterviewAnswerSubmit(
     })
   }
   // Memory step 2 (claims): a usable answer may hold "he says" claims. After the answer and the
-  // background step; never changes the flow or a reply, never throws. Switch OFF: nothing written.
+  // background step; started without waiting, so it never delays or changes what a player sees; never throws.
+  // Switch OFF: only the switch is read, nothing is written.
   if (sheet !== null) {
-    await mineAnswerClaims(deps, config, {
+    startAnswerClaims(deps, config, {
       source: 'interview',
       answerId,
       playerId: iv.playerId,

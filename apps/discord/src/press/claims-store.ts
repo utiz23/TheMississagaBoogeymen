@@ -60,3 +60,23 @@ export async function mineAnswerClaims(
     }
   }
 }
+
+/** The claim work that was started and has not finished yet (one process; tests await it). */
+const pending = new Set<Promise<void>>()
+
+/**
+ * Starts `mineAnswerClaims` WITHOUT waiting for it: the answer path goes on at once, so the model
+ * call never delays the follow-up, the next question or any other message a player sees. The work
+ * runs detached; its errors are already swallowed inside, and the `catch` here is a second guard.
+ * The promises are tracked only so tests can await them (`claimWorkIdle`).
+ */
+export function startAnswerClaims(deps: PressDeps, config: PressConfig, answer: ClaimAnswer): void {
+  const p: Promise<void> = mineAnswerClaims(deps, config, answer).catch(() => undefined)
+  pending.add(p)
+  void p.finally(() => pending.delete(p))
+}
+
+/** Resolves when every claim job started so far has finished (tests only). */
+export async function claimWorkIdle(): Promise<void> {
+  while (pending.size > 0) await Promise.all([...pending])
+}

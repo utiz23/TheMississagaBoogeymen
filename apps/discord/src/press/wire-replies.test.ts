@@ -5,6 +5,7 @@ import { oct12Response } from '../news/test-fixtures.ts'
 import type { ModelCall } from '../news/writer.ts'
 import { withReplyStore } from './replies-fakes.ts'
 import type { ReplyStore } from './replies-store.ts'
+import { claimWorkIdle } from './claims-store.ts'
 import type { MessageScreen } from './hard-lines.ts'
 import {
   CLAIM_JSON,
@@ -371,10 +372,12 @@ async function claimReply(
     mode?: 'live' | 'trial'
     inner?: ReturnType<typeof wireModel>
     failSend?: boolean
+    /** A slow claim model: the claim request waits for this (the work is then not awaited here). */
+    gate?: Promise<void>
   } = {},
 ) {
   const inner = o.inner ?? wireModel()
-  const cm = claimModel(inner.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON)
+  const cm = claimModel(inner.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON, o.gate)
   const insult = o.insult ?? 'none'
   const w = world({
     model: cm.call,
@@ -404,6 +407,7 @@ async function claimReply(
   const text = o.text ?? CLAIM_REPLY
   const id = postFor(USER_A, o.chosen ?? true)
   await reply(w, post(w.t, id), USER_A, 'member-reply-1', text)
+  if (o.gate === undefined) await claimWorkIdle()
   const seen = {
     sent: w.t.sent.map((x) => ({ r: x.reporter, c: x.channelId, m: x.msg })),
     rows: w.rows.map((r) => ({ ...r })),
@@ -488,6 +492,7 @@ void test('claims from a wire reply: a trial (test) row never reaches the model'
     deletedAt: null,
   })
   await reply(w, 'mirror-1', USER_A, 'member-reply-1', CLAIM_REPLY)
+  await claimWorkIdle()
   assert.equal(w.rows[0]!.status, 'answered')
   assert.equal(w.rows[0]!.isTest, true)
   assert.equal(cm.claimReqs.length, 0)
@@ -517,4 +522,21 @@ void test('claims from a wire reply: a flow that fails leaves every member-visib
     const r = await claimReply({ store })
     assert.deepEqual(r.seen, base.seen, store)
   }
+})
+
+void test('claims from a wire reply: the answer is posted before a slow claim call resolves', async () => {
+  let release!: () => void
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  const base = await claimReply({ store: 'none' })
+  const slow = await claimReply({ store: 'on', gate })
+  assert.deepEqual(slow.seen, base.seen)
+  assert.equal(slow.seen.sent.length, 1)
+  await new Promise((r) => setImmediate(r))
+  assert.equal(slow.cm.claimReqs.length, 1)
+  assert.deepEqual(slow.rig!.inserted, [])
+  release()
+  await claimWorkIdle()
+  assert.equal(slow.rig!.inserted.length, 1)
 })

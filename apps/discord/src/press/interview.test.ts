@@ -14,6 +14,7 @@ import {
   onInterviewCommand,
 } from './interview.ts'
 import { JUDGEMENT_SCHEMA } from './asker.ts'
+import { claimWorkIdle } from './claims-store.ts'
 import { daysSinceNight } from './interview-absence.ts'
 import { TEXT } from './interactions.ts'
 import { runPressPass } from './pass.ts'
@@ -624,13 +625,15 @@ async function claimInterview(
     judgement?: Judgement
     text?: string
     isTest?: boolean
+    /** A slow claim model: the claim request waits for this (the work is then not awaited here). */
+    gate?: Promise<void>
   } = {},
 ) {
   const m = interviewModel({
     questions: ['How did the night go for you?', 'And the season?'],
     judgements: [o.judgement ?? usable()],
   })
-  const cm = claimModel(m.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON)
+  const cm = claimModel(m.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON, o.gate)
   const t = interviewSetup({ model: cm.call })
   const rig =
     o.store === undefined || o.store === 'none'
@@ -650,6 +653,7 @@ async function claimInterview(
   await onInterviewAccept(t.deps, cfg, 1, USER_A)
   if (o.isTest === true) t.store.interviews[0]!.isTest = true
   const reply = await answer(t, cfg, 1, USER_A, o.text ?? CLAIM_ANSWER)
+  if (o.gate === undefined) await claimWorkIdle()
   const seen = {
     reply,
     sent: t.sent.map((x) => ({ r: x.reporter, c: x.channelId, m: x.msg })),
@@ -711,4 +715,21 @@ void test('claims from an interview answer: a flow that fails leaves every playe
     const r = await claimInterview({ store })
     assert.deepEqual(r.seen, base.seen, store)
   }
+})
+
+void test('claims from an interview answer: the next message is sent before a slow claim call resolves', async () => {
+  let release!: () => void
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  const base = await claimInterview({ store: 'none' })
+  const slow = await claimInterview({ store: 'on', gate })
+  assert.deepEqual(slow.seen, base.seen)
+  assert.ok(slow.seen.sent.length > 0)
+  await new Promise((r) => setImmediate(r))
+  assert.equal(slow.cm.claimReqs.length, 1)
+  assert.deepEqual(slow.rig!.inserted, [])
+  release()
+  await claimWorkIdle()
+  assert.equal(slow.rig!.inserted.length, 1)
 })

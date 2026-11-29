@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { ClaimAnswer } from '../memory/claims-flow.ts'
-import { claimStoreOf, mineAnswerClaims } from './claims-store.ts'
+import { claimStoreOf, claimWorkIdle, mineAnswerClaims, startAnswerClaims } from './claims-store.ts'
 import { FakeStore, config, setup, withClaimStore } from './test-fakes.ts'
 
 const ANSWER: ClaimAnswer = {
@@ -46,4 +46,20 @@ void test('mineAnswerClaims: never throws, even when the clock, the store and th
     throw new Error('log broke')
   }
   await assert.doesNotReject(mineAnswerClaims(t.deps, config('live'), ANSWER))
+})
+
+void test('startAnswerClaims: returns at once, never throws, and claimWorkIdle waits for the job', async () => {
+  const t = setup()
+  const rig = withClaimStore(t.store)
+  assert.equal(startAnswerClaims(t.deps, config('live'), ANSWER), undefined)
+  await claimWorkIdle()
+  // The fake model has nothing scripted: the flow marks the answer failed, and nothing escapes.
+  assert.deepEqual(rig.markers, [{ source: 'scrum', answerId: 1, status: 'failed', claims: 0 }])
+  const broken = setup()
+  withClaimStore(broken.store)
+  broken.deps.now = () => {
+    throw new Error('clock broke')
+  }
+  startAnswerClaims(broken.deps, config('live'), ANSWER)
+  await assert.doesNotReject(claimWorkIdle())
 })

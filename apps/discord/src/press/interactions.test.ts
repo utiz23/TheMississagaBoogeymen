@@ -11,6 +11,7 @@ import {
   onTalk,
   onTypedAnswer,
 } from './interactions.ts'
+import { claimWorkIdle } from './claims-store.ts'
 import { runPressPass } from './pass.ts'
 import {
   GM,
@@ -980,12 +981,14 @@ async function claimScrum(
     usability?: string
     text?: string
     isTest?: boolean
+    /** A slow claim model: the claim request waits for this (the work is then not awaited here). */
+    gate?: Promise<void>
   } = {},
 ) {
   const m = pressModel({
     judgements: [{ usability: o.usability ?? 'usable', followUp: '', closing: 'Good, thanks.' }],
   })
-  const cm = claimModel(m.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON)
+  const cm = claimModel(m.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON, o.gate)
   const t = setup({ model: cm.call })
   const rig =
     o.store === undefined || o.store === 'none'
@@ -1004,6 +1007,7 @@ async function claimScrum(
   asking(t, personId, 'Why?', 2)
   if (o.isTest === true) t.store.scrums[0]!.isTest = true
   const reply = await submit(t, config('live'), personId, USER_A, o.text ?? CLAIM_ANSWER)
+  if (o.gate === undefined) await claimWorkIdle()
   const seen = {
     reply,
     sent: t.sent.map((x) => ({ r: x.reporter, c: x.channelId, m: x.msg })),
@@ -1078,6 +1082,7 @@ void test('claims from a scrum answer: a flow that fails or finds nothing leaves
   const personId = await scrumWithPerson(t)
   asking(t, personId, 'Why?', 2)
   await submit(t, config('live'), personId, USER_A, CLAIM_ANSWER)
+  await claimWorkIdle()
   assert.deepEqual(rig.inserted, [])
   assert.deepEqual(rig.markers, [{ source: 'scrum', answerId: 1, status: 'done', claims: 0 }])
   assert.deepEqual(
@@ -1090,4 +1095,23 @@ void test('claims from a scrum answer: a store without the claim methods changes
   const none = await claimScrum({ store: 'none' })
   assert.equal(none.cm.claimReqs.length, 0)
   assert.equal(none.t.store.answerRows.length, 1)
+})
+
+void test('claims from a scrum answer: the next message is sent before a slow claim call resolves', async () => {
+  let release!: () => void
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  const base = await claimScrum({ store: 'none' })
+  const slow = await claimScrum({ store: 'on', gate })
+  // The player already has the same messages as without any claim work.
+  assert.deepEqual(slow.seen, base.seen)
+  assert.ok(slow.seen.sent.length > 0)
+  // The claim call has started and is still waiting: nothing is stored yet.
+  await new Promise((r) => setImmediate(r))
+  assert.equal(slow.cm.claimReqs.length, 1)
+  assert.deepEqual(slow.rig!.inserted, [])
+  release()
+  await claimWorkIdle()
+  assert.equal(slow.rig!.inserted.length, 1)
 })

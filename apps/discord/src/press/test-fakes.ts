@@ -1040,18 +1040,23 @@ export const CLAIM_JSON = {
  * Wraps a fake model: a claim-extraction request (by its schema) is answered with `claims` (or
  * rejected when `claims` is 'throw') and recorded; every other request goes to `inner`.
  */
-export function claimModel(inner: ModelCall, claims: unknown = CLAIM_JSON) {
+export function claimModel(
+  inner: ModelCall,
+  claims: unknown = CLAIM_JSON,
+  /** The claim request waits for this before it answers (a slow model). */
+  gate?: Promise<void>,
+) {
   const claimReqs: Parameters<ModelCall>[0][] = []
   const call: ModelCall = (req) => {
     if (req.schema !== CLAIM_SCHEMA) return inner(req)
     claimReqs.push(req)
     if (claims === 'throw') return Promise.reject(new Error('claim model down'))
-    return Promise.resolve({
+    return (gate ?? Promise.resolve()).then(() => ({
       json: claims,
       refused: false,
       model: 'claude-opus-5-5',
       usage: { input_tokens: 10, output_tokens: 5 },
-    })
+    }))
   }
   return { call, claimReqs }
 }

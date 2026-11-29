@@ -37,7 +37,7 @@ import { RELATIONSHIP_RULE, relationshipLine, type Recorder } from './asker.ts'
 import type { PressConfig } from './config.ts'
 import { recordMessageSignals, relationshipLevel } from './relationships.ts'
 import { abuseTier, gradeInsult, maybeCondemnationWire } from './abuse.ts'
-import { mineAnswerClaims } from './claims-store.ts'
+import { startAnswerClaims } from './claims-store.ts'
 import { OFFLIMITS_LOG, screenMessage } from './hard-lines.ts'
 import type { PressDeps } from './pass.ts'
 import { pressRecorder } from './question.ts'
@@ -581,8 +581,9 @@ async function handleWireReply(
   // Memory step 2 (claims): only an answered reply gets here (abuse-only, not-chosen, failed and
   // off-limits ones returned above). A reply with an insult or a crude word is 'unusable': the flow
   // makes no model call for it. The member's text goes to the flow in memory only, never stored.
-  // Never changes the flow or a reply, never throws. Switch OFF: nothing written.
-  await mineAnswerClaims(deps, config, {
+  // Started without waiting, so it never delays or changes what a member sees; never throws.
+  // Switch OFF: only the switch is read, nothing is written.
+  startAnswerClaims(deps, config, {
     source: 'reply',
     answerId: claimId,
     playerId: member.playerId,
