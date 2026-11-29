@@ -2,6 +2,7 @@ import {
   addedTotal,
   decayedPoints,
   relLevelAt,
+  type MemoryEventDraft,
   type MemoryForWriter,
   type NewsFactsResponse,
   type ReporterId,
@@ -30,6 +31,8 @@ import type {
 import type { BotMessage } from '../bot-rest.ts'
 import type { ClubFinalsFacts } from '../club-finals.ts'
 import { escapeMarkdown } from '../message.ts'
+import { CLAIM_SCHEMA } from '../memory/claims-extract.ts'
+import type { ClaimStore } from '../memory/claims-flow.ts'
 import { fallbackPool, type FallbackKind } from './fallbacks.ts'
 import type { MessageScreen, ScreenVerdict } from './hard-lines.ts'
 import type { ModelCall } from '../news/writer.ts'
@@ -985,4 +988,70 @@ export async function scrumWithPerson(t: ReturnType<typeof setup>, playerId = 1)
     pingedAt: NOW,
   })
   return id!
+}
+
+// ── Claim flow (memory step 2, C9) ───────────────────────────────────────────
+
+/** What the fake claim store saw. With the switch OFF all of it stays empty. */
+export interface ClaimRig {
+  switchOn: boolean
+  switchReads: number
+  inserted: MemoryEventDraft[][]
+  markers: { source: string; answerId: number; status: string; claims: number }[]
+}
+
+/**
+ * Adds the claim-store methods to a press fake store (the `claimStoreOf` methods; the roster and
+ * the spend come from the fake itself). `failOn` makes that method reject.
+ */
+export function withClaimStore(
+  store: object,
+  o: { switchOn?: boolean; failOn?: 'switch' | 'insert' | 'marker' } = {},
+): ClaimRig {
+  const rig: ClaimRig = { switchOn: o.switchOn ?? true, switchReads: 0, inserted: [], markers: [] }
+  const methods: Pick<ClaimStore, 'claimSwitchOn' | 'insertClaimEvents' | 'markClaimRun'> = {
+    claimSwitchOn: () => {
+      rig.switchReads++
+      return o.failOn === 'switch'
+        ? Promise.reject(new Error('switch read failed'))
+        : Promise.resolve(rig.switchOn)
+    },
+    insertClaimEvents: (d) => {
+      if (o.failOn === 'insert') return Promise.reject(new Error('insert failed'))
+      rig.inserted.push(d)
+      return Promise.resolve({ inserted: d.length, existing: 0 })
+    },
+    markClaimRun: (a) => {
+      if (o.failOn === 'marker') return Promise.reject(new Error('marker failed'))
+      rig.markers.push(a)
+      return Promise.resolve()
+    },
+  }
+  Object.assign(store, methods)
+  return rig
+}
+
+/** A claim the fake extraction model returns for the answer "I moved to defence last week." */
+export const CLAIM_JSON = {
+  claims: [{ statement: 'he moved to defence last week', kind: 'position', position: 'D' }],
+}
+
+/**
+ * Wraps a fake model: a claim-extraction request (by its schema) is answered with `claims` (or
+ * rejected when `claims` is 'throw') and recorded; every other request goes to `inner`.
+ */
+export function claimModel(inner: ModelCall, claims: unknown = CLAIM_JSON) {
+  const claimReqs: Parameters<ModelCall>[0][] = []
+  const call: ModelCall = (req) => {
+    if (req.schema !== CLAIM_SCHEMA) return inner(req)
+    claimReqs.push(req)
+    if (claims === 'throw') return Promise.reject(new Error('claim model down'))
+    return Promise.resolve({
+      json: claims,
+      refused: false,
+      model: 'claude-opus-5-5',
+      usage: { input_tokens: 10, output_tokens: 5 },
+    })
+  }
+  return { call, claimReqs }
 }

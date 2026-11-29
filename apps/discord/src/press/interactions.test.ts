@@ -17,12 +17,15 @@ import {
   NOW,
   USER_A,
   USER_B,
+  CLAIM_JSON,
+  claimModel,
   config,
   itemRow,
   isPoolLine,
   liveRecap,
   scrumWithPerson,
   setup,
+  withClaimStore,
 } from './test-fakes.ts'
 
 const USER_C = '200000000000000003'
@@ -960,4 +963,131 @@ void test('a judgement that fails closed is logged with its reason (never the an
   assert.ok(
     t.logs.some((l) => l.includes('judgement failed closed') && !l.includes('We pushed hard')),
   )
+})
+
+// ── Memory step 2: claims from a scrum answer (C9) ──────────────────────────
+
+const CLAIM_ANSWER = 'I moved to defence last week.'
+
+/**
+ * One scrum answer, with or without a claim store. `store`: 'none' = a store without the claim
+ * methods, 'off'/'on' = the switch, 'fail-*' = a part of the claim flow breaks. Returns what a
+ * player sees (reply and every message sent) and what the claim flow did.
+ */
+async function claimScrum(
+  o: {
+    store?: 'none' | 'off' | 'on' | 'fail-switch' | 'fail-insert' | 'fail-marker' | 'fail-model'
+    usability?: string
+    text?: string
+    isTest?: boolean
+  } = {},
+) {
+  const m = pressModel({
+    judgements: [{ usability: o.usability ?? 'usable', followUp: '', closing: 'Good, thanks.' }],
+  })
+  const cm = claimModel(m.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON)
+  const t = setup({ model: cm.call })
+  const rig =
+    o.store === undefined || o.store === 'none'
+      ? null
+      : withClaimStore(t.store, {
+          switchOn: o.store !== 'off',
+          ...(o.store === 'fail-switch'
+            ? { failOn: 'switch' as const }
+            : o.store === 'fail-insert'
+              ? { failOn: 'insert' as const }
+              : o.store === 'fail-marker'
+                ? { failOn: 'marker' as const }
+                : {}),
+        })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  if (o.isTest === true) t.store.scrums[0]!.isTest = true
+  const reply = await submit(t, config('live'), personId, USER_A, o.text ?? CLAIM_ANSWER)
+  const seen = {
+    reply,
+    sent: t.sent.map((x) => ({ r: x.reporter, c: x.channelId, m: x.msg })),
+    answers: t.store.answerRows.map((r) => ({ ...r })),
+    people: t.store.people.map((p) => ({ ...p })),
+  }
+  return { t, rig, cm, seen, personId }
+}
+
+void test('claims from a scrum answer: a usable answer calls the flow once with the exact fields', async () => {
+  const r = await claimScrum({ store: 'on' })
+  assert.equal(r.cm.claimReqs.length, 1)
+  assert.match(r.cm.claimReqs[0]!.user, /I moved to defence last week\./)
+  assert.equal(r.rig!.inserted.length, 1)
+  const d = r.rig!.inserted[0]![0]!
+  const row = r.t.store.answerRows[0]!
+  assert.equal(d.kind, 'claim')
+  assert.equal(d.source, 'press_answer')
+  assert.equal(d.trust, 'claim')
+  assert.deepEqual(d.subjectPlayerIds, [1])
+  assert.equal(d.night, row.night)
+  assert.equal(d.occurredAt.getTime(), NOW.getTime())
+  assert.equal(d.summary, 'Skater A says he moved to defence last week')
+  const data = d.data as { sourceKind: string; answerId: number; reporter: string }
+  assert.equal(data.sourceKind, 'scrum')
+  assert.equal(data.answerId, 1)
+  assert.equal(data.reporter, row.reporter)
+  assert.deepEqual(r.rig!.markers, [{ source: 'scrum', answerId: 1, status: 'done', claims: 1 }])
+  // The claim call is recorded for the monthly spend, like the other extras.
+  assert.ok(r.t.store.usage.length >= 1)
+})
+
+void test('claims from a scrum answer: the switch OFF (the default) reads the switch and does nothing else', async () => {
+  const off = await claimScrum({ store: 'off' })
+  assert.equal(off.rig!.switchReads, 1)
+  assert.equal(off.cm.claimReqs.length, 0)
+  assert.deepEqual(off.rig!.inserted, [])
+  assert.deepEqual(off.rig!.markers, [])
+  // The same answer on a store without the claim methods: identical to the player.
+  const none = await claimScrum({ store: 'none' })
+  assert.deepEqual(off.seen, none.seen)
+  assert.equal(off.t.store.usage.length, none.t.store.usage.length)
+})
+
+void test('claims from a scrum answer: joke, unusable, refused and test answers never reach the model', async () => {
+  for (const o of [
+    { usability: 'joke' },
+    { usability: 'unusable' },
+    { text: 'Ask hidden hank, he moved to defence.' },
+    { isTest: true },
+  ]) {
+    const r = await claimScrum({ store: 'on', ...o })
+    assert.equal(r.cm.claimReqs.length, 0, JSON.stringify(o))
+    assert.deepEqual(r.rig!.inserted, [], JSON.stringify(o))
+    assert.deepEqual(r.rig!.markers, [], JSON.stringify(o))
+  }
+})
+
+void test('claims from a scrum answer: a flow that fails or finds nothing leaves every player-visible output the same', async () => {
+  const base = await claimScrum({ store: 'none' })
+  for (const store of ['fail-switch', 'fail-insert', 'fail-marker', 'fail-model'] as const) {
+    const r = await claimScrum({ store })
+    assert.deepEqual(r.seen, base.seen, store)
+  }
+  // A model that returns no claim at all: marked done with 0, nothing stored, same output.
+  const m = pressModel({
+    judgements: [{ usability: 'usable', followUp: '', closing: 'Good, thanks.' }],
+  })
+  const cm = claimModel(m.call, { claims: [] })
+  const t = setup({ model: cm.call })
+  const rig = withClaimStore(t.store)
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  await submit(t, config('live'), personId, USER_A, CLAIM_ANSWER)
+  assert.deepEqual(rig.inserted, [])
+  assert.deepEqual(rig.markers, [{ source: 'scrum', answerId: 1, status: 'done', claims: 0 }])
+  assert.deepEqual(
+    t.sent.map((x) => x.msg),
+    base.seen.sent.map((x) => x.m),
+  )
+})
+
+void test('claims from a scrum answer: a store without the claim methods changes nothing (fail closed)', async () => {
+  const none = await claimScrum({ store: 'none' })
+  assert.equal(none.cm.claimReqs.length, 0)
+  assert.equal(none.t.store.answerRows.length, 1)
 })

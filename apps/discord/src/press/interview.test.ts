@@ -17,7 +17,18 @@ import { JUDGEMENT_SCHEMA } from './asker.ts'
 import { daysSinceNight } from './interview-absence.ts'
 import { TEXT } from './interactions.ts'
 import { runPressPass } from './pass.ts'
-import { FakeStore, GM, NIGHT, NOW, USER_A, USER_B, config } from './test-fakes.ts'
+import {
+  CLAIM_JSON,
+  FakeStore,
+  GM,
+  NIGHT,
+  NOW,
+  USER_A,
+  USER_B,
+  claimModel,
+  config,
+  withClaimStore,
+} from './test-fakes.ts'
 
 const STRANGER = '200000000000000009'
 const ephemeral = (text: string) => ({ kind: 'ephemeral', text })
@@ -597,4 +608,107 @@ void test('fresh night: the offer has no last-game note (the lines are unchanged
   const cfg = config('live')
   await gmOffer(t, cfg)
   assert.doesNotMatch(t.sent[0]!.msg.content, /Your last game was/)
+})
+
+// ── Memory step 2: claims from an interview answer (C9) ─────────────────────
+
+const CLAIM_ANSWER = 'I moved to defence last week.'
+
+/**
+ * One interview answer, with or without a claim store (same `store` modes as the scrum tests).
+ * Returns what the player sees (reply and every message sent) and what the claim flow did.
+ */
+async function claimInterview(
+  o: {
+    store?: 'none' | 'off' | 'on' | 'fail-switch' | 'fail-insert' | 'fail-marker' | 'fail-model'
+    judgement?: Judgement
+    text?: string
+    isTest?: boolean
+  } = {},
+) {
+  const m = interviewModel({
+    questions: ['How did the night go for you?', 'And the season?'],
+    judgements: [o.judgement ?? usable()],
+  })
+  const cm = claimModel(m.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON)
+  const t = interviewSetup({ model: cm.call })
+  const rig =
+    o.store === undefined || o.store === 'none'
+      ? null
+      : withClaimStore(t.store, {
+          switchOn: o.store !== 'off',
+          ...(o.store === 'fail-switch'
+            ? { failOn: 'switch' as const }
+            : o.store === 'fail-insert'
+              ? { failOn: 'insert' as const }
+              : o.store === 'fail-marker'
+                ? { failOn: 'marker' as const }
+                : {}),
+        })
+  const cfg = config('live')
+  await gmOffer(t, cfg)
+  await onInterviewAccept(t.deps, cfg, 1, USER_A)
+  if (o.isTest === true) t.store.interviews[0]!.isTest = true
+  const reply = await answer(t, cfg, 1, USER_A, o.text ?? CLAIM_ANSWER)
+  const seen = {
+    reply,
+    sent: t.sent.map((x) => ({ r: x.reporter, c: x.channelId, m: x.msg })),
+    answers: t.store.ivAnswers.map((r) => ({ ...r })),
+    interview: { ...t.store.interviews[0]! },
+  }
+  return { t, rig, cm, seen }
+}
+
+void test('claims from an interview answer: a usable answer calls the flow once with the exact fields', async () => {
+  const r = await claimInterview({ store: 'on' })
+  assert.equal(r.cm.claimReqs.length, 1)
+  assert.match(r.cm.claimReqs[0]!.user, /I moved to defence last week\./)
+  assert.equal(r.rig!.inserted.length, 1)
+  const d = r.rig!.inserted[0]![0]!
+  assert.equal(d.kind, 'claim')
+  assert.equal(d.trust, 'claim')
+  assert.deepEqual(d.subjectPlayerIds, [1])
+  assert.equal(d.night, NIGHT)
+  assert.equal(d.occurredAt.getTime(), NOW.getTime())
+  const data = d.data as { sourceKind: string; answerId: number; reporter: string }
+  assert.equal(data.sourceKind, 'interview')
+  assert.equal(data.answerId, 1)
+  assert.equal(data.reporter, 'barlow')
+  assert.deepEqual(r.rig!.markers, [
+    { source: 'interview', answerId: 1, status: 'done', claims: 1 },
+  ])
+})
+
+void test('claims from an interview answer: the switch OFF (the default) reads the switch and does nothing else', async () => {
+  const off = await claimInterview({ store: 'off' })
+  assert.equal(off.rig!.switchReads, 1)
+  assert.equal(off.cm.claimReqs.length, 0)
+  assert.deepEqual(off.rig!.inserted, [])
+  assert.deepEqual(off.rig!.markers, [])
+  const none = await claimInterview({ store: 'none' })
+  assert.equal(none.cm.claimReqs.length, 0)
+  assert.deepEqual(off.seen, none.seen)
+  assert.equal(off.t.store.usage.length, none.t.store.usage.length)
+})
+
+void test('claims from an interview answer: joke, unusable, refused and test answers never reach the model', async () => {
+  for (const o of [
+    { judgement: { usability: 'joke', followUp: '', closing: 'Sure you are.' } },
+    { judgement: { usability: 'unusable', followUp: '', closing: 'Moving on.' } },
+    { text: 'Ask Hidden Hank, he moved to defence.' },
+    { isTest: true },
+  ]) {
+    const r = await claimInterview({ store: 'on', ...o })
+    assert.equal(r.cm.claimReqs.length, 0, JSON.stringify(o))
+    assert.deepEqual(r.rig!.inserted, [], JSON.stringify(o))
+    assert.deepEqual(r.rig!.markers, [], JSON.stringify(o))
+  }
+})
+
+void test('claims from an interview answer: a flow that fails leaves every player-visible output the same', async () => {
+  const base = await claimInterview({ store: 'none' })
+  for (const store of ['fail-switch', 'fail-insert', 'fail-marker', 'fail-model'] as const) {
+    const r = await claimInterview({ store })
+    assert.deepEqual(r.seen, base.seen, store)
+  }
 })

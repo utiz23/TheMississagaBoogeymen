@@ -28,6 +28,7 @@ import {
   whenLine,
 } from '../news/prompts.ts'
 import { harmEchoProblems } from '../news/condemnation.ts'
+import { crudeHit } from '../news/crude.ts'
 import { writeChecked, type ModelCall } from '../news/writer.ts'
 import { memoryBlock, memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import { alreadyGiven, pairKey, readPressMemory } from './memory.ts'
@@ -36,6 +37,7 @@ import { RELATIONSHIP_RULE, relationshipLine, type Recorder } from './asker.ts'
 import type { PressConfig } from './config.ts'
 import { recordMessageSignals, relationshipLevel } from './relationships.ts'
 import { abuseTier, gradeInsult, maybeCondemnationWire } from './abuse.ts'
+import { mineAnswerClaims } from './claims-store.ts'
 import { OFFLIMITS_LOG, screenMessage } from './hard-lines.ts'
 import type { PressDeps } from './pass.ts'
 import { pressRecorder } from './question.ts'
@@ -576,6 +578,24 @@ async function handleWireReply(
   }
   await st.finishWireReply(claimId, { status: 'answered', answer: text, answerMessageId })
   deps.log(`${tag}: answered by ${item.reporter}`)
+  // Memory step 2 (claims): only an answered reply gets here (abuse-only, not-chosen, failed and
+  // off-limits ones returned above). A reply with an insult or a crude word is 'unusable': the flow
+  // makes no model call for it. The member's text goes to the flow in memory only, never stored.
+  // Never changes the flow or a reply, never throws. Switch OFF: nothing written.
+  await mineAnswerClaims(deps, config, {
+    source: 'reply',
+    answerId: claimId,
+    playerId: member.playerId,
+    night,
+    at: deps.now(),
+    reporter: item.reporter,
+    question: reactionItemText(item),
+    answer: input.text,
+    usability: insult === 'none' && !crudeHit(input.text) ? 'usable' : 'unusable',
+    isTest: config.mode === 'trial' || item.isTest,
+    refused: false,
+    forbiddenNames: res.forbiddenNames,
+  })
   // Over the line: the desk may run one condemnation article (once a night, press level "full").
   if (abuse === 'severe') {
     await maybeCondemnationWire(deps, config, {

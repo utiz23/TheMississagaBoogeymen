@@ -67,6 +67,7 @@ import {
 } from '@eanhl/db/queries'
 import { relationshipDbStore } from './relationship-db.ts'
 import { backgroundDbStore } from './background-db.ts'
+import { claimsDbStore } from './claims-db.ts'
 import { interviewDbStore } from './interview-db.ts'
 import { pressMemoryDbStore } from './memory-db.ts'
 import { repliesDbStore } from './replies-db.ts'
@@ -80,6 +81,8 @@ export const pressDbStore: PressStore = {
   ...interviewDbStore,
   // The background-question methods (background-store.ts): found by `backgroundStoreOf`.
   ...backgroundDbStore,
+  // The claim-flow methods (claims-db.ts, migration 0092): found by `claimStoreOf`.
+  ...claimsDbStore,
   // The wire-reply methods (replies-store.ts): found by `replyStoreOf`.
   ...repliesDbStore,
   // The test scrum methods (test-scrum-store.ts): found by `testScrumStoreOf`.

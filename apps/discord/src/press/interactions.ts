@@ -13,6 +13,7 @@ import { containsName } from '../news/fact-check.ts'
 import { FALLBACK_CLOSING, judgeAnswer, type FollowUpMode, type Usability } from './asker.ts'
 import { finishBackgroundAnswer } from './background-ask.ts'
 import { backgroundStoreOf } from './background-store.ts'
+import { mineAnswerClaims } from './claims-store.ts'
 import { fallbackLine } from './fallbacks.ts'
 import { recordMessageSignals, recordRelationship, relationshipLevel } from './relationships.ts'
 import { CODE_ONLY_SCREEN, OFFLIMITS_LOG, screenMessage, screenText } from './hard-lines.ts'
@@ -690,6 +691,24 @@ export async function onAnswerSubmit(
       answer,
       forbiddenNames: sheet.forbiddenNames,
       record: pressRecorder(store),
+    })
+  }
+  // Memory step 2 (claims): a usable answer may hold "he says" claims. After the answer and the
+  // background step; never changes the flow or a reply, never throws. Switch OFF: nothing written.
+  if (sheet !== null) {
+    await mineAnswerClaims(deps, config, {
+      source: 'scrum',
+      answerId,
+      playerId: person.playerId,
+      night: scrum.night,
+      at: now,
+      reporter: asker,
+      question,
+      answer,
+      usability: verdict.usability,
+      isTest: scrum.isTest,
+      refused,
+      forbiddenNames: sheet.forbiddenNames,
     })
   }
 

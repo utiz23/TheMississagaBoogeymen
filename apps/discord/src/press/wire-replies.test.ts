@@ -5,7 +5,19 @@ import { oct12Response } from '../news/test-fixtures.ts'
 import type { ModelCall } from '../news/writer.ts'
 import { withReplyStore } from './replies-fakes.ts'
 import type { ReplyStore } from './replies-store.ts'
-import { NIGHT, NOW, USER_A, USER_B, config, itemRow, setup } from './test-fakes.ts'
+import type { MessageScreen } from './hard-lines.ts'
+import {
+  CLAIM_JSON,
+  NIGHT,
+  NOW,
+  USER_A,
+  USER_B,
+  claimModel,
+  config,
+  itemRow,
+  setup,
+  withClaimStore,
+} from './test-fakes.ts'
 import {
   WIRE_REPLY_NIGHT_LIMIT,
   WIRE_REPLY_SCHEMA,
@@ -51,9 +63,13 @@ function postFor(userId: string, chosen = true): number {
   throw new Error('no id')
 }
 
-function world(opts: { model?: ModelCall; mode?: 'live' | 'trial' } = {}) {
+function world(opts: { model?: ModelCall; mode?: 'live' | 'trial'; screen?: MessageScreen } = {}) {
   const m = wireModel()
-  const t = setup({ model: opts.model ?? m.call, response: oct12Response('game') })
+  const t = setup({
+    model: opts.model ?? m.call,
+    response: oct12Response('game'),
+    ...(opts.screen === undefined ? {} : { screen: opts.screen }),
+  })
   const rows = withReplyStore(t.store)
   t.store.discordIds.set(4, HANK)
   const cfg = { ...config(opts.mode ?? 'live'), typedAnswers: true, wireReplies: true }
@@ -326,4 +342,179 @@ void test('wireReplyProblems: other teammates, numbers off the sheet, the reply�
   )
   assert.ok(wireReplyProblems('x'.repeat(281), ctx).some((p) => p.includes('281 characters')))
   assert.equal(repeatsWords('a b c', 'a b c'), false)
+})
+
+// ── Memory step 2: claims from a wire reply (C9) ────────────────────────────
+
+const CLAIM_REPLY = 'I moved to defence last week.'
+
+type ClaimMode =
+  | 'none'
+  | 'off'
+  | 'on'
+  | 'fail-switch'
+  | 'fail-insert'
+  | 'fail-marker'
+  | 'fail-model'
+
+/**
+ * One wire reply, with or without a claim store. `insult` is what the screen finds, `chosen` is
+ * the seeded half, `inner` the reporter model. Returns what the member sees and what the claim
+ * flow did.
+ */
+async function claimReply(
+  o: {
+    store?: ClaimMode
+    insult?: 'none' | 'mild' | 'strong' | 'severe'
+    chosen?: boolean
+    text?: string
+    mode?: 'live' | 'trial'
+    inner?: ReturnType<typeof wireModel>
+    failSend?: boolean
+  } = {},
+) {
+  const inner = o.inner ?? wireModel()
+  const cm = claimModel(inner.call, o.store === 'fail-model' ? 'throw' : CLAIM_JSON)
+  const insult = o.insult ?? 'none'
+  const w = world({
+    model: cm.call,
+    ...(o.mode === undefined ? {} : { mode: o.mode }),
+    screen: () =>
+      Promise.resolve({
+        offLimits: false,
+        insult,
+        praise: 'none',
+        target: insult === 'none' ? null : 'mercer',
+      }),
+  })
+  const rig =
+    o.store === undefined || o.store === 'none'
+      ? null
+      : withClaimStore(w.t.store, {
+          switchOn: o.store !== 'off',
+          ...(o.store === 'fail-switch'
+            ? { failOn: 'switch' as const }
+            : o.store === 'fail-insert'
+              ? { failOn: 'insert' as const }
+              : o.store === 'fail-marker'
+                ? { failOn: 'marker' as const }
+                : {}),
+        })
+  if (o.failSend === true) w.t.failSendWhen(() => true)
+  const text = o.text ?? CLAIM_REPLY
+  const id = postFor(USER_A, o.chosen ?? true)
+  await reply(w, post(w.t, id), USER_A, 'member-reply-1', text)
+  const seen = {
+    sent: w.t.sent.map((x) => ({ r: x.reporter, c: x.channelId, m: x.msg })),
+    rows: w.rows.map((r) => ({ ...r })),
+  }
+  return { w, rig, cm, seen, text, id }
+}
+
+void test('claims from a wire reply: an answered reply calls the flow once with the member text', async () => {
+  const r = await claimReply({ store: 'on' })
+  assert.equal(r.cm.claimReqs.length, 1)
+  // The member's text is the flow's model input (fenced data) and the post is the question.
+  assert.ok(r.cm.claimReqs[0]!.user.includes(CLAIM_REPLY))
+  assert.ok(r.cm.claimReqs[0]!.user.includes('Skater A had 2 goals and the room noticed.'))
+  assert.equal(r.rig!.inserted.length, 1)
+  const d = r.rig!.inserted[0]![0]!
+  assert.equal(d.kind, 'claim')
+  assert.equal(d.trust, 'claim')
+  assert.deepEqual(d.subjectPlayerIds, [1])
+  assert.equal(d.night, NIGHT)
+  const data = d.data as { sourceKind: string; answerId: number; reporter: string }
+  assert.equal(data.sourceKind, 'reply')
+  assert.equal(data.answerId, 1)
+  assert.equal(data.reporter, 'mercer')
+  assert.deepEqual(r.rig!.markers, [{ source: 'reply', answerId: 1, status: 'done', claims: 1 }])
+  // The answer was posted as before.
+  assert.equal(r.w.t.sent.length, 1)
+  assert.equal(r.w.rows[0]!.status, 'answered')
+})
+
+void test('claims from a wire reply: the member text is held in memory only, in no store method', async () => {
+  const r = await claimReply({ store: 'on' })
+  const everything = JSON.stringify({
+    inserted: r.rig!.inserted,
+    markers: r.rig!.markers,
+    rows: r.w.rows,
+    usage: r.w.t.store.usage,
+    logs: r.w.t.logs,
+  })
+  assert.ok(!everything.includes(CLAIM_REPLY))
+  assert.ok(!everything.includes('moved to defence last week.'.toUpperCase()))
+})
+
+void test('claims from a wire reply: the switch OFF (the default) reads the switch and does nothing else', async () => {
+  const off = await claimReply({ store: 'off' })
+  assert.equal(off.rig!.switchReads, 1)
+  assert.equal(off.cm.claimReqs.length, 0)
+  assert.deepEqual(off.rig!.inserted, [])
+  assert.deepEqual(off.rig!.markers, [])
+  const none = await claimReply({ store: 'none' })
+  assert.equal(none.cm.claimReqs.length, 0)
+  assert.deepEqual(off.seen, none.seen)
+  assert.equal(off.w.t.store.usage.length, none.w.t.store.usage.length)
+})
+
+void test('claims from a wire reply: an insult or a crude word never reaches the model', async () => {
+  for (const o of [
+    { insult: 'mild' as const },
+    { insult: 'strong' as const },
+    { insult: 'severe' as const },
+    { text: 'I moved to defence last week, this shit team.' },
+  ]) {
+    const r = await claimReply({ store: 'on', ...o })
+    // The reply was answered (the hook was reached) and still nothing was mined.
+    assert.equal(r.w.rows[0]?.status, 'answered', JSON.stringify(o))
+    assert.equal(r.cm.claimReqs.length, 0, JSON.stringify(o))
+    assert.deepEqual(r.rig!.inserted, [], JSON.stringify(o))
+    assert.deepEqual(r.rig!.markers, [], JSON.stringify(o))
+  }
+})
+
+void test('claims from a wire reply: a trial (test) row never reaches the model', async () => {
+  const inner = wireModel()
+  const cm = claimModel(inner.call, CLAIM_JSON)
+  const w = world({ mode: 'trial', model: cm.call })
+  const rig = withClaimStore(w.t.store)
+  const id = postFor(USER_A)
+  post(w.t, id)
+  w.t.store.mirrors.push({
+    itemId: id,
+    channelId: 'test-channel',
+    messageId: 'mirror-1',
+    deletedAt: null,
+  })
+  await reply(w, 'mirror-1', USER_A, 'member-reply-1', CLAIM_REPLY)
+  assert.equal(w.rows[0]!.status, 'answered')
+  assert.equal(w.rows[0]!.isTest, true)
+  assert.equal(cm.claimReqs.length, 0)
+  assert.deepEqual(rig.inserted, [])
+  assert.deepEqual(rig.markers, [])
+})
+
+void test('claims from a wire reply: not chosen, reporter passed and send failed never call the flow', async () => {
+  const notChosen = await claimReply({ store: 'on', chosen: false })
+  assert.equal(notChosen.rig!.switchReads, 0)
+  assert.equal(notChosen.cm.claimReqs.length, 0)
+  const passed = await claimReply({
+    store: 'on',
+    inner: wireModel([{ answer: false, text: '' }]),
+  })
+  assert.equal(passed.rig!.switchReads, 0)
+  assert.equal(passed.cm.claimReqs.length, 0)
+  const sendFailed = await claimReply({ store: 'on', failSend: true })
+  assert.equal(sendFailed.rig!.switchReads, 0)
+  assert.equal(sendFailed.cm.claimReqs.length, 0)
+  assert.equal(sendFailed.w.rows[0]!.status, 'failed')
+})
+
+void test('claims from a wire reply: a flow that fails leaves every member-visible output the same', async () => {
+  const base = await claimReply({ store: 'none' })
+  for (const store of ['fail-switch', 'fail-insert', 'fail-marker', 'fail-model'] as const) {
+    const r = await claimReply({ store })
+    assert.deepEqual(r.seen, base.seen, store)
+  }
 })
