@@ -126,13 +126,14 @@ export function SkaterStatsTable(props: SkaterStatsTableProps) {
         ? {
             allTime: {
               rows: allTime.rows,
-              hasExpanded: false,
+              hasExpanded: allTime.hasExpanded,
               source: withTrackedOnlyNote(
                 props.allTimeSource ?? {
                   kind: 'career',
                   label: props.allTimeSubtitle ?? 'Career totals · all clubs',
                 },
                 allTime.added,
+                allTime.filled,
               ),
             },
           }

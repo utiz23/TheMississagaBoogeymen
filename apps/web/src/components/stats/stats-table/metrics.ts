@@ -47,7 +47,10 @@ export function resolveCell<R extends { gamesPlayed: number | null }>(
 ): Cell {
   const annotation = metric.annotate?.(row, perGameMode)
   if (perGameMode && metric.perGame) {
-    const v = perGame(metric.value(row), row.gamesPlayed)
+    // An expanded count filled from position rows covers fewer games than the career GP.
+    const filledGp = (row as { expandedGp?: number }).expandedGp
+    const games = metric.expanded === true && filledGp !== undefined ? filledGp : row.gamesPlayed
+    const v = perGame(metric.value(row), games)
     return {
       value: v,
       text: formatValue(metric.perGame.format, v),

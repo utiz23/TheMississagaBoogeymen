@@ -60,6 +60,30 @@ PER GP. CURRENT keeps working. Goalie table: check the same view and fix it the 
 - 2026-11-29 Lead3: operator previewed both on localhost (live data, read only); "deploy web". Merged ff
   `4b1674c2`; rollback tag; web rebuilt; pages 200; cap block on /roster live.
 
+## Columns (operator follow-up 2026-11-29: "its about the columns")
+
+Branch `work/roster-alltime-cols` (from main `c34540d5`, worktree `.claude/worktrees/roster-alltime-cols`).
+
+- **Reproduced** on live (read only, Playwright), ALL TIME, columns per tab (without PLAYER and GP): ALL vs each
+  position (C, LW, RW, W, D show the same set):
+  ALL STATS 15 vs 43; SCORING 4 vs 8 (ALL lacks PPG SHG GWG HAT); SHOOTING 3 vs 5 (lacks S%, SOG%); PASSING 1 vs 4
+  (lacks PASS PATT SPASS); POSSESSION 2 vs 6 (lacks POSS DKA DK DEFL); FACEOFFS 1 vs 3 (lacks FOW FOL); DEFENSE 2 vs 5
+  (lacks BS INT PKZC); DISCIPLINE 1 vs 5 (lacks PD OFF FHT FHTW); BREAKAWAYS · PS: no tab for ALL vs 6 columns
+  (BRK BRKG BRK% PS PSG PS%); USAGE 1 vs 1 (same).
+- **Cause:** `SkaterStatsTable` gave the All Time ALL dataset `hasExpanded: false` and the career rows carry
+  `expanded: null` (the career query only returns the basic counts). `resolveViews` drops every expanded-only metric
+  when `hasExpanded` is false, so those columns vanish. The position datasets are built from position lines that carry
+  the detail counts, so their columns stay.
+- **Fix:** `mergeAllTimeRows` now fills each career row's `expanded` from that member's summed all-position line
+  (C + W + D, members only) and sets `hasExpanded`. Career totals stay for every field they have (GP, G, A, PTS, +/-,
+  SOG, SATT, HITS, TA, GV, PIM, FO%, PASS%, TOI/GP). S% and SOG% are worked out from the career goals, shots and
+  attempts. Per GP of a filled column divides by `expandedGp` (the position GP the counts cover), not the career GP.
+  A footnote says the filled columns can be lower than the full career. A count with a missing season in any source
+  stays null (a dash): for example dekes, game-winning goals, offsides and fights are not in tracked games, so a
+  member with a tracked season shows a dash there, as the position views do.
+- **After:** the ALL column set equals the position column set in every tab (test), 43 columns in ALL STATS.
+- Resume: Lead previews for the operator.
+
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):** every skater view on /roster and /stats is members only (guests and drop-ins are
@@ -75,6 +99,6 @@ test` 254/254 (does not run this file; run by name); web `test:unit` 920/920 (ne
   test (no Docker); the tests cover `onlyMembers` and the builders.
 - **Not done:** no after screenshot (the Lead runs the preview). Goalie table unchanged: no pills, member-only sources
   already. /stats gets the same fix through the shared component (page file untouched).
-- **Git state:** branch `work/roster-alltime`, worktree `.claude/worktrees/roster-alltime`, based on main `5fe0b2c5`
+- **Git state (columns follow-up: see the Columns section; branch `work/roster-alltime-cols`):** branch `work/roster-alltime`, worktree `.claude/worktrees/roster-alltime`, based on main `5fe0b2c5`
   (has the cap-breakdown merge), not pushed. Touched: `packages/db/src/queries/position-model.ts`, `positions.ts`,
   its test; `apps/web/src/components/stats/` (skater table, position-adapters + test, notes.ts).

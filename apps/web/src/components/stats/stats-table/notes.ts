@@ -159,6 +159,9 @@ export const POSITION_COVERAGE_NOTE =
 export const ALL_TIME_TRACKED_ONLY_NOTE =
   'Members with no EA season or player-card totals are listed from the games this site tracked. Their totals can be lower than their real career, because NHL 26 was only partly tracked.'
 
+export const ALL_TIME_FILLED_NOTE =
+  'Columns the career totals do not carry (PPG, PASS, POSS, FOW, BS …) are the sum of the player’s position lines: player-card screenshots plus the games this site tracked. They can be lower than the full career, and Per GP divides them by the games they cover. A dash means no source has that stat.'
+
 export const WING_SPLIT_NOTE =
   '† LW / RW come from 6s screenshots only, because 3s screenshots don’t split wings. W covers both playlists.'
 

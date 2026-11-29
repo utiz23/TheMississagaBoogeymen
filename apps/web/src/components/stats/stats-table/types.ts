@@ -75,6 +75,9 @@ export interface SkaterDisplayRow extends BaseDisplayRow {
    * source (EA, local, archive), which use `gamesPlayed` directly. */
   toiCoverageGp?: number
   toiCoverage?: CareerCoverage
+  /** All Time ALL: the games the `expanded` counts cover (the summed position GP). The Per GP
+   * toggle divides those columns by this, not by the career `gamesPlayed`. */
+  expandedGp?: number
   /** Position views: games seen at the position vs the season's (tracked games). */
   gpCoverage?: CareerCoverage
   /** Position views: LW / RW from 6s screenshots only (3s has no wing split). */

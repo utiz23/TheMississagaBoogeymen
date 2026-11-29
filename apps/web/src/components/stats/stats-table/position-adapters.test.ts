@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PositionLine, PositionPlayerRow, PositionTable } from '@eanhl/db/queries'
+import { resolveCell } from './metrics.ts'
+import { SKATER_METRICS } from './skater-metrics.ts'
+import { SKATER_VIEWS, resolveViews, visibleKeysFor } from './views.ts'
 import {
   POSITION_UNAVAILABLE_REASON,
   faceoffPctOf,
@@ -9,6 +12,7 @@ import {
   toPositionDisplayRow,
   withTrackedOnlyNote,
 } from './position-adapters.ts'
+import type { SkaterDisplayRow } from './types.ts'
 import {
   ALL_TIME_TRACKED_ONLY_NOTE,
   POSITION_COVERAGE_NOTE,
@@ -177,4 +181,99 @@ void test('All Time ALL: nothing to add leaves the rows and the source alone', (
   const src = { kind: 'career' as const, label: 'Career', notes: ['a'] }
   assert.equal(withTrackedOnlyNote(src, 0), src)
   assert.deepEqual(withTrackedOnlyNote(src, 2).notes, ['a', ALL_TIME_TRACKED_ONLY_NOTE])
+})
+
+// ─── All Time + ALL: same columns as a position view ─────────────────────────────
+
+/** A career row (EA season + card totals): the basic counts only, no expanded detail. */
+function careerRow(over: Partial<SkaterDisplayRow> = {}): SkaterDisplayRow {
+  return {
+    playerId: 1,
+    gamertag: 'Member',
+    gamesPlayed: 200,
+    position: 'C',
+    goals: 100,
+    assists: 150,
+    points: 250,
+    plusMinus: 10,
+    pim: 20,
+    shots: 400,
+    hits: 90,
+    takeaways: 50,
+    giveaways: 40,
+    faceoffPct: '55.00',
+    passPct: '80.00',
+    shotAttempts: 800,
+    toiSeconds: 100000,
+    expanded: null,
+    toiCoverageGp: 200,
+    ...over,
+  }
+}
+
+function metric(k: string) {
+  const m = SKATER_METRICS[k]
+  assert.ok(m, `metric ${k} missing`)
+  return m
+}
+
+const columnKeys = (hasExpanded: boolean) =>
+  resolveViews(SKATER_VIEWS, SKATER_METRICS, hasExpanded).flatMap(visibleKeysFor).sort()
+
+void test('All Time ALL: a career row gets the expanded columns from the summed position line', () => {
+  const merged = mergeAllTimeRows(
+    [careerRow()],
+    [{ ...row(line({ gp: 120, goals: 40, shots: 99, shotAttempts: 150 })), playerId: 1 }],
+  )
+  const [r] = merged.rows
+  assert.ok(r)
+  assert.ok(merged.hasExpanded)
+  assert.equal(merged.filled, 1)
+  // The official career totals stay.
+  assert.equal(r.gamesPlayed, 200)
+  assert.equal(r.goals, 100)
+  assert.equal(r.points, 250)
+  assert.equal(r.passPct, '80.00')
+  // The detail comes from the position sum (line() has ppg 1, passes 40, dekes missing).
+  const e = r.expanded
+  assert.ok(e)
+  assert.equal(e.powerPlayGoals, 1)
+  assert.equal(e.passes, 40)
+  assert.equal(e.dekes, null)
+  // S% and SOG% come from the career totals, not from the partial position line.
+  assert.equal(e.shotPct, '25.00')
+  assert.equal(e.shotOnNetPct, '50.00')
+  // The position GP is what the detail counts cover (per-game must divide by it).
+  assert.equal(r.expandedGp, 120)
+})
+
+void test('All Time ALL: no position line means a dash, never a made-up value', () => {
+  const merged = mergeAllTimeRows([careerRow()], [])
+  const [r] = merged.rows
+  assert.ok(r)
+  assert.equal(r.expanded, null)
+  assert.equal(merged.hasExpanded, false)
+  assert.equal(resolveCell(metric('ppg'), r, false).text, '—')
+})
+
+void test('All Time ALL has every column a position view has', () => {
+  const merged = mergeAllTimeRows([careerRow()], [{ ...row(line()), playerId: 1 }])
+  const positionView = positionSubsets({
+    current: 'error',
+    allTime: { C: [row(line())], LW: [], RW: [], W: [], D: [] },
+  }).options[0]?.allTime
+  assert.ok(positionView && 'rows' in positionView)
+  assert.deepEqual(columnKeys(merged.hasExpanded), columnKeys(positionView.hasExpanded))
+  // And it was not true before: career rows alone lose the expanded columns.
+  assert.ok(columnKeys(false).length < columnKeys(true).length)
+})
+
+void test('All Time ALL: Per GP of a filled column divides by the games it covers', () => {
+  const merged = mergeAllTimeRows([careerRow()], [{ ...row(line({ gp: 10 })), playerId: 1 }])
+  const [r] = merged.rows
+  assert.ok(r)
+  // 40 passes over 10 tracked games, not over 200 career games.
+  assert.equal(resolveCell(metric('pass'), r, true).value, 4)
+  // A column from the career totals still divides by career GP.
+  assert.equal(resolveCell(metric('hits'), r, true).value, 90 / 200)
 })
