@@ -253,6 +253,8 @@ export interface BackfillDeal {
   signedSeasonId: number
   status: 'replaced' | 'proposed'
   why: string | null
+  /** The in-depth explanation (0090), at most 4000 characters. */
+  explanation: string | null
   /** History rows: when the deal was signed (its season's start) and when the next deal began. */
   approvedAt: Date | null
   replacedAt: Date | null
@@ -306,6 +308,7 @@ export async function writeContractBackfill(args: {
         status: d.status,
         proposedBy: 'site',
         why: d.why,
+        explanation: d.explanation,
         batch: args.batch,
         createdAt: d.approvedAt ?? args.now,
         approvedAt: d.approvedAt,

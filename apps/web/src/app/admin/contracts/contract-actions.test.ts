@@ -20,6 +20,7 @@ const FRESH: Proposal = {
   capHit: 4_600_000,
   lengthYears: 3,
   why: 'Whole known history: 1.97 points per game over 200 skater games (...)',
+  explanation: 'The long reason.\n\nSecond paragraph.',
 }
 
 function form(fields: Record<string, string>): FormData {
@@ -275,6 +276,7 @@ void test("propose again: stores the rule's fresh proposal, with its why, and ap
         playerId: 8,
         input: { contractType: 'one-way', capHit: 4_600_000, lengthYears: 3 },
         why: FRESH.why,
+        explanation: FRESH.explanation,
         signedTitleId: 7,
         signedSeasonId: 31,
         now: NOW,

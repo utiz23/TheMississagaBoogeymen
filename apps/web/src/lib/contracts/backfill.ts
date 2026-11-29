@@ -1,5 +1,6 @@
 import type { BackfillDeal } from '@eanhl/db/queries'
 import { buildChain, dealEnd, finalDeal, type ChainDeal } from './chain.ts'
+import { explainChainDeal, rankRoster, type ExplainContext } from './explain.ts'
 import { formatCapHit, typeLabel } from './format.ts'
 import { mainPositionGroup, type PositionGroup, type TitleLine } from './history.ts'
 import { assignAiJerseys } from './jersey.ts'
@@ -54,6 +55,10 @@ export interface PlannedPlayer {
   /** The jersey an AI skater shows after the member-priority rule. */
   aiJersey: number | null
   jerseyMovedFrom: number | null
+  /** Expired player: season index of his last known season. */
+  lastIndex: number | null
+  /** The in-depth explanation of each deal of the chain (private; stored as `explanation`). */
+  explanations: string[]
   /** Rule violations found while planning (empty when all is well). */
   problems: string[]
 }
@@ -74,6 +79,9 @@ const leagueMinimumDeal = (currentIndex: number): ChainDeal => ({
   signedIndex: currentIndex,
   why: `${AI_CALL_UP_LABEL}: an AI skater has no stat history, so the league minimum, ${formatCapHit(MIN_CAP_HIT)}, on a two-way deal for 1 season.`,
   facts: NO_HISTORY,
+  kind: 'call-up',
+  lines: [],
+  wanted: 1,
 })
 
 export function planBackfill(inputs: BackfillInputs): BackfillPlan {
@@ -107,6 +115,7 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
       entry.playerId === null ? null : (inputs.preferredPositions?.get(entry.playerId) ?? null)
     const group = mainPositionGroup(lines, preferred)
     let chain: ChainDeal[]
+    let lastIndex: number | null = null
     if (entry.kind === 'ai-skater') {
       chain = [leagueMinimumDeal(currentIndex)]
     } else {
@@ -121,7 +130,6 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
             calendar.seasons.findIndex((s) => s.titleOrder >= first.titleOrder),
           )
       }
-      let lastIndex: number | null = null
       if (entry.expired) {
         if (last === undefined) {
           problems.push('expired but no known game')
@@ -171,9 +179,45 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
       group,
       aiJersey: j?.number ?? null,
       jerseyMovedFrom: j?.movedFrom ?? null,
+      lastIndex,
+      explanations: [],
       problems,
     }
   })
+
+  // Explanations need the whole roster (the rank), so they come after every chain is built.
+  const ranks = rankRoster(
+    players.map((p) => ({
+      key: p.entry.key,
+      name: p.entry.name,
+      role: p.final.facts.role,
+      group: p.group,
+      value: p.final.facts.value,
+      weighted: p.final.facts.weightedGames,
+      hasHistory:
+        p.final.facts.titles > 0 && p.entry.kind !== 'ai-skater' && p.final.kind !== 'entry',
+    })),
+  )
+  for (const p of players) {
+    const ctx: ExplainContext = {
+      name: p.entry.name,
+      kind: p.entry.kind,
+      calendar,
+      currentIndex,
+      group: p.group,
+      aiGoalie: p.entry.kind === 'ai-goalie',
+      lastIndex: p.lastIndex,
+      elcThroughCurrent: p.entry.elcThroughCurrent === true,
+      rank: ranks.get(p.entry.key) ?? null,
+      jersey:
+        p.jerseyMovedFrom !== null && p.aiJersey !== null
+          ? { from: p.jerseyMovedFrom, to: p.aiJersey }
+          : null,
+      aiPosition: p.entry.aiPosition,
+      aiSide: p.entry.aiSide,
+    }
+    p.explanations = p.chain.map((_, i) => explainChainDeal(p.chain, i, ctx))
+  }
 
   const live = players.filter((p) => p.running)
   const payroll = live.reduce((s, p) => s + p.final.capHit, 0)
@@ -193,7 +237,11 @@ export function planBackfill(inputs: BackfillInputs): BackfillPlan {
 const seasonLabel = (cal: SeasonCalendar, i: number): string => seasonAt(cal, i)?.label ?? '?'
 
 /** One line per player for the evidence table. */
-export function formatPlan(plan: BackfillPlan, calendar: SeasonCalendar): string {
+export function formatPlan(
+  plan: BackfillPlan,
+  calendar: SeasonCalendar,
+  options: { explain?: boolean } = {},
+): string {
   const out: string[] = []
   out.push(
     `Season now: ${seasonLabel(calendar, plan.currentIndex)} | running ${String(plan.running)}, expired ${String(plan.expired)} | payroll ${formatCapHit(plan.payroll)} of ${formatCapHit(CAP_LIMIT)}`,
@@ -221,6 +269,15 @@ export function formatPlan(plan: BackfillPlan, calendar: SeasonCalendar): string
         `why: ${f.why}`,
       ].join(' | '),
     )
+    if (options.explain === true) {
+      const text = p.explanations[p.explanations.length - 1] ?? ''
+      out.push(
+        `${text
+          .split('\n')
+          .map((l) => (l === '' ? '' : `    ${l}`))
+          .join('\n')}\n`,
+      )
+    }
   }
   if (plan.problems.length > 0) out.push(`PROBLEMS: ${plan.problems.join('; ')}`)
   return out.join('\n')
@@ -256,6 +313,7 @@ export function toBackfillDeals(plan: BackfillPlan, calendar: SeasonCalendar): B
         signedSeasonId: season.id,
         status: isLast ? 'proposed' : 'replaced',
         why: d.why,
+        explanation: p.explanations[i] ?? null,
         approvedAt: isLast ? null : season.startsAt,
         replacedAt: isLast ? null : (nextSeason?.startsAt ?? season.startsAt),
       })

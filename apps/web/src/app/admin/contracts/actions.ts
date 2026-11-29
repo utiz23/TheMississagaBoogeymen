@@ -40,8 +40,14 @@ const deps: ContractActionDeps = {
         }
   },
   isMember: isContractPlayer,
-  freshProposal: async (playerId) =>
-    (await loadProposals([playerId])).proposals.get(playerId) ?? null,
+  freshProposal: async (playerId) => {
+    const clock = await loadSeasonClock()
+    const { proposals } = await loadProposals(
+      [playerId],
+      clock === null ? undefined : { calendar: clock.calendar, currentIndex: clock.currentIndex },
+    )
+    return proposals.get(playerId) ?? null
+  },
   saveProposal: saveContractProposal,
   approveProposal: approveContractProposal,
   saveGmDeal: saveGmContract,

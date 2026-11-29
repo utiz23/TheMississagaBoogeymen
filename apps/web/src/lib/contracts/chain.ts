@@ -51,6 +51,12 @@ export interface ChainDeal {
   signedIndex: number
   why: string
   facts: ValueFacts
+  /** What the deal is, for the explanation: entry-level, standard, last (covers the target) or call-up. */
+  kind: 'entry' | 'standard' | 'last' | 'call-up'
+  /** The history lines the value was made from. */
+  lines: readonly TitleLine[]
+  /** The length the value asked for (1 + 6 x value, rounded); the real length may differ for the last deal. */
+  wanted: number
 }
 
 /** Index of the last season a deal covers. */
@@ -91,6 +97,9 @@ export function buildChain(input: ChainInput): ChainDeal[] {
     signedIndex: startIndex,
     why: whyEntry(firstValue.value, elcCap, elcLength, extra),
     facts: firstValue,
+    kind: 'entry',
+    lines: firstTitleLines(lines),
+    wanted: elcLength,
   })
 
   // 2. Standard deals until one covers the target season.
@@ -116,6 +125,9 @@ export function buildChain(input: ChainInput): ChainDeal[] {
       signedIndex: next,
       why: whyStandard(facts, capHit, wanted, 'Signed on the history before his signing title'),
       facts,
+      kind: 'standard',
+      lines: known,
+      wanted,
     })
     next += wanted
   }
@@ -143,7 +155,17 @@ function lastDeal(
   if (input.lastIndex !== null) {
     why += ` The deal ends with his last known season, ${seasonAt(input.calendar, input.lastIndex)?.label ?? ''}.`
   }
-  return { contractType: standardType(facts.value), capHit, seasons, signedIndex, why, facts }
+  return {
+    contractType: standardType(facts.value),
+    capHit,
+    seasons,
+    signedIndex,
+    why,
+    facts,
+    kind: 'last',
+    lines: input.lines,
+    wanted,
+  }
 }
 
 /** The deal that covers the current season, or the last one of an expired player. */

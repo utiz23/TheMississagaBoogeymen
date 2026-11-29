@@ -36,6 +36,8 @@ export interface ContractActionDeps {
     playerId: number
     input: ContractInput
     why: string
+    /** The in-depth explanation of the proposal (private); null or empty when none. */
+    explanation?: string | null
     signedTitleId: number
     signedSeasonId: number
     now: Date
@@ -152,6 +154,7 @@ export async function approveBox(
       playerId: who.playerId,
       input: seen.value,
       why: fresh.why,
+      explanation: fresh.explanation === '' ? null : fresh.explanation,
       signedTitleId: who.season.titleId,
       signedSeasonId: who.season.seasonId,
       now,
@@ -202,6 +205,7 @@ export async function proposeAgainBox(
       lengthYears: fresh.lengthYears,
     },
     why: fresh.why,
+    explanation: fresh.explanation === '' ? null : fresh.explanation,
     signedTitleId: who.season.titleId,
     signedSeasonId: who.season.seasonId,
     now: deps.now(),

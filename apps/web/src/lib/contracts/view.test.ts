@@ -83,7 +83,7 @@ void test('a view has the words the pages print and no private field', () => {
   assert.equal(v.termText, '3 seasons')
   assert.equal(v.termCompact, '3 szn')
   const keys = Object.keys(v)
-  for (const bad of ['gmNote', 'why', 'replacedAt', 'status', 'approvedAt']) {
+  for (const bad of ['gmNote', 'why', 'explanation', 'replacedAt', 'status', 'approvedAt']) {
     assert.ok(!keys.includes(bad), `view has ${bad}`)
   }
   assert.ok(!JSON.stringify(v).includes('private'))

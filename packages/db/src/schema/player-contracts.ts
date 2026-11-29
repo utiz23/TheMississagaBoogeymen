@@ -69,6 +69,8 @@ export const playerContracts = pgTable(
     proposedBy: text('proposed_by').$type<ContractProposer>().notNull(),
     /** The rule's reason for a site proposal; null on a GM deal. */
     why: text('why'),
+    /** The long, plain-English reason for the deal (0090; admin page only, never public). */
+    explanation: text('explanation'),
     /** The GM's private note (admin page only). */
     gmNote: text('gm_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -100,6 +102,10 @@ export const playerContracts = pgTable(
       sql`${table.status} IN ('proposed', 'approved', 'replaced')`,
     ),
     check('player_contracts_proposed_by_check', sql`${table.proposedBy} IN ('site', 'gm')`),
+    check(
+      'player_contracts_explanation_check',
+      sql`${table.explanation} IS NULL OR char_length(${table.explanation}) <= 4000`,
+    ),
     check(
       'player_contracts_elc_cap_check',
       sql`${table.contractType} <> 'entry-level' OR ${table.capHit} <= 1000000`,

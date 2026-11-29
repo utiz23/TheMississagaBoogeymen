@@ -136,6 +136,26 @@ function EditForm({ row }: { row: AdminRow }) {
   )
 }
 
+/**
+ * "Why this deal": the in-depth explanation (private: this page only, never a public page). Short
+ * paragraphs; closed until the GM opens it. Nothing shows when the deal has no explanation.
+ */
+function WhyDeal({ text, label = 'Why this deal' }: { text: string | null; label?: string }) {
+  if (text === null || text.trim() === '') return null
+  return (
+    <details className="group border border-border-subtle bg-surface-raised">
+      <summary className="cursor-pointer select-none px-3.5 py-2.5 font-condensed text-sm font-bold uppercase tracking-[0.12em] text-fg-2 hover:text-fg-1">
+        {label}
+      </summary>
+      <div className="flex flex-col gap-3 border-t border-border-subtle px-3.5 py-3 text-sm leading-relaxed text-fg-2">
+        {text.split('\n\n').map((para, i) => (
+          <p key={i}>{para}</p>
+        ))}
+      </div>
+    </details>
+  )
+}
+
 function MemberCard({ row }: { row: AdminRow }) {
   const waiting = row.status !== 'approved'
   const showProposal =
@@ -176,6 +196,9 @@ function MemberCard({ row }: { row: AdminRow }) {
           )}
         </div>
       )}
+      {row.current !== null && (
+        <WhyDeal text={row.current.explanation} label="Why the current deal" />
+      )}
 
       {showProposal && (
         <>
@@ -195,6 +218,7 @@ function MemberCard({ row }: { row: AdminRow }) {
           <p className="bg-surface-raised px-3.5 py-3 text-sm text-fg-2">
             <strong className="text-fg-1">Why:</strong> {row.proposal.why}
           </p>
+          <WhyDeal text={row.proposal.explanation} label="Why this deal (in depth)" />
         </>
       )}
 
@@ -228,10 +252,13 @@ function MemberCard({ row }: { row: AdminRow }) {
         <div className="flex flex-col gap-1 border-t border-border-subtle pt-3">
           <span className={ADMIN_LABEL}>Earlier deals ({row.historyTotal})</span>
           {row.history.map((h) => (
-            <span key={h.id} className="text-sm text-fg-3">
-              {h.capText} · {h.typeText} · {h.termText} · from {h.signedLabel}
-              {h.proposedBy === 'gm' ? ' · GM deal' : ''}
-            </span>
+            <div key={h.id} className="flex flex-col gap-1.5">
+              <span className="text-sm text-fg-3">
+                {h.capText} · {h.typeText} · {h.termText} · from {h.signedLabel}
+                {h.proposedBy === 'gm' ? ' · GM deal' : ''}
+              </span>
+              <WhyDeal text={h.explanation} label="Why this deal" />
+            </div>
           ))}
         </div>
       )}
@@ -368,7 +395,11 @@ export default async function AdminContractsPage({
     }
     const list = [...members.values()]
     const playerIds = list.flatMap((m) => (m.playerId === null ? [] : [m.playerId]))
-    const { inputs, proposals } = await loadProposals(playerIds)
+    const { inputs, proposals } = await loadProposals(
+      playerIds,
+      { calendar: clock.calendar, currentIndex: clock.currentIndex },
+      new Map(list.flatMap((m) => (m.playerId === null ? [] : [[m.playerId, m.name] as const]))),
+    )
     const deals = [...(await listContractsForPlayers(playerIds)), ...aiDeals]
     rows = sortAdminRows(buildAdminRows({ members: list, deals, inputs, proposals, clock }))
   } catch {

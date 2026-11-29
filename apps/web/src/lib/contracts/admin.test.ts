@@ -66,6 +66,7 @@ function deal(over: Partial<ContractRow>): ContractRow {
     status: 'approved',
     proposedBy: 'site',
     why: 'because',
+    explanation: null,
     gmNote: 'a private note',
     createdAt: new Date('2026-11-28T20:00:00Z'),
     approvedAt: new Date('2026-11-28T20:00:00Z'),
@@ -203,4 +204,36 @@ void test('rows that need the GM come first, then A to Z', () => {
     sortAdminRows(rows).map((r) => r.gamertag),
     ['Beev', 'Raz', 'Silky'],
   )
+})
+
+void test('the admin rows carry the in-depth explanation of the proposal, the deal and the history', () => {
+  const rows = buildAdminRows({
+    members: [members[0]!],
+    deals: [
+      deal({ id: 30, playerId: 1, explanation: 'Current reason.' }),
+      deal({
+        id: 31,
+        playerId: 1,
+        status: 'proposed',
+        approvedAt: null,
+        explanation: 'Proposal reason.',
+      }),
+      deal({ id: 32, playerId: 1, status: 'replaced', explanation: 'Old reason.' }),
+    ],
+    inputs,
+    proposals: proposeAll(inputs),
+    clock,
+  })
+  assert.equal(rows[0]?.current?.explanation, 'Current reason.')
+  assert.equal(rows[0]?.proposal.explanation, 'Proposal reason.')
+  assert.equal(rows[0]?.history[0]?.explanation, 'Old reason.')
+  // No stored proposal: the rule's fresh one carries its own explanation (empty without a clock).
+  const fresh = buildAdminRows({
+    members: [members[0]!],
+    deals: [],
+    inputs,
+    proposals: proposeAll(inputs, { calendar: cal, currentIndex: clock.currentIndex }),
+    clock,
+  })
+  assert.match(fresh[0]?.proposal.explanation ?? '', /the site's proposal for a new deal/)
 })

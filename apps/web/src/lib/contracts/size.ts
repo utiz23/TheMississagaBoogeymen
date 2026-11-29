@@ -79,6 +79,12 @@ export interface ValueFacts {
   /** Raw games of the role over all the titles used. */
   games: number
   titles: number
+  /** Skater: points-per-game score (0 to 1) on the group's scale. Goalie: save % and wins score. */
+  quality: number
+  /** How much the sample counts, 0.35 (no games) to 1 (800 or more weighted skater games, 150 goalie). */
+  sample: number
+  /** True when the raw value was cut down to MAX_VALUE. */
+  capped: boolean
   value: number
 }
 
@@ -91,6 +97,9 @@ export const NO_HISTORY: ValueFacts = {
   winRate: null,
   games: 0,
   titles: 0,
+  quality: 0,
+  sample: 0.35,
+  capped: false,
   value: 0,
 }
 
@@ -118,6 +127,9 @@ export function valueOf(lines: readonly TitleLine[], group: PositionGroup = 'F')
       winRate: null,
       games: used.reduce((s, l) => s + l.skaterGp, 0),
       titles: used.length,
+      quality: q,
+      sample: 0.35 + 0.65 * c,
+      capped: q * (0.35 + 0.65 * c) > MAX_VALUE,
       value: Math.min(MAX_VALUE, q * (0.35 + 0.65 * c)),
     }
   }
@@ -144,6 +156,9 @@ export function valueOf(lines: readonly TitleLine[], group: PositionGroup = 'F')
     winRate,
     games: used.reduce((s, l) => s + l.goalieGp, 0),
     titles: used.length,
+    quality,
+    sample: 0.35 + 0.65 * c,
+    capped: quality * (0.35 + 0.65 * c) > MAX_VALUE,
     value: Math.min(MAX_VALUE, quality * (0.35 + 0.65 * c)),
   }
 }

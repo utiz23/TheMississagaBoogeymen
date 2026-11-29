@@ -85,7 +85,12 @@ void test('schema: one approved and one open proposal per player, checks match t
     readFileSync(
       new URL('../../../migrations/0088_player_contracts.sql', import.meta.url),
       'utf8',
-    ) + readFileSync(new URL('../../../migrations/0089_contracts_v2.sql', import.meta.url), 'utf8')
+    ) +
+    readFileSync(new URL('../../../migrations/0089_contracts_v2.sql', import.meta.url), 'utf8') +
+    readFileSync(
+      new URL('../../../migrations/0090_contract_explanations.sql', import.meta.url),
+      'utf8',
+    )
   for (const c of cfg.checks) assert.ok(sql.includes(c.name), `migration lacks check ${c.name}`)
   for (const n of names)
     assert.ok(n !== undefined && sql.includes(n), `migration lacks index ${String(n)}`)
@@ -100,10 +105,11 @@ void test('schema: one approved and one open proposal per player, checks match t
   }
 })
 
-void test('public read: the SQL selects no private column (no gm_note, no why, no replaced_at)', () => {
+void test('public read: the SQL selects no private column (no gm_note, no why, no explanation, no replaced_at)', () => {
   for (const q of [approvedContractsQuery(), approvedContractsQuery(8)]) {
     const s = flat(new PgDialect().sqlToQuery(q).sql)
     assert.doesNotMatch(s, /gm_note/)
+    assert.doesNotMatch(s, /explanation/)
     assert.doesNotMatch(s, /\bwhy\b/)
     assert.doesNotMatch(s, /replaced_at/)
   }
@@ -126,13 +132,22 @@ void test('public row: built field by field, even from a raw row that carries pr
     jersey_number: null,
     // A careless caller could hand these over; they must not come out.
     gm_note: 'private',
+    explanation: 'private long text',
     why: 'private too',
     replaced_at: null,
     status: 'approved',
   }
   const row = publicContractFromRow(raw)
   const keys = Object.keys(row)
-  for (const bad of ['gmNote', 'gm_note', 'why', 'replacedAt', 'replaced_at', 'status']) {
+  for (const bad of [
+    'gmNote',
+    'gm_note',
+    'why',
+    'explanation',
+    'replacedAt',
+    'replaced_at',
+    'status',
+  ]) {
     assert.ok(!keys.includes(bad), `public row has ${bad}`)
   }
   assert.ok(!JSON.stringify(row).includes('private'))
@@ -225,3 +240,43 @@ void test('schema: an AI deal has no player_id, the owner check says exactly one
   const playerId = cfg.columns.find((c) => c.name === 'player_id')
   assert.equal(playerId?.notNull, false)
 })
+
+void test('v2 explanation migration: one nullable text column, at most 4000 characters, idempotent, nothing deleted', () => {
+  const sql = readFileSync(
+    new URL('../../../migrations/0090_contract_explanations.sql', import.meta.url),
+    'utf8',
+  )
+  const code = sql
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('--'))
+    .join('\n')
+  assert.match(code, /ADD COLUMN IF NOT EXISTS "explanation" text;/)
+  assert.match(code, /char_length\("explanation"\) <= 4000/)
+  assert.ok(!/\bDELETE\b|\bTRUNCATE\b|DROP TABLE|DROP COLUMN|NOT NULL/i.test(code))
+  const cfg = getTableConfig(playerContracts)
+  const col = cfg.columns.find((c) => c.name === 'explanation')
+  assert.equal(col?.notNull, false)
+  assert.ok(cfg.checks.some((c) => c.name === 'player_contracts_explanation_check'))
+  // The admin read carries it; no public row type has it (see the public-row test above).
+  assert.equal(contractFromRow({ ...adminRaw, explanation: 'long' }).explanation, 'long')
+  assert.equal(contractFromRow(adminRaw).explanation, null)
+})
+
+const adminRaw = {
+  id: 1,
+  player_id: 8,
+  signed_season_id: 30,
+  contract_type: 'two-way' as const,
+  cap_hit: 850000,
+  length_years: 1,
+  signed_title_id: 3,
+  signed_title_name: 'NHL 27',
+  signed_title_order: 27,
+  status: 'approved' as const,
+  proposed_by: 'gm' as const,
+  why: null,
+  gm_note: null,
+  created_at: '2026-11-28T20:00:00Z',
+  approved_at: '2026-11-28T20:00:00Z',
+  replaced_at: null,
+}

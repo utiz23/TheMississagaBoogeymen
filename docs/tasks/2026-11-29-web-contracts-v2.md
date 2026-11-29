@@ -129,6 +129,8 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   Result: Erb $4.275M -> $11M, Joey $12.65M -> $14.45M (value tops out at 0.9), Lehmann and Wagner $2.7M each, payroll
   $84.3M. The query (`--print-sql`) and `ContractHistoryRow` now carry `position`; the JSON fixture has `pos` and
   `positions` (the stats are the first read's; the positions came from a second read-only query). No schema change.
+- 2026-11-29 task agent (operator: "include explanations as to why"): branch `work/contracts-why`, migration 0090 (file only),
+  `explanation` per deal, `--explain`, admin "Why this deal". Public pages show none of it. See "Why section".
 - Resume: the Lead runs checks, reads migration 0089 (scratch run), and gets the operator's OK to apply it; then `--write`
   the backfill, then the GM clicks "Approve all".
 
@@ -265,6 +267,37 @@ Season calendar used (UTC dates; "est." = split from the title year, not publish
   - NHL 19 has no seasons (only a goalie archive for Silky; not part of NHL 22-27).
 - **Git state:** branch `work/contracts-v2` in `.claude/worktrees/contracts-v2`; commit `feat(contracts): NHL cap, club seasons,
 AI deals and backdated roster backfill (0089)` plus this report. Rebased on `main` (see the last commit).
+
+## Why section: in-depth explanation per deal (operator: "include explanations as to why, can be in depth")
+
+Branch `work/contracts-why` (from `main` 642442d6), migration `0090_contract_explanations.sql` (a FILE; not applied).
+
+- **What changed:**
+  - New nullable column `player_contracts.explanation` (text, check at most 4000 characters), hand-written idempotent
+    `packages/db/migrations/0090_contract_explanations.sql`. The short `why` (600) is unchanged. Existing rows keep NULL.
+  - `apps/web/src/lib/contracts/explain.ts` (pure): builds the text when a deal is sized. Plain English, short sentences,
+    paragraphs. It names: the stat history used (per title: games, points or goalie numbers, points per game, the 0.8 title
+    weight, weighted figures); the position group and its scale; the rank inside the group and overall among the roster's
+    players with a record (and the share of the group he is ahead of); quality, sample weight and the value (and the 0.9
+    top); the band the cap hit falls in (league minimum, depth, solid regular, top tier) and the curve with its numbers;
+    why one-way or two-way; why this term (1 + 6 x value, lengthened to reach the current season, or cut at the last known
+    season); the chain of earlier deals; and the special rules (entry-level, Beev's final-season entry-level deal, AI
+    call-up with no stats, AI goalie $2M-$3M band, jersey change, the expired rule). Every deal of the chain gets its own
+    text (an earlier deal says which history it used and how it ended). Longer than 4000 characters: the chain list is
+    cut to a count first.
+  - `proposal.ts` ("Propose again"): a proposal now carries its own explanation (same builder, no chain, no rank); the
+    action stores it. `backfill.ts`: `PlannedPlayer.explanations`, `toBackfillDeals` sets `explanation`,
+    `writeContractBackfill` stores it. CLI: `--explain` prints the explanation of each player's running (last) deal;
+    `--write` stores all.
+  - Admin `/admin/contracts`: an expandable "Why the current deal", "Why this deal (in depth)" (proposal) and "Why this
+    deal" (each history deal). The admin read selects `explanation`.
+  - **Private:** no public page, component, view or SQL reads it. `PublicContractRow` and `ContractView` have no such key;
+    tests read the public SQL text, the row keys, and the source of the public components for the word "explanation".
+- **Checks:** `pnpm --filter @eanhl/db build` ok; db `contracts.test.js` 11 pass; web `typecheck` ok; web `test:unit` 907
+  pass, 0 fail (new `explain.test.ts`: numbers the rule used for Erb, entry-level, Beev, AI skater, AI goalie, expired
+  player, ranks and bands, the proposal, privacy); prettier and eslint clean on changed files.
+- **Not done:** migration 0090 not run anywhere (the Lead applies it, then `--write`). Public display waits for the operator.
+  Rank counts only the 27-entry roster (a defenceman is ranked among 2): the stats for all club members are not in the fixture.
 
 ## Verifier result (Verifier fills)
 

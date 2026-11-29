@@ -32,6 +32,8 @@ export interface DealSummary {
   endsLabel: string | null
   proposedBy: 'site' | 'gm'
   why: string | null
+  /** The in-depth explanation (admin page only). */
+  explanation: string | null
   gmNote: string | null
 }
 
@@ -51,6 +53,8 @@ export interface ShownProposal {
   signedLabel: string | null
   endsLabel: string | null
   why: string
+  /** The in-depth explanation (admin page only); empty when none. */
+  explanation: string
   /** True when it is stored (a backfill, a "Propose again" or an earlier look); false when only computed now. */
   saved: boolean
   /** False for an AI skater with no stored proposal (nothing to show). */
@@ -115,6 +119,7 @@ function summary(r: ContractRow, clock: SeasonClock): DealSummary {
     endsLabel: w.ends,
     proposedBy: r.proposedBy,
     why: r.why,
+    explanation: r.explanation,
     gmNote: r.gmNote,
   }
 }
@@ -171,6 +176,7 @@ export function buildAdminRows(args: {
         signedLabel: w.signed,
         endsLabel: w.ends,
         why: stored.why ?? '',
+        explanation: stored.explanation ?? '',
         saved: true,
         exists: true,
       }
@@ -191,6 +197,7 @@ export function buildAdminRows(args: {
           seasonAt(args.clock.calendar, lastSeasonIndex(lengthYears, args.clock.currentIndex))
             ?.label ?? null,
         why: fresh?.why ?? '',
+        explanation: fresh?.explanation ?? '',
         saved: false,
         exists: fresh !== undefined,
       }

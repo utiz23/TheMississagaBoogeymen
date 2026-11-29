@@ -7,7 +7,7 @@ import {
   listPlayerPreferredPositions,
 } from '@eanhl/db/queries'
 import { mergeHistory } from './history.ts'
-import { proposeAll, type Proposal, type ProposalInput } from './proposal.ts'
+import { proposeAll, type Proposal, type ProposalClock, type ProposalInput } from './proposal.ts'
 import { currentSeasonIndex, makeCalendar, seasonAt, type CalendarSeason } from './seasons.ts'
 import {
   contractView,
@@ -81,8 +81,20 @@ export async function loadPlayerContract(playerId: number): Promise<PlayerContra
   }
 }
 
+function nameOf(
+  names: ReadonlyMap<number, string> | undefined,
+  playerId: number,
+): { name: string } | Record<string, never> {
+  const name = names?.get(playerId)
+  return name === undefined ? {} : { name }
+}
+
 /** The rule's inputs and proposals for these players. Admin only. */
-export async function loadProposals(playerIds: readonly number[]): Promise<{
+export async function loadProposals(
+  playerIds: readonly number[],
+  clock?: ProposalClock,
+  names?: ReadonlyMap<number, string>,
+): Promise<{
   inputs: ProposalInput[]
   proposals: Map<number, Proposal>
 }> {
@@ -95,6 +107,7 @@ export async function loadProposals(playerIds: readonly number[]): Promise<{
     playerId,
     lines: histories.get(playerId) ?? [],
     preferredPosition: preferred.get(playerId) ?? null,
+    ...nameOf(names, playerId),
   }))
-  return { inputs, proposals: proposeAll(inputs) }
+  return { inputs, proposals: proposeAll(inputs, clock) }
 }

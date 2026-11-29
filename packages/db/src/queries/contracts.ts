@@ -43,6 +43,8 @@ export interface ContractRow {
   status: ContractStatus
   proposedBy: ContractProposer
   why: string | null
+  /** The in-depth explanation (0090). Admin only. */
+  explanation: string | null
   gmNote: string | null
   createdAt: Date
   approvedAt: Date | null
@@ -101,6 +103,7 @@ type RawContract = {
   status: ContractStatus
   proposed_by: ContractProposer
   why: string | null
+  explanation?: string | null
   gm_note: string | null
   created_at: Date | string
   approved_at: Date | string | null
@@ -130,6 +133,7 @@ export function contractFromRow(r: RawContract): ContractRow {
     status: r.status,
     proposedBy: r.proposed_by,
     why: r.why,
+    explanation: r.explanation ?? null,
     gmNote: r.gm_note,
     createdAt: new Date(r.created_at),
     approvedAt: toDate(r.approved_at),
@@ -139,7 +143,7 @@ export function contractFromRow(r: RawContract): ContractRow {
 
 const CONTRACT_COLUMNS = sql`c.id, c.player_id, c.ai_name, c.ai_jersey, c.ai_side, c.ai_position, c.is_ai,
   c.signed_season_id, c.contract_type, c.cap_hit, c.length_years, c.signed_title_id, gt.name as signed_title_name, gt.release_order as signed_title_order,
-  c.status, c.proposed_by, c.why, c.gm_note, c.created_at, c.approved_at, c.replaced_at`
+  c.status, c.proposed_by, c.why, c.explanation, c.gm_note, c.created_at, c.approved_at, c.replaced_at`
 
 /** The columns a public page may read: no `gm_note`, no `why`, no `replaced_at`. */
 const PUBLIC_CONTRACT_COLUMNS = sql`c.id, c.player_id, c.is_ai, c.ai_side, c.ai_position, c.signed_season_id,
@@ -297,6 +301,7 @@ export async function saveContractProposal(args: {
   playerId: number
   input: ContractInput
   why: string
+  explanation?: string | null
   signedTitleId: number
   signedSeasonId: number
   now: Date
@@ -315,6 +320,7 @@ export async function saveContractProposal(args: {
         status: 'proposed',
         proposedBy: 'site',
         why: args.why,
+        explanation: args.explanation ?? null,
         createdAt: args.now,
       })
       .returning({ id: playerContracts.id })

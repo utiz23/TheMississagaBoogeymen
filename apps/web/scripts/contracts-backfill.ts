@@ -10,8 +10,9 @@
 //   DATABASE_URL=... node apps/web/scripts/contracts-backfill.ts [--now ...]
 //       reads the inputs from a database and prints the table. The calendar is read from
 //       `club_seasons` (migration 0089 applied) or built from the game titles (before 0089).
+//   ... add --explain to print each player's in-depth explanation of the running (last) deal.
 //   DATABASE_URL=... node apps/web/scripts/contracts-backfill.ts --write
-//       writes the deals: history as `replaced`, the last deal of each player as `proposed`
+//       writes the deals (each with its in-depth `explanation`, needs migration 0090): history as `replaced`, the last deal of each player as `proposed`
 //       (nothing becomes public; the GM clicks "Approve all"). Needs 0089 on that database. Only
 //       with the Lead's and the operator's OK. A second run refuses (same batch).
 //
@@ -101,7 +102,7 @@ async function main() {
   const { calendar, histories, memberJerseys, preferredPositions } = inputsFromJson(json)
   const now = new Date(arg('--now') ?? new Date().toISOString())
   const plan = planBackfill({ calendar, now, histories, memberJerseys, preferredPositions })
-  console.log(formatPlan(plan, calendar))
+  console.log(formatPlan(plan, calendar, { explain: has('--explain') }))
   if (plan.problems.length > 0) process.exitCode = 1
   if (!has('--write')) return
   if (file !== undefined)
