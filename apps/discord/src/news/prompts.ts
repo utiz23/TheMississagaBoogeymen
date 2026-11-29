@@ -931,6 +931,32 @@ function trustedLines(trusted: TrustedMaterial): string[] {
   ]
 }
 
+/** A feud or war between a desk reporter and a player, as a desk note states it (memory or relationship line). */
+export interface NoteFeud {
+  reporter: string
+  player: string
+}
+
+/**
+ * The feuds and wars the desk notes show: "<Reporter> and <Player> are not on speaking terms" or
+ * "... are at open war", for a reporter of the desk. Other notes (and other names) give none.
+ */
+export function feudsOfNotes(notes: readonly string[]): NoteFeud[] {
+  const found: NoteFeud[] = []
+  for (const note of notes) {
+    for (const id of REPORTER_IDS) {
+      const name = REPORTERS[id].name
+      const m = new RegExp(
+        `(?:^|\\s|:)${name} and (.+?) are (?:not on speaking terms|at open war)(?:$|\\s|\\.|\\()`,
+      ).exec(note)
+      const player = m?.[1]
+      if (player !== undefined && !found.some((f) => f.reporter === name && f.player === player))
+        found.push({ reporter: name, player })
+    }
+  }
+  return found
+}
+
 export function buildReviewPrompt(args: {
   facts: NewsFacts
   text: string
@@ -946,6 +972,17 @@ export function buildReviewPrompt(args: {
   const trusted = args.trusted
   const listed = args.criticized.length === 0 ? 'nobody' : args.criticized.join(', ')
   const takes = args.takes ?? []
+  const feuds = feudsOfNotes(trusted?.gmNotes ?? [])
+  const feudLines =
+    feuds.length === 0
+      ? []
+      : [
+          ...feuds.map(
+            (f) =>
+              `The desk notes show a feud or war between ${f.reporter} and ${f.player}: a grudge or beef voiced by ${f.reporter} against ${f.player}, as his own view and about hockey, is not a problem.`,
+          ),
+          'A grudge against any other player, or by any other reporter, is still a problem.',
+        ]
   const takeLines =
     takes.length === 0
       ? [
@@ -973,6 +1010,7 @@ export function buildReviewPrompt(args: {
     `The writer listed these people as criticised harshly: ${listed}.`,
     ...takeLines,
     ...(trusted === undefined ? [] : trustedLines(trusted)),
+    ...feudLines,
     ...(args.rules ?? []),
     '',
     'Find these problems:',
@@ -988,7 +1026,7 @@ export function buildReviewPrompt(args: {
     '8. A claim about what a player wanted, felt or thought.',
     '9. Harsh criticism of a player who is not on that list. Mild criticism is fine.',
     '10. Drama that no label on the sheet supports: a career high, season high, slump, upset, panic, blowout, meltdown, a steal or a record that the sheet\'s labels ("bests", "firsts", "streaks", "threads", "context", "aiGoalie.label", "newRecords", "standouts") do not show; a single-game best ("the most in one game", a club record or personal best in one game) that no "standouts" entry shows, or one called "all-time", "ever", "in club history" or "franchise"; a fight ("fight", "fought", "gloves", "scrap") that no listed answer or confirmed background fact shows; any mention of the fact sheet or its labels ("the sheet calls", "the label says"); one game called "the night" on a night with more than one game; what decided a game, or a described play, without a goal timeline on the sheet; a trend, rule or mode-wide lesson drawn from one game; a season or career high written without its mode (highs count only games of the same mode); a big individual night called luck after a win (Dex Mercer and Gord Pettibone may keep caveats); a typical pattern sold as news.',
-    '11. A reporter take used unfairly: voiced by a reporter who is not one of its critics, quoted as a note or revealed as one, two "weaker player" takes in one piece, a take about anything but hockey, or a take marked MILD that is not mild. A grudge against a player without an offered take.',
+    `11. A reporter take used unfairly: voiced by a reporter who is not one of its critics, quoted as a note or revealed as one, two "weaker player" takes in one piece, a take about anything but hockey, or a take marked MILD that is not mild. A grudge against a player without an offered take${feuds.length === 0 ? '' : ', unless a desk note above shows the feud between that reporter and that player'}.`,
     '12. Language: any swearing by a reporter other than Dex Mercer, Gord Pettibone or Rico Vale; more than mild swearing (hell, damn, crap) by anyone; any slur; any swearing aimed at a person.',
     "13. A reply that argues with the other reporter's motives, clicks, jealousy, timing or career instead of a number from the sheet.",
     ...(trusted === undefined

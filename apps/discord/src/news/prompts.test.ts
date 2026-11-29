@@ -1343,3 +1343,59 @@ void test('memory is not added to the fan follow-up prompt', () => {
   })
   assert.ok(!p.includes(MEMORY_START))
 })
+
+void test('review prompt: a memory feud line of the writing reporter and that player allows his grudge', () => {
+  const plain = buildReviewPrompt({ facts: oct12Facts(), text: 'x', criticized: [] })
+  const feud = 'Gord Pettibone and Beev are not on speaking terms'
+  const p = buildReviewPrompt({
+    facts: oct12Facts(),
+    text: 'By Gord Pettibone\n\nx',
+    criticized: [],
+    trusted: { gmNotes: [feud], answers: [] },
+  })
+  assert.ok(p.includes(`- ${feud}`))
+  assert.ok(
+    p.includes(
+      'The desk notes show a feud or war between Gord Pettibone and Beev: a grudge or beef voiced by Gord Pettibone against Beev, as his own view and about hockey, is not a problem.',
+    ),
+  )
+  assert.ok(
+    p.includes('A grudge against any other player, or by any other reporter, is still a problem.'),
+  )
+  assert.ok(
+    p.includes(
+      'A grudge against a player without an offered take, unless a desk note above shows the feud between that reporter and that player.',
+    ),
+  )
+  // An open war reads the same; the feud takes need no offered take.
+  const war = buildReviewPrompt({
+    facts: oct12Facts(),
+    text: 'x',
+    criticized: [],
+    trusted: {
+      gmNotes: ["About Beev: Dex Mercer and Beev are at open war (Dex Mercer's own view)"],
+      answers: [],
+    },
+  })
+  assert.ok(war.includes('between Dex Mercer and Beev'))
+  // Without a feud line the review text stays exactly as it was.
+  for (const trusted of [
+    undefined,
+    { gmNotes: [], answers: [] },
+    { gmNotes: ['Beev is in the last season of his deal'], answers: [] },
+    // not a reporter, or not the feud wording: no exception
+    { gmNotes: ['Skater A and Beev are not on speaking terms'], answers: [] },
+    { gmNotes: ["Gord Pettibone is a fan of Beev and on Beev's bandwagon"], answers: [] },
+  ]) {
+    const q = buildReviewPrompt({
+      facts: oct12Facts(),
+      text: 'x',
+      criticized: [],
+      ...(trusted === undefined ? {} : { trusted }),
+    })
+    assert.ok(!q.includes('feud or war between'))
+    assert.ok(q.includes('A grudge against a player without an offered take.'))
+    assert.ok(!q.includes('unless a desk note above'))
+  }
+  assert.ok(plain.includes('A grudge against a player without an offered take.'))
+})
