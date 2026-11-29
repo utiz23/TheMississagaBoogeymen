@@ -18,9 +18,9 @@ import {
   buildArchivePositionTable,
   buildCareerPositionRows,
   buildLocalPositionTable,
+  type CareerPositionRows,
   titleLines,
   type PositionLine,
-  type PositionPlayerRow,
   type PositionTable,
   type SkaterPosition,
 } from './position-model.js'
@@ -156,9 +156,7 @@ export async function getPositionSkaterStats(
 }
 
 /** Career rows per position (All Time): every title, one source per player × title. */
-export async function getAllTimePositionSkaterStats(): Promise<
-  Record<SkaterPosition, PositionPlayerRow[]>
-> {
+export async function getAllTimePositionSkaterStats(): Promise<CareerPositionRows> {
   const [archive, local] = await Promise.all([
     loadArchive(undefined),
     loadLocal(isNull(playerPositionStats.gameMode)),

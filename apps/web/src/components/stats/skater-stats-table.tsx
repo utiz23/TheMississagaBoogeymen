@@ -4,7 +4,12 @@ import { useMemo } from 'react'
 import type { EASkaterExpandedRow } from '@eanhl/db/queries'
 import { SKATER_METRICS } from './stats-table/skater-metrics.ts'
 import { toSkaterDisplayRow, type SkaterInputRow } from './stats-table/row-adapters.ts'
-import { positionSubsets, type PositionData } from './stats-table/position-adapters.ts'
+import {
+  mergeAllTimeRows,
+  positionSubsets,
+  withTrackedOnlyNote,
+  type PositionData,
+} from './stats-table/position-adapters.ts'
 import { StatsTableShell } from './stats-table/stats-table-shell.tsx'
 import type { PlayerMeta } from './stats-table/player-label.ts'
 import type { SkaterDisplayRow, StatsSource, TableContract } from './stats-table/types.ts'
@@ -79,13 +84,17 @@ export function SkaterStatsTable(props: SkaterStatsTableProps) {
     const base = rows.map((r) => toSkaterDisplayRow(r, expandedById))
     return contractsById === undefined ? base : base.map((r) => attach(r, contractsById))
   }, [rows, expandedById, contractsById])
-  const allTime = useMemo(
-    () =>
-      allTimeRows !== undefined && allTimeRows.length > 0
-        ? allTimeRows.map((r) => toSkaterDisplayRow(r))
-        : undefined,
-    [allTimeRows],
-  )
+  // All Time + position ALL must list everyone the position pills list: the career query only
+  // knows members, so players seen only in tracked games are added from the position data.
+  const allTimeAllPositions =
+    positions?.allTime !== undefined && positions.allTime !== 'error'
+      ? positions.allTime.ALL
+      : undefined
+  const allTime = useMemo(() => {
+    const career = (allTimeRows ?? []).map((r) => toSkaterDisplayRow(r))
+    const merged = mergeAllTimeRows(career, allTimeAllPositions)
+    return merged.rows.length > 0 ? merged : undefined
+  }, [allTimeRows, allTimeAllPositions])
 
   const subsets = useMemo(() => {
     if (positions === undefined) return undefined
@@ -116,12 +125,15 @@ export function SkaterStatsTable(props: SkaterStatsTableProps) {
       {...(allTime !== undefined
         ? {
             allTime: {
-              rows: allTime,
+              rows: allTime.rows,
               hasExpanded: false,
-              source: props.allTimeSource ?? {
-                kind: 'career',
-                label: props.allTimeSubtitle ?? 'Career totals · all clubs',
-              },
+              source: withTrackedOnlyNote(
+                props.allTimeSource ?? {
+                  kind: 'career',
+                  label: props.allTimeSubtitle ?? 'Career totals · all clubs',
+                },
+                allTime.added,
+              ),
             },
           }
         : {})}

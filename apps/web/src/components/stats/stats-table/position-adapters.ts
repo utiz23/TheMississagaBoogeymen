@@ -1,11 +1,12 @@
 import type {
+  CareerPositionRows,
   PositionDetail,
   PositionLine,
   PositionPlayerRow,
   PositionTable,
   SkaterPosition,
 } from '@eanhl/db/queries'
-import { POSITION_COVERAGE_NOTE, WING_SPLIT_NOTE } from './notes.ts'
+import { ALL_TIME_TRACKED_ONLY_NOTE, POSITION_COVERAGE_NOTE, WING_SPLIT_NOTE } from './notes.ts'
 import type { ShellDataset, ShellSubsets, SubsetData } from './stats-table-shell.tsx'
 import type { PartialExpanded, SkaterDisplayRow, SkaterExpanded, StatsSource } from './types.ts'
 
@@ -184,8 +185,44 @@ function dataset(
 export interface PositionData {
   /** One title × playlist; 'error' → pills disabled. */
   current: PositionTable | 'error'
-  /** Career rows; omitted → unavailable under All Time. */
-  allTime?: Record<SkaterPosition, PositionPlayerRow[]> | 'error'
+  /** Career rows; omitted → unavailable under All Time. `ALL` = every player at any position. */
+  allTime?:
+    | (Record<SkaterPosition, PositionPlayerRow[]> & Partial<Pick<CareerPositionRows, 'ALL'>>)
+    | 'error'
+}
+
+/**
+ * All Time + position ALL: the career rows (EA season and player-card totals) cover only
+ * members, but the position pills list every player who ever played a tracked game.
+ * Players the career rows miss are added from their all-position line (tracked games);
+ * a career row always wins for a player in both. The partial-tracking marker is dropped
+ * on added rows: its text says "at this position", which is wrong for an all-position total.
+ */
+export function mergeAllTimeRows(
+  career: SkaterDisplayRow[],
+  all: readonly PositionPlayerRow[] | undefined,
+): { rows: SkaterDisplayRow[]; added: number } {
+  if (all === undefined) return { rows: career, added: 0 }
+  const have = new Set<number>()
+  for (const r of career) if (r.playerId !== null) have.add(r.playerId)
+  const extra = all
+    .filter((r) => !have.has(r.playerId))
+    .map((r): SkaterDisplayRow => {
+      const { gpCoverage: _c, wingSplit6sOnly: _w, ...rest } = toPositionDisplayRow(r)
+      void _c
+      void _w
+      return { ...rest, expanded: null }
+    })
+  return extra.length === 0
+    ? { rows: career, added: 0 }
+    : { rows: [...career, ...extra], added: extra.length }
+}
+
+/** The career source plus the tracked-games note, when `added` rows came from tracked games. */
+export function withTrackedOnlyNote(source: StatsSource, added: number): StatsSource {
+  return added === 0
+    ? source
+    : { ...source, notes: [...(source.notes ?? []), ALL_TIME_TRACKED_ONLY_NOTE] }
 }
 
 export const POSITION_UNAVAILABLE_REASON = 'Position stats are unavailable right now.'

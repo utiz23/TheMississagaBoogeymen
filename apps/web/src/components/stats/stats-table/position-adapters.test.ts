@@ -4,10 +4,17 @@ import type { PositionLine, PositionPlayerRow, PositionTable } from '@eanhl/db/q
 import {
   POSITION_UNAVAILABLE_REASON,
   faceoffPctOf,
+  mergeAllTimeRows,
   positionSubsets,
   toPositionDisplayRow,
+  withTrackedOnlyNote,
 } from './position-adapters.ts'
-import { POSITION_COVERAGE_NOTE, WING_SPLIT_NOTE, gpCoverageAnnotation } from './notes.ts'
+import {
+  ALL_TIME_TRACKED_ONLY_NOTE,
+  POSITION_COVERAGE_NOTE,
+  WING_SPLIT_NOTE,
+  gpCoverageAnnotation,
+} from './notes.ts'
 
 function line(over: Partial<PositionLine> = {}): PositionLine {
   const detail = {
@@ -126,4 +133,48 @@ void test('subsets: sources, notes, unavailable slots and All Time', () => {
   const failed = positionSubsets({ current: 'error' })
   assert.equal(failed.disabledReason, POSITION_UNAVAILABLE_REASON)
   assert.equal(failed.options[0]?.allTime, undefined)
+})
+
+void test('All Time ALL: career rows win, players only seen by position are added', () => {
+  const career = [
+    {
+      ...toPositionDisplayRow({ ...row(line({ gp: 100, points: 90 })), playerId: 1 }),
+      position: 'C',
+    },
+  ]
+  const all = [
+    { ...row(line({ gp: 40, points: 30 })), playerId: 1, gamertag: 'Member' },
+    {
+      ...row(line({ gp: 3, points: 2, coverage: { state: 'partial', coveredGp: 3, totalGp: 9 } })),
+      playerId: 2,
+      gamertag: 'Guest',
+    },
+    { ...row(line({ gp: 1, points: 0 })), playerId: 3, gamertag: 'Guest 2' },
+  ]
+  const merged = mergeAllTimeRows(career, all)
+  // Every player the position pills show is in the ALL rows.
+  assert.deepEqual(
+    merged.rows.map((r) => r.playerId),
+    [1, 2, 3],
+  )
+  assert.equal(merged.added, 2)
+  // The member keeps the career totals, not the partial tracked line.
+  const [first, second] = merged.rows
+  assert.ok(first && second)
+  assert.equal(first.gamesPlayed, 100)
+  // Added rows carry the tracked totals; the "at this position" marker is dropped.
+  assert.equal(second.gamesPlayed, 3)
+  assert.equal(second.gpCoverage, undefined)
+})
+
+void test('All Time ALL: nothing to add leaves the rows and the source alone', () => {
+  const career = [toPositionDisplayRow({ ...row(line()), playerId: 1 })]
+  assert.equal(mergeAllTimeRows(career, undefined).rows, career)
+  assert.equal(mergeAllTimeRows(career, undefined).added, 0)
+  const same = mergeAllTimeRows(career, [{ ...row(line()), playerId: 1 }])
+  assert.equal(same.added, 0)
+  assert.equal(same.rows.length, 1)
+  const src = { kind: 'career' as const, label: 'Career', notes: ['a'] }
+  assert.equal(withTrackedOnlyNote(src, 0), src)
+  assert.deepEqual(withTrackedOnlyNote(src, 2).notes, ['a', ALL_TIME_TRACKED_ONLY_NOTE])
 })

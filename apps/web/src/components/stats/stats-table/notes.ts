@@ -156,6 +156,9 @@ export function expandedKeyNoteVisible(args: {
 export const POSITION_COVERAGE_NOTE =
   '* Tracked games only: a marked GP shows how many of the player’s games at this position the site tracked, out of EA’s season count. NHL 26 was only partly tracked.'
 
+export const ALL_TIME_TRACKED_ONLY_NOTE =
+  'Players with no EA season or player-card totals are listed from the games this site tracked. Their totals can be lower than their real career, because NHL 26 was only partly tracked.'
+
 export const WING_SPLIT_NOTE =
   '† LW / RW come from 6s screenshots only, because 3s screenshots don’t split wings. W covers both playlists.'
 

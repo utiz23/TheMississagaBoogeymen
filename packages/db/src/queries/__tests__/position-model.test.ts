@@ -179,3 +179,47 @@ void test('career: archive wins per player × title, local fills the rest', () =
   assert.equal(d.line.gp, 30)
   assert.equal(d.line.coverage?.state, 'complete')
 })
+
+void test('career ALL: one row per player at any position, C + W + D (no LW/RW double count)', () => {
+  const ea = { cGp: 20, lwGp: 5, rwGp: 5, dGp: 20 }
+  const at = (id: number, title: number, over: Partial<LocalPositionSourceRow>) => ({
+    ...local(over),
+    ...who(id),
+    gameTitleId: title,
+    ea,
+  })
+  const out = buildCareerPositionRows(
+    // Player 3's only game is an archive 6s left-wing season.
+    [
+      {
+        ...arch({ positionScope: 'leftWing', gamesPlayed: 4, points: 6 }),
+        ...who(3),
+        gameTitleId: 25,
+      },
+    ],
+    [
+      // Player 1: center + defense in one title, wing (stored as the sum of LW + RW) in another.
+      at(1, 27, { position: 'center', gp: 10, points: 10 }),
+      at(1, 27, { position: 'defenseMen', gp: 5, points: 3 }),
+      at(1, 26, { position: 'wing', gp: 4, points: 5 }),
+      at(1, 26, { position: 'leftWing', gp: 3, points: 4 }),
+      at(1, 26, { position: 'rightWing', gp: 1, points: 1 }),
+      // Player 2: a one-game guest at right wing.
+      at(2, 27, { position: 'wing', gp: 1, points: 2 }),
+      at(2, 27, { position: 'rightWing', gp: 1, points: 2 }),
+    ],
+  )
+  const ids = (xs: { playerId: number }[]) => xs.map((r) => r.playerId).sort()
+  const union = new Set([...out.C, ...out.LW, ...out.RW, ...out.W, ...out.D].map((r) => r.playerId))
+  assert.deepEqual(ids(out.ALL), [...union].sort())
+  assert.deepEqual(ids(out.ALL), [1, 2, 3])
+  const p1 = out.ALL.find((r) => r.playerId === 1)
+  assert.ok(p1)
+  assert.equal(p1.line.gp, 19) // 10 + 5 + 4: LW 3 and RW 1 are already inside W
+  assert.equal(p1.line.points, 18)
+  // Sorted by points, best first.
+  assert.deepEqual(
+    out.ALL.map((r) => r.playerId),
+    [1, 3, 2],
+  )
+})

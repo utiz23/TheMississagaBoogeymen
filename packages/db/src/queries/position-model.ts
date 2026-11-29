@@ -434,11 +434,21 @@ export function titleLines(
   return { source: 'local', lines }
 }
 
+/**
+ * Career rows: one list per position plus `ALL`, one row for every player who
+ * appears at any position. `ALL` adds the C, W and D lines (LW and RW are
+ * already inside W, so they are never added again). The web table uses it to
+ * list players who have no EA season or player-card totals.
+ */
+export type CareerPositionRows = Record<SkaterPosition, PositionPlayerRow[]> & {
+  ALL: PositionPlayerRow[]
+}
+
 /** Career (All Time) rows per position across every title a player has. */
 export function buildCareerPositionRows(
   archive: readonly (ArchivePositionSourceRow & PlayerKey & TitleKey)[],
   local: readonly (LocalPositionSourceRow & PlayerKey & TitleKey & { ea: EaPositionGp | null })[],
-): Record<SkaterPosition, PositionPlayerRow[]> {
+): CareerPositionRows {
   const players = new Map<number, PlayerKey>()
   for (const r of [...archive, ...local]) players.set(r.playerId, r)
   const archiveBy = groupBy(archive, (r) => `${String(r.playerId)}:${String(r.gameTitleId)}`)
@@ -450,7 +460,7 @@ export function buildCareerPositionRows(
     titlesBy.set(r.playerId, s)
   }
 
-  const out = emptyPositions()
+  const out = { ...emptyPositions(), ALL: [] as PositionPlayerRow[] }
   for (const [playerId, titles] of titlesBy) {
     const p = players.get(playerId)
     if (p === undefined) continue
@@ -474,8 +484,14 @@ export function buildCareerPositionRows(
         line,
       })
     }
+    // LW and RW sit inside W, so the all-position line is C + W + D.
+    const all = sumLines([...perPos.C, ...perPos.W, ...perPos.D])
+    if (all !== null && all.gp > 0) {
+      out.ALL.push({ playerId, gamertag: p.gamertag, position: p.playerPosition, line: all })
+    }
   }
   for (const pos of SKATER_POSITIONS) out[pos].sort(byPoints)
+  out.ALL.sort(byPoints)
   return out
 }
 
