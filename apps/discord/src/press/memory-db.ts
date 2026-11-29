@@ -3,6 +3,7 @@
 // members so a GM storyline that names one of them is blocked.
 import {
   getClubMemberIds,
+  getClaimSwitches,
   getMemoryToWriters,
   listMemoryStorylines,
   loadCardInputs,
@@ -25,6 +26,7 @@ export async function loadNameAliases(): Promise<Map<number, string[]>> {
 export function pressMemoryDeps(log: (m: string) => void): MemoryLoadDeps {
   return {
     getMemoryToWriters,
+    getClaimSwitches,
     loadCardInputs,
     loadClubCardInputs,
     listMemoryStorylines,

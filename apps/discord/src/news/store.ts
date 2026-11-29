@@ -39,6 +39,7 @@ import {
   addRelationshipPoints,
   getClubFinalsBadges,
   getClubMemberIds,
+  getClaimSwitches,
   getMemoryToWriters,
   listMemoryStorylines,
   loadCardInputs,
@@ -69,6 +70,7 @@ const isReporter = (r: string): r is ReporterId => (REPORTER_IDS as readonly str
 /** Bot memory (step 1): the loader's reads, all from the Task 8 queries. */
 const memoryDeps: MemoryLoadDeps = {
   getMemoryToWriters,
+  getClaimSwitches,
   loadCardInputs,
   loadClubCardInputs,
   listMemoryStorylines,
