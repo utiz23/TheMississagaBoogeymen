@@ -25,8 +25,8 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
 | T3 absence/return/contract-year detectors | 2    | Merged               | `70633fe1`      |                               |
 | T4 Club Finals/feud/GM-note detectors     | 2    | Merged               | `feadb686`      |                               |
 | T5 storyline lifecycle + ranking          | 2    | Merged               | `8bb5ba9f`      |                               |
-| T6 cards + trust + press levels           | 2    | Running              |                 |                               |
-| T7 assembly per writer                    | 3    | Waiting              |                 |                               |
+| T6 cards + trust + press levels           | 2    | Merged               | `9a09cfb0`      |                               |
+| T7 assembly per writer                    | 3    | Running              |                 |                               |
 | T8 DB access layer + sources              | 3    | Running              |                 |                               |
 | T9 runner + backfill CLI                  | 4    | Waiting              |                 | backfill apply: operator gate |
 | T10 loader + prompt block                 | 4    | Waiting              |                 |                               |
@@ -46,3 +46,7 @@ One file for all 14 plan tasks. Each plan task is done by one task agent on its 
   **Notes for T9 (runner):** set `gm_priority = 2` on the `gm:pin:*` storyline; set `resolvedAt` when upserting a
   draft with status `resolved`. **For T6/T10 (rendering):** derived data holds no now-dependent numbers; render
   "days away" at read time (spec D2).
+- 2026-11-29 Lead3: T6 merged (`9a09cfb0`, 18 tests; out = null card; easy drops critical lines; claims attributed;
+  contradicted/rejected never plain). Lead fix: return storyline data now carries `gapDays` (T6 reads it). 101 memory
+  tests pass. **Note for T7:** GM storyline and GM-note text is admin-typed and may name any player: treat it like
+  the pinned block (not scrubbed by the card code). T7 started.
