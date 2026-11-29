@@ -1,6 +1,6 @@
 # Task: Press start: thread joins retry after Discord 429
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord (`apps/discord/src/press/`)
 - **Risk:** low (start-up behaviour of the press bots; no data change)
 - **Slug:** press-thread-join (branch `work/press-thread-join`, worktree `.claude/worktrees/press-thread-join`)
@@ -42,11 +42,19 @@ in. The start-up log ends with "Barlow is in N of N open threads" (or names how 
 ## Log
 
 - 2026-11-29 Lead3: written from the press start-up logs.
-- Resume: task agent starts.
+- 2026-11-29 task agent: done, State Verify. Branch rebased on main (no drift).
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Not done:**
-- **Git state:**
+- **What changed (visible effect):** `apps/discord/src/press/thread-join.ts` (call site in `gateway.ts`). Joins are spaced
+  600 ms. A 429 waits Discord's `retry_after` (JSON or header, capped 30 s), else 2 s then 4 s then 8 s; max 4 tries per
+  thread; other errors are not retried. `watchOpenThreads` joins at start-up, then re-checks every 5 min and joins
+  open threads Barlow is not in (silent when nothing is missing). New log lines:
+  `thread X: rate limited (429), retry N of 3 in MS ms`; start-up `Barlow is in N of M open threads` (adds
+  ` (K failed after retries, next check in 5 min)` when K > 0); re-check `recheck: Barlow is in N of M open threads`.
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/discord typecheck` clean; `pnpm --filter @eanhl/discord test`
+  1041 pass, 0 fail (thread-join file: 13 tests, 6 new); prettier clean on `apps/discord/src/press/*.ts`; eslint clean on
+  `thread-join.ts` (remaining eslint errors in `gateway.ts` and the test file's old helpers were there before).
+- **Not done:** Thread joins at creation (`withBarlowJoin`) are not retried inline (would delay the thread); the 5-min re-check
+  covers them. No live check (needs the deploy).
+- **Git state:** branch `work/press-thread-join`, worktree `.claude/worktrees/press-thread-join`, not pushed.
