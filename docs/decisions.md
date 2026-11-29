@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-11-29 · front office: "I like the characters, including the agent (reps all players)"; mini-game, no fleecing; "15% is good, check-ins public"; "deal goes through at once, if everyone agrees"; front office talks to the media. Stick Menace: "his deal expires at the end of this season" → deal 33 shortened 6→4 seasons (ends S2 NHL 27). Abuse: graded reactions (task abuse-reactions).
 - 2026-11-29 · "I like r3" · "have the contracts be a story line point" · "make proposed fixes based on joeys interview" · "deploy all three" → live. Front office: "lets tweak it so there are characters for the gm and coach" (design in progress).
 - 2026-11-29 · "deploy web" → ALL TIME + ALL has every column (43, + Breakaways tab) — live. Beev's plane-crash jab at Gord was screened off-limits; operator: "make an exception and have gord answer" → "1": one manual Gord reply posted (Discord message 1576508949669216327). The off-limits rule itself is unchanged.
 - 2026-11-29 · table "a" (members only everywhere) · "deploy web" → cap breakdown + table fix live. Front office brainstorm: negotiations public in chel ("its a spectacle"), dialogue tree then AI takes over, GM override.
