@@ -9,7 +9,8 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "start": "node dist/index.js",
     "preview": "node dist/preview-cli.js",
-    "memory": "node dist/memory/cli.js"
+    "memory": "node dist/memory/cli.js",
+    "memory:dryrun": "node dist/memory/dryrun-cli.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
