@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type {
   AbsenceInput,
+  ClaimEvidence,
+  ClaimTrustUpdate,
   CountedGame,
   DeriveContext,
   MemoryEvent,
@@ -49,6 +51,12 @@ class FakeStore implements MemoryStore {
   failWrites = false
   failFinals = false
   failContext = false
+  failOpenClaims = false
+  failEvidence = false
+  failApplyClaims = false
+  claimWrites = 0
+  /** Games after the claim, by speaker; the fake builds the evidence from this. */
+  positionsAfter = new Map<number, string[]>()
   levels = new Map<number, 'full' | 'easy' | 'out'>([[3, 'out']])
   private nextId = 1
 
@@ -75,6 +83,50 @@ class FakeStore implements MemoryStore {
   }
   loadPressLevels(): Promise<Map<number, 'full' | 'easy' | 'out'>> {
     return Promise.resolve(this.levels)
+  }
+  loadOpenClaims(now: Date): Promise<MemoryEvent[]> {
+    if (this.failOpenClaims) return Promise.reject(new Error('column claims_extract missing'))
+    return Promise.resolve(
+      this.events.filter(
+        (e) =>
+          e.kind === 'claim' &&
+          (e.trust === 'claim' || e.trust === 'contradicted') &&
+          (e.expiresAt === null || e.expiresAt.getTime() > now.getTime()),
+      ),
+    )
+  }
+  loadClaimEvidence(
+    claims: ReadonlyArray<{ id: number; playerId: number }>,
+  ): Promise<Map<number, ClaimEvidence>> {
+    if (this.failEvidence) return Promise.reject(new Error('evidence read failed'))
+    const out = new Map<number, ClaimEvidence>()
+    for (const c of claims) {
+      const positions = this.positionsAfter.get(c.playerId) ?? []
+      out.set(c.id, {
+        gamesAfter: positions.map((position, i) => ({
+          matchId: 100 + i,
+          playedAt: new Date(2026, 10, 21 + i),
+          position,
+        })),
+        gamesBefore: [],
+        totals: null,
+      })
+    }
+    return Promise.resolve(out)
+  }
+  applyClaimChecks(updates: ClaimTrustUpdate[]): Promise<number> {
+    this.guard()
+    this.claimWrites++
+    if (this.failApplyClaims) throw new Error('claim write failed')
+    let changed = 0
+    for (const u of updates) {
+      const e = this.events.find((x) => x.id === u.id && x.kind === 'claim')
+      if (!e || (e.trust !== 'claim' && e.trust !== 'contradicted')) continue
+      e.trust = u.trust
+      e.data = { ...e.data, ...u.patch }
+      changed++
+    }
+    return Promise.resolve(changed)
   }
   private guard(): void {
     this.writes++
@@ -209,4 +261,162 @@ void test('the pass never throws into the loop', async () => {
   store.insertMemoryEvents = () => Promise.reject(new Error('db down'))
   const report = await runMemoryPass(deps(store))
   assert.ok(report.failures.length > 0)
+})
+
+// ── Claim check (step 2) ─────────────────────────────────────────────────────
+
+const claimEvent = (
+  id: number,
+  playerId: number,
+  over: Partial<MemoryEvent> = {},
+  group: 'F' | 'D' | 'G' = 'D',
+): MemoryEvent => ({
+  id,
+  dedupeKey: `claim:scrum:${String(id)}:0`,
+  kind: 'claim',
+  source: 'press_answer',
+  trust: 'claim',
+  occurredAt: new Date('2026-11-20T12:00:00Z'),
+  night: '2026-11-20',
+  matchId: null,
+  gameTitleId: null,
+  subjectPlayerIds: [playerId],
+  subjectClub: false,
+  subjectReporter: null,
+  summary: 'Player says he is playing defense now',
+  data: {
+    statement: 'he is playing defense now',
+    check: { kind: 'position', group },
+    sourceKind: 'scrum',
+    answerId: id,
+    index: 0,
+    reporter: null,
+    result: 'unchecked',
+    checkedAt: null,
+    contradictedAt: null,
+    evidence: null,
+  },
+  importance: 3,
+  expiresAt: new Date('2026-12-20T12:00:00Z'),
+  ...over,
+})
+const FORWARD3 = ['leftWing', 'center', 'rightWing']
+
+void test('a contradicted position claim: trust flips, the report counts it, the storyline is derived', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2))
+  store.positionsAfter.set(2, FORWARD3)
+  const report = await runMemoryPass(deps(store))
+  assert.deepEqual(report.claims, { checked: 1, contradicted: 1, cleared: 0 })
+  assert.equal(store.events.find((e) => e.id === 50)!.trust, 'contradicted')
+  assert.ok(store.storylines.some((s) => s.dedupeKey === 'claim_contradicted:claim:scrum:50:0'))
+  assert.deepEqual(report.failures, [])
+})
+
+void test('claims: a second pass makes no update and no new storyline write', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2))
+  store.positionsAfter.set(2, FORWARD3)
+  await runMemoryPass(deps(store))
+  const writesBefore = store.claimWrites
+  const second = await runMemoryPass(deps(store))
+  assert.deepEqual(second.claims, { checked: 1, contradicted: 0, cleared: 0 })
+  assert.equal(store.claimWrites, writesBefore, 'no empty write')
+  assert.equal(second.storylines.upserted, 0)
+})
+
+void test('a contradicted claim that later games agree with is cleared', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2))
+  store.positionsAfter.set(2, FORWARD3)
+  await runMemoryPass(deps(store))
+  store.positionsAfter.set(2, ['defenseMen', 'defenseMen', 'center'])
+  const report = await runMemoryPass(deps(store))
+  assert.deepEqual(report.claims, { checked: 1, contradicted: 0, cleared: 1 })
+  assert.equal(store.events.find((e) => e.id === 50)!.trust, 'claim')
+  assert.equal(
+    store.storylines.find((s) => s.dedupeKey === 'claim_contradicted:claim:scrum:50:0')!.status,
+    'resolved',
+  )
+})
+
+void test('a GM-decided claim is not loaded and not touched', async () => {
+  const store = new FakeStore()
+  store.events.push(
+    claimEvent(50, 2, { trust: 'confirmed' }),
+    claimEvent(51, 2, { trust: 'rejected' }),
+  )
+  store.positionsAfter.set(2, FORWARD3)
+  const before = JSON.stringify(store.events)
+  const report = await runMemoryPass(deps(store))
+  assert.deepEqual(report.claims, { checked: 0, contradicted: 0, cleared: 0 })
+  assert.equal(JSON.stringify(store.events.filter((e) => e.kind === 'claim')), before)
+  assert.ok(!store.storylines.some((s) => s.kind === 'claim_contradicted'))
+})
+
+void test('a throwing evidence read records one failure and the other sources still run', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2))
+  store.failEvidence = true
+  const report = await runMemoryPass(deps(store))
+  assert.equal(report.failures.filter((f) => f.startsWith('claims failed')).length, 1)
+  assert.equal(report.failures.length, 1)
+  assert.ok(report.events.inserted > 0)
+  assert.ok(store.storylines.some((s) => s.kind === 'absence'))
+  assert.deepEqual(report.claims, { checked: 0, contradicted: 0, cleared: 0 })
+})
+
+void test('missing switch columns (the claim read throws) do not stop the pass', async () => {
+  const store = new FakeStore()
+  store.failOpenClaims = true
+  const report = await runMemoryPass(deps(store))
+  assert.ok(report.failures.some((f) => f.includes('claims failed')))
+  assert.ok(report.events.inserted > 0)
+  assert.ok(report.storylines.upserted > 0)
+})
+
+void test('a failing claim write is logged; the pass goes on and derives from the stored trust', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2))
+  store.positionsAfter.set(2, FORWARD3)
+  store.failApplyClaims = true
+  const report = await runMemoryPass(deps(store))
+  assert.ok(report.failures.some((f) => f.includes('claims failed')))
+  assert.equal(store.events.find((e) => e.id === 50)!.trust, 'claim')
+  assert.ok(!store.storylines.some((s) => s.kind === 'claim_contradicted'))
+  assert.ok(report.events.inserted > 0)
+})
+
+void test('dry run: the claim step writes nothing but the plan shows the claim_contradicted storyline', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2))
+  store.positionsAfter.set(2, FORWARD3)
+  store.failWrites = true
+  const report = await runMemoryPass(deps(store, true))
+  assert.equal(store.writes, 0)
+  assert.equal(store.claimWrites, 0)
+  assert.equal(store.events.find((e) => e.id === 50)!.trust, 'claim', 'stored row unchanged')
+  assert.deepEqual(report.claims, { checked: 1, contradicted: 1, cleared: 0 })
+  assert.ok(
+    report.detail.plan.upserts.some((u) => u.dedupeKey === 'claim_contradicted:claim:scrum:50:0'),
+  )
+  assert.equal(store.storylines.length, 0)
+  assert.deepEqual(report.failures, [])
+})
+
+void test('a press-"out" speaker: the claim is checked but gets no storyline', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(60, 3))
+  store.positionsAfter.set(3, FORWARD3)
+  const report = await runMemoryPass(deps(store))
+  assert.equal(report.claims.contradicted, 1)
+  assert.ok(!store.storylines.some((s) => s.dedupeKey === 'claim_contradicted:claim:scrum:60:0'))
+})
+
+void test('a claim row with a bad data shape is skipped, not fatal', async () => {
+  const store = new FakeStore()
+  store.events.push(claimEvent(50, 2, { data: { statement: 7 } }))
+  const report = await runMemoryPass(deps(store))
+  assert.deepEqual(report.claims, { checked: 0, contradicted: 0, cleared: 0 })
+  assert.deepEqual(report.failures, [])
 })

@@ -3,6 +3,9 @@
  * derives storylines from the stored events and reconciles them. Idempotent: events by
  * `dedupe_key`, storylines by `dedupe_key`; the backfill is this same code (design D5).
  *
+ * Step 2 adds a claim check before the detectors: open claims are compared with game data and
+ * their trust flips between `claim` and `contradicted` (a dry run only plans it).
+ *
  * Safety: it never throws into the news loop; one failing source never stops the others; a
  * failed derive context or press-level read skips the whole pass (no partial write); a
  * press-"out" player gets no event and no storyline; a GM-closed storyline is never touched
@@ -10,6 +13,7 @@
  */
 import {
   MEMORY_LIMITS,
+  claimDataOf,
   detectAbsences,
   detectClubFinals,
   detectContractYears,
@@ -17,10 +21,14 @@ import {
   detectReturns,
   deriveStorylines,
   importGmNotes,
+  planClaimChecks,
   reconcileStorylines,
 } from '@eanhl/db/news'
 import type {
   AbsenceInput,
+  ClaimData,
+  ClaimEvidence,
+  ClaimTrustUpdate,
   ContractYearInput,
   DeriveContext,
   FeudInput,
@@ -47,6 +55,14 @@ export interface MemoryStore {
   loadFeudInputs(now: Date): Promise<{ rows: FeudInput[]; openFeuds: OpenFeud[] }>
   loadGmNoteInputs(since: Date): Promise<GmNoteInput[]>
   loadDeriveContext(now: Date): Promise<DeriveContext>
+  /** Step 2: claims the check may still change (trust `claim` or `contradicted`, not expired). */
+  loadOpenClaims(now: Date): Promise<MemoryEvent[]>
+  /** Step 2: game evidence per claim id. */
+  loadClaimEvidence(
+    claims: ReadonlyArray<{ id: number; playerId: number; claimAt: Date }>,
+  ): Promise<Map<number, ClaimEvidence>>
+  /** Step 2: writes the trust updates of a check (never touches a GM decision). Returns rows changed. */
+  applyClaimChecks(updates: ClaimTrustUpdate[]): Promise<number>
   loadPressLevels(playerIds: number[] | null): Promise<Map<number, PressLevel>>
   insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{ inserted: number; existing: number }>
   listMemoryEvents(args: { now: Date; limit: number }): Promise<MemoryEvent[]>
@@ -72,6 +88,12 @@ export interface MemoryPassReport {
   /** In a dry run: what the plan holds. */
   storylines: { upserted: number; resolved: number }
   skippedOut: number
+  /**
+   * Claim check (step 2). `checked`: open claims compared with game data; `contradicted`: claims
+   * that turned contradicted this pass; `cleared`: contradicted claims that turned back to
+   * `claim`. In a dry run these are what the pass would change.
+   */
+  claims: { checked: number; contradicted: number; cleared: number }
   /** Journal events found this pass, by kind. */
   byKind: Record<string, number>
   /** Storylines derived this pass, by kind. */
@@ -97,6 +119,7 @@ function emptyReport(): MemoryPassReport {
     events: { found: 0, inserted: 0 },
     storylines: { upserted: 0, resolved: 0 },
     skippedOut: 0,
+    claims: { checked: 0, contradicted: 0, cleared: 0 },
     byKind: {},
     storylineKinds: {},
     failures: [],
@@ -119,6 +142,27 @@ export async function runMemoryPass(deps: MemoryPassDeps): Promise<MemoryPassRep
     deps.log(`memory pass failed: ${msg(err)}`)
   }
   return report
+}
+
+/** Open claims and their game evidence, turned into trust updates. Pure apart from the reads. */
+async function planClaims(
+  store: MemoryStore,
+  now: Date,
+): Promise<{ checked: number; updates: ClaimTrustUpdate[] }> {
+  const open = await store.loadOpenClaims(now)
+  const claims: { id: number; trust: 'claim' | 'contradicted'; data: ClaimData }[] = []
+  const inputs: { id: number; playerId: number; claimAt: Date }[] = []
+  for (const e of open) {
+    if (e.trust !== 'claim' && e.trust !== 'contradicted') continue
+    const data = claimDataOf(e)
+    const playerId = e.subjectPlayerIds[0]
+    if (data === null || e.subjectPlayerIds.length !== 1 || playerId === undefined) continue
+    claims.push({ id: e.id, trust: e.trust, data })
+    inputs.push({ id: e.id, playerId, claimAt: e.occurredAt })
+  }
+  if (claims.length === 0) return { checked: 0, updates: [] }
+  const evidence = await store.loadClaimEvidence(inputs)
+  return { checked: claims.length, updates: planClaimChecks(claims, evidence, now) }
 }
 
 async function runPass(deps: MemoryPassDeps, report: MemoryPassReport): Promise<void> {
@@ -146,7 +190,25 @@ async function runPass(deps: MemoryPassDeps, report: MemoryPassReport): Promise<
   }
   const isOut = (ids: readonly number[]): boolean => ids.some((id) => levels.get(id) === 'out')
 
-  // 2. Detectors. Each source is on its own: a failure is logged and the others still run.
+  // 2a. Claim check (step 2). Runs before the detectors and derive, so this pass derives from
+  // the new trust. Its own try: a failure (also a missing 0092 column) is logged and the rest of
+  // the pass goes on. A dry run only plans; a real run writes the updates in one transaction.
+  let claimUpdates: ClaimTrustUpdate[] = []
+  try {
+    const plan = await planClaims(store, now)
+    if (!deps.dryRun && plan.updates.length > 0) await store.applyClaimChecks(plan.updates)
+    claimUpdates = plan.updates
+    report.claims = {
+      checked: plan.checked,
+      contradicted: plan.updates.filter((u) => u.trust === 'contradicted').length,
+      cleared: plan.updates.filter((u) => u.trust === 'claim').length,
+    }
+  } catch (err: unknown) {
+    report.failures.push(`claims failed: ${msg(err)}`)
+    log(`memory pass: claims failed (${msg(err)})`)
+  }
+
+  // 2b. Detectors. Each source is on its own: a failure is logged and the others still run.
   const found: MemoryEventDraft[] = []
   const source = async (name: string, run: () => Promise<MemoryEventDraft[]>): Promise<void> => {
     try {
@@ -195,6 +257,13 @@ async function runPass(deps: MemoryPassDeps, report: MemoryPassReport): Promise<
     report.events.inserted = fresh.length
     // Synthetic negative ids: the derive step sees what the stored journal would hold.
     stored = [...stored, ...fresh.map((d, i): MemoryEvent => ({ ...d, id: -(i + 1) }))]
+    // The planned claim checks too, so the derive step shows the `claim_contradicted`
+    // storylines a real run would create.
+    const byId = new Map(claimUpdates.map((u) => [u.id, u] as const))
+    stored = stored.map((e) => {
+      const u = byId.get(e.id)
+      return u === undefined ? e : { ...e, trust: u.trust, data: { ...e.data, ...u.patch } }
+    })
   } else {
     if (drafts.length > 0) {
       const res = await store.insertMemoryEvents(drafts)
@@ -252,6 +321,9 @@ export async function createDbMemoryStore(): Promise<MemoryStore> {
     loadFeudInputs: q.loadFeudInputs,
     loadGmNoteInputs: q.loadGmNoteInputs,
     loadDeriveContext: q.loadDeriveContext,
+    loadOpenClaims: q.loadOpenClaims,
+    loadClaimEvidence: q.loadClaimEvidence,
+    applyClaimChecks: q.applyClaimChecks,
     loadPressLevels: q.loadPressLevels,
     insertMemoryEvents: q.insertMemoryEvents,
     listMemoryEvents: q.listMemoryEvents,
