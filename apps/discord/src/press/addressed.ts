@@ -129,14 +129,28 @@ export interface Candidates {
 const MENTION_RE = /<@[!&]?([0-9]+)>/g
 const URL_RE = /https?:\/\/\S+/gi
 
-/** Finds who a message may be addressed to. Pure. */
-export function findCandidates(input: AddressedInput, config: PressConfig): Candidates {
-  const roleIds = new Set(config.reportersRoleIds ?? [])
+/** The bot user id of each reporter, read from the tokens (a token without a good head is left out). */
+function botIdMap(config: PressConfig): Map<string, ReporterId> {
   const botIds = new Map<string, ReporterId>()
   for (const id of REPORTER_IDS) {
     const bid = botUserIdOfToken(config.tokens[id])
     if (bid !== null) botIds.set(bid, id)
   }
+  return botIds
+}
+
+/**
+ * Finds who a message may be addressed to. Pure. `botRoles` maps a managed bot role (Discord gives
+ * each bot its own role; members tag it like the bot) to its reporter: such a tag counts exactly
+ * like an @mention of that reporter's bot.
+ */
+export function findCandidates(
+  input: AddressedInput,
+  config: PressConfig,
+  botRoles: ReadonlyMap<string, ReporterId> = new Map(),
+): Candidates {
+  const roleIds = new Set(config.reportersRoleIds ?? [])
+  const botIds = botIdMap(config)
   let bot: ReporterId | null = null
   for (const uid of input.mentionUserIds) {
     const r = botIds.get(uid)
@@ -145,13 +159,26 @@ export function findCandidates(input: AddressedInput, config: PressConfig): Cand
       break
     }
   }
+  if (bot === null) {
+    for (const rid of input.mentionRoleIds) {
+      const r = botRoles.get(rid)
+      if (r !== undefined) {
+        bot = r
+        break
+      }
+    }
+  }
   const roleTag = input.mentionRoleIds.some((r) => roleIds.has(r))
 
   // The text for the model: a reporter's mention becomes the first name, a reporters' role tag
   // "the reporters", anything else "someone"; no ids, links or custom emoji.
   const text = input.text
     .replace(MENTION_RE, (whole, id: string) => {
-      if (whole.startsWith('<@&')) return roleIds.has(id) ? 'the reporters' : 'someone'
+      if (whole.startsWith('<@&')) {
+        const owner = botRoles.get(id)
+        if (owner !== undefined) return REPORTERS[owner].name.split(' ')[0] ?? 'someone'
+        return roleIds.has(id) ? 'the reporters' : 'someone'
+      }
       const r = botIds.get(id)
       return r === undefined ? 'someone' : (REPORTERS[r].name.split(' ')[0] ?? 'someone')
     })
@@ -220,6 +247,8 @@ interface ChannelState {
   /** Member, reporter -> time of the last answer. */
   answers: { at: number; userId: string; reporter: ReporterId }[]
   lastSeedAt: number
+  /** Managed bot role id -> its reporter (read once at start). */
+  botRoles: Map<string, ReporterId>
 }
 
 const states = new WeakMap<PressDeps, ChannelState>()
@@ -227,7 +256,7 @@ const states = new WeakMap<PressDeps, ChannelState>()
 function stateOf(deps: PressDeps): ChannelState {
   let s = states.get(deps)
   if (s === undefined) {
-    s = { seen: new Set(), resolved: new Map(), answers: [], lastSeedAt: 0 }
+    s = { seen: new Set(), resolved: new Map(), answers: [], lastSeedAt: 0, botRoles: new Map() }
     states.set(deps, s)
   }
   return s
@@ -338,6 +367,72 @@ export async function latestPost(
   return findLatestIn(deps, config, st, s, reporter)
 }
 
+// ── The reporters' managed bot roles ────────────────────────────────────────
+
+/**
+ * The reporters' roles from a guild roles list: a role whose `tags.bot_id` is a reporter bot's
+ * user id belongs to that reporter. Pure; anything odd in the list is skipped.
+ */
+export function mapBotRoles(roles: unknown, config: PressConfig): Map<string, ReporterId> {
+  const out = new Map<string, ReporterId>()
+  if (!Array.isArray(roles)) return out
+  const botIds = botIdMap(config)
+  for (const r of roles as unknown[]) {
+    if (typeof r !== 'object' || r === null) continue
+    const o = r as Record<string, unknown>
+    const tags = o['tags']
+    const botId =
+      typeof tags === 'object' && tags !== null
+        ? (tags as Record<string, unknown>)['bot_id']
+        : undefined
+    const id = o['id']
+    if (typeof id !== 'string' || typeof botId !== 'string') continue
+    const reporter = botIds.get(botId)
+    if (reporter !== undefined) out.set(id, reporter)
+  }
+  return out
+}
+
+/** The guild's roles over REST (Barlow's token; one read-only GET); may throw with a status only. */
+export type FetchRoles = () => Promise<unknown>
+
+export function restFetchRoles(config: PressConfig, fetchImpl: typeof fetch = fetch): FetchRoles {
+  return async () => {
+    const token = config.tokens.barlow
+    if (!token) return []
+    const res = await fetchImpl(`${API}/guilds/${encodeURIComponent(config.guildId)}/roles`, {
+      headers: { Authorization: `Bot ${token}` },
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (!res.ok) throw new Error(`Discord HTTP ${String(res.status)}`)
+    return (await res.json()) as unknown
+  }
+}
+
+/**
+ * At press start: maps each reporter's managed bot role to that reporter and logs one line with the
+ * count. A failed read is logged and the chat path carries on (names and @mentions still work).
+ * Never throws. Returns the number of mapped roles.
+ */
+export async function loadBotRoles(
+  deps: PressDeps,
+  config: PressConfig,
+  log: (m: string) => void,
+  fetchRoles: FetchRoles = restFetchRoles(config),
+): Promise<number> {
+  try {
+    const map = mapBotRoles(await fetchRoles(), config)
+    stateOf(deps).botRoles = map
+    log(`[press] addressed: mapped ${String(map.size)} reporter bot roles`)
+    return map.size
+  } catch (err: unknown) {
+    log(
+      `[press] addressed: bot roles read failed (${reason(err).slice(0, 100)}); names and @mentions still work`,
+    )
+    return 0
+  }
+}
+
 // ── The handler ─────────────────────────────────────────────────────────────
 
 /** Why the in-memory limits say no right now; null = go on. */
@@ -370,7 +465,7 @@ export function onAddressedMessage(
   input: AddressedInput,
   fetchRecent: FetchRecent = restFetchRecent(config),
 ): Promise<void> {
-  const c = findCandidates(input, config)
+  const c = findCandidates(input, config, stateOf(deps).botRoles)
   const named = c.bot !== null || c.strong.length > 0 || c.weak.length > 0 || c.roleTag
   if (!named) return Promise.resolve()
   return inWireChain(deps, () => handleAddressed(deps, config, input, c, fetchRecent))

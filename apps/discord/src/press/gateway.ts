@@ -47,7 +47,13 @@ import { messageFromRaw } from './replies-raw.ts'
 import { onThreadMessage, type ReferencedMessage, type ThreadMessage } from './replies.ts'
 import { joinOpenThreads, joinThread, withBarlowJoin } from './thread-join.ts'
 import { onWireReply } from './wire-replies.ts'
-import { noteChannelBotMessage, onAddressedMessage } from './addressed.ts'
+import {
+  loadBotRoles,
+  noteChannelBotMessage,
+  onAddressedMessage,
+  restFetchRoles,
+  type FetchRoles,
+} from './addressed.ts'
 import type { Heat } from './rules.ts'
 
 /**
@@ -616,6 +622,8 @@ export function createMessageRouter(args: {
   wireHandler?: typeof onWireReply
   /** A plain message in the press channel that may address a reporter (`PRESS_WIRE_REPLIES=1`). */
   addressedHandler?: typeof onAddressedMessage
+  /** The guild's roles, read once when the router is made (default: Barlow's token over REST). */
+  fetchRoles?: FetchRoles
 }): (input: MessageInput) => Promise<void> {
   const {
     deps,
@@ -625,6 +633,10 @@ export function createMessageRouter(args: {
     wireHandler = onWireReply,
     addressedHandler = onAddressedMessage,
   } = args
+  // Press start: map each reporter's managed bot role (a tag of it = an @mention of the bot).
+  if (config.wireReplies === true) {
+    void loadBotRoles(deps, config, log, args.fetchRoles ?? restFetchRoles(config))
+  }
   return async (m) => {
     if (m.userIsBot) {
       // The reporters' own posts: only their ids are kept, to find a reporter's latest post.

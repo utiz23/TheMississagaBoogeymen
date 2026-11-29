@@ -76,6 +76,8 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-11-28 Lead3: written from the chel read and the operator's answer. `PRESS_WIRE_REPLIES=1` on live; only
   Barlow's client has the message-content intent (it routes for all reporters).
 - Resume: task agent starts (P2).
+- 2026-11-28 task agent: Lead found that the role Stick tagged is Gord's own managed bot role, not a shared reporters
+  role. Added the startup mapping (see Report, "Bot roles").
 - 2026-11-28 task agent: done, in Verify. Branch `work/press-chat-addressed`, 3 commits on `main` d7b9b768. Dry run
   done (real model, nothing posted or stored). Needs `PRESS_REPORTERS_ROLE_IDS` in the press env before a role tag works.
 
@@ -103,6 +105,14 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     answer judge (`asker.ts`) no longer lists politics or public figures as `offlimits`; slurs, hate against a group,
     threats, private persons, family and private matters stay; new scrum rule: the reporter never raises politics, takes
     no side, makes no real-world claim, asks no follow-up about it and reacts only in `closing` (short, clever or funny).
+  - Bot roles (Lead's finding: Discord gives each bot its own managed role, and members tag it like the bot; there is no
+    shared reporters role). When the message router is made (press start, `PRESS_WIRE_REPLIES=1`), it reads the guild's
+    roles once (one read-only GET `/guilds/{PRESS_GUILD_ID}/roles` with Barlow's token) and maps every role whose
+    `tags.bot_id` is a reporter bot's user id (read from the tokens) to that reporter. It logs
+    `[press] addressed: mapped N reporter bot roles`; a failed read logs `[press] addressed: bot roles read failed (<status>); names and @mentions still work` and carries on.
+    A tag of a mapped role counts exactly like an @mention of that reporter's bot (top trust). `PRESS_REPORTERS_ROLE_IDS`
+    stays as an optional extra (a shared role goes to the reporter who posted last) and may stay unset. A role tag
+    that is not mapped does nothing. If the GET fails, role tags do nothing until the next restart.
   - Limits, all in memory (no migration): 1 answer per member per reporter per 10 minutes; 6 per hour in the
     channel; none to a post older than `REACTION_MAX_AGE_MS`; the Reply path's night limit (8) also holds; the
     store's one claim per member per post also holds (a member gets at most one answer per reporter post, from
@@ -112,7 +122,7 @@ operator decision is needed; a live write, deploy or anything irreversible comes
     messages once a minute over REST with Barlow's token (one read-only GET).
 - **How it was checked (commands, numbers):**
   - `pnpm --filter @eanhl/discord typecheck`: clean. `pnpm --filter @eanhl/discord test`: 1031 pass, 0 fail
-    (28 new tests in `addressed.test.ts`: routing of Talia, gord and the role tag; "June" the month, gif link and
+    (32 new tests in `addressed.test.ts`, 4 of them for the bot roles: a tag of Gord's role goes to Gord even when Rico posted last; an unmapped role tag does nothing; the mapping from a fake roles list; the startup log line; routing of Talia, gord and the role tag; "June" the month, gif link and
     "gg" get no answer and no model call; slur and hate stay off-limits; the three limits; old post, correction and
     no night; one claim per post; REST seed; router wiring; fence holds against a run of quotes in the writer and the
     review. Updated: wire-replies, hard-lines, asker and replies-raw tests). `prettier --check` on
@@ -146,9 +156,8 @@ operator decision is needed; a live write, deploy or anything irreversible comes
   review dropped good answers in about half of the messages; with the message visible, 7 of 8 real-message answers
   came through in 2 runs.
 - **Not done:**
-  - `.env.example` and the runbook: add `PRESS_REPORTERS_ROLE_IDS` (comma list of the reporters' role id). Not in
-    "May edit". Without it a role tag does nothing; names and @mentions work. The Lead or operator must read the
-    role id from Discord.
+  - `.env.example` and the runbook: `PRESS_REPORTERS_ROLE_IDS` is optional and not needed for the bots' own roles.
+    Not in "May edit".
   - `NEWS_RULES_VERSION` is not raised (the Lead, at merge). `packages/db` untouched.
   - Reply path still claims before it writes, so a "no answer" from the writer on a Reply burns that member's one
     answer on that post. The chat path writes first and claims after, so a pass costs nothing. Not changed.

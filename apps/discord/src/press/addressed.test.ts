@@ -5,6 +5,8 @@ import { oct12Response } from '../news/test-fixtures.ts'
 import type { ModelCall } from '../news/writer.ts'
 import {
   ADDRESSED_HOUR_LIMIT,
+  loadBotRoles,
+  mapBotRoles,
   botUserIdOfToken,
   findCandidates,
   isNoise,
@@ -636,6 +638,7 @@ function router(wireReplies = true) {
     deps: w.t.deps,
     config: { ...w.cfg, wireReplies },
     log: (m) => w.t.logs.push(m),
+    fetchRoles: () => Promise.resolve([]),
     handler: () => Promise.resolve(),
     wireHandler: (_d, _c, input) => {
       wire.push(input)
@@ -694,6 +697,7 @@ void test('router end to end: a reporter post is noted, then a plain message get
     deps: w.t.deps,
     config: w.cfg,
     log: (m) => w.t.logs.push(m),
+    fetchRoles: () => Promise.resolve([]),
   })
   // The desk's webhook post, seen by Barlow's gateway: only its id is kept.
   await route({ ...MSG, userId: 'webhook', userIsBot: true, messageId, text: 'a post' })
@@ -711,4 +715,124 @@ void test('router end to end: a reporter post is noted, then a plain message get
   // A bot message in a thread or another channel is not noted.
   await route({ ...MSG, userIsBot: true, inThread: true, messageId: 'in-thread' })
   await route({ ...MSG, userIsBot: true, channelId: 'other', messageId: 'other-chan' })
+})
+
+// ── The reporters' managed bot roles ────────────────────────────────────────
+
+const GORD_ROLE = '1570982693439799460'
+const rolesList = (): unknown[] => [
+  { id: '300000000000000001', name: '@everyone' },
+  { id: GORD_ROLE, name: 'Gord Pettibone', managed: true, tags: { bot_id: BOT_ID.pettibone } },
+  { id: '1570982693439799461', name: 'Rico Vale', managed: true, tags: { bot_id: BOT_ID.vale } },
+  // A bot that is not a reporter, and a role with odd tags: skipped.
+  {
+    id: '1570982693439799462',
+    name: 'Other bot',
+    managed: true,
+    tags: { bot_id: '999999999999999999' },
+  },
+  { id: '1570982693439799463', name: 'Chel', tags: { subscription_listing_id: '1' } },
+  null,
+  'junk',
+]
+
+void test('mapBotRoles: a role whose tags.bot_id is a reporter bot maps to that reporter', () => {
+  const m = mapBotRoles(rolesList(), world().cfg)
+  assert.deepEqual(
+    [...m],
+    [
+      [GORD_ROLE, 'pettibone'],
+      ['1570982693439799461', 'vale'],
+    ],
+  )
+  assert.equal(mapBotRoles('not a list', world().cfg).size, 0)
+})
+
+void test('loadBotRoles: maps at start and logs one line with the count; a failed read is logged and harmless', async () => {
+  const w = world()
+  assert.equal(
+    await loadBotRoles(
+      w.t.deps,
+      w.cfg,
+      (m) => w.t.logs.push(m),
+      () => Promise.resolve(rolesList()),
+    ),
+    2,
+  )
+  assert.deepEqual(w.t.logs, ['[press] addressed: mapped 2 reporter bot roles'])
+  const w2 = world()
+  assert.equal(
+    await loadBotRoles(
+      w2.t.deps,
+      w2.cfg,
+      (m) => w2.t.logs.push(m),
+      () => Promise.reject(new Error('Discord HTTP 403')),
+    ),
+    0,
+  )
+  assert.equal(w2.t.logs.length, 1)
+  assert.match(w2.t.logs[0]!, /bot roles read failed \(Discord HTTP 403\)/)
+  assert.ok(!w2.t.logs[0]!.includes(w2.cfg.tokens.barlow))
+  // The router reads the roles once when it is made (default reader: Barlow's token over REST).
+  const w3 = world()
+  const route = createMessageRouter({
+    deps: w3.t.deps,
+    config: w3.cfg,
+    log: (m) => w3.t.logs.push(m),
+    fetchRoles: () => Promise.resolve(rolesList()),
+  })
+  assert.equal(typeof route, 'function')
+  await new Promise((r) => setImmediate(r))
+  assert.ok(w3.t.logs.includes('[press] addressed: mapped 2 reporter bot roles'))
+})
+
+void test("addressed: a tag of Gord's own bot role goes to Gord, even when Rico posted last", async () => {
+  const w = world({ roles: [] })
+  await loadBotRoles(
+    w.t.deps,
+    w.cfg,
+    () => undefined,
+    () => Promise.resolve(rolesList()),
+  )
+  post(w, 'pettibone')
+  post(w, 'vale')
+  const text = `<@&${GORD_ROLE}> did the Israeli government send you to this press conference?`
+  const c = findCandidates(
+    { userId: USER_A, messageId: 'm', text, mentionUserIds: [], mentionRoleIds: [GORD_ROLE] },
+    w.cfg,
+    new Map([[GORD_ROLE, 'pettibone']]),
+  )
+  assert.equal(c.bot, 'pettibone')
+  assert.equal(c.roleTag, false)
+  assert.equal(c.text, 'Gord did the Israeli government send you to this press conference?')
+  await say(w, text, { mentionRoleIds: [GORD_ROLE] })
+  assert.equal(w.t.sent.length, 1)
+  assert.equal(w.t.sent[0]!.reporter, 'pettibone')
+  assert.ok(!writes(w)[0]!.user.includes(GORD_ROLE))
+})
+
+void test('addressed: an unmapped role tag does nothing (and so does a mapped one before the roles are read)', async () => {
+  const w = world({ roles: [] })
+  await loadBotRoles(
+    w.t.deps,
+    w.cfg,
+    () => undefined,
+    () => Promise.resolve(rolesList()),
+  )
+  post(w, 'vale')
+  await say(w, 'did the Israeli government send you here?', {
+    mentionRoleIds: ['1570982693439799999'],
+  })
+  assert.equal(w.m.reqs.length, 0)
+  assert.equal(w.t.sent.length, 0)
+  assert.equal(w.t.logs.length, 0)
+  const cold = world({ roles: [] })
+  post(cold, 'vale')
+  await say(cold, 'did the Israeli government send you here?', { mentionRoleIds: [GORD_ROLE] })
+  assert.equal(cold.t.sent.length, 0)
+  // A shared reporters role (optional env) still goes to the reporter who posted last.
+  const shared = world()
+  post(shared, 'vale')
+  await say(shared, 'what do you all think about that?', { mentionRoleIds: [ROLE] })
+  assert.equal(shared.t.sent[0]!.reporter, 'vale')
 })
