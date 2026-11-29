@@ -1,0 +1,40 @@
+# Task: Bot memory, step 1 (journal, first storylines, cards, memory to every writer behind a switch)
+
+- **State:** Running
+- **Lane:** Database + Queries + Web + Discord (per plan task; each plan task lists its "May edit" paths)
+- **Risk:** high overall (new tables; every writer's prompt); each plan task medium or lower
+- **Slug:** memory-step1 (one branch and worktree per plan task: `work/mem-t<N>`, `.claude/worktrees/mem-t<N>`)
+- **Operator approval:** 2026-11-29 (design "approval"; "start step 1")
+- **Design:** `docs/superpowers/specs/2026-11-29-bot-memory-design.md`
+- **Plan:** `docs/superpowers/plans/2026-11-29-bot-memory-step1.md` (14 tasks, waves 1–6)
+- **Operator gates:** migration 0091 on live; the backfill apply; dry-run sign-off; turning the master switch on
+- **Needs a deploy:** yes, at the end (web, press, news), switch OFF by default
+
+## How this task file is used
+
+One file for all 14 plan tasks. Each plan task is done by one task agent on its own branch, follows the plan's
+"Files" and "Interfaces" exactly, and stops at Verify. The Lead merges each plan task into `main` in wave order
+(no deploy until the end). Up to 3 agents at once; tasks in the same wave touch different files.
+
+## Progress (Lead keeps this table current)
+
+| Plan task                                 | Wave | State   | Branch / commit | Notes                         |
+| ----------------------------------------- | ---- | ------- | --------------- | ----------------------------- |
+| T1 vocabulary + stubs                     | 1    | Running | `work/mem-t1`   |                               |
+| T2 migration 0091 + schema                | 2    | Waiting |                 | operator gate for live        |
+| T3 absence/return/contract-year detectors | 2    | Waiting |                 |                               |
+| T4 Club Finals/feud/GM-note detectors     | 2    | Waiting |                 |                               |
+| T5 storyline lifecycle + ranking          | 2    | Waiting |                 |                               |
+| T6 cards + trust + press levels           | 2    | Waiting |                 |                               |
+| T7 assembly per writer                    | 3    | Waiting |                 |                               |
+| T8 DB access layer + sources              | 3    | Waiting |                 |                               |
+| T9 runner + backfill CLI                  | 4    | Waiting |                 | backfill apply: operator gate |
+| T10 loader + prompt block                 | 4    | Waiting |                 |                               |
+| T13 admin views + switch                  | 4    | Waiting |                 |                               |
+| T11 wire news writers                     | 5    | Waiting |                 |                               |
+| T12 wire press writers                    | 5    | Waiting |                 |                               |
+| T14 dry-run harness + acceptance          | 6    | Waiting |                 | Verifier; operator sign-off   |
+
+## Log
+
+- 2026-11-29 Lead3: written; T1 started.
