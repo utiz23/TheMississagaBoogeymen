@@ -1,10 +1,11 @@
 # Task: Pretend player contracts, part B (bots and news use them)
 
-- **State:** Ready (starts after part A is deployed)
+- **State:** Running
 - **Lane:** Queries (`packages/db/src/news/`) + Web (`apps/web/src/lib/news/`) + Discord (press and news prompt rules)
 - **Risk:** medium (public bot text about teammates' deals)
 - **Slug:** contracts-b (branch `work/contracts-b`, worktree `.claude/worktrees/contracts-b`)
-- **Operator approval:** 2026-11-28 16:17 (operator "7 c, 8 b, 9 a")
+- **Operator approval:** 2026-11-28 16:17 (operator "7 c, 8 b, 9 a"); 2026-11-29 ("have the contracts be a story line
+  point for the bot, for example if a high paid player has a bad game that contrast is brought up")
 - **Helper model:** Sonnet
 - **Operator gate before merge:** yes (dry-run sample questions and one sample signing item; nothing posted)
 - **Needs a deploy:** `web` (the fact sheet), then `press` and `news`; also raise `NEWS_RULES_VERSION`
@@ -14,6 +15,20 @@
 D9 a: reporters and the news desk know each member's approved contract and can use it ("You're on a one-year
 deal: is this a contract year?"). When the GM approves a new deal, the news desk can write a short signing item.
 D8 b: in the first night of a new NHL title, the news desk can write that deals ran down and who is a free agent.
+
+## Update 2026-11-29 (contracts v2 is live; this overrides the older defaults below where they differ)
+
+- Contracts are v2: terms count **club seasons** (`club_seasons`, about 70 days), not years or titles; deals have
+  types entry-level / two-way / one-way, cap hit, seasons left, "contract year" (last season), `is_ai` (AI skaters and
+  the AI goalies Lehmann and Wagner have deals now). Public reads never include `why`, `explanation` or `gm_note`.
+- **Storyline (operator):** pay vs performance is a story. The fact sheet gets per-player contract facts ranked
+  like other facts: a high-paid player (top of the payroll) with a bad night (well under his norm), a cheap deal
+  with a big night (best value, $ per point), a contract-year player's form, the club's best value of the night.
+  Reporters may bring up the contrast in scrums, interviews, wire items and stories, using only sheet numbers.
+  A low salary is never mocked in itself; the contrast with the night's play is the story.
+- AI players: their deals may be mentioned (e.g. "an $850K Outlaws call-up"), never as teammates or members.
+- Signing items: a deal approved since the desk's last run (the 2026-11-29 backfill of 23 deals counts as one
+  "front office sets the roster" item at most, not 23 items).
 
 ## Lead's defaults (the operator may change them)
 
