@@ -28,7 +28,7 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 | C7 DB access for claims                      | C    | Merged               | `ace0a667` |                               |
 | C8 admin writes (confirm/reject/add/switch)  | C    | Merged               | `42d98a5e` |                               |
 | C9 hook scrum/interview/reply                | D    | Running              |            |                               |
-| C10 memory pass claim check                  | D    | Running              |            |                               |
+| C10 memory pass claim check                  | D    | Merged               | `1984f5d5` |                               |
 | C11 voicing rules + switch filter + review   | D    | Running              |            |                               |
 | C12 admin page                               | E    | Waiting              |            |                               |
 | C13 backfill/catch-up CLI                    | E    | Waiting              |            | backfill apply: operator gate |
@@ -44,3 +44,4 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 - 2026-11-30 Lead3: C4 merged (`6c9ce761`, claim checks, 22 tests) and C5 merged (`b4f5ac39`, extraction + flow, 34 tests); db/discord typecheck clean, discord 1195 pass. C6 and C8 started (C7 running).
 - 2026-11-30 Lead3: C7 merged (`ace0a667`, 16 tests). Lead ran the two evidence queries read-only on live (player 2, claim at 11-20): games and totals come back right; live position values match C4's groups.
 - 2026-11-30 Lead3: C6 merged (`187888a2` + Lead fix `6af3d247`: `claimLineCount: 0` in 11 discord test fixtures) and C8 merged (`42d98a5e`, 33 tests). db memory+queries 263 pass, discord 1195 pass, typecheck db/discord clean (web: only the stale `.next` preview type in the main checkout). C8 kinds/sources match the live CHECKs. Wave D started (C9, C10, C11).
+- 2026-11-30 Lead3: C10 merged (`1984f5d5`; claim step in the memory pass, own try, dry run writes nothing; 18 pass tests, discord 1205 pass). Follow-up: `memory/cli.ts` text summary does not print the claim counts (JSON does).
