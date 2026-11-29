@@ -31,8 +31,10 @@ import {
   ASK_MAX_WRITES,
   RELATIONSHIP_RULE,
   STANDOUT_RULE,
+  CONTRACT_RULE,
   SCRUM_RULES,
   benchLines,
+  contractQuestionProblems,
   relationshipLine,
   type Recorder,
   type ScrumHistoryEntry,
@@ -105,6 +107,7 @@ function systemPrompt(reporter: ReporterId): string {
     ...SCRUM_RULES.slice(2),
     RELATIONSHIP_RULE,
     STANDOUT_RULE,
+    CONTRACT_RULE,
     'YOUR VOICE',
     reporterVoice(REPORTERS[reporter]),
   ].join('\n\n')
@@ -318,7 +321,14 @@ export async function askInterviewQuestion(
       schema: QUESTION_SCHEMA,
       parse: (v) => ({ question: nonEmpty(closed(v, ['question'])['question'], 'question') }),
       check: (out) => {
-        const problems = lineProblems(out.question, 'question', ctx, allowed)
+        const problems = [
+          ...lineProblems(out.question, 'question', ctx, allowed),
+          ...contractQuestionProblems(
+            out.question,
+            ctx,
+            ctx.history.map((h) => h.question),
+          ),
+        ]
         const chars = Array.from(out.question).length
         if (chars > INTERVIEW_QUESTION_MAX_CHARS) {
           problems.push(
@@ -408,6 +418,7 @@ function articleSystemPrompt(reporter: ReporterId): string {
     ...SCRUM_RULES.slice(2),
     RELATIONSHIP_RULE,
     STANDOUT_RULE,
+    CONTRACT_RULE,
     'YOUR VOICE',
     reporterVoice(REPORTERS[reporter]),
   ].join('\n\n')

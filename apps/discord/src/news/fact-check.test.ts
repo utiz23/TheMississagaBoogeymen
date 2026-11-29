@@ -7,13 +7,17 @@ import {
   checkFacts,
   checkFeatureFacts,
   checkGamePosts,
+  contractNewsNames,
+  contractTextProblems,
   contrastCount,
   labelClaims,
   numberTokens,
+  sheetDollars,
   shotPairs,
   signatureWordCount,
   withoutSheetNames,
 } from './fact-check.ts'
+import type { NewsFacts, NewsPlayerContract } from '@eanhl/db/news'
 import { oct12Facts } from './test-fixtures.ts'
 
 const facts = oct12Facts('game')
@@ -1665,4 +1669,135 @@ void test('CF2: Club Finals numbers (extraNumbers) are allowed in game posts and
     )
   assert.ok(!article('It was game 7 of attempt 18.').ok)
   assert.deepEqual(article('It was game 7 of attempt 18.', extra), { ok: true })
+})
+
+// ── Task contracts-b ────────────────────────────────────────────────────────────────────────────
+
+const DEAL: NewsPlayerContract = {
+  type: 'one-way',
+  typeText: 'One-way',
+  capHit: 12_850_000,
+  capText: '$12.85M',
+  seasons: 6,
+  termText: '6 seasons',
+  seasonsLeft: 4,
+  status: 'signed',
+  payRank: 3,
+  payrollSize: 11,
+  pay: 'top pay',
+  contrast: 'top pay, quiet night',
+  perPoint: null,
+  approvedNight: '2026-11-28',
+}
+
+function withDeal(over: Partial<NewsPlayerContract> = {}): NewsFacts {
+  const f = oct12Facts('game')
+  const g = f.games[0]!
+  g.players[0] = { ...g.players[0]!, contract: { ...DEAL, ...over } }
+  return f
+}
+
+void test('contracts: a dollar amount must be a cap hit on the sheet (K, M, full and spoken forms)', () => {
+  const f = withDeal()
+  for (const t of [
+    'Skater A is on $12.85M.',
+    'A $12,850,000 cap hit.',
+    'Skater A carries a 12.85 million cap hit.',
+    'No money talk.',
+  ]) {
+    assert.deepEqual(contractTextProblems(t, f), [], t)
+  }
+  for (const t of ['Skater A is on $13.4M.', 'A $850K deal.', 'Skater A is paid $12M.']) {
+    assert.match(contractTextProblems(t, f).join(' '), /not a cap hit on the fact sheet/, t)
+  }
+  // The $850K of another deal on the sheet is a cap hit on the sheet, so it passes the amount check.
+  const g = withDeal()
+  g.games[0]!.players[1] = {
+    ...g.games[0]!.players[1]!,
+    contract: { ...DEAL, capHit: 850_000, capText: '$850K', perPoint: '$425K' },
+  }
+  assert.deepEqual(contractTextProblems('A $850K deal and $425K per point.', g), [])
+  assert.equal(sheetDollars(g).has(12_850_000), true)
+  assert.equal(sheetDollars(g).has(425_000), true)
+})
+
+void test('contracts: no verdict on a deal (overpaid, underpaid, bargain)', () => {
+  const f = withDeal()
+  for (const t of [
+    'He is overpaid.',
+    'An underpaid star.',
+    'A bargain deal.',
+    'Dead weight on the cap.',
+  ]) {
+    assert.match(contractTextProblems(t, f).join(' '), /Never judge a deal/, t)
+  }
+  assert.deepEqual(contractTextProblems('$12.85M and zero points.', f), [])
+})
+
+void test('contracts: "contract year" and "free agent" only with that status on the sheet', () => {
+  const f = withDeal()
+  assert.match(
+    contractTextProblems("It is Skater A's contract year.", f).join(' '),
+    /contract year/,
+  )
+  assert.match(contractTextProblems('A free agent next summer.', f).join(' '), /free agent/)
+  const year = withDeal({ status: 'contract year', seasonsLeft: 1 })
+  assert.deepEqual(contractTextProblems("It is Skater A's contract year.", year), [])
+  const free = withDeal({ status: 'free agent', seasonsLeft: 0 })
+  assert.deepEqual(contractTextProblems('Skater A is a free agent now.', free), [])
+  // The sheet's deal news counts too.
+  const news = oct12Facts('game')
+  news.contractNews = {
+    signings: [],
+    frontOffice: false,
+    ranDown: [
+      {
+        name: 'Ordinary Sam',
+        kind: 'member',
+        typeText: '2-way deal',
+        capText: '$850K',
+        seasons: 1,
+        termText: '1 season',
+        status: 'free agent',
+      },
+    ],
+  }
+  assert.deepEqual(contractTextProblems('Ordinary Sam is a free agent.', news), [])
+})
+
+void test('contracts: the checks run in checkFacts (articles and posts); signed names are allowed mentions', () => {
+  const f = withDeal()
+  const r = checkFacts('Skater A is on $13.4M.', f, FORBIDDEN, none)
+  assert.equal(r.ok, false)
+  assert.match(problems(r).join(' '), /not a cap hit/)
+  assert.deepEqual(checkFacts('Skater A is on $12.85M.', f, FORBIDDEN, none), { ok: true })
+  // Deal news names (a member who did not play, an AI goalie) may be mentioned.
+  const news = oct12Facts('game')
+  news.contractNews = {
+    signings: [
+      {
+        name: 'Beev',
+        kind: 'member',
+        typeText: '2-way deal',
+        capText: '$850K',
+        seasons: 1,
+        termText: '1 season',
+        status: 'contract year',
+      },
+    ],
+    frontOffice: false,
+    ranDown: [],
+  }
+  assert.deepEqual(contractNewsNames(news), ['Beev'])
+  assert.deepEqual(checkFacts('Fine.', news, FORBIDDEN, { mentions: ['Beev'], clubs: [] }), {
+    ok: true,
+  })
+  assert.equal(checkFacts('Fine.', news, FORBIDDEN, { mentions: ['Other'], clubs: [] }).ok, false)
+})
+
+void test('contracts: the approved night is a date, not a stat; seasons and cap hit numbers are quotable', () => {
+  const a = allowedNumbers(withDeal({ approvedNight: '2031-07-19' }))
+  assert.equal(a.has(2031), false)
+  assert.equal(a.has(19), false)
+  for (const n of [12_850_000, 12.85, 6, 4, 3, 11]) assert.ok(a.has(n), String(n))
 })

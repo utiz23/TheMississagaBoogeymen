@@ -191,6 +191,58 @@ export const RELATIONSHIP_RULE =
 export const STANDOUT_RULE =
   '17. Standouts first. "games[].players[].standouts" are the single-game club records ("club record", "club record tied") and personal bests ("personal best") a player set in that game, counted only against games of the same mode (3s with 3s, 6s with 6s). When the player you talk to has one and no earlier question asked about it, ask about the standout (a club record first, then a tied one, then a personal best) before any routine number, streak or milestone; a topic from the desk still comes first. Say it as the sheet has it: the value, the old best ("old") and the scope in words with its mode ("the most in one 6s game by a club member since the site began tracking 6s games"); never "all-time", "ever", "in club history" or "franchise". Never name the old holder ("oldHolder") unless it is the player you talk to. Penalty minutes are what they are (the minutes, the mark): never assume they were good or bad for the team. EA has no fight data: never say "fight", "fought", "gloves" or "scrap" unless the player said it in an answer or a confirmed background fact says it.'
 
+/**
+ * Task contracts-b: the pretend contracts as a scrum angle (operator 2026-11-29: "if a high paid
+ * player has a bad game that contrast is brought up"). Stable text for every reporter; also used by
+ * the interview writer. At most one contract question per scrum or interview (code check:
+ * `contractQuestionProblems`).
+ */
+export const CONTRACT_RULE =
+  '18. Contracts. "games[].players[].contract" is the pretend deal the GM set for the player: a game inside the club, never real money, a real owner or a real agent. Use only its words and numbers, exactly as written: the type ("typeText"), the cap hit ("capText"), the length in club seasons ("termText": a club season is about 70 days, never years), "seasonsLeft", "status" ("contract year" = the last season of the deal), "payRank" of "payrollSize" (1 = the biggest cap hit) and "contrast" (pay against this game: "top pay, quiet night", "top pay, big night", "low pay, big night"). Never write a dollar amount that is not a "capText" or "perPoint" of that line; never round, convert or compare salaries; never name another player\'s deal; never say why the GM set a deal. Ask about the contract in at most ONE question of the whole scrum or interview (count the questions already put), and only when it fits this player\'s night: his line has a "contrast", or "status" is "contract year" and his line has a form or a night to ask about. Without a "contract" on his line, ask nothing about contracts. A "top pay, quiet night": put the pay and the night side by side, fairly and pointedly (for example the cap hit and the points of that game), as a hockey question, never a joke about money; at press level "easy" no criticism, so no quiet-night contrast. A "low pay, big night": ask about the night and the value; a low salary is never mocked. Never say "overpaid", "underpaid", "bargain" or "bust". A topic from the desk still comes first.'
+
+/** Words that make a question a contract question. */
+const CONTRACT_QUESTION =
+  /\b(contracts?|cap hits?|payroll|salary|salaries|free agen(?:t|cy)|one-way|two-way|2-way|entry-level|per point|paid|pay cheque)\b|\$\s?\d/i
+
+/**
+ * The code check of a question's contract content (task contracts-b): a contract question needs a
+ * `contract` on the player's line with a contrast or a contract year, and at most one question of
+ * the scrum or interview may be one (`earlier` = the questions already put, by anyone).
+ */
+export function contractQuestionProblems(
+  text: string,
+  ctx: { facts: NewsFacts; player: { name: string; pressLevel: 'full' | 'easy' } },
+  earlier: readonly string[],
+): string[] {
+  if (!CONTRACT_QUESTION.test(text)) return []
+  const problems: string[] = []
+  const lines = ctx.facts.games.flatMap((g) =>
+    g.players.filter((p) => p.name === ctx.player.name && p.contract !== null),
+  )
+  const storyline = lines.some(
+    (p) =>
+      p.contract !== null &&
+      (p.contract.contrast !== null || p.contract.status === 'contract year'),
+  )
+  if (!storyline) {
+    problems.push(
+      `Ask about a contract only when ${ctx.player.name}'s line has a pay-versus-play contrast or a contract year. Ask about the game instead.`,
+    )
+  }
+  if (
+    ctx.player.pressLevel === 'easy' &&
+    lines.some((p) => p.contract?.contrast === 'top pay, quiet night')
+  ) {
+    problems.push(
+      `${ctx.player.name} is at press level "easy": no contract question that presses a quiet night.`,
+    )
+  }
+  if (earlier.some((q) => CONTRACT_QUESTION.test(q))) {
+    problems.push('A contract question was already asked in this scrum. Ask about something else.')
+  }
+  return problems
+}
+
 /** The request's line for a level (neutral: no line at all). */
 export function relationshipLine(level: RelLevel | undefined, name: string): string[] {
   switch (level) {
@@ -256,6 +308,7 @@ function systemPrompt(reporter: ReporterId): string {
     ...JUDGE_RULES,
     RELATIONSHIP_RULE,
     STANDOUT_RULE,
+    CONTRACT_RULE,
     'YOUR VOICE',
     reporterVoice(REPORTERS[reporter]),
   ].join('\n\n')
@@ -650,6 +703,10 @@ export async function askQuestion(
         const problems = [
           ...lineProblems(out.question, 'question', ctx, allowed),
           ...repeatedAngleProblems(out.question, ctx.usedQuestions ?? []),
+          ...contractQuestionProblems(out.question, ctx, [
+            ...(ctx.usedQuestions ?? []),
+            ...ctx.history.map((h) => h.question),
+          ]),
           ...(ctx.gmTopic === undefined
             ? []
             : briefProblems(out.question, ctx.gmTopic, ctx.player.name)),

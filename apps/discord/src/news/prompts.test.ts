@@ -1201,3 +1201,23 @@ void test('system and review prompts: single-game standouts lead, with their sco
   assert.ok(p.includes('that no "standouts" entry shows'))
   assert.ok(p.includes('a fight ("fight", "fought", "gloves", "scrap")'))
 })
+
+void test('system and review prompts: contracts (pretend deals), pay vs play, signings (task contracts-b)', () => {
+  const s = buildSystemPrompt(all)
+  assert.ok(s.includes('CONTRACTS'))
+  assert.ok(s.includes('41. Contracts: a pretend game inside the club.'))
+  assert.ok(s.includes('never real money, a real owner or a real agent'))
+  assert.ok(
+    s.includes(
+      'the length in club seasons ("termText": a club season is about 70 days, never years)',
+    ),
+  )
+  assert.ok(s.includes('"frontOffice" true = a roster-wide set: write ONE line'))
+  assert.ok(s.includes('"top pay, quiet night" = a top-paid player under his norm'))
+  assert.ok(s.includes('A low salary is never mocked in itself'))
+  assert.ok(s.includes('Never call a deal "overpaid", "underpaid", a "bargain" or a "bust"'))
+  assert.ok(s.includes('Never say why the GM set a deal'))
+  const p = buildReviewPrompt({ facts: oct12Facts(), text: 'Some text.', criticized: [] })
+  assert.ok(p.includes('15. A contract claim the sheet does not show'))
+  assert.ok(p.includes('not a name in "contractNews"'))
+})

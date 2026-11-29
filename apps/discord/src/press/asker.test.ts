@@ -6,6 +6,7 @@ import { oct12Facts } from '../news/test-fixtures.ts'
 import type { Usage } from '../news/cost.ts'
 import {
   ASK_MAX_WRITES,
+  CONTRACT_RULE,
   FALLBACK_ACK,
   FALLBACK_CLOSING,
   FALLBACK_QUESTION,
@@ -13,6 +14,7 @@ import {
   JUDGE_RULES,
   STANDOUT_RULE,
   askQuestion,
+  contractQuestionProblems,
   judgeAnswer,
   type AskContext,
 } from './asker.ts'
@@ -936,4 +938,116 @@ void test('askQuestion: the standout rule is in the system prompt (task single-g
   assert.match(STANDOUT_RULE, /never "all-time", "ever", "in club history" or "franchise"/)
   // The relationship rule stays 16; the standout rule follows it.
   assert.ok(system.indexOf('16. Relationships') < system.indexOf('17. Standouts first'))
+})
+
+// ── Task contracts-b ────────────────────────────────────────────────────────────────────────────
+
+function ctxWithDeal(
+  contrast: 'top pay, quiet night' | 'low pay, big night' | null,
+  over: Partial<AskContext> = {},
+  status: 'signed' | 'contract year' = 'signed',
+): AskContext {
+  const c = ctx(over)
+  const g = c.facts.games[0]!
+  g.players[0] = {
+    ...g.players[0]!,
+    contract: {
+      type: 'one-way',
+      typeText: 'One-way',
+      capHit: 12_850_000,
+      capText: '$12.85M',
+      seasons: 6,
+      termText: '6 seasons',
+      seasonsLeft: 4,
+      status,
+      payRank: 3,
+      payrollSize: 11,
+      pay: 'top pay',
+      contrast,
+      perPoint: null,
+      approvedNight: '2026-11-28',
+    },
+  }
+  return c
+}
+
+void test('contracts: the rule is in the scrum system prompt, after the standout rule', async () => {
+  const { call, reqs } = fakeCall([q('Skater A, why?'), REVIEW_OK])
+  await askQuestion(call, ctx(), recorder().record)
+  const system = reqs[0]!.system
+  assert.ok(system.includes(CONTRACT_RULE))
+  assert.match(
+    CONTRACT_RULE,
+    /^18\. Contracts\. "games\[\]\.players\[\]\.contract" is the pretend deal/,
+  )
+  assert.match(
+    CONTRACT_RULE,
+    /club seasons \("termText": a club season is about 70 days, never years\)/,
+  )
+  assert.match(CONTRACT_RULE, /at most ONE question of the whole scrum or interview/)
+  assert.match(CONTRACT_RULE, /a low salary is never mocked/)
+  assert.match(CONTRACT_RULE, /never say why the GM set a deal/)
+  assert.match(CONTRACT_RULE, /Never say "overpaid", "underpaid", "bargain" or "bust"/)
+  assert.ok(system.indexOf('17. Standouts first') < system.indexOf('18. Contracts.'))
+})
+
+void test('contractQuestionProblems: only with a contrast or a contract year, at most one per scrum, not for "easy"', () => {
+  const q1 = 'Skater A, a $12.85M cap hit and no points. Is that good enough?'
+  // No deal on the line: a contract question is a problem.
+  assert.match(
+    contractQuestionProblems(q1, ctx(), []).join(' '),
+    /only when Skater A's line has a pay-versus-play contrast or a contract year/,
+  )
+  // A contrast on the line: fine.
+  assert.deepEqual(contractQuestionProblems(q1, ctxWithDeal('top pay, quiet night'), []), [])
+  // A deal without contrast and not a contract year: not a story.
+  assert.equal(contractQuestionProblems(q1, ctxWithDeal(null), []).length, 1)
+  // A contract year is a story.
+  assert.deepEqual(
+    contractQuestionProblems(
+      'Skater A, last season of your deal. Does that change anything?',
+      ctxWithDeal(null, {}, 'contract year'),
+      [],
+    ),
+    [],
+  )
+  // The second contract question of a scrum.
+  assert.match(
+    contractQuestionProblems(q1, ctxWithDeal('top pay, quiet night'), [
+      'Skater B, how is the cap hit sitting with you?',
+    ]).join(' '),
+    /already asked in this scrum/,
+  )
+  // A hockey question is never a contract question.
+  assert.deepEqual(contractQuestionProblems('Skater A, why 5 shots?', ctx(), []), [])
+  // "Go easy": no pressing of a quiet night.
+  const easy = ctxWithDeal('top pay, quiet night', {
+    player: { name: 'Skater A', pressLevel: 'easy' },
+  })
+  assert.match(contractQuestionProblems(q1, easy, []).join(' '), /press level "easy"/)
+})
+
+void test('askQuestion: a second contract question is rewritten (the scrum already asked one)', async () => {
+  const c = ctxWithDeal('top pay, quiet night', {
+    usedQuestions: ['Skater B, what do you make of your cap hit tonight?'],
+  })
+  const { call, reqs } = fakeCall([
+    q('Skater A, a $12.85M cap hit and 2 points. Fair?'),
+    q('Skater A, 5 shots and one goal against Shake N Bake. What happened?'),
+    REVIEW_OK,
+  ])
+  const out = await askQuestion(call, c, recorder().record)
+  assert.equal(out, 'Skater A, 5 shots and one goal against Shake N Bake. What happened?')
+  assert.match(reqs[1]!.user, /A contract question was already asked in this scrum/)
+})
+
+void test('askQuestion: an invented dollar amount is rewritten', async () => {
+  const c = ctxWithDeal('top pay, quiet night')
+  const { call } = fakeCall([
+    q('Skater A, $13.4M and one goal. Is that enough?'),
+    q('Skater A, $12.85M and one goal against Shake N Bake. Is that enough?'),
+    REVIEW_OK,
+  ])
+  const out = await askQuestion(call, c, recorder().record)
+  assert.equal(out, 'Skater A, $12.85M and one goal against Shake N Bake. Is that enough?')
 })

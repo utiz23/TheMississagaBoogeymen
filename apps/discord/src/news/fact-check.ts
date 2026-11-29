@@ -113,6 +113,8 @@ const NON_STAT_KEYS = new Set([
   // player ids) and the weight are not stats.
   'id',
   'weight',
+  // Task contracts-b: the night a deal was approved is a date, not a stat.
+  'approvedNight',
 ])
 
 /** Keys that are not stats only inside the named section (the sheet's own `key` stays a date it may quote). */
@@ -216,7 +218,11 @@ export function numbersIn(text: string): Set<number> {
  */
 export function textNumberProblems(text: string, facts: NewsFacts, allowed: Set<number>): string[] {
   const clocks = clockProblems(withoutSheetNames(text, facts), facts)
-  return [...clocks.problems, ...numberProblems(clocks.rest, allowed)]
+  return [
+    ...clocks.problems,
+    ...numberProblems(clocks.rest, allowed),
+    ...contractTextProblems(text, facts),
+  ]
 }
 
 /** Whether `haystack` names `name` as a whole word, case ignored (collapse the haystack's spacing first). */
@@ -326,6 +332,104 @@ export function aiGoalieNames(facts: NewsFacts): string[] {
     ...(facts.games.some((g) => g.aiGoalieInNet) ? AI_GOALIE_NAMES : []),
   ]
   return [...new Set(names)]
+}
+
+/**
+ * The names the sheet's deal news may write (task contracts-b): who signed, who ran down. AI deals
+ * are named as the sheet has them (a goalie, a call-up); nobody here is a teammate unless `kind`
+ * is "member".
+ */
+export function contractNewsNames(facts: NewsFacts): string[] {
+  const n = facts.contractNews
+  return [...new Set([...n.signings, ...n.ranDown].map((d) => d.name))]
+}
+
+// ── Task contracts-b: contract text checks ──────────────────────────────────────────────────────
+
+/** A dollar amount in text: "$850K", "$1.1M", "$12.85M", "$850,000", "$1.4 million". */
+const DOLLARS = /\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s?(k|m|thousand|million)?\b/gi
+
+function dollarValue(whole: string, frac: string | undefined, unit: string | undefined): number {
+  const n = Number(`${whole.replace(/,/g, '')}${frac ?? ''}`)
+  const u = unit?.toLowerCase()
+  const mult = u === 'k' || u === 'thousand' ? 1_000 : u === 'm' || u === 'million' ? 1_000_000 : 1
+  return Math.round(n * mult)
+}
+
+function dollarsIn(text: string): number[] {
+  return [...text.matchAll(DOLLARS)].map((m) => dollarValue(m[1]!, m[2], m[3]))
+}
+
+/** Every dollar amount the sheet has: a deal's `capHit` and any "$..." in its texts ("capText", "perPoint", ranked facts). */
+export function sheetDollars(facts: NewsFacts): Set<number> {
+  const out = new Set<number>()
+  const walk = (v: unknown, key: string | null): void => {
+    if (typeof v === 'number') {
+      if (key === 'capHit') out.add(v)
+    } else if (typeof v === 'string') {
+      for (const d of dollarsIn(v)) out.add(d)
+    } else if (Array.isArray(v)) {
+      for (const x of v) walk(x, key)
+    } else if (typeof v === 'object' && v !== null) {
+      for (const [k, x] of Object.entries(v)) walk(x, k)
+    }
+  }
+  walk(facts, null)
+  return out
+}
+
+/** Verdicts on a deal: the desk states the cap hit and the night, never "overpaid" and the like. */
+const DEAL_VERDICTS =
+  /\b(over-?paid|under-?paid|bargain|waste of (?:money|cap|a contract)|dead weight)\b/i
+
+/**
+ * The contract rules the code can check (task contracts-b), for every text the desk writes: a
+ * dollar amount must be a cap hit (or cap hit per point) written on the sheet; no verdict word on
+ * a deal; "contract year" only for a line with that status; "free agent" only for a deal with that
+ * status or the sheet's "ran down" news.
+ */
+export function contractTextProblems(text: string, facts: NewsFacts): string[] {
+  const problems: string[] = []
+  const stated = dollarsIn(text)
+  if (stated.length > 0) {
+    const onSheet = sheetDollars(facts)
+    for (const d of stated) {
+      if (!onSheet.has(d)) {
+        problems.push(
+          'A dollar amount in the text is not a cap hit on the fact sheet. Use a "capText" or "perPoint" exactly as written, or no amount.',
+        )
+        break
+      }
+    }
+  }
+  const verdict = DEAL_VERDICTS.exec(text)
+  if (verdict) {
+    problems.push(
+      `Never judge a deal with "${verdict[0]}": say the cap hit and the night, and let the reader judge.`,
+    )
+  }
+  const deals = facts.games.flatMap((g) => [
+    ...g.players.map((p) => p.contract ?? null),
+    g.aiGoalie?.contract ?? null,
+  ])
+  const news = [...facts.contractNews.signings, ...facts.contractNews.ranDown]
+  if (
+    /\bcontract[- ]years?\b/i.test(text) &&
+    !deals.some((c) => c?.status === 'contract year') &&
+    !news.some((d) => d.status === 'contract year')
+  ) {
+    problems.push(
+      'It says "contract year", but no deal on the fact sheet has the contract year status.',
+    )
+  }
+  if (
+    /\bfree[- ]agen(?:t|cy)s?\b/i.test(text) &&
+    !deals.some((c) => c?.status === 'free agent') &&
+    !news.some((d) => d.status === 'free agent')
+  ) {
+    problems.push('It says "free agent", but no deal on the fact sheet has the free agent status.')
+  }
+  return problems
 }
 
 // ── C3a.5: style and craft checks ───────────────────────────────────────────
@@ -518,6 +622,7 @@ function sheetNames(facts: NewsFacts): string[] {
     ...facts.people.map((p) => p.name),
     ...facts.records.flatMap((r) => (r.holder === null ? [r.title] : [r.holder, r.title])),
     ...aiGoalieNames(facts),
+    ...contractNewsNames(facts),
     ...REPORTER_IDS.map((id) => REPORTERS[id].name),
     ...facts.games.map((g) => g.opponentName),
     ...facts.games.map((g) => g.gameTitleName),
@@ -856,7 +961,11 @@ function check(
   const clocks = clockProblems(text, facts)
   const allowed = allowedNumbers(facts)
   for (const n of extra.numbers ?? []) allowed.add(n)
-  const problems = [...clocks.problems, ...numberProblems(clocks.rest, allowed)]
+  const problems = [
+    ...clocks.problems,
+    ...numberProblems(clocks.rest, allowed),
+    ...contractTextProblems(text, facts),
+  ]
 
   // The problem text never repeats the name: it goes back to the model in the
   // rewrite prompt, into news_jobs.last_error and into the logs.
@@ -873,6 +982,8 @@ function check(
     ...aiGoalieNames(facts),
     // Club record holders (C2.4): members the sheet may name, also when they did not play.
     ...facts.records.flatMap((r) => (r.holder === null ? [] : [r.holder])),
+    // Deal news (task contracts-b): who signed, who became a free agent (members the sheet may name).
+    ...contractNewsNames(facts),
   ])
   for (const m of out.mentions) {
     if (allowedNames.has(m)) continue

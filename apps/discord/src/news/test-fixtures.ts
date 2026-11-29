@@ -151,6 +151,7 @@ export function oct12Facts(kind: NewsFacts['kind'] = 'game'): NewsFacts {
     threads: [],
     stances: [],
     scorecards: [],
+    contractNews: { signings: [], frontOffice: false, ranDown: [] },
     topFacts: [],
   }
 }
