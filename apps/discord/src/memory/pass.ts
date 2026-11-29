@@ -161,7 +161,7 @@ async function runPass(deps: MemoryPassDeps, report: MemoryPassReport): Promise<
     return input === null ? [] : [...detectAbsences(input), ...detectReturns(input)]
   })
   await source('club finals', async () =>
-    detectClubFinals(await store.loadClubFinalsInputs(await store.finalsSince(now))),
+    detectClubFinals(await store.loadClubFinalsInputs(await store.finalsSince(now)), now),
   )
   await source('contract year', async () =>
     detectContractYears(await store.loadContractYearInputs(now), now),
