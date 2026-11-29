@@ -160,3 +160,6 @@ holds Joey's GM storyline back as a duplicate of the pinned angle, as intended.
   and attempt 3 closed, 4 contract years, Beev–Gord feud, GM "Joey IR").
 - Resume: (1) a small prompt nudge so writers use a fitting memory item, re-tested; (2) set NEWS_MEMORY_PASS=1 on HE so
   the journal stays current; (3) operator turns the switch ON at /admin/press-box/memory and the Lead watches a night.
+- 2026-11-29 Lead3: operator "do both", "limit raised". HE `.env` backed up (`.env.bak-2026-11-29-pre-memory-pass`),
+  `NEWS_MEMORY_PASS=1` added; compose now passes it to `news` (`a7c9964f`); news recreated: log "memory pass: on".
+  Nudge task started (`2026-11-29-memory-use-nudge.md`).
