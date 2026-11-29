@@ -1,6 +1,6 @@
 # Task: The review accepts a feud that the MEMORY block shows
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord (`apps/discord/src/news/prompts.ts`, review prompt only)
 - **Risk:** low (review rule wording; no new facts)
 - **Slug:** feud-review (branch `work/feud-review`, worktree `.claude/worktrees/feud-review`)
@@ -36,3 +36,29 @@ no feud line, the review prompt text is unchanged.
 ## Log
 
 - 2026-11-29 Lead3: written.
+- 2026-11-29 task agent: done, State Verify. See Report.
+
+## Report (task agent, 2026-11-29)
+
+- **Rule change** (`apps/discord/src/news/prompts.ts`, review prompt only): new `feudsOfNotes(notes)` reads the trusted notes
+  for a feud or war of a desk reporter: the storyline sentence ("Gord Pettibone and Beev are not on speaking terms" / "are at open
+  war") and the card line ("Gord Pettibone and Beev: feud" / ": open war"). For each pair found, the review prompt gets the line "The
+  desk notes show a feud or war between R and P: a grudge or beef voiced by R against P, as his own view and about hockey, is not a
+  problem." and "A grudge against any other player, or by any other reporter, is still a problem."; rule 11 ends with ", unless a desk
+  note above shows the feud between that reporter and that player". Simmering, warm, fan and glazing give nothing. With no feud note
+  (memory OFF, no trusted notes, other notes) the review prompt text is unchanged, and the "no offered take" line stays. Rest of
+  rule 11 untouched. Writer prompts untouched.
+- **Checks:** failing test first (1 fail), then green. discord typecheck clean; discord tests 1161 pass, 0 fail (writer-prompt
+  switch-OFF hashes pass); prettier clean on the changed files (`pnpm format:check` lists 8 old docs/worker files, not mine).
+- **Review sample** (claude-opus-5-5, effort low, nothing posted or stored; live database only read, through an SSH tunnel and a
+  600-mode URL file with `default_transaction_read_only=on`, both now gone; key only in the process): fact sheet for match 3482 from the
+  `news` container (GET only). The harness's own review call (`SAMPLE_REVIEW=1`, one run, $0.30) rejected Gord's article, but its
+  `textForReview` has no "By Gord Pettibone" byline (the live cycle adds it), so the review said no reporter was named: a harness gap
+  (`dryrun-samples-cli.ts` is outside my paths; not changed). So I reviewed that draft directly with the live shape (byline added, the
+  4 memory lines as trusted notes: card "Gord Pettibone and Beev: feud", storyline "... not on speaking terms"). Draft as written
+  ("I am not on speaking terms with Beev, but a stat line is a stat line"): REJECTED, but only for "played like the top-paid man he
+  is" (his cap hit is third on the sheet), not for the feud. Same draft without the unsupported "500th goal" sentence and with the
+  "top-paid" line kept: not tested. Draft minus the "500th goal" sentence: ACCEPTED (ok = true, no problems). The feud is no longer a
+  finding. Spend: $0.30 + 2 x $0.046 = about $0.39 (cap $0.50).
+- **Not done:** `NEWS_RULES_VERSION` not raised (Lead); no deploy (news needs the operator's OK); the harness byline gap is for the Lead.
+- **Git state:** branch `work/feud-review` from `main` `8ac37221`; two code commits and this report commit. Not pushed.
