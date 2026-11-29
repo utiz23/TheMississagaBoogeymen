@@ -1671,6 +1671,75 @@ void test('CF2: Club Finals numbers (extraNumbers) are allowed in game posts and
   assert.deepEqual(article('It was game 7 of attempt 18.', extra), { ok: true })
 })
 
+void test('memory (Task 11): numbers of the memory block are allowed in posts, articles and features, nothing else is', () => {
+  const mem = new Set([21])
+  assert.ok(!allowedNumbers(facts).has(21))
+  assert.ok(!allowedNumbers(night).has(21))
+  assert.ok(!allowedNumbers(week).has(21))
+
+  const post = (text: string, extraNumbers?: ReadonlySet<number>) =>
+    checkGamePosts(
+      [{ reporter: 'barlow', text, ...none, criticized: [] }],
+      facts,
+      FORBIDDEN,
+      [],
+      extraNumbers === undefined ? {} : { extraNumbers },
+    )
+  assert.ok(!post('Back after 21 days away.').ok)
+  assert.deepEqual(post('Back after 21 days away.', mem), { ok: true })
+  assert.ok(!post('Back after 22 days away.', mem).ok)
+
+  const article = (body: string, extraNumbers?: ReadonlySet<number>) =>
+    checkArticleFacts(
+      {
+        headline: 'A return',
+        dek: 'Back again.',
+        paragraphs: [`${Array.from({ length: 250 }, () => 'hockey').join(' ')} ${body}`],
+        summary: 'A return.',
+        ...none,
+        criticized: [],
+      },
+      night,
+      FORBIDDEN,
+      [],
+      { length: 'game-story', ...(extraNumbers === undefined ? {} : { extraNumbers }) },
+    )
+  assert.ok(!article('He was gone 21 days.').ok)
+  assert.deepEqual(article('He was gone 21 days.', mem), { ok: true })
+  assert.ok(!article('He was gone 22 days.', mem).ok)
+
+  const feat = (body: string, extraNumbers?: ReadonlySet<number>) =>
+    checkFeatureFacts(
+      feature({ paragraphs: [words(350), `${words(250)} ${body}`] }),
+      week,
+      FORBIDDEN,
+      trend,
+      [],
+      extraNumbers === undefined ? {} : { extraNumbers },
+    )
+  assert.ok(!feat('He was gone 21 days.').ok)
+  assert.deepEqual(feat('He was gone 21 days.', mem), { ok: true })
+  assert.ok(!feat('He was gone 22 days.', mem).ok)
+})
+
+void test('memory (Task 11): the forbidden-name check still fires in a piece written with memory numbers', () => {
+  const r = checkGamePosts(
+    [
+      {
+        reporter: 'barlow',
+        text: 'Hidden Hank was gone 21 days.',
+        ...none,
+        criticized: [],
+      },
+    ],
+    facts,
+    FORBIDDEN,
+    [],
+    { extraNumbers: new Set([21]) },
+  )
+  assert.deepEqual(problems(r), [FORBIDDEN_NAME_PROBLEM])
+})
+
 // ── Task contracts-b ────────────────────────────────────────────────────────────────────────────
 
 const DEAL: NewsPlayerContract = {

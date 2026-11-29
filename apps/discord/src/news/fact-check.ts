@@ -281,6 +281,12 @@ export interface PieceContext {
   zeroCalledPrevious?: readonly string[]
   /** Ids of the reporter takes this piece was offered; `takesUsed` must be among them. */
   offeredTakes?: readonly number[]
+  /**
+   * Bot memory (step 1): numbers of the MEMORY block the writer was given. Allowed in the text like
+   * the sheet's numbers; nothing else changes. Read by the weekly feature check (posts and
+   * articles have their own `extraNumbers`, which also holds the Club Finals numbers).
+   */
+  extraNumbers?: ReadonlySet<number>
 }
 
 const sameName = (a: string, b: string) => collapse(a).toLowerCase() === collapse(b).toLowerCase()
@@ -1422,6 +1428,7 @@ export function checkFeatureFacts(
       'feature',
       criticizedTonight,
       ctx,
+      ctx.extraNumbers === undefined ? {} : { numbers: ctx.extraNumbers },
     ),
     ...check(
       sideText([
@@ -1438,6 +1445,7 @@ export function checkFeatureFacts(
       'none',
       [],
       ctx.reporter === undefined ? {} : { reporter: ctx.reporter },
+      ctx.extraNumbers === undefined ? {} : { numbers: ctx.extraNumbers },
     ),
     ...headlineProblems(feature),
     ...mildTotalProblems(
