@@ -15,7 +15,7 @@ import {
   expandedFailedNoteVisible,
   expandedKeyNoteVisible,
 } from './notes.ts'
-import { playerSubline, playerTooltip, type PlayerMeta } from './player-label.ts'
+import { playerSubline, playerTooltip, tableName, type PlayerMeta } from './player-label.ts'
 import { RetryButton } from './retry-button.tsx'
 import { resolveScopeAvailability, resolveScopeState } from './scope-state.ts'
 import { nextSort, sortRows, type SortState } from './sort.ts'
@@ -574,8 +574,8 @@ export function StatsTableShell<R extends BaseDisplayRow>(props: StatsTableShell
                     const shownName =
                       view?.id === CONTRACT_VIEW_ID
                         ? ((row as { contract?: { name?: string } | null }).contract?.name ??
-                          row.gamertag)
-                        : row.gamertag
+                          tableName(meta, row.gamertag))
+                        : tableName(meta, row.gamertag)
                     const tip = playerTooltip(meta, row.gamertag, fallbackPos)
                     return (
                       <tr

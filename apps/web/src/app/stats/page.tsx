@@ -42,6 +42,7 @@ import { SectionHeader } from '@/components/ui/section-header'
 import { MatchRow } from '@/components/matches/match-row'
 import { RecordStrip } from '@/components/home/record-strip'
 import { SkaterStatsTable } from '@/components/stats/skater-stats-table'
+import { positionPlayerIds, withTableNames } from '@/components/stats/load-site-names'
 import { GoalieStatsTable } from '@/components/stats/goalie-stats-table'
 import { WithWithoutTable, BestPairsTable } from '@/components/stats/chemistry-tables'
 import { ChemistrySection } from '@/components/stats/chemistry-section'
@@ -216,6 +217,8 @@ async function ActiveStats({
   } catch {
     // Soft-fail — tooltips fall back to the bare gamertag.
   }
+  // Site names (what the player page heading shows) for the name column; a failed read leaves the gamertag.
+  playerMeta = await withTableNames(playerMeta, [...metaIds, ...positionPlayerIds(positions)])
 
   // Career Team Stats — live rows for every live (match-backed) title plus
   // reviewed archive rows for every other title. If any required query fails
@@ -462,6 +465,13 @@ async function ArchiveStats({
   const cardSkatersP = resolveTablePresentation(cardSkaters)
   const cardGoaliesP = resolveTablePresentation(cardGoalies)
   const teamRowsP = resolveTablePresentation(teamRowsResult)
+  // Site names for the archive tables (the archive branch has no other player metadata).
+  const archiveMeta = await withTableNames({}, [
+    ...[clubSkatersP, clubGoaliesP, cardSkatersP, cardGoaliesP].flatMap((t) =>
+      t.kind === 'rows' ? t.rows.map((r) => r.playerId) : [],
+    ),
+    ...positionPlayerIds(positions),
+  ])
 
   const modeLabel = gameMode ?? 'combined'
 
@@ -515,6 +525,7 @@ async function ArchiveStats({
               {clubSkatersP.kind === 'rows' ||
               (clubSkatersP.kind !== 'error' && hasPositionRows) ? (
                 <SkaterStatsTable
+                  playerMeta={archiveMeta}
                   rows={clubSkatersP.kind === 'rows' ? clubSkatersP.rows : []}
                   title="Skaters"
                   source={ARCHIVE_CLUB_MEMBER_SOURCE}
@@ -523,6 +534,7 @@ async function ArchiveStats({
                 />
               ) : clubSkatersP.kind === 'error' ? (
                 <SkaterStatsTable
+                  playerMeta={archiveMeta}
                   rows={[]}
                   title="Skaters"
                   source={ARCHIVE_CLUB_MEMBER_SOURCE}
@@ -535,12 +547,14 @@ async function ArchiveStats({
               )}
               {clubGoaliesP.kind === 'rows' ? (
                 <GoalieStatsTable
+                  playerMeta={archiveMeta}
                   rows={clubGoaliesP.rows}
                   title="Goalies"
                   source={ARCHIVE_CLUB_MEMBER_SOURCE}
                 />
               ) : clubGoaliesP.kind === 'error' ? (
                 <GoalieStatsTable
+                  playerMeta={archiveMeta}
                   rows={[]}
                   title="Goalies"
                   source={ARCHIVE_CLUB_MEMBER_SOURCE}
@@ -558,6 +572,7 @@ async function ArchiveStats({
               {cardSkatersP.kind === 'rows' ||
               (cardSkatersP.kind !== 'error' && hasPositionRows) ? (
                 <SkaterStatsTable
+                  playerMeta={archiveMeta}
                   rows={cardSkatersP.kind === 'rows' ? cardSkatersP.rows : []}
                   title="Skaters"
                   source={ARCHIVE_PLAYER_CARD_SOURCE}
@@ -566,6 +581,7 @@ async function ArchiveStats({
                 />
               ) : cardSkatersP.kind === 'error' ? (
                 <SkaterStatsTable
+                  playerMeta={archiveMeta}
                   rows={[]}
                   title="Skaters"
                   source={ARCHIVE_PLAYER_CARD_SOURCE}
@@ -578,12 +594,14 @@ async function ArchiveStats({
               )}
               {cardGoaliesP.kind === 'rows' ? (
                 <GoalieStatsTable
+                  playerMeta={archiveMeta}
                   rows={cardGoaliesP.rows}
                   title="Goalies"
                   source={ARCHIVE_PLAYER_CARD_SOURCE}
                 />
               ) : cardGoaliesP.kind === 'error' ? (
                 <GoalieStatsTable
+                  playerMeta={archiveMeta}
                   rows={[]}
                   title="Goalies"
                   source={ARCHIVE_PLAYER_CARD_SOURCE}

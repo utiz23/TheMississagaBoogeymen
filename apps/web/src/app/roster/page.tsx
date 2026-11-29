@@ -38,6 +38,7 @@ import { RosterLedger } from '@/components/roster/roster-ledger'
 import { Panel } from '@/components/ui/panel'
 import type { DepthChartProps, DepthSlot } from '@/components/roster/depth-chart'
 import { SkaterStatsTable } from '@/components/stats/skater-stats-table'
+import { positionPlayerIds, withTableNames } from '@/components/stats/load-site-names'
 import type { PositionData } from '@/components/stats/stats-table/position-adapters'
 import { GoalieStatsTable } from '@/components/stats/goalie-stats-table'
 import { TitleSelector, ModeFilter, EmptyState } from '@/components/title-selector'
@@ -360,6 +361,8 @@ async function ActiveRoster({
   } catch {
     // Soft-fail: names render without the jersey/position line.
   }
+  // Site names (what the player page heading shows) for the name column; a failed read leaves the gamertag.
+  playerMeta = await withTableNames(playerMeta, [...metaIds, ...positionPlayerIds(positions)])
 
   // Approved pretend deals for the skater table's CONTRACTS tab (task contracts-a). A failed read
   // or an empty table simply leaves the tab out.
@@ -504,6 +507,12 @@ async function ArchiveRoster({
 
   const skaterRows = skaters.status === 'ok' ? skaters.data : []
   const goalieRows = goalies.status === 'ok' ? goalies.data : []
+  // Site names for the archive tables (the archive branch has no other player metadata).
+  const archiveMeta = await withTableNames({}, [
+    ...skaterRows.map((r) => r.playerId),
+    ...goalieRows.map((r) => r.playerId),
+    ...positionPlayerIds(positions),
+  ])
   const skaterCount = skaters.status === 'ok' ? skaters.data.length.toString() : '—'
   const goalieCount = goalies.status === 'ok' ? goalies.data.length.toString() : '—'
 
@@ -543,11 +552,18 @@ async function ArchiveRoster({
 
       {skaters.status === 'error' ? (
         <section>
-          <SkaterStatsTable rows={[]} title="Skaters" source={ARCHIVE_SOURCE} state="error" />
+          <SkaterStatsTable
+            rows={[]}
+            title="Skaters"
+            source={ARCHIVE_SOURCE}
+            state="error"
+            playerMeta={archiveMeta}
+          />
         </section>
       ) : skaterRows.length > 0 || hasPositionRows ? (
         <section>
           <SkaterStatsTable
+            playerMeta={archiveMeta}
             rows={skaterRows}
             title="Skaters"
             source={ARCHIVE_SOURCE}
@@ -562,11 +578,22 @@ async function ArchiveRoster({
       )}
       {goalies.status === 'error' ? (
         <section>
-          <GoalieStatsTable rows={[]} title="Goalies" source={ARCHIVE_SOURCE} state="error" />
+          <GoalieStatsTable
+            rows={[]}
+            title="Goalies"
+            source={ARCHIVE_SOURCE}
+            state="error"
+            playerMeta={archiveMeta}
+          />
         </section>
       ) : goalieRows.length > 0 ? (
         <section>
-          <GoalieStatsTable rows={goalieRows} title="Goalies" source={ARCHIVE_SOURCE} />
+          <GoalieStatsTable
+            rows={goalieRows}
+            title="Goalies"
+            source={ARCHIVE_SOURCE}
+            playerMeta={archiveMeta}
+          />
         </section>
       ) : (
         <EmptyState
