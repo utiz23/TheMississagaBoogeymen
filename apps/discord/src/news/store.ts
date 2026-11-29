@@ -37,10 +37,25 @@ import {
   getConfirmedBackground,
   addRelationshipPoints,
   getClubFinalsBadges,
+  getClubMemberIds,
+  getMemoryToWriters,
+  listMemoryStorylines,
+  loadCardInputs,
+  loadClubCardInputs,
+  loadDisplayNames,
+  loadPressLevels,
+  recordStorylineOffers,
+  storylineCoverage,
 } from '@eanhl/db/queries'
 import type { WriterFact } from '@eanhl/db/queries'
 import { REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
-import type { NewsStore } from './cycle.ts'
+import {
+  guardPlayersLoader,
+  loadMemoryForWriter,
+  noteMemoryOffers,
+  type MemoryLoadDeps,
+} from '../memory/load.ts'
+import { finalsKeysOf, type NewsStore } from './cycle.ts'
 
 /**
  * A reply is the second post of the same game job, so its target is among the
@@ -49,6 +64,19 @@ import type { NewsStore } from './cycle.ts'
 const REPLY_LOOKUP_LIMIT = 50
 
 const isReporter = (r: string): r is ReporterId => (REPORTER_IDS as readonly string[]).includes(r)
+
+/** Bot memory (step 1): the loader's reads, all from the Task 8 queries. */
+const memoryDeps: MemoryLoadDeps = {
+  getMemoryToWriters,
+  loadCardInputs,
+  loadClubCardInputs,
+  listMemoryStorylines,
+  storylineCoverage,
+  recordStorylineOffers,
+  // The GM-text name scan must know every member, so a storyline naming an out or absent one is blocked.
+  loadGuardPlayers: guardPlayersLoader({ getClubMemberIds, loadDisplayNames, loadPressLevels }),
+  log: (m) => console.log(`[news] ${m}`),
+}
 
 export const newsDbStore: NewsStore = {
   listDiscordDeletions,
@@ -108,6 +136,32 @@ export const newsDbStore: NewsStore = {
   clubFinalsOf: (matchIds) => getClubFinalsBadges(matchIds),
   // Press Box L3: the pinned storyline (migration 0085); a failure is caught by the caller.
   getPinnedStoryline,
+  // Bot memory (step 1, migration 0091): a failure (or the switch OFF) means no memory; the loader never throws.
+  loadMemory: async (args) => {
+    const { finalsAttempts, ...already } = args.already
+    // The sheet knows the attempt number, not the title: the loader reads every active storyline
+    // once, and this set (shared by reference) is filled from that same read before it is used.
+    const clubFinalsAttempts = new Set<string>()
+    const deps: MemoryLoadDeps = {
+      ...memoryDeps,
+      listMemoryStorylines: async (a) => {
+        const stories = await memoryDeps.listMemoryStorylines(a)
+        for (const k of finalsKeysOf(stories, finalsAttempts)) clubFinalsAttempts.add(k)
+        return stories
+      },
+    }
+    return loadMemoryForWriter(deps, {
+      writer: args.writer,
+      now: args.now,
+      reporter: args.reporter,
+      facts: args.facts,
+      conversationPlayerId: null,
+      forbiddenNames: args.forbiddenNames,
+      already: { ...already, clubFinalsAttempts },
+    })
+  },
+  noteMemoryOffers: (args) =>
+    noteMemoryOffers(memoryDeps, args.mem, args.writer, args.isTest, args.at),
   // Task background-b2: confirmed background facts (migration 0082); a failure is caught by the caller.
   listConfirmedBackground: async (playerIds) => {
     const out: { playerId: number; facts: WriterFact[] }[] = []

@@ -11,8 +11,12 @@ import {
   planBuzz,
   REPORTER_IDS,
   takeCritics,
+  type AlreadyGiven,
   type BuzzPlan,
   type GameArticleKind,
+  type MemoryForWriter,
+  type MemoryStoryline,
+  type MemoryWriter,
   type NewsTake,
   type NewsFacts,
   type NewsFactsResponse,
@@ -20,6 +24,7 @@ import {
   type NewsGameFacts,
   type ReporterId,
   type RelLevel,
+  clubFinalsAttempt,
 } from '@eanhl/db/news'
 import type {
   RelationshipRow,
@@ -37,6 +42,7 @@ import type {
 } from '@eanhl/db/queries'
 // rules.ts imports only '@eanhl/db/news' (no discord.js), so the news container may use it.
 import { PRESS_NIGHT_WAIT_MS, extrasBudgetLeft } from '../press/rules.ts'
+import { memoryNumbers, memoryTrusted } from '../memory/format.ts'
 import { pinnedForSheet } from './pinned.ts'
 import { pressForSheet, quoteSpeaker } from './press-material.ts'
 import { WebhookOutcomeUnknownError } from '../webhook.ts'
@@ -152,6 +158,88 @@ type Kind = NewsJobKind
 
 const SPACED_LEVELS: readonly BuzzPlan['level'][] = ['big', 'huge', 'historic']
 
+/** What one news writer asks the memory loader. */
+export interface MemoryAsk {
+  writer: MemoryWriter
+  now: Date
+  /** The writing reporter (night, week, game article); null for a game's posts (several reporters). */
+  reporter: ReporterId | null
+  facts: NewsFacts
+  /** The sheet response's own "Leave me out" names: a GM storyline naming one is blocked. */
+  forbiddenNames: readonly string[]
+  /**
+   * What the writer's own prompt already says. The sheet carries no title id, so Club Finals
+   * attempts come as plain attempt numbers; the store turns them into the stored `title:attempt` keys.
+   */
+  already: Omit<AlreadyGiven, 'clubFinalsAttempts'> & { finalsAttempts: ReadonlySet<number> }
+}
+
+/**
+ * The stored `title:attempt` keys of the Club Finals storylines whose attempt number is one of
+ * `attempts` (the sheet knows the attempt, not the title). Pure.
+ */
+export function finalsKeysOf(
+  stories: readonly Pick<MemoryStoryline, 'kind' | 'dedupeKey' | 'data'>[],
+  attempts: ReadonlySet<number>,
+): Set<string> {
+  const out = new Set<string>()
+  for (const s of stories) {
+    if (s.kind !== 'club_finals') continue
+    const attempt = clubFinalsAttempt(s)
+    const titleId = s.dedupeKey.split(':')[1]
+    if (attempt !== null && titleId !== undefined && attempts.has(attempt)) {
+      out.add(`${titleId}:${String(attempt)}`)
+    }
+  }
+  return out
+}
+
+/** The memory block's numbers together with the Club Finals numbers, or undefined when there are none. */
+function extraNumbersOf(
+  finals: ReadonlySet<number> | null,
+  mem: MemoryForWriter | null,
+): ReadonlySet<number> | undefined {
+  const fromMemory = memoryNumbers(mem)
+  if (finals === null && fromMemory.size === 0) return undefined
+  return new Set([...(finals ?? []), ...fromMemory])
+}
+
+/** `{ extraNumbers }` for a check, or nothing (the check is then exactly what it was). */
+function extraNumbersField(
+  finals: ReadonlySet<number> | null,
+  mem: MemoryForWriter | null,
+): { extraNumbers?: ReadonlySet<number> } {
+  const n = extraNumbersOf(finals, mem)
+  return n === undefined ? {} : { extraNumbers: n }
+}
+
+/** What a writer's prompt gives anyway, for the memory de-duplication. */
+function alreadyGiven(parts: {
+  facts: NewsFacts
+  pinned?: PinnedStoryline | null
+  rels?: readonly RelationshipStory[]
+  finalsAttempts?: readonly number[]
+  gmNotes?: readonly PressNote[]
+}): MemoryAsk['already'] {
+  const idOf = new Map(parts.facts.people.map((p) => [p.name, p.playerId]))
+  return {
+    pinnedStorylineKey:
+      parts.pinned === undefined || parts.pinned === null
+        ? null
+        : `gm:pin:${String(parts.pinned.id)}`,
+    relationshipPairs: new Set(
+      (parts.rels ?? []).flatMap((r) => {
+        const id = idOf.get(r.player)
+        return id === undefined ? [] : [`${String(id)}:${r.reporter}`]
+      }),
+    ),
+    finalsAttempts: new Set(parts.finalsAttempts ?? []),
+    returnPlayerIds: new Set<number>(),
+    contractPlayerIds: new Set<number>(),
+    gmNoteIds: new Set((parts.gmNotes ?? []).map((n) => n.id)),
+  }
+}
+
 /** The news queries the cycle uses (packages/db/src/queries/news.ts), plus one lookup. */
 export interface NewsStore {
   listDiscordDeletions(limit: number): Promise<NewsRemoval[]>
@@ -253,6 +341,19 @@ export interface NewsStore {
    * store without it (or a database with no storyline table yet) means no suggested angle.
    */
   getPinnedStoryline?(): Promise<PinnedStoryline | null>
+  /**
+   * Bot memory (step 1): what the desk remembers for this writer, or null (master switch OFF, a
+   * failed read, nothing to say). Optional: a store without it means no memory, and the writer works
+   * exactly as before. `already` names what the writer's own prompt gives anyway (de-duplication).
+   */
+  loadMemory?(args: MemoryAsk): Promise<MemoryForWriter | null>
+  /** Bot memory: records which storylines a writer was offered (the freshness penalty reads it). */
+  noteMemoryOffers?(args: {
+    mem: MemoryForWriter
+    writer: MemoryWriter
+    isTest: boolean
+    at: Date
+  }): Promise<void>
   /**
    * T9: adds signed relationship points (a big night in a reporter's taste). Optional like the read;
    * a failure is logged and never stops the recap.
@@ -968,6 +1069,48 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     }
   }
 
+  /**
+   * Bot memory (step 1): what the desk remembers for this writer, or null. Read once per job. It is
+   * flavour: with the master switch OFF, a store without the read, or a failed read, the piece is
+   * written exactly as before (a failure is logged).
+   */
+  async function memoryFor(
+    res: NewsFactsResponse,
+    writer: MemoryWriter,
+    reporter: ReporterId | null,
+    already: MemoryAsk['already'],
+    tag: string,
+  ): Promise<MemoryForWriter | null> {
+    if (store.loadMemory === undefined) return null
+    try {
+      return await store.loadMemory({
+        writer,
+        now: deps.now(),
+        reporter,
+        facts: res.facts,
+        forbiddenNames: res.forbiddenNames,
+        already,
+      })
+    } catch (err: unknown) {
+      log(`${tag}: memory not read, none used (${message(err)})`)
+      return null
+    }
+  }
+
+  /** Records which storylines the written piece was offered; a failure is logged, never fatal. */
+  async function noteMemoryOffers(
+    mem: MemoryForWriter | null,
+    writer: MemoryWriter,
+    tag: string,
+  ): Promise<void> {
+    if (mem === null || store.noteMemoryOffers === undefined) return
+    try {
+      await store.noteMemoryOffers({ mem, writer, isTest: opts.dryRun, at: deps.now() })
+    } catch (err: unknown) {
+      log(`${tag}: memory offers not recorded (${message(err)})`)
+    }
+  }
+
   /** The reporters' own last pieces (C3a.3), for every reporter of a request. */
   async function ownRecentOf(
     reporters: readonly ReporterId[],
@@ -1030,6 +1173,22 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     const order = posts.map((p) => p.reporter)
     const offered = posts.map((p) => (p.takeId === null ? [] : [p.takeId]))
     const pinned = await pinnedFor(res, tag)
+    const memory = await memoryFor(
+      res,
+      'game_post',
+      null,
+      alreadyGiven({
+        facts,
+        pinned,
+        finalsAttempts: finals === null ? [] : [finals.attempt],
+      }),
+      tag,
+    )
+    const finalsOnly = finals === null ? null : finalsNumbers([finals])
+    const trustedLines = [
+      ...(finals === null ? [] : finalsTrusted(finalsEntries)),
+      ...memoryTrusted(memory),
+    ]
     const written = await write(jobId, tag, {
       // Only the takes offered to a post go into the prompt, not every due take (I3).
       user: buildGameUserPrompt({
@@ -1040,6 +1199,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           takes: takes.filter((t) => offered.flat().includes(t.id)),
           ...(finals === null ? {} : { clubFinals: finalsEntries }),
           ...(pinned === null ? {} : { pinned }),
+          ...(memory === null ? {} : { memory }),
         },
       }),
       schema: GAME_POSTS_SCHEMA,
@@ -1050,19 +1210,18 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           zeroCalledTonight: ctx.zeroCalledTonight,
           zeroCalledPrevious: ctx.zeroCalledPrevious,
           offeredTakes: offered,
-          ...(finals === null ? {} : { extraNumbers: finalsNumbers([finals]) }),
+          ...extraNumbersField(finalsOnly, memory),
         }),
       textForReview: (out) =>
         out.posts.map((p) => `${REPORTERS[p.reporter].name}: ${p.text}`).join('\n\n'),
       criticizedForReview: (out) => [...new Set(out.posts.flatMap((p) => p.criticized))],
       takesForReview: takes.filter((t) => offered.flat().includes(t.id)),
-      ...(finals === null
-        ? {}
-        : { trusted: { gmNotes: finalsTrusted(finalsEntries), answers: [] } }),
+      ...(trustedLines.length === 0 ? {} : { trusted: { gmNotes: trustedLines, answers: [] } }),
       facts,
     })
     if (written === 'end') return 'end'
     if (written === 'failed') return 'go'
+    await noteMemoryOffers(memory, 'game_post', tag)
 
     const out = written.out.posts
     const stored: {
@@ -1199,6 +1358,22 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
       const reporter = REPORTERS[w.reporter]
       const mine = takes.filter((t) => takeCritics(t).includes(w.reporter))
       const pinned = await pinnedFor(res, tag)
+      const memory = await memoryFor(
+        res,
+        'game_article',
+        w.reporter,
+        alreadyGiven({
+          facts,
+          pinned,
+          finalsAttempts: finals === null ? [] : [finals.attempt],
+        }),
+        tag,
+      )
+      const finalsOnly = finals === null ? null : finalsNumbers([finals])
+      const trustedLines = [
+        ...(finals === null ? [] : finalsTrusted(finalsEntries)),
+        ...memoryTrusted(memory),
+      ]
       const written = await write(jobId, tag, {
         user: buildGameArticleUserPrompt({
           facts,
@@ -1209,6 +1384,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
             takes: mine,
             ...(finals === null ? {} : { clubFinals: finalsEntries }),
             ...(pinned === null ? {} : { pinned }),
+            ...(memory === null ? {} : { memory }),
           },
         }),
         schema: ARTICLE_SCHEMA,
@@ -1220,19 +1396,18 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
             zeroCalledTonight: ctx.zeroCalledTonight,
             zeroCalledPrevious: ctx.zeroCalledPrevious,
             offeredTakes: mine.map((t) => t.id),
-            ...(finals === null ? {} : { extraNumbers: finalsNumbers([finals]) }),
+            ...extraNumbersField(finalsOnly, memory),
           }),
         textForReview: (x) =>
           [`By ${REPORTERS[w.reporter].name}`, x.headline, x.dek, ...x.paragraphs].join('\n\n'),
         criticizedForReview: (x) => x.criticized,
         takesForReview: mine,
-        ...(finals === null
-          ? {}
-          : { trusted: { gmNotes: finalsTrusted(finalsEntries), answers: [] } }),
+        ...(trustedLines.length === 0 ? {} : { trusted: { gmNotes: trustedLines, answers: [] } }),
         facts,
       })
       if (written === 'end') return 'end'
       if (written === 'failed') continue
+      await noteMemoryOffers(memory, 'game_article', tag)
       const a = written.out
       const slug = articleSlug(`${night}-g${String(game.matchId)}`, a.headline)
       let id: number
@@ -1605,6 +1780,8 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     let clubFinals: { opponent: string | null; facts: ClubFinalsFacts }[] = []
     /** Press Box L3: the GM's pinned storyline as a suggested angle (night recaps). */
     let pinned: PinnedStoryline | null = null
+    /** Bot memory (step 1): what the desk remembers for this recap or feature, or null. */
+    let memory: MemoryForWriter | null = null
     try {
       const activity = await loadActivity(now)
       let zero = { tonight: [] as string[], previous: [] as string[] }
@@ -1663,6 +1840,19 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           log(`${tag}: relationships not read, none used (${message(err)})`)
         }
       }
+      memory = await memoryFor(
+        res,
+        kind,
+        reporterId,
+        alreadyGiven({
+          facts,
+          pinned,
+          rels,
+          finalsAttempts: clubFinals.map((c) => c.facts.attempt),
+          gmNotes: press?.gmNotes ?? [],
+        }),
+        tag,
+      )
       ctx = {
         criticizedTonight: tonight,
         zeroCalledTonight: zero.tonight,
@@ -1674,6 +1864,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
         ...(background.length === 0 ? {} : { background }),
         ...(clubFinals.length === 0 ? {} : { clubFinals }),
         ...(pinned === null ? {} : { pinned }),
+        ...(memory === null ? {} : { memory }),
       }
       const who = reporterId
       mine = (await takesDue(res, now)).filter((t) => takeCritics(t).includes(who))
@@ -1690,6 +1881,10 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
       receiptVerdict: 'hit' | 'miss' | null
     } | null = null
     if (feature === null) {
+      const nightTrusted = trustedWithRelationships(press, rels, background, [
+        ...finalsTrusted(clubFinals),
+        ...memoryTrusted(memory),
+      ])
       const written = await write(jobId, tag, {
         user: buildArticleUserPrompt({ facts, reporter, ctx: { ...ctx, takes: mine } }),
         schema: ARTICLE_SCHEMA,
@@ -1703,32 +1898,25 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
             ...(press === undefined
               ? {}
               : { press: { quotes: press.quotes, gmNotes: press.gmNotes.map((n) => n.note) } }),
-            ...(clubFinals.length === 0
-              ? {}
-              : { extraNumbers: finalsNumbers(clubFinals.map((c) => c.facts)) }),
+            ...extraNumbersField(
+              clubFinals.length === 0 ? null : finalsNumbers(clubFinals.map((c) => c.facts)),
+              memory,
+            ),
           }),
         textForReview: (x) =>
           [`By ${REPORTERS[reporterId].name}`, x.headline, x.dek, ...x.paragraphs].join('\n\n'),
         criticizedForReview: (x) => x.criticized,
         takesForReview: mine,
-        ...(trustedWithRelationships(press, rels, background, finalsTrusted(clubFinals)) ===
-        undefined
-          ? {}
-          : {
-              trusted: trustedWithRelationships(
-                press,
-                rels,
-                background,
-                finalsTrusted(clubFinals),
-              )!,
-            }),
+        ...(nightTrusted === undefined ? {} : { trusted: nightTrusted }),
         facts,
       })
       if (written === 'end') return 'end'
       if (written === 'failed') return 'go'
+      await noteMemoryOffers(memory, 'night', tag)
       a = written.out
     } else {
       const rules = feature
+      const featureTrusted = [...relationshipTrusted(rels), ...memoryTrusted(memory)]
       const written = await write(jobId, tag, {
         user: buildFeatureUserPrompt({
           facts,
@@ -1743,18 +1931,20 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           checkFeatureFacts(f, facts, forbiddenNames, rules, [], {
             reporter: reporterId,
             offeredTakes: mine.map((t) => t.id),
+            ...extraNumbersField(null, memory),
           }),
         textForReview: (f) =>
           [`By ${REPORTERS[reporterId].name}`, f.headline, f.dek, featureBody(f, f)].join('\n\n'),
         criticizedForReview: (f) => f.criticized,
         takesForReview: mine,
-        ...(rels.length === 0
+        ...(featureTrusted.length === 0
           ? {}
-          : { trusted: { gmNotes: relationshipTrusted(rels), answers: [] } }),
+          : { trusted: { gmNotes: featureTrusted, answers: [] } }),
         facts,
       })
       if (written === 'end') return 'end'
       if (written === 'failed') return 'go'
+      await noteMemoryOffers(memory, 'week', tag)
       a = written.out
       closing = {
         prediction: written.out.prediction,

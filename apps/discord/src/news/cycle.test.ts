@@ -12,14 +12,18 @@ import {
   REPORTER_IDS,
   REPORTERS,
   planBuzz,
+  type MemoryForWriter,
+  type MemoryStoryline,
   type NewsFactsResponse,
   type NewsGameFacts,
   type ReporterId,
 } from '@eanhl/db/news'
 import { FINALS_START, type ClubFinalsFacts } from '../club-finals.ts'
 import { WebhookOutcomeUnknownError } from '../webhook.ts'
+import { MEMORY_START } from '../memory/format.ts'
 import {
   createNewsCycleState,
+  finalsKeysOf,
   NEWS_GAME_WINDOW_MS,
   NEWS_POST_SPACING_MS,
   runNewsCycle,
@@ -2771,11 +2775,16 @@ const FINALS_NORMAL: ClubFinalsFacts = {
   roundWon: false,
 }
 
-function finalsHarness(state: ClubFinalsFacts | null, deps: Partial<NewsDeps> = {}) {
+function finalsHarness(
+  state: ClubFinalsFacts | null,
+  deps: Partial<NewsDeps> = {},
+  moreStore: Partial<NewsStore> = {},
+) {
   const asked: (readonly number[])[] = []
   const h = harness({
     candidates: [701],
     store: {
+      ...moreStore,
       clubFinalsOf: async (ids) => {
         asked.push(ids)
         return new Map(state === null ? [] : ids.map((id) => [id, state]))
@@ -3069,4 +3078,262 @@ void test('L3: the night recap prompt carries the pinned storyline too', async (
   const prompt = users.find((u) => u.includes('whole night'))!
   assert.ok(prompt.includes(PINNED_START))
   assert.ok(prompt.includes('Storyline: The hits gap.'))
+})
+
+// ── Bot memory step 1 (Task 11): news writers read the MEMORY block ─────────────────────────────────
+
+type MemoryAsk = Parameters<NonNullable<NewsStore['loadMemory']>>[0]
+type OfferNote = Parameters<NonNullable<NewsStore['noteMemoryOffers']>>[0]
+
+const MEM_LINE = 'Player A: back after 21 days away.'
+const MEM: MemoryForWriter = {
+  cards: [{ playerId: 1, name: 'Player A', text: MEM_LINE }],
+  storylines: [{ id: 7, text: 'Player A is in a contract year.' }],
+  numbers: [21],
+  offeredStorylineIds: [7],
+  blocked: [],
+  chars: 80,
+}
+
+/** A store with the memory reads wired to fakes; records every ask and every offer note. */
+function memoryStore(result: MemoryForWriter | null | Error) {
+  const asks: MemoryAsk[] = []
+  const notes: OfferNote[] = []
+  const store: Partial<NewsStore> = {
+    loadMemory: async (args) => {
+      asks.push(args)
+      if (result instanceof Error) throw result
+      return result
+    },
+    noteMemoryOffers: async (args) => void notes.push(args),
+  }
+  return { asks, notes, store }
+}
+
+void test('memory OFF: a store with no memory reads and one that returns null give identical prompts (game, night, week, game article)', async () => {
+  const runAll = async (store: Partial<NewsStore>) => {
+    const users: string[] = []
+    const writer: ModelCall = async (req) => {
+      users.push(req.user)
+      return longWriter(req)
+    }
+    // A big game: posts and two articles.
+    const big = harness({
+      candidates: [701],
+      store,
+      deps: {
+        fetchFacts: async (kind, key) => {
+          const r = gameResponse(Number(key))
+          return { ...r, facts: { ...r.facts, games: [hugeGame(Number(key))] } }
+        },
+        writer,
+      },
+    })
+    await runNewsCycle(big.deps, big.opts)
+    const night = harness({ store, deps: { writer } })
+    night.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 91 * MIN) }]
+    night.state.nightGames['2026-10-12'] = 2
+    await runNewsCycle(night.deps, night.opts)
+    const week = harness({ store, deps: { now: () => MONDAY_1201, writer } })
+    week.state.nightGames['2026-10-22'] = 3
+    await runNewsCycle(week.deps, week.opts)
+    return users
+  }
+  const without = await runAll({})
+  const nullMem = memoryStore(null)
+  const withNull = await runAll(nullMem.store)
+  assert.ok(without.length >= 8) // posts, 2 articles, night, week and their review calls
+  assert.deepEqual(withNull, without)
+  assert.ok(without.every((u) => !u.includes(MEMORY_START)))
+  // All four writers asked; none was recorded as offered (nothing was given).
+  assert.deepEqual([...new Set(nullMem.asks.map((a) => a.writer))].sort(), [
+    'game_article',
+    'game_post',
+    'night',
+    'week',
+  ])
+  assert.equal(nullMem.notes.length, 0)
+})
+
+void test('memory ON: the game post prompt has the block once; the offer is noted once with isTest false', async () => {
+  const users: string[] = []
+  const m = memoryStore(MEM)
+  const { h } = finalsHarness(
+    null,
+    {
+      writer: async (req) => {
+        users.push(req.user)
+        return longWriter(req)
+      },
+    },
+    m.store,
+  )
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('game:701')?.status, 'done')
+  const prompt = users.find((u) => u.includes('Write exactly 2 posts'))!
+  assert.equal(prompt.split(MEMORY_START).length - 1, 1)
+  assert.ok(prompt.includes(MEM_LINE))
+  assert.equal(m.asks.length, 1)
+  assert.equal(m.asks[0]!.writer, 'game_post')
+  assert.equal(m.notes.length, 1)
+  assert.equal(m.notes[0]!.writer, 'game_post')
+  assert.equal(m.notes[0]!.isTest, false)
+  assert.equal(m.notes[0]!.mem, MEM)
+})
+
+void test('memory ON in a dry run: the offer is noted as a test', async () => {
+  const m = memoryStore(MEM)
+  const { h } = finalsHarness(null, {}, m.store)
+  await runNewsCycle(h.deps, { ...h.opts, dryRun: true })
+  assert.equal(m.notes.length, 1)
+  assert.equal(m.notes[0]!.isTest, true)
+})
+
+void test('memory: the writer gets the pinned key, the Club Finals attempt and the sheet forbidden names', async () => {
+  const m = memoryStore(MEM)
+  const { h } = finalsHarness(
+    FINALS_NORMAL,
+    {
+      fetchFacts: async (kind, key) => ({
+        ...gameResponse(Number(key)),
+        forbiddenNames: ['Hidden Hank'],
+      }),
+    },
+    { ...m.store, getPinnedStoryline: async () => PINNED },
+  )
+  await runNewsCycle(h.deps, h.opts)
+  const ask = m.asks[0]!
+  assert.deepEqual(ask.forbiddenNames, ['Hidden Hank'])
+  assert.equal(ask.already.pinnedStorylineKey, 'gm:pin:4')
+  assert.deepEqual([...ask.already.finalsAttempts], [3])
+  assert.equal(ask.facts.key, '2026-10-12')
+})
+
+void test('memory: a failing read is logged and the posts are still written, as without memory', async () => {
+  const users: string[] = []
+  const m = memoryStore(new Error('relation "news_memory_events" does not exist'))
+  const { h } = finalsHarness(
+    null,
+    {
+      writer: async (req) => {
+        users.push(req.user)
+        return longWriter(req)
+      },
+    },
+    m.store,
+  )
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('game:701')?.status, 'done')
+  assert.ok(users.every((u) => !u.includes(MEMORY_START)))
+  assert.ok(logs(h.events).some((l) => l.includes('memory not read, none used')))
+  assert.equal(m.notes.length, 0)
+})
+
+void test('memory: a throwing offer note is logged and never fails the job', async () => {
+  const m = memoryStore(MEM)
+  m.store.noteMemoryOffers = async () => {
+    throw new Error('insert failed')
+  }
+  const { h } = finalsHarness(null, {}, m.store)
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('game:701')?.status, 'done')
+  assert.ok(logs(h.events).some((l) => l.includes('memory offers not recorded')))
+})
+
+void test('memory: a number only the memory holds passes the fact check, and the review sees the lines as trusted', async () => {
+  const reviews: string[] = []
+  const withMem = (mem: MemoryForWriter | null) => {
+    const m = memoryStore(mem)
+    return finalsHarness(
+      null,
+      {
+        writer: async (req) => {
+          if (req.schema === REVIEW_SCHEMA) reviews.push(req.user)
+          if (req.schema !== GAME_POSTS_SCHEMA) return longWriter(req)
+          const r = await longWriter(req)
+          const json = r.json as { posts: { text: string }[] }
+          return {
+            ...r,
+            json: {
+              posts: json.posts.map((p) => ({ ...p, text: 'Skater A was back after 21 days.' })),
+            },
+          }
+        },
+      },
+      m.store,
+    ).h
+  }
+  const off = withMem(null)
+  await runNewsCycle(off.deps, off.opts)
+  assert.equal(off.jobs.get('game:701')?.status, 'failed') // 21 is on no sheet
+  const on = withMem(MEM)
+  await runNewsCycle(on.deps, on.opts)
+  assert.equal(on.jobs.get('game:701')?.status, 'done')
+  assert.ok(reviews.some((r) => r.includes(MEM_LINE)))
+  assert.ok(reviews.some((r) => r.includes('Player A is in a contract year.')))
+})
+
+void test('memory: the night recap and the weekly feature get the block and note their offers', async () => {
+  const users: string[] = []
+  const writer: ModelCall = async (req) => {
+    users.push(req.user)
+    return goodWriter(req)
+  }
+  const m = memoryStore(MEM)
+  const night = harness({ store: m.store, deps: { writer } })
+  night.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 91 * MIN) }]
+  night.state.nightGames['2026-10-12'] = 2
+  await runNewsCycle(night.deps, night.opts)
+  const week = harness({ store: m.store, deps: { now: () => MONDAY_1201, writer } })
+  week.state.nightGames['2026-10-22'] = 3
+  await runNewsCycle(week.deps, week.opts)
+  const nightPrompt = users.find((u) => u.includes('whole night'))!
+  const weekPrompt = users.find((u) => u.includes('in-depth feature'))!
+  for (const p of [nightPrompt, weekPrompt]) {
+    assert.equal(p.split(MEMORY_START).length - 1, 1)
+    assert.ok(p.includes(MEM_LINE))
+  }
+  assert.deepEqual(m.notes.map((n) => n.writer).sort(), ['night', 'week'])
+  assert.ok(m.notes.every((n) => !n.isTest))
+})
+
+void test('memory: a big game gives the game article writers the block, one note per article job', async () => {
+  const users: string[] = []
+  const m = memoryStore(MEM)
+  const h = harness({
+    candidates: [701],
+    store: m.store,
+    deps: {
+      fetchFacts: async (kind, key) => {
+        const r = gameResponse(Number(key))
+        return { ...r, facts: { ...r.facts, games: [hugeGame(Number(key))] } }
+      },
+      writer: async (req) => {
+        users.push(req.user)
+        return longWriter(req)
+      },
+    },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  const articlePrompts = users.filter(
+    (u) => u.includes('Task: write') && u.includes('as ') && u.includes('article format'),
+  )
+  assert.equal(articlePrompts.length, 2)
+  assert.ok(articlePrompts.every((p) => p.includes(MEMORY_START)))
+  assert.deepEqual(m.notes.map((n) => n.writer).sort(), [
+    'game_article',
+    'game_article',
+    'game_post',
+  ])
+})
+
+void test('memory: finalsKeysOf maps sheet attempt numbers to the stored title:attempt keys', () => {
+  const story = (dedupeKey: string, kind = 'club_finals'): MemoryStoryline =>
+    ({ dedupeKey, kind, data: {} }) as unknown as MemoryStoryline
+  const keys = finalsKeysOf(
+    [story('club_finals:9:3'), story('club_finals:9:2'), story('gm:pin:3', 'gm')],
+    new Set([3]),
+  )
+  assert.deepEqual([...keys], ['9:3'])
+  assert.deepEqual([...finalsKeysOf([], new Set([3]))], [])
 })
