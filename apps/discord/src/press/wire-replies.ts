@@ -143,7 +143,7 @@ export const WIRE_REPLY_RULES: readonly string[] = [
   `9. Plain text, at most ${String(WIRE_REPLY_MAX_CHARS)} characters. No @ mentions, no links, no hashtags, no emoji, no markdown.`,
   '10. Never repeat or paraphrase a crude word, a slur or a crude line of the teammate. Never a stronger word than hell, damn or crap yourself.',
   RELATIONSHIP_RULE.replace(/^16\./, '11.'),
-  '12. Politics and public figures: if the teammate raises politics, an election, a government, a country or a public figure, you never raise it yourself. Take no side, state no real-world claim, repeat no name from the message and say nothing about the subject. Answer only in reaction, in one short line in your voice, preferably a clever or funny deflection about yourself, the desk or the club (for example: "No, I am not. Why do you ask?"). If you cannot do that without taking a side, set "answer" to false. Never answer a message that has a slur or hate against a group.',
+  '12. Politics and public figures: if the teammate raises politics, an election, a government, a country or a public figure, you never raise it yourself. Take no side, state no real-world claim, repeat no name from the message and say nothing about the subject. Answer only in reaction, in one short line in your voice, preferably a clever or funny deflection: a light joke about yourself, the desk or the question itself (for example: "No, I am not. Why do you ask?"), never a lecture, and do not turn it into a hockey criticism of the teammate: the deflection is the whole answer. If you cannot do that without taking a side, set "answer" to false. Never answer a message that has a slur or hate against a group.',
 ]
 
 function systemPrompt(reporter: ReporterId): string {
