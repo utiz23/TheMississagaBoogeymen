@@ -1235,6 +1235,7 @@ const MEM: MemoryForWriter = {
   offeredStorylineIds: [7],
   blocked: [],
   chars: 80,
+  claimLineCount: 0,
 }
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const PINNED_FOR_MEM = { id: 4, title: 'The hits gap', angle: 'Say it', stances: [] }

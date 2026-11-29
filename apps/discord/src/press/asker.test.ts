@@ -1020,6 +1020,7 @@ void test('contractQuestionProblems: only with a contrast or a contract year, at
     offeredStorylineIds: [6],
     blocked: [],
     chars: 40,
+    claimLineCount: 0,
   }
   assert.deepEqual(
     contractQuestionProblems(

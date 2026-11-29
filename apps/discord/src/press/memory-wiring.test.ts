@@ -41,6 +41,7 @@ const MEM: MemoryForWriter = {
   offeredStorylineIds: [5],
   blocked: [],
   chars: 90,
+  claimLineCount: 0,
 }
 const EMPTY_MEM: MemoryForWriter = { ...MEM, cards: [], storylines: [], numbers: [] }
 

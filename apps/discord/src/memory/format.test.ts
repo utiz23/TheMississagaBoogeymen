@@ -19,6 +19,7 @@ const EMPTY: MemoryForWriter = {
   offeredStorylineIds: [],
   blocked: [],
   chars: 0,
+  claimLineCount: 0,
 }
 const FULL: MemoryForWriter = {
   cards: [
@@ -30,6 +31,7 @@ const FULL: MemoryForWriter = {
   offeredStorylineIds: [7],
   blocked: [],
   chars: 100,
+  claimLineCount: 0,
 }
 
 void test('memoryBlock: null and empty give null', () => {

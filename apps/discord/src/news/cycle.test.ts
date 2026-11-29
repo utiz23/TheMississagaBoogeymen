@@ -3093,6 +3093,7 @@ const MEM: MemoryForWriter = {
   offeredStorylineIds: [7],
   blocked: [],
   chars: 80,
+  claimLineCount: 0,
 }
 
 /** A store with the memory reads wired to fakes; records every ask and every offer note. */

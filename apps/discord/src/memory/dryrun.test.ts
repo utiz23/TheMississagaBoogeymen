@@ -39,6 +39,7 @@ const mem = (
   offeredStorylineIds: ids,
   blocked,
   chars: text.length,
+  claimLineCount: 0,
 })
 const story = (
   id: number,

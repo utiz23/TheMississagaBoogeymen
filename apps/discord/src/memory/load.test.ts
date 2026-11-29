@@ -352,6 +352,7 @@ void test('noteMemoryOffers records the offered ids, and swallows a failing writ
     offeredStorylineIds: [3, 4],
     blocked: [],
     chars: 1,
+    claimLineCount: 0,
   }
   const { d, c } = deps()
   await noteMemoryOffers(d, mem, 'night', true, NOW)
