@@ -1,3 +1,5 @@
+> **Superseded 2026-11-29** as the character design source by [character-bible-v2.md](character-bible-v2.md). The live bots still use `packages/db/src/news/reporters.ts`; this file stays for history.
+
 # News Personalities
 
 Rudimentary character bible for the Boogeymen news system.
