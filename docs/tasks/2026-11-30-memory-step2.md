@@ -30,7 +30,7 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 | C9 hook scrum/interview/reply                | D    | Merged               | `e3666c42` |                               |
 | C10 memory pass claim check                  | D    | Merged               | `1984f5d5` |                               |
 | C11 voicing rules + switch filter + review   | D    | Merged               | `018f60a1` |                               |
-| C12 admin page                               | E    | Running              |            |                               |
+| C12 admin page                               | E    | Merged               | `dc67e6ef` |                               |
 | C13 backfill/catch-up CLI                    | E    | Merged               | `ad1094bc` | backfill apply: operator gate |
 | C14 press offers (leftover)                  | E    | Merged               | `9446069e` |                               |
 | C15 harness claims overlay + byline          | F    | Merged               | `18303723` |                               |
@@ -50,3 +50,4 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 - 2026-11-30 Lead3: C14 merged (`9446069e`; scrum and interview record offers, detached; replies none). Discord 1250 pass. C15 check: offers must not push contract-year or absence lines out of posts.
 - 2026-11-30 Lead3: C13 merged (`ad1094bc`; `claims` CLI: dry run writes a 600-mode drafts file only, cap --max-usd 1.00 (max 5); --apply --from <file> validates every field, skips answers already marked, refuses a file with nothing to apply). Discord 1258 pass. C12 preview (local-only page, read-only live DB, sample rows) taken; waits for the operator.
 - 2026-11-30 Lead3: C15 merged (`18303723`; harness flags --claims <drafts>, --synthetic-contradiction <id>, --force-claims, all in-process; byline in review text). Discord 1308 pass. Left: C12 (operator screenshot review), C16 acceptance.
+- 2026-11-30 Lead3: C12 merged (`dc67e6ef`; memory page: claims list with Confirm/Reject, Add event, the two claim switches). Operator approved it as it is (nits not worth fixing: Confirm still shows on a confirmed claim; memory cli.ts summary does not print claim counts). Web 975 pass (one flake on the first run, clean on the rerun). Preview closed: server and tunnel stopped, URL file and preview page deleted. Left: C16 acceptance.
