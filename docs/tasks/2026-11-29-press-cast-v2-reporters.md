@@ -27,7 +27,9 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
    Mercer = contradictions and claims; Vale = the most entertaining true detail; Barlow = the plain
    record and what is repeatable; Quill = the wrong comparison, sample size, positions and modes; Bergstrom
    = the long view and team contribution; Voss = careers, milestones and the overlooked player;
-   Rink = big moments only.
+   Rink = big moments only. Also use the bible's table "Voice, vocabulary and conversational
+   tendencies" (columns "Correction/challenge response" and "Hockey focus"). Ignore its rows for
+   cut characters.
 3. **Admitting mistakes:** each voice says how this character admits a wrong fact (always) and a missed
    prediction (always). How fast the character changes an opinion is in character.
 4. **Quill's bio** no longer names data the bots lack.
@@ -56,7 +58,11 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
   (`apps/discord`); prettier on changed files.
 - **Evidence:** dry-run output for 3 real recent game nights: posts and one scrum question per
   reporter, before and after, side by side. A dry-run name-addressed message to "June" gets no Halberd
-  answer.
+  answer. If the dry-run can take a made-up sheet, also run the bible's 7-0 test night ("Testing and
+  administration": A 4 G 1 A, B 4 A, C 12 hits, goalie 28 saves) and compare with the expected
+  line for each reporter there.
+- **If two reporters still make the same point** with the new voices: stop and report it. An angle
+  rule in `apps/discord/src/news/prompts.ts` is a separate task.
 
 ## Done when (written before the work starts)
 
@@ -80,6 +86,8 @@ Newest last. One line each: date, what was done, result. End with `Resume: <the 
 only the latest Resume line).
 
 - 2026-11-29: task written from the cast decision (non-Lead chat). Not on the board yet.
+- 2026-12-01: inputs from the ChatGPT handoff added (voice table, 7-0 test night). The bible body
+  is now the newer handoff copy; its cast header still wins.
   Resume: the Lead puts it on the board and assigns a task agent.
 
 ## Report (task agent fills when state = Verify)
