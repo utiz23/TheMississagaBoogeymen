@@ -18,6 +18,7 @@ import {
   getSeasonPlayerMatchStats,
   getClubFinalsBadge,
   getClubFinalsOverview,
+  listAllGameTitles,
   panelViewFromGame,
 } from '@eanhl/db/queries'
 import type { Match } from '@eanhl/db'
@@ -61,6 +62,7 @@ import {
   seriesPanelView,
 } from '@/lib/club-finals-view'
 import { showOcrDiagnostics } from '@/lib/ocr-diagnostics'
+import { buildGameDetail, inlineJson } from '@/lib/game-data'
 
 // Match data never changes once written — cache indefinitely
 export const revalidate = false
@@ -77,7 +79,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const match = await getMatchById(id)
     if (!match) return { title: 'Game Not Found — Club Stats' }
-    return { title: `vs ${match.opponentName} — Club Stats` }
+    return {
+      title: `vs ${match.opponentName} — Club Stats`,
+      // The same game as JSON, for scripts (see app/api/v1).
+      alternates: { types: { 'application/json': `/api/v1/games/${match.id.toString()}` } },
+    }
   } catch {
     return { title: 'Game — Club Stats' }
   }
@@ -114,6 +120,7 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
     lineups,
     lineupProvenance,
     clubFinals,
+    gameTitles,
   ] = await Promise.all([
     safe(() => getPlayerMatchStats(m.id), []),
     safe(() => getOpponentPlayerMatchStats(m.id), []),
@@ -135,6 +142,7 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
     }),
     // Club Finals round and game (CF1); null for any other game, and when 0083 is not applied.
     safe(() => getClubFinalsBadge(m.id), null),
+    safe(() => listAllGameTitles(), []),
   ])
 
   // Club Finals series panel, footer line (CF3): the round's stored games, up to this one. When
@@ -224,6 +232,14 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   const allTeamScores = buildAllTeamScores(match, playerStatsForStars, opponentStatsForStars)
   const possessionEdge = buildPossessionEdge(match)
   const boxScore = buildBoxScore(match, playerStats, opponentPlayerStats, periodSummaries)
+  // Machine-readable copy of the game for scripts: the /api/v1/games/<id> object.
+  const gameData = buildGameDetail(
+    match,
+    gameTitles.find((t) => t.id === match.gameTitleId)?.slug ?? '',
+    clubFinals !== null,
+    playerStats,
+    opponentPlayerStats,
+  )
 
   // OT is derived — no schema column. OCR period rows past regulation cover
   // reviewed matches; player TOI beyond 3600s covers the EA-only path.
@@ -259,6 +275,11 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   return (
     <MemberLinks>
       <div className="game-sheet space-y-4" style={opponentColorVars}>
+        <script
+          type="application/json"
+          id="game-data"
+          dangerouslySetInnerHTML={{ __html: inlineJson(gameData) }}
+        />
         {/* 1. Top bar */}
         <GameTopBar
           gamesHref={gamesHref}

@@ -1006,7 +1006,8 @@ export function formatSeconds(seconds: number): string {
   return `${m.toString()}:${s.toString().padStart(2, '0')}`
 }
 
-function aggregatePlayerSide(rows: PlayerStat[]) {
+/** BGM team totals summed from the player rows (exported for the R data feed). */
+export function aggregatePlayerSide(rows: PlayerStat[]) {
   return rows.reduce(
     (acc, p) => {
       acc.assists += p.assists
@@ -1048,7 +1049,8 @@ function aggregatePlayerSide(rows: PlayerStat[]) {
   )
 }
 
-function aggregateOpponentSide(rows: OpponentPlayerStat[]) {
+/** Opponent team totals summed from the opponent player rows. */
+export function aggregateOpponentSide(rows: OpponentPlayerStat[]) {
   return rows.reduce(
     (acc, p) => {
       acc.assists += p.assists
@@ -1107,14 +1109,23 @@ function aggregateOpponentSide(rows: OpponentPlayerStat[]) {
  * Falls back to the opponent's counters, mirrored, on the handful of matches
  * where our side recorded no draws at all.
  */
+export function faceoffsWon(
+  bgm: { faceoffWins: number; faceoffLosses: number },
+  opp: { faceoffWins: number; faceoffLosses: number },
+): { us: number; them: number } | null {
+  if (bgm.faceoffWins + bgm.faceoffLosses > 0)
+    return { us: bgm.faceoffWins, them: bgm.faceoffLosses }
+  if (opp.faceoffWins + opp.faceoffLosses > 0)
+    return { us: opp.faceoffLosses, them: opp.faceoffWins }
+  return null
+}
+
 function faceoffRow(
   bgm: { faceoffWins: number; faceoffLosses: number },
   opp: { faceoffWins: number; faceoffLosses: number },
 ): BoxScoreRow | null {
-  const label = 'Faceoffs Won'
-  if (bgm.faceoffWins + bgm.faceoffLosses > 0) return row(label, bgm.faceoffWins, bgm.faceoffLosses)
-  if (opp.faceoffWins + opp.faceoffLosses > 0) return row(label, opp.faceoffLosses, opp.faceoffWins)
-  return null
+  const won = faceoffsWon(bgm, opp)
+  return won === null ? null : row('Faceoffs Won', won.us, won.them)
 }
 
 function row(label: string, us: number, them: number): BoxScoreRow {
