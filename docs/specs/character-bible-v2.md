@@ -22,7 +22,8 @@ conflict with this header, this header wins.**
 ## Limits that still apply (not changed by the text below)
 
 - **Swearing:** only the mild list (hell, damn, crap), only for Mercer, Pettibone and Vale (and
-  Mickey if he is added). No stronger words for Bunk or anyone else, until the operator decides otherwise.
+  Mickey if he is added). The front office (Ray, Dot, Bunk, Hal, Sully) is clean: no swearing, not
+  the bible's "mild" for Sully and Hal or "stronger" for Bunk (operator, 2026-12-01).
 - **Real people:** never name a real person in a prompt. The Mickey note about a real broadcaster
   is inspiration only.
 - **Prompt size:** only a short bio, a short voice brief (one or two paragraphs) and the pair
@@ -32,15 +33,16 @@ conflict with this header, this header wins.**
   "requires routing" (callbacks to older conversations, running jokes, campaigns over many nights,
   characters who speak unprompted, broadcast pairs, coaching changes) needs its own task and the
   operator's OK.
-- **New canon names** in the text (Dorothy, Harold, Dexter, Sullivan) are not approved yet.
+- **New canon names** in the text (Dorothy, Harold, Dexter, Sullivan) are **dropped** (operator,
+  2026-12-01). Use only the names in the cast table.
 
 ## The ChatGPT handoff of 2026-12-01: what we take, what we do not
 
 ChatGPT sent an engineering handoff (`_local/design-handoffs/boogeymen-claude-code-handoff.zip`,
 git-ignored). The bible below is its newer copy: it adds the approved sections on editorial
 choice, conversations, memory, front office mechanics, pacing and money, and quality checks. The
-handoff was written as if all 20 characters and June Halberd stay. **The cast table above still
-wins.**
+handoff was written as if all 20 characters and June Halberd stay: the operator had all 20 developed
+on purpose, to cut the cast after. **The cast table above wins.**
 
 **Taken (each has a task, or is in one):**
 

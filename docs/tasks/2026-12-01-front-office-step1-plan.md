@@ -35,10 +35,14 @@ Leave out of step 1: Eddie Simmonds, the reserve coaches, coaching changes and t
 standing "expectations", Sully's unprompted defence of clients, and the budget ledger with reservations.
 Bunk is the only coach. Sully works only for a player who asks for him, and gets no better terms.
 
-## Open decision for the operator (ask once, in the design)
+## Operator decisions (2026-12-01)
 
-Where the talks happen: a public thread in #chel (the 11-29 proposal, "a show") or a private thread
-(the bible allows it). The design recommends one and says why.
+- **Where:** a public thread in #chel. Guards (recommended by the review chat; the design may refine them): only the player whose deal it is (and
+  Sully, when that player hired him) moves the talks; the bots ignore other teammates' messages in the
+  thread; nobody else's deal is named unless the player asks; a player who does not want to argue in
+  public picks "Talk to my agent" (Sully argues, the player only says yes or no at the end).
+- **Swearing:** the front office is clean (no swearing for any of the five).
+- **Names:** only the cast names; the bible's new first names are dropped.
 
 ## Paths
 
