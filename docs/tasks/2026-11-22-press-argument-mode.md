@@ -62,3 +62,4 @@ easy" player (never a rebuttal).
 - 2026-11-22 00:25 Lead3: operator "D3 D4 D5 a" → Ready (Dex Mercer + Gord Pettibone; every "full" player; up to 2
   rebuttals, interviews up to 2 follow-ups).
 - Resume: a task agent takes it (P2).
+- 2026-12-01 Lead3: input from character bible v2 (`docs/specs/character-bible-v2.md`, relayed by a side chat): when a player proves a fact wrong, the reporter accepts it and keeps only the opinion that is still true (a factual concession is mandatory). No circular questioning or looping arguments.
