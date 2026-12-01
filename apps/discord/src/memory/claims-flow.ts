@@ -7,12 +7,13 @@ import {
   type PressLevel,
   type ReporterId,
 } from '@eanhl/db/news'
-import type { PressRosterEntry } from '@eanhl/db/queries'
+import type { ClaimStatementRow, PressRosterEntry } from '@eanhl/db/queries'
 import { crudeHit } from '../news/crude.ts'
 import { blockedRosterNames } from '../press/background-ask.ts'
 import type { Recorder } from '../press/asker.ts'
 import { extrasBudgetLeft } from '../press/rules.ts'
 import type { ModelCall } from '../news/writer.ts'
+import { dropDuplicateClaims, knownClaimsOf } from './claims-dedupe.ts'
 import { extractClaims, type ExtractedClaim } from './claims-extract.ts'
 
 /**
@@ -24,6 +25,8 @@ import { extractClaims, type ExtractedClaim } from './claims-extract.ts'
  *   switch `claims_extract` OFF                     : no call, no marker
  *   extras budget spent                             : no call, no marker (a later run retries)
  *   call failed / refused / unreadable              : marker `failed` (retried by the CLI)
+ * A claim whose text the player already has (from another answer) is not stored again; the answer
+ * is still marked `done`.
  * Never throws.
  */
 
@@ -40,6 +43,11 @@ export interface ClaimStore {
   }): Promise<void>
   listPressRoster(): Promise<PressRosterEntry[]>
   monthNewsSpendUsd(now: Date): Promise<number>
+  /**
+   * The claim texts these players already have (not expired). Optional so an old fake store still
+   * works; the database store has it, and without it no cross-answer duplicate is detected.
+   */
+  listClaimStatements?(playerIds: number[], now: Date): Promise<ClaimStatementRow[]>
 }
 
 export interface ClaimAnswer {
@@ -184,12 +192,26 @@ export async function finishClaimsForAnswer(
       await mark(deps, a, 'done', 0)
       return { claims: 0 }
     }
-    const r = await deps.store.insertClaimEvents(
-      claimDrafts(a, { playerId: owner.playerId, name: owner.name }, res.claims),
+    // Duplicates are dropped AFTER the drafts are built, so a kept claim keeps its own index (and
+    // its dedupe key) if the answer is ever mined again.
+    const all = claimDrafts(a, { playerId: owner.playerId, name: owner.name }, res.claims)
+    const known = knownClaimsOf(
+      deps.store.listClaimStatements
+        ? await deps.store.listClaimStatements([owner.playerId], now)
+        : [],
     )
+    const { keep, dropped } = dropDuplicateClaims(all, known)
+    if (keep.length === 0) {
+      await mark(deps, a, 'done', 0)
+      deps.log(
+        `[memory] claims: ${String(dropped.length)} duplicate of a claim the player already has, none stored (${a.source} answer ${String(a.answerId)})`,
+      )
+      return { claims: 0 }
+    }
+    const r = await deps.store.insertClaimEvents(keep)
     await mark(deps, a, 'done', r.inserted + r.existing)
     deps.log(
-      `[memory] claims: ${String(r.inserted)} new, ${String(r.existing)} already stored (${a.source} answer ${String(a.answerId)})`,
+      `[memory] claims: ${String(r.inserted)} new, ${String(r.existing)} already stored, ${String(dropped.length)} duplicate text skipped (${a.source} answer ${String(a.answerId)})`,
     )
     return { claims: r.inserted }
   } catch (err: unknown) {

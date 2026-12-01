@@ -7,6 +7,8 @@ import {
   acceptClaims,
   claimProblems,
   extractClaims,
+  normalizeClaimText,
+  stripLeadingSays,
   type ClaimExtractContext,
 } from './claims-extract.ts'
 
@@ -228,4 +230,92 @@ void test('extractClaims: accepts, filters, uses the answer inside a fence, effo
   assert.equal(req.purpose, 'write')
   assert.ok(req.user.includes('moved to defence'))
   assert.ok(req.system.includes('HIMSELF'))
+})
+
+// ── C17: a statement never starts with "he says" ─────────────────────────────
+
+/** The 7 statements of the C16 Verifier list, and what the desk must make of each. */
+const VERIFIER_SAYS: readonly [string, string | null][] = [
+  [
+    'he says his confidence had him shooting from everywhere',
+    'his confidence had him shooting from everywhere',
+  ],
+  ['he says that was not his best', null],
+  [
+    'he says his penalty minutes come from fighting to stick up for his teammates, not from putting his team on a penalty kill',
+    'his penalty minutes come from fighting to stick up for his teammates, not from putting his team on a penalty kill',
+  ],
+  ['he says practice is what has changed for him', null],
+  [
+    'he says his practice reps produced his goals tonight',
+    'his practice reps produced his goals tonight',
+  ],
+  [
+    'he says his scoring streak is real proof and not a hot hand',
+    'his scoring streak is real proof and not a hot hand',
+  ],
+  ['he says the record chase is still alive', null],
+]
+
+void test('a leading "he says" is stripped when the rest still starts with he or his, else the claim is dropped', () => {
+  for (const [said, plain] of VERIFIER_SAYS) {
+    const out = acceptClaims({ claims: [item(said)] }, ctx)
+    if (plain === null) assert.equal(out.length, 0, said)
+    else
+      assert.deepEqual(
+        out.map((c) => c.statement),
+        [plain],
+        said,
+      )
+  }
+})
+
+void test('stripLeadingSays: says, said, claims, "that", commas; only at the start; nothing is rebuilt', () => {
+  assert.equal(stripLeadingSays('he says that he plays defence'), 'he plays defence')
+  assert.equal(stripLeadingSays('He said, his stick is new'), 'his stick is new')
+  assert.equal(stripLeadingSays('he claims he has been on IR'), 'he has been on IR')
+  assert.equal(stripLeadingSays('he says he says his stick is new'), 'his stick is new')
+  assert.equal(stripLeadingSays('he has said hello'), 'he has said hello')
+  assert.equal(stripLeadingSays('he saysomething'), 'he saysomething')
+  assert.equal(stripLeadingSays('he says that was not his best'), 'was not his best')
+  assert.equal(stripLeadingSays('he says  '), '')
+})
+
+void test('claimProblems flags an unstripped "he says" and "he claims"', () => {
+  for (const s of ['he says his stick is new', 'he said he moved', 'he claims he is back']) {
+    assert.ok(
+      claimProblems({ statement: s, check: { kind: 'none' } }, ctx).includes(
+        'starts with "he says"',
+      ),
+      s,
+    )
+  }
+  assert.deepEqual(
+    claimProblems({ statement: 'he has said hello', check: { kind: 'none' } }, ctx),
+    [],
+  )
+})
+
+void test('the same claim twice in one answer, in another case or with a period, is kept once', () => {
+  const out = acceptClaims(
+    {
+      claims: [
+        item('he has been on IR'),
+        item('He has been on IR.'),
+        item('he says he has been on IR'),
+      ],
+    },
+    ctx,
+  )
+  assert.equal(out.length, 1)
+})
+
+void test('normalizeClaimText: lower case, trimmed, spaces collapsed, trailing period dropped', () => {
+  assert.equal(normalizeClaimText('  He just  PUTS pucks in deep. '), 'he just puts pucks in deep')
+  assert.equal(normalizeClaimText('he is back..'), 'he is back')
+  assert.equal(normalizeClaimText('he is 3.5 back'), 'he is 3.5 back')
+})
+
+void test('the claim rules tell the model not to start with "he says"', () => {
+  assert.match(CLAIM_RULES.join('\n'), /never start with "he says"/)
 })

@@ -166,3 +166,24 @@ Suspicious or for the Lead:
 - **Duplicate:** Erb "he just puts pucks in deep" from scrum 21 and 23 (identical answer text, two reporters); different dedupe keys, so it would be stored twice.
 - Notes: Beev scrum 43 says "tonight" (reads oddly days later); Silky scrum 32 "he is the best on the team" is a boast (borderline). Missed claims: few, optional.
 - **Lead decision:** fix before the backfill apply: task C17 (drop a leading "says", skip a claim whose text equals one the player already has), then re-run step 1 (about $0.07) and re-check. Step 3 rule slip (Joey interview: absence + two claims in one question) is logged, not fixed.
+
+### C17 report (task agent, 2026-12-01)
+
+What changed (visible effect):
+
+- A claim never starts with "he says". `acceptClaims` strips a leading "he says/said/claims (that)". If the rest starts with `he ` or `his ` it is kept ("he says his confidence had him shooting from everywhere" becomes "his confidence had him shooting from everywhere"). Otherwise the claim is dropped ("he says that was not his best", "he says practice is what has changed for him", "he says the record chase is still alive"). Of the 7 Verifier statements: 4 are kept in plain form, 3 are dropped. `claimProblems` also reports `starts with "he says"` for an unstripped text, and the drafts-file check (`--apply`) refuses such a statement. `CLAIM_RULES` rule 3 has a new sentence: state the claim itself, never start with "he says", "he said" or "he claims".
+- One claim text per player. Texts compare as lower case, trimmed, spaces collapsed, trailing period dropped (`normalizeClaimText`). Dry run: a later answer's copy for the same player is dropped before the file is built (the claims of an answer stay indexed 0, 1, ...). `--apply`: reads the claims the speakers already have (new read-only query `listClaimStatements`, any trust, not expired) once, before any write, and skips a draft with the same text; the answer still gets its marker and the spend row is still written. If that read fails, nothing is written. Live flow: `finishClaimsForAnswer` does the same lookup and drops the duplicate after the drafts are built (so a kept claim keeps its own index and dedupe key if the answer is mined again); the answer is marked `done` with the number of stored claims. No row is deleted or changed.
+- The lookup is optional on `ClaimStore` (`listClaimStatements?`). The database store (`claims-db.ts`) has it. A store without it (an old fake) does not detect duplicates. `test-fakes.ts` is outside this lane and was not changed.
+
+How checked:
+
+- `pnpm --filter @eanhl/db build` and db typecheck: green. `node --test packages/db/dist/queries/__tests__/news-memory-claims.test.js`: 18 pass (2 new: SQL shape, row mapping, empty list makes no database call).
+- `pnpm --filter @eanhl/discord typecheck`: green. `pnpm --filter @eanhl/discord test`: 1331 pass, 0 fail (1308 on main; 23 new across claims-extract, claims-flow, claims-cli and the new claims-dedupe tests). Prettier check on all changed files: clean. Lint on the changed files shows only the repo's old dot-notation, non-null and similar style errors; the new files are clean.
+- No pinned prompt hash covers the claims prompt; the news and press writer prompts were not touched.
+
+Not done or not covered:
+
+- Two answers of one player that finish at the same moment (live) could both pass the lookup before either insert lands. The window is milliseconds; the backfill CLI reads once and tracks within the run, so it has no such window.
+- The wiring in `claims-db.ts` (the real query as `listClaimStatements`) is not covered by a test: that file imports the database and tests do not load it. Typecheck covers the signature. The SQL was checked only by rendering, never run on a database.
+- The dry run drops duplicates only against earlier answers of the same run; `--apply` is what checks the database.
+- Step 1 of C16 is not re-run (the Lead plans that: about $0.07).

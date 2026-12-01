@@ -1,6 +1,7 @@
 import {
   getClaimSwitches,
   insertMemoryEvents,
+  listClaimStatements,
   listPressRoster,
   markClaimRun,
   monthNewsSpendUsd,
@@ -12,6 +13,7 @@ export const claimsDbStore: ClaimStore = {
   // `claims_extract`: `getClaimSwitches` is false on a missing column or any read error.
   claimSwitchOn: async () => (await getClaimSwitches()).extract,
   insertClaimEvents: insertMemoryEvents,
+  listClaimStatements,
   markClaimRun,
   listPressRoster,
   monthNewsSpendUsd,

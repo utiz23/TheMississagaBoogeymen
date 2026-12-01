@@ -50,6 +50,45 @@ export async function loadOpenClaims(now: Date, limit = 500): Promise<MemoryEven
   return listMemoryEvents({ kinds: ['claim'], trust: ['claim', 'contradicted'], now, limit })
 }
 
+// ── Claims a player already has ──────────────────────────────────────────────
+
+export interface ClaimStatementRow {
+  playerId: number
+  statement: string
+}
+
+/**
+ * The statement of every claim event (any trust, so a GM `rejected` claim counts too) of the given
+ * players that has not expired. The caller compares texts; nothing is normalized here.
+ */
+export function listClaimStatementsSql(playerIds: readonly number[], now: Date): SQL {
+  const ids = sql.join(
+    playerIds.map((id) => sql`${id}::int`),
+    sql`, `,
+  )
+  return sql`
+    select s.player_id, e.data->>'statement' as statement
+    from news_memory_events e
+    cross join lateral unnest(e.subject_player_ids) as s(player_id)
+    where e.kind = 'claim'
+      and s.player_id = any(array[${ids}]::int[])
+      and (e.expires_at is null or e.expires_at > ${iso(now)}::timestamptz)
+      and e.data->>'statement' is not null
+    order by e.id`
+}
+
+/** Read only. An empty list does not touch the database. */
+export async function listClaimStatements(
+  playerIds: readonly number[],
+  now: Date,
+): Promise<ClaimStatementRow[]> {
+  if (playerIds.length === 0) return []
+  const rows = await db.execute<{ player_id: number | string; statement: string }>(
+    listClaimStatementsSql(playerIds, now),
+  )
+  return rows.map((r) => ({ playerId: num(r.player_id), statement: r.statement }))
+}
+
 // ── Evidence ─────────────────────────────────────────────────────────────────
 
 export interface ClaimEvidenceInput {

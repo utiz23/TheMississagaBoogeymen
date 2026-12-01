@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MemoryEventDraft } from '@eanhl/db/news'
+import type { ClaimStatementRow } from '@eanhl/db/queries'
 import type { Usage } from '../news/cost.ts'
 import {
   claimDrafts,
@@ -47,6 +48,9 @@ function rig(
     level?: 'full' | 'easy' | 'out'
     noOwner?: boolean
     existing?: boolean
+    stored?: ClaimStatementRow[]
+    noList?: boolean
+    listFails?: boolean
   } = {},
 ): Rig {
   const r: Rig = { deps: null as never, inserted: [], markers: [], calls: 0, recorded: 0, logs: [] }
@@ -62,6 +66,14 @@ function rig(
       r.markers.push(a)
       return Promise.resolve()
     },
+    ...(o.noList
+      ? {}
+      : {
+          listClaimStatements: () =>
+            o.listFails
+              ? Promise.reject(new Error('read failed'))
+              : Promise.resolve(o.stored ?? []),
+        }),
     listPressRoster: () =>
       Promise.resolve(
         o.noOwner
@@ -271,4 +283,52 @@ void test('store failure never throws', async () => {
   r.deps.store.insertClaimEvents = () => Promise.reject(new Error('db down'))
   assert.equal(await finishClaimsForAnswer(r.deps, ANSWER), null)
   assert.equal(r.markers.at(-1)?.status, 'failed')
+})
+
+// ── C17: one claim text per player ───────────────────────────────────────────
+
+void test('flow: a claim the player already has (other answer, other case) is not stored; the other one is', async () => {
+  const r = rig({ stored: [{ playerId: 7, statement: 'He has moved to defence.' }] })
+  const out = await finishClaimsForAnswer(r.deps, ANSWER)
+  assert.deepEqual(out, { claims: 1 })
+  assert.equal(r.inserted.length, 1)
+  assert.deepEqual(
+    r.inserted[0]?.map((d) => d.dedupeKey),
+    ['claim:scrum:41:1'],
+  )
+  assert.deepEqual(r.markers, [{ source: 'scrum', answerId: 41, status: 'done', claims: 1 }])
+})
+
+void test('flow: when every claim is a duplicate nothing is inserted, but the answer is marked done', async () => {
+  const r = rig({
+    stored: [
+      { playerId: 7, statement: 'he has moved to defence' },
+      { playerId: 7, statement: 'he has been on IR' },
+    ],
+  })
+  const out = await finishClaimsForAnswer(r.deps, ANSWER)
+  assert.deepEqual(out, { claims: 0 })
+  assert.equal(r.inserted.length, 0)
+  assert.deepEqual(r.markers, [{ source: 'scrum', answerId: 41, status: 'done', claims: 0 }])
+})
+
+void test('flow: a stored claim of another player does not block', async () => {
+  const r = rig({ stored: [{ playerId: 8, statement: 'he has moved to defence' }] })
+  const out = await finishClaimsForAnswer(r.deps, ANSWER)
+  assert.deepEqual(out, { claims: 2 })
+})
+
+void test('flow: a store without the lookup (an old fake) still stores the claims', async () => {
+  const r = rig({ noList: true })
+  assert.deepEqual(await finishClaimsForAnswer(r.deps, ANSWER), { claims: 2 })
+})
+
+void test('flow: a failed lookup marks the answer failed and stores nothing (retried later)', async () => {
+  const r = rig({ listFails: true })
+  assert.equal(await finishClaimsForAnswer(r.deps, ANSWER), null)
+  assert.equal(r.inserted.length, 0)
+  assert.deepEqual(
+    r.markers.map((m) => m.status),
+    ['failed'],
+  )
 })

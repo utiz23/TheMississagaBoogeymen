@@ -356,3 +356,40 @@ void test('markClaimRun executes one statement and never reads first', async () 
   assert.equal(seen.length, 1)
   assert.match(seen[0] ?? '', /on conflict \(source, answer_id\)/)
 })
+
+// ── Claims a player already has ──────────────────────────────────────────────
+
+void test('listClaimStatements SQL: claim events of the players, not expired, qualified columns, read only', () => {
+  const r = render(q.listClaimStatementsSql([7, 8], NOW))
+  const t = flat(r.sql)
+  assert.match(
+    t,
+    /^select s\.player_id, e\.data->>'statement' as statement from news_memory_events e/,
+  )
+  assert.match(t, /cross join lateral unnest\(e\.subject_player_ids\) as s\(player_id\)/)
+  assert.match(t, /e\.kind = 'claim'/)
+  assert.match(t, /s\.player_id = any\(array\[\$1::int, \$2::int\]::int\[\]\)/)
+  assert.match(t, /\(e\.expires_at is null or e\.expires_at > \$3::timestamptz\)/)
+  assert.deepEqual(r.params, [7, 8, NOW.toISOString()])
+  assert.doesNotMatch(t, /\b(insert|update|delete)\b/i)
+  // No trust filter: a GM-rejected claim still counts as "the player has this claim".
+  assert.doesNotMatch(t, /trust/)
+})
+
+void test('listClaimStatements maps rows; an empty player list does not query', async () => {
+  assert.deepEqual(await withDb({ execute: boom }, () => q.listClaimStatements([], NOW)), [])
+  const out = await withDb(
+    {
+      execute: () =>
+        Promise.resolve([
+          { player_id: '7', statement: 'he just puts pucks in deep' },
+          { player_id: 8, statement: 'he has been on IR' },
+        ]),
+    },
+    () => q.listClaimStatements([7, 8], NOW),
+  )
+  assert.deepEqual(out, [
+    { playerId: 7, statement: 'he just puts pucks in deep' },
+    { playerId: 8, statement: 'he has been on IR' },
+  ])
+})

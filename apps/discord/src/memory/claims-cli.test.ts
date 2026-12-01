@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { ClaimData, ClaimEvidence, MemoryEventDraft } from '@eanhl/db/news'
-import type { ClaimAnswerRow, PressRosterEntry } from '@eanhl/db/queries'
+import type { ClaimAnswerRow, ClaimStatementRow, PressRosterEntry } from '@eanhl/db/queries'
 import type { Usage } from '../news/cost.ts'
 import { costUsd } from '../news/cost.ts'
 import type { ModelCall } from '../news/writer.ts'
@@ -133,6 +133,18 @@ test('validateDraftsFile rejects a statement that does not start with he or his'
     }),
   )
   assert.match(e.join('\n'), /does not start with he or his/)
+})
+
+test('validateDraftsFile rejects a statement that starts with "he says"', () => {
+  for (const st of ['he says his stick is new', 'he said that he moved', 'He claims he is back']) {
+    const e = errorsOf(
+      mutated((f) => {
+        f['answers'][0].claims[1].data.statement = st
+        f['answers'][0].claims[1].summary = `Player A says ${st}`
+      }),
+    )
+    assert.match(e.join('\n'), /starts with "he says"/, st)
+  }
 })
 
 test('validateDraftsFile rejects quotation marks and a too long statement', () => {
@@ -382,6 +394,57 @@ test('dry run: one call per usable answer, drafts for the speaker, totals and co
   assert.equal(validateDraftsFile(roundTrip(rep.file), NOW).ok, true)
 })
 
+test('dry run: the same claim text for one player from a later answer is dropped, indexes stay 0, 1, ...', async () => {
+  const r = dryRig([
+    row(),
+    row({ answerId: 43, reporter: null }),
+    row({ answerId: 44, playerId: 8 }),
+  ])
+  const rep = await runDryRun(r.deps, { since: null, limit: 100 })
+  assert.equal(r.calls, 3)
+  assert.deepEqual(
+    rep.file.answers.map((a) => a.claims.length),
+    [2, 0, 2],
+  )
+  assert.equal(rep.file.answers[1]?.status, 'done')
+  assert.equal(rep.duplicates, 2)
+  assert.equal(rep.lines.length, 4)
+  // Another player may have the same text.
+  assert.deepEqual(rep.file.answers[2]?.claims[0]?.subjectPlayerIds, [8])
+  assert.equal(validateDraftsFile(roundTrip(rep.file), NOW).ok, true)
+})
+
+test('dry run: a partly duplicate answer keeps the new claim at index 0 (the file stays valid)', async () => {
+  const r = dryRig([row(), row({ answerId: 43 })])
+  let n = 0
+  const first = r.deps.call
+  r.deps.call = (req) => {
+    n++
+    if (n === 2) {
+      return Promise.resolve({
+        json: {
+          claims: [
+            { statement: 'He has moved to defence.', kind: 'position', position: 'D' },
+            { statement: 'his skates are new', kind: 'none' },
+          ],
+        },
+        refused: false,
+        model: MODEL,
+        usage: USAGE,
+      })
+    }
+    return first(req)
+  }
+  const rep = await runDryRun(r.deps, { since: null, limit: 100 })
+  const second = rep.file.answers[1]
+  assert.deepEqual(
+    second?.claims.map((c) => c.dedupeKey),
+    ['claim:scrum:43:0'],
+  )
+  assert.equal((second?.claims[0]?.data as unknown as ClaimData).statement, 'his skates are new')
+  assert.equal(validateDraftsFile(roundTrip(rep.file), NOW).ok, true)
+})
+
 test('dry run: same gates as the live flow (crude, "out", no roster entry: no call, skipped)', async () => {
   const r = dryRig([
     row({ answerId: 1, answer: 'fuck yeah I moved to defence' }),
@@ -563,12 +626,20 @@ interface ApplyRig {
 
 function applyRig(
   pending: ClaimAnswerRow[],
-  o: { roster?: PressRosterEntry[]; failInsertFor?: number; failUsage?: boolean } = {},
+  o: {
+    roster?: PressRosterEntry[]
+    failInsertFor?: number
+    failUsage?: boolean
+    stored?: ClaimStatementRow[]
+    failList?: boolean
+  } = {},
 ): ApplyRig {
   const r: ApplyRig = { store: null as never, inserted: [], markers: [], usage: [], order: [] }
   r.store = {
     listAnswersToMine: () => Promise.resolve(pending),
     listPressRoster: () => Promise.resolve(o.roster ?? ROSTER),
+    listClaimStatements: () =>
+      o.failList ? Promise.reject(new Error('read failed')) : Promise.resolve(o.stored ?? []),
     insertClaimEvents: (d) => {
       if (d[0] && (d[0].data as unknown as ClaimData).answerId === o.failInsertFor) {
         return Promise.reject(new Error('insert failed'))
@@ -601,7 +672,7 @@ const PENDING = [
 test('apply writes exactly the rows of the file, the markers and ONE spend row (last)', async () => {
   const rig = applyRig(PENDING)
   const file = fileOf([A41, A42, A43])
-  const rep = await runApply({ store: rig.store, log: () => undefined }, file)
+  const rep = await runApply({ store: rig.store, log: () => undefined, now: () => NOW }, file)
   assert.equal(rep.refused, false)
   assert.equal(rep.applied, 3)
   assert.deepEqual(
@@ -625,7 +696,7 @@ test('apply writes exactly the rows of the file, the markers and ONE spend row (
 test('apply writes a "done" marker with 0 claims without inserting', async () => {
   const rig = applyRig(PENDING)
   const empty: DraftsAnswer = { ...A41, claims: [] }
-  await runApply({ store: rig.store, log: () => undefined }, fileOf([empty]))
+  await runApply({ store: rig.store, log: () => undefined, now: () => NOW }, fileOf([empty]))
   assert.equal(rig.inserted.length, 0)
   assert.deepEqual(
     rig.markers.map((m) => m.status),
@@ -640,7 +711,10 @@ test('apply skips an answer that already has a marker or whose speaker is now "o
       { playerId: 8, name: 'Player B', gamertag: 'pb', pressLevel: 'full', aliases: [] },
     ],
   })
-  const rep = await runApply({ store: rig.store, log: () => undefined }, fileOf([A41, A42]))
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41, A42]),
+  )
   assert.equal(rep.applied, 1)
   assert.deepEqual(
     rig.markers.map((m) => m.answerId),
@@ -654,7 +728,10 @@ test('apply skips an answer that already has a marker or whose speaker is now "o
 
 test('apply refuses and writes nothing when every answer already has a marker (second apply)', async () => {
   const rig = applyRig([]) // nothing pending: all are marked
-  const rep = await runApply({ store: rig.store, log: () => undefined }, fileOf([A41, A42]))
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41, A42]),
+  )
   assert.equal(rep.refused, true)
   assert.equal(rig.inserted.length, 0)
   assert.equal(rig.markers.length, 0)
@@ -663,7 +740,10 @@ test('apply refuses and writes nothing when every answer already has a marker (s
 
 test('apply: a failed insert leaves that answer without a marker and writes no spend row', async () => {
   const rig = applyRig(PENDING, { failInsertFor: 41 })
-  const rep = await runApply({ store: rig.store, log: () => undefined }, fileOf([A41, A42]))
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41, A42]),
+  )
   assert.equal(rep.failures.length, 1)
   assert.match(rep.failures[0] as string, /scrum answer 41/)
   assert.deepEqual(
@@ -676,7 +756,10 @@ test('apply: a failed insert leaves that answer without a marker and writes no s
 
 test('apply: a failed spend row is reported', async () => {
   const rig = applyRig(PENDING, { failUsage: true })
-  const rep = await runApply({ store: rig.store, log: () => undefined }, fileOf([A41]))
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41]),
+  )
   assert.equal(rep.usageRecorded, false)
   assert.match(rep.failures.join('\n'), /spend row/)
 })
@@ -686,10 +769,85 @@ test('apply never calls the claims_extract switch or a model: the store has neit
   assert.deepEqual(Object.keys(rig.store).sort(), [
     'insertClaimEvents',
     'listAnswersToMine',
+    'listClaimStatements',
     'listPressRoster',
     'markClaimRun',
     'recordNewsUsage',
   ])
+})
+
+test('apply skips a draft whose text the player already has, and still writes the marker', async () => {
+  const rig = applyRig(PENDING, {
+    // Different case, spacing and a trailing period: the same claim.
+    stored: [{ playerId: 7, statement: ' He  has moved to DEFENCE. ' }],
+  })
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41]),
+  )
+  assert.deepEqual(
+    rig.inserted.flat().map((d) => d.dedupeKey),
+    ['claim:scrum:41:1'],
+  )
+  assert.equal(rep.claimsDuplicate, 1)
+  assert.equal(rep.claimsInserted, 1)
+  assert.deepEqual(
+    rig.markers.map((m) => `${m.status}:${String(m.claims)}`),
+    ['done:1'],
+  )
+  assert.equal(rep.usageRecorded, true)
+})
+
+test('apply: a stored claim of ANOTHER player does not block the draft', async () => {
+  const rig = applyRig(PENDING, { stored: [{ playerId: 8, statement: 'he has moved to defence' }] })
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41]),
+  )
+  assert.equal(rep.claimsDuplicate, 0)
+  assert.equal(rig.inserted.flat().length, 2)
+})
+
+test('apply: the same text twice in one file (two answers, one player) is written once', async () => {
+  const dup = goodDrafts({ source: 'scrum', answerId: 43, playerId: 7 })
+  const a43: DraftsAnswer = {
+    source: 'scrum',
+    answerId: 43,
+    playerId: 7,
+    status: 'done',
+    claims: dup,
+  }
+  const rig = applyRig([
+    row({ source: 'scrum', answerId: 41, playerId: 7 }),
+    row({ source: 'scrum', answerId: 43, playerId: 7 }),
+  ])
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41, a43]),
+  )
+  assert.deepEqual(
+    rig.inserted.flat().map((d) => d.dedupeKey),
+    ['claim:scrum:41:0', 'claim:scrum:41:1'],
+  )
+  assert.equal(rep.claimsDuplicate, 2)
+  // Both answers are still marked done; the second one holds 0 claims.
+  assert.deepEqual(
+    rig.markers.map((m) => `${String(m.answerId)}:${m.status}:${String(m.claims)}`),
+    ['41:done:2', '43:done:0'],
+  )
+})
+
+test('apply: when the stored claims cannot be read, nothing is written', async () => {
+  const rig = applyRig(PENDING, { failList: true })
+  const rep = await runApply(
+    { store: rig.store, log: () => undefined, now: () => NOW },
+    fileOf([A41]),
+  )
+  assert.equal(rep.refused, true)
+  assert.match(rep.failures.join('\n'), /could not read the claims already stored/)
+  assert.equal(rig.inserted.length, 0)
+  assert.equal(rig.markers.length, 0)
+  assert.equal(rig.usage.length, 0)
 })
 
 // ── parseArgs ────────────────────────────────────────────────────────────────

@@ -32,12 +32,24 @@ import {
   type ClaimSourceKind,
   type MemoryEventDraft,
 } from '@eanhl/db/news'
-import type { ClaimAnswerRow, ClaimEvidenceInput, PressRosterEntry } from '@eanhl/db/queries'
+import type {
+  ClaimAnswerRow,
+  ClaimEvidenceInput,
+  ClaimStatementRow,
+  PressRosterEntry,
+} from '@eanhl/db/queries'
 import { costUsd, type Usage } from '../news/cost.ts'
 import { blockedRosterNames } from '../press/background-ask.ts'
 import { extrasBudgetLeft } from '../press/rules.ts'
 import type { ModelCall } from '../news/writer.ts'
-import { extractClaims } from './claims-extract.ts'
+import {
+  dropDuplicateClaims,
+  hasClaim,
+  knownClaimsOf,
+  rememberClaim,
+  type KnownClaims,
+} from './claims-dedupe.ts'
+import { LEADING_SAYS, extractClaims } from './claims-extract.ts'
 import { claimDrafts, claimGate, type ClaimAnswer } from './claims-flow.ts'
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -201,6 +213,7 @@ function validateClaim(
     return bad(`statement is not 1 to ${String(MEMORY_LIMITS.claimStatementChars)} characters`)
   }
   if (!STARTS_THIRD_PERSON.test(statement)) return bad('statement does not start with he or his')
+  if (LEADING_SAYS.test(statement)) return bad('statement starts with "he says"')
   if (QUOTE_MARKS.test(statement)) return bad('statement has quotation marks')
   const contradicted = trust === 'contradicted'
   if (contradicted !== (data.result === 'contradicted')) return bad('trust and result disagree')
@@ -402,6 +415,8 @@ export interface DryRunReport {
   skipped: number
   ineligible: number
   failed: number[]
+  /** Claims dropped because an earlier answer of the run gave the same text for the same player. */
+  duplicates: number
   /** Answers not sent to the model because the spend cap or the month budget was reached. */
   notRun: number
   stoppedBy: 'cap' | 'budget' | null
@@ -462,6 +477,9 @@ export async function runDryRun(
 
   const answers: DraftsAnswer[] = []
   const failed: number[] = []
+  /** Claim texts kept so far in this run, per player: a later copy of the same text is dropped. */
+  const seen: KnownClaims = new Map()
+  let duplicates = 0
   let skipped = 0
   let ineligible = 0
   let notRun = 0
@@ -506,12 +524,24 @@ export async function runDryRun(
       failed.push(a.answerId)
       continue
     }
+    // Dropped BEFORE the drafts are built: the file needs the claims of an answer to be indexed 0, 1, ...
+    const fresh = res.claims.filter((c) => {
+      if (hasClaim(seen, owner.playerId, c.statement)) {
+        duplicates++
+        deps.log(
+          `claims: ${a.source} answer ${String(a.answerId)}: dropped a claim the player already has: ${c.statement}`,
+        )
+        return false
+      }
+      rememberClaim(seen, owner.playerId, c.statement)
+      return true
+    })
     answers.push({
       source: a.source as 'scrum' | 'interview',
       answerId: a.answerId,
       playerId: owner.playerId,
       status: 'done',
-      claims: claimDrafts(a, { playerId: owner.playerId, name: owner.name }, res.claims),
+      claims: claimDrafts(a, { playerId: owner.playerId, name: owner.name }, fresh),
     })
   }
 
@@ -535,6 +565,7 @@ export async function runDryRun(
     skipped,
     ineligible,
     failed,
+    duplicates,
     notRun,
     stoppedBy,
     lines,
@@ -582,6 +613,8 @@ async function firstChecks(deps: DryRunDeps, answers: DraftsAnswer[], now: Date)
 export interface ApplyStore {
   listAnswersToMine(a: { since: Date | null; limit: number }): Promise<ClaimAnswerRow[]>
   listPressRoster(): Promise<PressRosterEntry[]>
+  /** The claim texts these players already have (read only). */
+  listClaimStatements(playerIds: number[], now: Date): Promise<ClaimStatementRow[]>
   insertClaimEvents(drafts: MemoryEventDraft[]): Promise<{ inserted: number; existing: number }>
   markClaimRun(a: {
     source: ClaimSourceKind
@@ -644,6 +677,8 @@ export interface ApplyReport {
   applied: number
   claimsInserted: number
   claimsExisting: number
+  /** Drafts not written: the player already has a claim with the same text. */
+  claimsDuplicate: number
   markers: number
   failures: string[]
   usageRecorded: boolean
@@ -657,7 +692,7 @@ export interface ApplyReport {
  * when every answer went through without a failure.
  */
 export async function runApply(
-  deps: { store: ApplyStore; log(m: string): void },
+  deps: { store: ApplyStore; log(m: string): void; now(): Date },
   file: DraftsFile,
 ): Promise<ApplyReport> {
   const pending = await deps.store.listAnswersToMine({ since: null, limit: PENDING_LIST_LIMIT })
@@ -668,6 +703,7 @@ export async function runApply(
     applied: 0,
     claimsInserted: 0,
     claimsExisting: 0,
+    claimsDuplicate: 0,
     markers: 0,
     failures: [],
     usageRecorded: false,
@@ -678,16 +714,39 @@ export async function runApply(
     report.refused = true
     return report
   }
+  // What the speakers already have, read once. A failed read stops the apply before any write.
+  const playerIds = [
+    ...new Set(todo.filter((p) => p.answer.claims.length > 0).map((p) => p.answer.playerId)),
+  ]
+  let known: KnownClaims
+  try {
+    known = knownClaimsOf(
+      playerIds.length === 0 ? [] : await deps.store.listClaimStatements(playerIds, deps.now()),
+    )
+  } catch (err: unknown) {
+    report.failures.push(
+      `could not read the claims already stored, nothing written: ${err instanceof Error ? err.message : String(err)}`,
+    )
+    report.refused = true
+    return report
+  }
   for (const p of todo) {
     const a = p.answer
     const id = `${a.source} answer ${String(a.answerId)}`
     try {
       let count = 0
       if (a.claims.length > 0) {
-        const r = await deps.store.insertClaimEvents(a.claims)
-        report.claimsInserted += r.inserted
-        report.claimsExisting += r.existing
-        count = r.inserted + r.existing
+        const { keep, dropped } = dropDuplicateClaims(a.claims, known)
+        report.claimsDuplicate += dropped.length
+        for (const d of dropped) {
+          deps.log(`claims: ${id}: skipped, the player already has this claim: ${d.summary}`)
+        }
+        if (keep.length > 0) {
+          const r = await deps.store.insertClaimEvents(keep)
+          report.claimsInserted += r.inserted
+          report.claimsExisting += r.existing
+          count = r.inserted + r.existing
+        }
       }
       await deps.store.markClaimRun({
         source: a.source,
@@ -851,9 +910,11 @@ async function main(): Promise<number> {
     const rep = await runApply(
       {
         log: (m) => console.error(m),
+        now: () => new Date(),
         store: {
           listAnswersToMine: q.listAnswersToMine,
           listPressRoster: q.listPressRoster,
+          listClaimStatements: q.listClaimStatements,
           insertClaimEvents: q.insertMemoryEvents,
           markClaimRun: q.markClaimRun,
           recordNewsUsage: q.recordNewsUsage,
@@ -867,11 +928,12 @@ async function main(): Promise<number> {
       )
     }
     if (rep.refused) {
+      for (const f of rep.failures) console.error(`  - ${f}`)
       console.error('claims: REFUSED. No answer in the file can be applied. Nothing was written.')
       return 2
     }
     console.log(
-      `wrote: ${String(rep.claimsInserted)} new claim rows, ${String(rep.claimsExisting)} already stored, ${String(rep.markers)} markers, spend row ${rep.usageRecorded ? `$${v.file.costUsd.toFixed(4)}` : 'NOT written'}`,
+      `wrote: ${String(rep.claimsInserted)} new claim rows, ${String(rep.claimsExisting)} already stored, ${String(rep.claimsDuplicate)} skipped (the player already has that claim), ${String(rep.markers)} markers, spend row ${rep.usageRecorded ? `$${v.file.costUsd.toFixed(4)}` : 'NOT written'}`,
     )
     for (const f of rep.failures) console.log(`  FAILED: ${f}`)
     return rep.failures.length > 0 ? 1 : 0
@@ -916,6 +978,11 @@ async function main(): Promise<number> {
   console.log(
     `answers: ${String(rep.considered)} read, ${String(rep.ineligible)} not eligible, ${String(rep.skipped)} skipped for good, ${String(rep.failed.length)} failed, ${String(rep.notRun)} not run`,
   )
+  if (rep.duplicates > 0) {
+    console.log(
+      `  ${String(rep.duplicates)} claim(s) dropped: same text as an earlier claim of the same player`,
+    )
+  }
   console.log(
     `claims: ${String(rep.lines.length)} in ${args.out} (${String(rep.file.calls)} model calls)`,
   )
