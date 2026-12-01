@@ -187,3 +187,4 @@ Not done or not covered:
 - The wiring in `claims-db.ts` (the real query as `listClaimStatements`) is not covered by a test: that file imports the database and tests do not load it. Typecheck covers the signature. The SQL was checked only by rendering, never run on a database.
 - The dry run drops duplicates only against earlier answers of the same run; `--apply` is what checks the database.
 - Step 1 of C16 is not re-run (the Lead plans that: about $0.07).
+- 2026-12-01 03:40 Lead3: C17 merged (`362d4cab`; a leading "he says/said/claims (that)" is stripped, the claim is dropped if the rest does not start he/his; one claim text per player in dry run, apply and the live flow via `listClaimStatements`). Discord 1331 pass, db claims queries 18 pass. Lead ran the new query read-only on live (EXPLAIN uses the kind index; columns exist). Next: re-run C16 step 1.
