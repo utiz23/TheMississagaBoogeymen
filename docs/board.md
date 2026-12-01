@@ -4,7 +4,7 @@
 
 Only the Lead edits this file. One line per open task. Guide: `docs/operations/workflow-v2.md`.
 Template: `docs/tasks/TEMPLATE.md`. Operator's live page: `docs/decisions.md`.
-Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. Updated 2026-11-30 by Lead3 (memory step 2 merged, 0092 on live; R data feed deployed 11-30 by a side chat, done, so no line; 12-01: cast v2, same-position compare and front office plan queued, run one after the other after memory step 2). Fully done tasks leave the board; their files stay in `docs/tasks/`.
+Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. Updated 2026-11-30 by Lead3 (memory step 2 merged, 0092 on live; R data feed deployed 11-30 by a side chat, done, so no line; 12-01: cast v2, same-position compare and front office plan queued, run one after the other after memory step 2; reporter portraits queued, may run beside cast v2). Fully done tasks leave the board; their files stay in `docs/tasks/`.
 
 ## Open tasks
 
@@ -41,6 +41,7 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Cast v2: new voices for 8 reporters, retire June Halberd](tasks/2026-11-29-press-cast-v2-reporters.md)   | Discord + DB            | medium      | Proposed (queued 12-01)                                         | 1st in the press queue, after memory step 2 is deployed; dry-run samples gate                                                                              |
 | [Reporters compare only same position and mode](tasks/2026-12-01-press-same-position-compare.md)          | Discord                 | low-medium  | Proposed (queued 12-01; operator approval pending)              | 2nd in the press queue, after cast v2 (same prompt files)                                                                                                  |
 | [Front office step 1: design and plan (no code)](tasks/2026-12-01-front-office-step1-plan.md)             | Docs                    | low         | Proposed (queued 12-01)                                         | 3rd, after memory step 2 is deployed; operator reads the design before any build task. Must be live before 2027-01-14                                      |
+| [Reporter portraits on the site and as Discord bot avatars](tasks/2026-12-01-web-reporter-portraits.md)   | Web + Discord (1 CLI)   | low-medium  | Proposed (queued 12-01)                                         | can run in parallel with cast v2 (no prompt files); screenshot gate; avatar CLI real run = operator OK                                                     |
 
 ## Branches and worktrees from before v2
 

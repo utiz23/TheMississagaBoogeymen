@@ -104,3 +104,4 @@ only the latest Resume line).
 - **Got:**
 - **Compared with claim:**
 - **Verdict:**
+- 2026-12-01 Lead3: note from a side chat: `loadPressDiscord` (`apps/discord/src/press/config.ts`) requires all 9 `PRESS_TOKEN_*` values, Halberd's too. Retiring her must keep her token in the env, or the code must stop requiring it. Decide in the build.
