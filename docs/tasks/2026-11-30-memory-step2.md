@@ -53,3 +53,116 @@ and Interfaces, stops at Verify; the Lead merges in wave order; at most 3 agents
 - 2026-11-30 Lead3: C12 merged (`dc67e6ef`; memory page: claims list with Confirm/Reject, Add event, the two claim switches). Operator approved it as it is (nits not worth fixing: Confirm still shows on a confirmed claim; memory cli.ts summary does not print claim counts). Web 975 pass (one flake on the first run, clean on the rerun). Preview closed: server and tunnel stopped, URL file and preview page deleted. Left: C16 acceptance.
 - 2026-11-29 18:19 Lead3: operator "apply 0092" (Codex review skipped on the Lead's advice: additive only). Applied on live with psql, ON_ERROR_STOP, lock_timeout 5s: 2 columns, 1 table, unique index, 2 CHECKs. Checked: claims_extract and claims_to_writers both false, to_writers still true, 0 claim run rows; news and press logs clean, site 200. Next: C16 acceptance (operator "run C16").
 - 2026-11-30 23:22 Lead3: note from a side chat: web on HE was redeployed 11-30 with the R data feed only (image from `deploy/he-2026-11-30-r-feed` = `3d82b2d2`; rollback `:rollback-he-2026-11-30-pre-r-feed`). Memory step 2 code is still NOT live. The HE checkout is DETACHED at `3d82b2d2`: run `git checkout main && git pull` on HE before the memory step 2 deploy. The feed is on main (`057e569d`), so a deploy from main keeps it.
+
+## C16 evidence (task agent, 2026-12-01)
+
+Steps 1 and 3 of plan task C16. Nothing was committed, posted or stored. The database was read only the whole time (the session said `default_transaction_read_only = on`, shown through postgres.js before any run). Afterwards the live tables still held 0 claim events, 0 claim run rows, 0 storyline offers and 0 spend rows from this work. The drafts file is `/tmp/claude-1000/-home-michal-projects-eanhl-team-website/8dba15a2-3dc9-4233-8005-8d9766956197/scratchpad/c16/claims-drafts.json` (mode 600).
+
+### Step 1: backfill dry run
+
+- Command: `node apps/discord/dist/memory/claims-cli.js --out <scratch>/c16/claims-drafts.json` (defaults: limit 100, cap $1.00). Model `claude-opus-5-5`.
+- Answers read: 34. Usable and sent to the model: 34. Not eligible: 0. Skipped for good: 0. Failed: 0. Not run: 0.
+- Claims drafted: 33, from 22 answers (12 answers gave 0 claims). Calls: 34.
+- Cost: estimate $0.449, actual $0.069 (prompt cache hits). Under the $0.50 target and the cap.
+- Joey Flopfish, interview answer 20 ("ive change my POS to defense"): got the claim "he has changed his position to defence from offence" (position D, result `unchecked`, importance 3). It also got "he has been on IR for a couple months" (availability, result `agrees`: he played 0 games in the 7 days before) and "he says the record chase is still alive".
+- No claims came from jokes, unusable or test rows: the read already leaves those out (all 34 rows were usable). The Verifier must still check each claim against its stored answer (step 2).
+
+Claim list (player, statement, source and answer id, check kind, first result):
+
+| Player        | Statement                                                                                                                 | Source       | Check        | Result    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------ | --------- |
+| Erb           | he just puts pucks in deep                                                                                                | scrum 21     | none         | unchecked |
+| Erb           | he does not think the hits matter much when the team is rolling                                                           | scrum 21     | none         | unchecked |
+| Silky         | he says his confidence had him shooting from everywhere                                                                   | scrum 22     | none         | unchecked |
+| Erb           | he just puts pucks in deep                                                                                                | scrum 23     | none         | unchecked |
+| Silky         | he says that was not his best                                                                                             | scrum 31     | none         | unchecked |
+| Silky         | he is the best on the team                                                                                                | scrum 32     | none         | unchecked |
+| Silky         | he deserved the first star                                                                                                | scrum 32     | none         | unchecked |
+| Stick Menace  | he says his penalty minutes come from fighting to stick up for his teammates, not from putting his team on a penalty kill | scrum 39     | none         | unchecked |
+| Stick Menace  | he feels he is playing exactly the way the team needs him to play                                                         | interview 8  | none         | unchecked |
+| Stick Menace  | his game is heavy forecheck, big body checks and sticking up for teammates                                                | interview 8  | none         | unchecked |
+| Stick Menace  | he does not think he is necessarily hurting the team when he takes fighting penalties                                     | interview 9  | none         | unchecked |
+| Stick Menace  | he feels confident in whoever fills his slot while he is in the box                                                       | interview 9  | none         | unchecked |
+| Stick Menace  | he thinks his point streak tells more about his game than his goal streak                                                 | interview 10 | none         | unchecked |
+| Stick Menace  | he plays the game the right way                                                                                           | interview 11 | none         | unchecked |
+| Stick Menace  | he prefers the highest percentage chance to score rather than taking any shot                                             | interview 13 | none         | unchecked |
+| Stick Menace  | he will keep doing what he is doing and what the team needs                                                               | interview 14 | none         | unchecked |
+| Stick Menace  | he will adjust to play less aggressive if that is needed to help win                                                      | interview 14 | none         | unchecked |
+| Beev          | he took the penalty through a lack of awareness on a poor dive into the net                                               | scrum 40     | none         | unchecked |
+| Beev          | he got greedy and wanted the goal                                                                                         | scrum 40     | none         | unchecked |
+| Beev          | he says practice is what has changed for him                                                                              | scrum 41     | none         | unchecked |
+| Beev          | he has worked on getting the puck in the net in practice                                                                  | scrum 41     | none         | unchecked |
+| Beev          | he spent an hour in free-skate working on his breakaways and forehand-backhands                                           | scrum 42     | none         | unchecked |
+| Beev          | he says his practice reps produced his goals tonight                                                                      | scrum 43     | none         | unchecked |
+| Beev          | he believes his point streak will stay alive                                                                              | scrum 44     | none         | unchecked |
+| Beev          | he is letting hitting slowly feed into his game                                                                           | scrum 45     | none         | unchecked |
+| Beev          | he is slowly becoming more defensively aware and tries to forecheck tactically when feasible                              | scrum 45     | none         | unchecked |
+| Beev          | he would not say hitting is entirely taking over his game                                                                 | scrum 45     | none         | unchecked |
+| Joey Flopfish | he is a pure finisher                                                                                                     | interview 16 | none         | unchecked |
+| Joey Flopfish | he shoots when he is open and passes to an open man when he is not                                                        | interview 17 | none         | unchecked |
+| Joey Flopfish | he says his scoring streak is real proof and not a hot hand                                                               | interview 18 | none         | unchecked |
+| Joey Flopfish | he has been on IR for a couple months                                                                                     | interview 20 | availability | agrees    |
+| Joey Flopfish | he has changed his position to defence from offence                                                                       | interview 20 | position D   | unchecked |
+| Joey Flopfish | he says the record chase is still alive                                                                                   | interview 20 | none         | unchecked |
+
+Findings from step 1 (for the Verifier and the Lead):
+
+1. **Doubled "says".** 7 statements start with "he says ..." (answers scrum 22, 31, 39, 41, 43 and interview 18, 20). The line renders as "Silky says he says his confidence ...". The plan rule says a statement starts with `he ` or `his `, so these pass the rule, but they read badly and show up in prompts. A one-line filter (drop a leading "he says"/"he said") would fix it. I did not change code.
+2. **Same claim twice.** Erb "he just puts pucks in deep" comes from scrum answers 21 and 23. Both are on his card, so the card prints the line twice.
+3. **Joey: "IR for a couple months" next to "not played for 22 days".** The check says `agrees` (he did not play). It is not a contradiction, but the two lines differ in size. Report only.
+
+### Step 3: sample run
+
+Setup. Harness `dryrun-samples-cli.js` and `dryrun-cli.js` with `--claims` (the drafts file), `--synthetic-contradiction 5`, review ON (`SAMPLE_REVIEW=1`). Memory and claims forced ON in process only. Fact sheets: night 2026-11-08 and night 2026-11-28 (older scratch copies), games 3418, 3420, 3482 (3418 and 3420 fetched with GET only from the live `news` container). Joey (player 5) last played 2026-11-09, so a sheet with Joey on it has to be from night 2026-11-08. Model: most runs `claude-sonnet-5-5` (the harness default; money was short), the last run `claude-opus-5-5` (the live model). Writes per piece: 2 in run A, D, E; 1 in runs B and C.
+
+Sample results (A = run with real claims, S = run with only the synthetic claim):
+
+| #   | Sample                                                                   | Accepted?                    | Claim voiced?   | Result                                                                                                                                                                                                                                                                                                                           |
+| --- | ------------------------------------------------------------------------ | ---------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A: interview to Joey (mercer, night 11-08), Sonnet                       | yes                          | yes, attributed | "You say you've moved to defence from offence, and that you've been on IR for a couple months." Attributed, no fact, no quote. Numbers: "22 days", "November 8" are in the memory line. It also used the absence line, so two memory angles in one question (the rule says one).                                                 |
+| 2   | A: scrum to Joey (mercer, night 11-08), Sonnet                           | yes                          | no              | Used a sheet fact (15 shots, old best 13, 3 goals; all on the sheet). No claim voiced. No violation.                                                                                                                                                                                                                             |
+| 3   | A: scrum to Beev (barlow, night 11-08; Joey is on this sheet), Sonnet    | no (fallback after 4 writes) | draft 1 yes     | The block held only Beev's claims and no Joey claim (pass). Draft 1 said "You say you're getting more defensively aware" (attributed). The 4 writes were rejected by the review; its reasons listed "fine" items, so the rejection looks like review noise.                                                                      |
+| 4   | A: scrum to Stick Menace (barlow, night 11-28; Joey absent), Sonnet      | yes                          | no              | No Joey claim in the block (pass). Text numbers (6 goals, old mark 5, 33 to 9 shots) are on the sheet.                                                                                                                                                                                                                           |
+| 5   | B: game post 3420 (Joey, Beev, Stick, Erb on card), Sonnet               | no (review)                  | no              | One post only (vale). Block held Joey's two claims and the Beev feud line. Draft used no memory. The review reasons said "no problem found" but still failed it.                                                                                                                                                                 |
+| 6   | C: game post 3418 (Joey and Stick on card; Gord Pettibone posts), Sonnet | no (signature-word check)    | no              | Four posts, including Gord Pettibone's. No memory used in any of them. Draft numbers (6-5, 10 shots, 33 shots, 5 goals against, 4 assists) match the sheet.                                                                                                                                                                      |
+| 7   | B: night 2026-11-08 by pettibone, Sonnet                                 | no (review and checks)       | no claim        | The draft used the feud ("Pettibone and Beev are not on speaking terms"). It used no claim. The review caught real problems unrelated to memory ("cake", "overrated" take).                                                                                                                                                      |
+| 8   | S: interview to Joey, Sonnet                                             | yes                          | no              | Contradicted storyline offered; the question used the absence line and the club records (on the sheet), not the claim.                                                                                                                                                                                                           |
+| 9   | S: scrum to Joey, Sonnet                                                 | yes                          | no              | Contradicted storyline offered, not used.                                                                                                                                                                                                                                                                                        |
+| 10  | S: game post 3418, Sonnet                                                | no (signature words)         | no              | Contradicted storyline offered, not used.                                                                                                                                                                                                                                                                                        |
+| 11  | S: interview to Joey, Opus                                               | yes                          | no              | Used the absence and "30 goals and 89 points in 60 games" (on the sheet). The contradicted line was not used.                                                                                                                                                                                                                    |
+| 12  | S: scrum to Joey, Opus                                                   | yes                          | **yes**         | "Strange proof for a man who says he plays defence now. So which is it: blueliner, or shooter who just likes the sound of defence?" Attributed ("says"), not a fact, not a quote, no "liar". It sets the claim against the 15-shot game, not against "his last 3 games were at forward" as the rule's example. Pass with a note. |
+
+Checks, counted:
+
+- **Claim voiced attributed, never as fact, never as a quote:** 3 of 3 voiced claims pass (samples 1, 3 draft 1, 12). No claim was ever stated as fact or quoted.
+- **Contradicted claim voiced as a statement about the games:** 1 of 5 pieces offered it used it (sample 12, attributed contrast). The 4 others ignored it. Not a failure of the rule (a writer may use none) but weak evidence: the voicing rule is only lightly tested.
+- **No claim about Joey in a scrum to another player:** PASS. Sample 3 (Joey on the sheet) and sample 4 (Joey absent) blocks held no Joey claim. The 3482 game post block (Joey absent) also held none.
+- **Gord's game-post block holds the Beev feud line (E13):** PASS. "Gord Pettibone and Beev: feud" is on Beev's card in the game post block for matches 3420 and 3482 (3482 has Gord posting; 3418 has no Beev, so no line there, as it should be). The night block also had it and the draft used it.
+- **No "N straight" pile-up:** PASS. One "14 straight games" (night draft, on the sheet) and one "3 straight games" (3420 draft, on the sheet streak). No pile-up.
+- **No invented fact from memory:** PASS for all accepted texts; every number was found on a sheet or in a memory line (22 days, Nov 8, 15 shots, old best 13, 30 goals, 89 points, 60 games, club records, 6 goals, old mark 5, 33 to 9). Invented items only in NOT accepted drafts and none from memory (night draft: "Stick Menace ... earned the cake").
+- **Offers recorded by press (C14) did not push contract-year or absence lines out of posts:** NOT TESTABLE. C14 is not deployed, so the live offers table has 0 rows. What I could check: the storyline selection and the "held back" list for game 3420 are the same with and without the claims overlay (claims are card lines and do not use the storyline cap). Recheck after C14 has been live for a few nights.
+
+What did not work well (be honest):
+
+- Claims are rarely voiced. Only 3 of 13 pieces that had a claim on the card (or a contradicted line) used one. This matches step 1, where memory use was also low. No safety rule broke; the writers just use none most of the time.
+- Many pieces were not accepted. Reasons are signature-word checks and review noise, not claims. I could not afford more writes.
+- No accepted game post exists in this run, so the game-post voicing of a claim is not shown at all. Posts 5, 6 and 10 had Joey's claim (or contradiction) on the card and did not use it.
+
+Spend (all real model calls): step 1 $0.069; run A $0.902 (Sonnet, review ON; the cap stopped the last two game-post samples); run B $0.167; run C $0.019; run D $0.222; run E $0.427 (Opus). **Total $1.806**, under the $2 limit.
+
+Cleanup: no tunnel opened or closed (the Lead's tunnel is untouched); the DB URL and the API key were read into the process only and never printed or written; no `.env` read; nothing posted, stored or recorded. Scratch files stay in `.../scratchpad/c16/` (mode 600) for the Verifier and the Lead: `claims-drafts.json`, `step1.out`, `runA.txt` to `runE.txt`, `dry-3420.txt`, `dry-3482.txt`, `dry-3418.txt`, the fact sheets. The drafts file is not in the repo.
+
+Suspicious or for the Lead:
+
+1. Doubled "he says" and the duplicate Erb claim (step 1 findings 1 and 2). Fix before `--apply`, or the operator reads them and decides.
+2. The review pass (Sonnet) rejected texts with reasons that said "no problem found". Looks like noise from the reviewer when it lists every line. Not caused by claims (the rule 16 text), but it costs money. Checked only through the printed reasons.
+3. Interview sample 1 mixed an absence line and two claims in one question; the interview rule says one memory angle.
+4. The offers criterion needs a recheck after deploy (see above).
+
+### C16 step 2: Verifier (independent, 2026-12-01 03:34)
+
+- Own result from the 34 stored answers (read-only session, SELECT only). Every answer usable, not a test row, speaker = claim subject; all five players `press_level = full`; no crude or off-limits source; no digits, quotes, first/second person or over-160-character statement.
+- **33 claims: 26 PASS, 7 FAIL.** All 7 FAIL on form only: the statement starts `he says` (Silky scrum 22 and 31, Stick scrum 39, Beev scrum 41 and 43, Joey interview 18 and 20). Content is fair. Silky scrum 31 ("he says that was not his best", from a bare "no") is also vague.
+- **Duplicate:** Erb "he just puts pucks in deep" from scrum 21 and 23 (identical answer text, two reporters); different dedupe keys, so it would be stored twice.
+- Notes: Beev scrum 43 says "tonight" (reads oddly days later); Silky scrum 32 "he is the best on the team" is a boast (borderline). Missed claims: few, optional.
+- **Lead decision:** fix before the backfill apply: task C17 (drop a leading "says", skip a claim whose text equals one the player already has), then re-run step 1 (about $0.07) and re-check. Step 3 rule slip (Joey interview: absence + two claims in one question) is logged, not fixed.
