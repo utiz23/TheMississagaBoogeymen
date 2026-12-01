@@ -1,6 +1,6 @@
 # Task: Bot memory, step 2 ("he says" claims: extraction, checks, voicing, admin confirm/reject)
 
-- **State:** Running
+- **State:** Deployed 2026-12-01 (`web`, `news`, `press` at `58e2bf43`; rules 2026-12-01.1; rollback `:rollback-he-2026-12-01-pre-mem2`); both claim switches OFF
 - **Lane:** Database + Queries + Web + Discord (per plan task; each lists its "May edit" paths)
 - **Risk:** high overall (public bot text from player answers; a migration); each plan task medium or lower
 - **Slug:** memory-step2 (one branch and worktree per plan task: `work/mem2-c<N>`, `.claude/worktrees/mem2-c<N>`)
@@ -189,3 +189,4 @@ Not done or not covered:
 - Step 1 of C16 is not re-run (the Lead plans that: about $0.07).
 - 2026-12-01 03:40 Lead3: C17 merged (`362d4cab`; a leading "he says/said/claims (that)" is stripped, the claim is dropped if the rest does not start he/his; one claim text per player in dry run, apply and the live flow via `listClaimStatements`). Discord 1331 pass, db claims queries 18 pass. Lead ran the new query read-only on live (EXPLAIN uses the kind index; columns exist). Next: re-run C16 step 1.
 - 2026-12-01 03:41 Lead3: C16 step 1 re-run with C17 (read only, $0.073): 34 answers, 32 claims, 1 duplicate dropped (Erb scrum 23), no statement starts "he says". Joey: IR (agrees), position D (unchecked), pure finisher, record chase. Drafts file in the Lead scratch folder (mode 600; the apply refuses a file older than 24 h, so re-run if the deploy is later). Tunnel closed, URL file deleted. Waits: operator sign-off (step 4).
+- 2026-12-01 03:51 Lead3: operator "sign off, deploy". C16 signed off. Backup `~/eanhl-backups/manual/eanhl-pre-mem2-deploy-2026-12-01.dump` (30 MB, 105 table-data entries). HE checkout back on `main` (was detached at `3d82b2d2`), pulled `58e2bf43` (rules 2026-12-01.1). Rollback tags `:rollback-he-2026-12-01-pre-mem2` (web, news, press). Rebuilt and restarted web, news, press (`--no-deps`). Checked: news "memory pass: on", press 9 bots, Barlow 11 of 11 threads, site 200, feed 200, switches unchanged (to_writers on, both claim switches off). Next (each with the operator OK): backfill apply from the reviewed drafts (file expires 2026-12-02 about 03:30), claims_extract ON, GM review, claims_to_writers ON.
