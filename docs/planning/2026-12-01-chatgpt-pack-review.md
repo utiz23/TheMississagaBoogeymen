@@ -319,3 +319,36 @@ assurance; "Zip" = handoff zip file.
    decision; mark the $60 text in Mem as old.
 8. **Operator decisions to put on `decisions.md`** (3 max): (a) "Gordon" as an address form (R122); (b) slower decay for
    feud and war (R41); (c) the two front-office clashes in gap 5 (agent for all players, deal at once versus operator approval).
+
+## 6. Later (ideas with no task yet) and where each good idea went
+
+Added 2026-12-01 by the docs task agent. These ideas are good but have no task. Each says where it would go.
+Do not build them before the task named in "Needs first".
+
+| #    | Idea                                                                                      | Where it would go                                                                                                                                                  | Needs first                 |
+| ---- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| R58  | Wire predictions with receipts (and R25: Rink's cryptic lines and jokes are never scored) | A new small task "Wire predictions". Prediction, receipt and hit or miss, resolved by code. Fold R25 into it as a rule. Season-2 wrap (R98) may use a simple form. | Cast-v2 live; memory step 3 |
+| R54  | Rico "Buy or Sell": one post, players vote or reply                                       | A new small task. One post, no loop. It feeds R58.                                                                                                                 | Cast-v2 live                |
+| R106 | Operator quality flag on a post (excellent, out of character, repeat)                     | A small Press Box item.                                                                                                                                            | Cast-v2 on live for 2 weeks |
+| R107 | "Player replies per reporter, last 14 days" tile on the Press Box overview                | A small Press Box item. Data exists. Use it as the 2-week check for cast-v2.                                                                                       | Cast-v2 on live for 2 weeks |
+| R39  | Organic chemistry rules as a Verifier checklist                                           | Already used: cast-v2 and argument mode name it in their Evidence. Listed here for completeness.                                                                   | none                        |
+
+### Where every "good, not planned" idea went
+
+Check made 2026-12-01. The ledger has 27 rows with status GOOD, NOT PLANNED. R70 (press reacts to the
+front office) and R109 (swap test, status DISAGREE) are partly good-not-planned and are listed too.
+
+| #                            | Home                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| R3, R30, R32, R33, R35       | `docs/tasks/2026-11-29-press-cast-v2-reporters.md` (goals 7, 8, 9)                        |
+| R39, R110, R111, R109        | cast-v2 Evidence (R39 also in the argument task Checks)                                   |
+| R8 (Gord "never apologises") | cast-v2 goal 10                                                                           |
+| R5, R46                      | `docs/tasks/2026-11-22-press-argument-mode.md` ("Added scope"; R5 may be split out later) |
+| R42, R43                     | argument mode "Done when" and "Added scope"                                               |
+| R9, R14, R55, R56, R57, R66  | `docs/tasks/2026-12-01-memory-step3.md` (R9 and R14 after R56)                            |
+| R41 (feud decay)             | memory step 3 item 6, "operator decision"                                                 |
+| R70, R73, R75, R76, R82, R85 | `docs/tasks/2026-12-01-front-office-step1-plan.md` (R70 and R82 in "Front office step 2") |
+| R84 (who writes up a deal)   | front office plan: Wade Barlow                                                            |
+| R98, R99                     | `docs/tasks/2026-12-01-press-season2-wrap.md`                                             |
+| R25, R54, R58, R106, R107    | The "Later" table above                                                                   |
+| R122 (long-form names)       | Bible header "pending operator decision"                                                  |

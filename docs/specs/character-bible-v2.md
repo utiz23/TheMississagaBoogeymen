@@ -35,6 +35,9 @@ conflict with this header, this header wins.**
   operator's OK.
 - **New canon names** in the text (Dorothy, Harold, Dexter, Sullivan) are **dropped** (operator,
   2026-12-01). Use only the names in the cast table.
+- **Long-form address names** in sample lines (Gordon, Raymond, Malcolm): **pending operator
+  decision**. Until he decides, do not copy them into a prompt. The review's question: allow "Gordon"
+  for Gord only, or ban all long forms (`docs/planning/2026-12-01-chatgpt-pack-review.md`, R122).
 
 ## The ChatGPT handoff of 2026-12-01: what we take, what we do not
 
@@ -62,8 +65,13 @@ on purpose, to cut the cast after. **The cast table above wins.**
 - The "Phase 0" audit of R01-R20, the 165 test cases, blind tests and score targets.
 - A new editorial "coordinator", a budget ledger with reservations, four budget modes and model
   tiers. The desk already has a monthly limit, per-reporter limits per night, and checks.
-- Memory as a new system: bot memory steps 1 and 2 already do this
-  (`docs/tasks/2026-11-29-memory-step1.md`, `docs/tasks/2026-11-30-memory-step2.md`).
+- Memory as a new system: bot memory steps 1 and 2 already do **part** of this
+  (`docs/tasks/2026-11-29-memory-step1.md`, `docs/tasks/2026-11-30-memory-step2.md`): journal,
+  storylines, cards, attributed claims, callbacks to a player's own earlier answers. These parts are
+  **not** built and are planned in `docs/tasks/2026-12-01-memory-step3.md`: reporter self-memory (R56),
+  operator-fed running jokes (R57), extra storyline detectors (R66), no repeated question across
+  scrums and interviews (R55), and the predictions with receipts (R58, later). The Memory section
+  below says "cost target approximately $60/month": that is old. The live cap is $100 a month.
 - Kate, Eddie, Beckett, Sokolov, Donovan, the coaching carousel, and stronger swearing for Bunk and
   Mickey.
 - The 1-5 trait table and the per-reporter "big night" table: background only. The live values in

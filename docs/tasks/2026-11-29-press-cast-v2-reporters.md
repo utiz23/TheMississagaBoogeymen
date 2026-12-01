@@ -39,6 +39,33 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
    (`RELATIONSHIPS`, for example Vale → Halberd) are removed or moved to another pair.
 6. **Typical words:** keep the current lists, except Mercer may get the bible's proposed list if the
    signature-word check still passes. No other config numbers change (disposition, range, big night).
+7. **One flaw line per brief (R3).** Each voice brief names how this reporter is wrong in emphasis or
+   reasoning: Gord gives the verdict first; Mercer moves the goalposts; Vale hijacks the talk; Barlow is
+   too cautious; Quill loves one measure; Bergstrom is nostalgic; Voss clings to a story; Rink sees
+   meaning in noise. A flaw is about emphasis and opinion. It is never a wrong number. Keep the warm side
+   of each bible brief (what earns praise, a rare sincere admission) when you shorten it (R4).
+8. **One canon line per bio (R30):** age, years in the trade, one career line (for example Gord, 64, 39
+   years; Mercer, 36, climbing). Keep the rule for Bergstrom: no invented anecdotes. Take nothing else from
+   the bible's backgrounds table.
+9. **Pair lines for the 8 (R32, R33, R35).** Write a short directional pair line for each useful direction
+   among the 8 (Gord to Mercer, Mercer to Mara, Mercer to Talia, Wade to Rico, Rico to Gord, Rico to Rink,
+   and so on). Today 11 pairs are written; about 45 directions get a generic line.
+   - Seed each line from the canon shared history in the bible (for example Lyle knew Gord early; Mara
+     and Gord have old disputes). That history is canon, not invention. Only for the 8.
+   - The bible lines use jab words that the code blocks (jealous, envy, clicks, outrage). Give each line a
+     neutral `reply` paraphrase, as `reporters.ts` does now.
+   - Drop every pair that names a cut character or Halberd. Halberd lines also sit in other characters'
+     chemistry tables (Gord, Rico, Mara, Mickey): do not copy them.
+   - Gord-Sully and Gord-Bunk wait for the front office (front office step 2).
+10. **Reword Gord's live "never apologises" (R8).** New rule: he never apologises for an opinion, and he
+    always concedes a number or fact that the sheet proves wrong. This fits the mandatory factual
+    concession in the argument task. Keep "the last honest man" and rare earned praise.
+11. **Press levels (all new text).** Favourites, grudges, rival comparisons and lines like "the silence
+    from his supporters is deafening" must obey "Go easy" and "Leave me out". The checks exist; the
+    briefs must not fight them. The bible never mentions press levels.
+12. **Father Rink keeps to the hard rule: he never feuds.** The bible says "rare grudges", "very rare
+    anger" and "solemn disapproval" (12 section 3). Do not take them. His floor stays neutral: blessing,
+    warning and prophecy only.
 
 ## Paths
 
@@ -52,6 +79,12 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
   conversations, running jokes, multi-night campaigns, unprompted characters, broadcast pairs,
   front office, coaching changes).
 
+## Warning for the operator
+
+Do not save a `news_reporter_overrides` row (Press Box override) for any reporter before the cast-v2
+deploy. An override replaces the whole voice text (`packages/db/src/news/character.ts`, about line 131),
+so the new defaults would not show. On live today the table has 0 rows (checked 2026-12-01).
+
 ## Checks
 
 - **Checks:** `pnpm --filter @eanhl/db build`; db tests for `news/`; discord typecheck and tests
@@ -61,6 +94,16 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
   answer. If the dry-run can take a made-up sheet, also run the bible's 7-0 test night ("Testing and
   administration": A 4 G 1 A, B 4 A, C 12 hits, goalie 28 saves) and compare with the expected
   line for each reporter there.
+- **Name-blind swap test (R109):** 8 lines from the dry run, one per reporter, names removed. A reader
+  matches each line to its reporter. Small by design (about 10 minutes). Report how many match. This is
+  not the bible's 165-case program.
+- **Real transcripts as dry-run fixtures (R111):** replay at least 3 real exchanges from the pack (04:
+  the Gord 7-0 gripe, the cross-position comparison, a stop request, a repeated question). Keep player
+  names out of any shared report.
+- **Verifier checklist (R110, R39):** the bible's "red flags" list per character (Gord: mindless
+  negativity; Rico: all caps everywhere; Wade: recaps; and so on), plus the organic-chemistry rules: no
+  forced fights, no designated winner, no instant reconciliation, no cross-chatter. One screen. The
+  Verifier checks the dry-run output against it.
 - **If two reporters still make the same point** with the new voices: stop and report it. An angle
   rule in `apps/discord/src/news/prompts.ts` is a separate task.
 
@@ -69,9 +112,15 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
 - **Done when:** on the dry-run nights, the 8 reporters reach visibly different points from the same
   game (no two posts about the same game make the same point), every fact is on the sheet, and no
   Halberd output appears anywhere.
+- **Also done when:** every brief has a flaw line and a warm line; every bio has one canon line; the 8
+  have pair lines with a neutral `reply` paraphrase for each blocked jab word; Gord's "never apologises"
+  is reworded; the name-blind swap test is run and its result is in the Report; the Verifier checklist
+  is run.
 - **Not done if:** any voice brief is more than about twice its current length; a post recites the box
   score; a bio or brief claims video, plays, shot quality or other data the bots lack; swearing goes
-  beyond the current mild list and the current three reporters.
+  beyond the current mild list and the current three reporters; a flaw line is a wrong number; a pair
+  line holds a blocked jab word without a neutral paraphrase, or names a cut character; a brief lets
+  Father Rink feud; a favourite, grudge or rival line can hit a "Go easy" or "Leave me out" player.
 
 ## Stop conditions
 
@@ -88,6 +137,9 @@ only the latest Resume line).
 - 2026-11-29: task written from the cast decision (non-Lead chat). Not on the board yet.
 - 2026-12-01: inputs from the ChatGPT handoff added (voice table, 7-0 test night). The bible body
   is now the newer handoff copy; its cast header still wins.
+- 2026-12-01 Lead3: scope widened from the ChatGPT pack review (`docs/planning/2026-12-01-chatgpt-pack-review.md`):
+  goals 7 to 12 (flaw line R3, canon line R30, pair lines R32/R33/R35, Gord R8, press levels, Rink),
+  the warning on overrides, and three evidence items (R109, R110, R111).
   Resume: the Lead puts it on the board and assigns a task agent.
 
 ## Report (task agent fills when state = Verify)

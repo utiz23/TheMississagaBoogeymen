@@ -37,10 +37,30 @@ never get it, hard lines never acknowledged, a player who says it is over ends i
 - **D5 How long:** **chosen: a.** a) up to 2 rebuttals per answer, then the reporter closes (Lead's advice); interviews may
   then have up to 2 follow-ups in all; b) 1 rebuttal; c) 3 rebuttals.
 
+## Added scope (2026-12-01, from the ChatGPT pack review)
+
+- **Conceded stays conceded (R43).** One line in the rebuttal prompt: a point the reporter conceded in
+  this conversation is not argued again. Keep a short list of conceded points for the conversation.
+- **Argument ending style (R46).** One line in the Gord brief and one in the Mercer brief: Gord ends with
+  a limited concession ("fair, on that one number"); Mercer ends with a reframe. Do not widen D3 beyond
+  those two until the first dry run is read.
+- **R5: a valid fact is always acknowledged, for all 8 reporters, in wire and addressed replies.** This
+  part is part of this task's scope for now (the Lead may split it into its own task later). It is one
+  clause in the prompts of wire replies and name-addressed replies (`wire-replies.ts`, the addressed
+  reply code): "if the sheet shows the player is right, say so in the first clause. Only the opinion may
+  survive." Today rule 3 in `wire-replies.ts` even forbids using the teammate's numbers; the clause must
+  not allow a number that is not on the sheet. About 20 lines of prompt text and a test.
+  Reason: on 2026-11-28 Pettibone called a defenceman "overrated" next to forwards, in a post, and the
+  player was right. No format had a rule to say so.
+- Press levels still hold: "Go easy" and "Leave me out" players get no hard line from any new text.
+
 ## Paths (draft)
 
 - **May edit:** `apps/discord/src/press/asker.ts`, `interview-rules.ts`, `interview.ts`, `interview-asker.ts`,
   `question.ts`, `interactions.ts`, `panel.ts`, their tests, this task file.
+- **Shared paths needed (Lead OK required) for R5:** `apps/discord/src/press/wire-replies.ts`, the
+  addressed-reply code (`addressed.ts`), their tests, and the Gord and Mercer briefs in
+  `packages/db/src/news/reporters.ts` (also edited by the cast-v2 task: agree an order with the Lead).
 - **Must not touch:** schema/migrations (unless D4 b, as its own task), the news writer, other services.
 
 ## Checks
@@ -55,6 +75,16 @@ easy" player (never a rebuttal).
   (not a new topic), the exchange stops at the D5 limit with a closing line, a non-arguing reporter and a "Go
   easy" player get no rebuttal, and the checks pass. Reason: the player asked for an argument, not a longer list
   of questions.
+- **Concession check (R42):** a dry run where the player is right on a fact (a number on the sheet)
+  and the reporter concedes it in the first clause, keeps only the opinion that is still true, and does
+  not argue the conceded point again in the next round (R43). Run it for Mercer and for Pettibone.
+- **R5 check:** one dry run each for a wire reply and a name-addressed reply where the sheet shows the
+  player is right. The reply says so in the first clause, for at least 3 of the 8 reporters, including
+  one calm reporter (for example Barlow or Bergstrom).
+- **Verifier checklist (R39):** no forced fights, no designated winner, no instant reconciliation, no
+  cross-chatter between reporters (the organic-chemistry rules in the bible).
+- **Not done if:** a conceded point comes back in the same conversation; a reply concedes a fact that is
+  not on the sheet; a "Go easy" player gets a hard line.
 
 ## Log
 
@@ -63,3 +93,4 @@ easy" player (never a rebuttal).
   rebuttals, interviews up to 2 follow-ups).
 - Resume: a task agent takes it (P2).
 - 2026-12-01 Lead3: input from character bible v2 (`docs/specs/character-bible-v2.md`, relayed by a side chat): when a player proves a fact wrong, the reporter accepts it and keeps only the opinion that is still true (a factual concession is mandatory). No circular questioning or looping arguments.
+- 2026-12-01 Lead3: scope added from the ChatGPT pack review: R42 concession dry run, R43 conceded stays conceded, R46 ending style (Gord, Mercer), R5 one-clause rule for all 8 reporters in wire and addressed replies (in scope here; the Lead may split it out later).
