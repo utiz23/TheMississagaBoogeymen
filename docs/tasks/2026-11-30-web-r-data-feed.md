@@ -1,6 +1,6 @@
 # Task: Read-only JSON data feed for R (school project)
 
-- **State:** Verify
+- **State:** Deployed
 - **Lane:** Web
 - **Risk:** medium (new public endpoint = exposure, but it shows only what the public game pages show)
 - **Slug:** r-data-api (branch `work/r-data-api`, worktree `.claude/worktrees/r-data-api`)
@@ -42,4 +42,10 @@ No visible UI change.
   correct). Page JSON == API JSON on games 3208, 116, 2664. Error cases give 400/404 with a message.
 - 2026-11-30: penalty minutes: the worker stores 0 PIM as null (`transform.ts`); the feed sends 0.
 
-Resume: operator review → Lead merges → web deploy (operator's OK).
+- 2026-11-30: operator said "deploy", feed only (not memory step 2). Merged to `main` (057e569d).
+  Web built on Hotel-Echo from `deploy/he-2026-11-30-r-feed` (3d82b2d2 = live 8199d6b5 + this
+  feed); HE checkout left detached there. Rollback: `eanhl-team-website-web:rollback-he-2026-11-30-pre-r-feed`.
+  Live checks: `/api/v1` counts 149+23 / 143+61, paging `next` null on the last page, game 3480
+  date 2026-11-29 (live tzdata correct), `/games/3208` embeds `#game-data`; `/`, `/games`, `/stats` 200.
+
+Resume: done. Next web deploy from `main`: on HE run `git checkout main && git pull` first.
