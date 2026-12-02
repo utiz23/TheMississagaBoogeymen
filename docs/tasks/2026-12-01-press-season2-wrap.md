@@ -82,3 +82,4 @@ only the latest Resume line).
 - **Got:**
 - **Compared with claim:**
 - **Verdict:**
+- 2026-12-02 17:36 Lead3: operator: no awards in this task ("the awards are jan 11th, annual"). Scope: preview and look back only.

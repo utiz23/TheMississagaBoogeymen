@@ -101,3 +101,4 @@ only the latest Resume line).
 - **Got:**
 - **Compared with claim:**
 - **Verdict:**
+- 2026-12-02 17:36 Lead3: operator on feud length: "depends on severity and if any action was taken to defuse the tension" → feud decay scales with severity and slows unless a defusing act happens (apology, concession, kind words); no fixed half-life.

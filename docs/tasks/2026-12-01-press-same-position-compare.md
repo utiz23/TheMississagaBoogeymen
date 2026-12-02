@@ -1,10 +1,10 @@
 # Task: Reporters compare a player only with the same position and the same mode
 
-- **State:** Proposed
+- **State:** Ready
 - **Lane:** Discord (`apps/discord/src/news/`, `apps/discord/src/press/`)
 - **Risk:** low-medium (prompt text and one review rule of public bots; no data change)
 - **Slug:** same-position-compare (branch `work/same-position-compare`, worktree `.claude/worktrees/same-position-compare`)
-- **Operator approval:** pending (from the character bible v2 rule "separate game modes, positions and shortened/full-length games", 2026-12-01)
+- **Operator approval:** 2026-12-02 ("approved")
 - **Operator gate before merge:** no
 - **Needs a deploy:** yes: `news`, then `press`; the Lead raises `NEWS_RULES_VERSION` at merge. Always the operator's OK.
 
@@ -67,3 +67,4 @@ only the latest Resume line).
 - **Got:**
 - **Compared with claim:**
 - **Verdict:**
+- 2026-12-02 17:36 Lead3: operator "approved" → Ready. Runs after cast v2 (same prompt files).

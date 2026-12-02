@@ -35,9 +35,8 @@ conflict with this header, this header wins.**
   operator's OK.
 - **New canon names** in the text (Dorothy, Harold, Dexter, Sullivan) are **dropped** (operator,
   2026-12-01). Use only the names in the cast table.
-- **Long-form address names** in sample lines (Gordon, Raymond, Malcolm): **pending operator
-  decision**. Until he decides, do not copy them into a prompt. The review's question: allow "Gordon"
-  for Gord only, or ban all long forms (`docs/planning/2026-12-01-chatgpt-pack-review.md`, R122).
+- **Long-form address names** (Gordon, Raymond, Malcolm): **allowed** now and then as a form of address,
+  for example Bergstrom's "You've seen a difficult fortnight, Gordon" (operator, 2026-12-02: "yes"; R122).
 
 ## The ChatGPT handoff of 2026-12-01: what we take, what we do not
 
