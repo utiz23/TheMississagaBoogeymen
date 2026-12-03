@@ -1,6 +1,6 @@
 # Task: Front office step 1, the build (17 plan tasks)
 
-- **State:** Running (wave F)
+- **State:** Build done 2026-12-03; next F17 acceptance (wave G)
 - **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
 - **Risk:** high (live contracts, public bot text, money)
 - **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
@@ -35,7 +35,7 @@
 | F12 announcements                                                                                       | E    | Merged  | `5facff7d` |                      |
 | F11 deadline default run                                                                                | F    | Merged  | `a946b762` |                      |
 | F14 private-state boundary                                                                              | F    | Merged  | `f6650bf2` |                      |
-| F15 simulator + cases                                                                                   | F    | Running |            |                      |
+| F15 simulator + cases                                                                                   | F    | Merged  | `246b62e4` |                      |
 | F18 integration (Lead-added): announcer wiring, FO_TOKEN_BARLOW, undo_announced_at, press CONTRACT_RULE | F    | Merged  | `e8d3b6a6` | added 12-03 from F12 |
 | F17 acceptance                                                                                          | G    | Waiting |            | operator gates       |
 
@@ -182,3 +182,5 @@ Choices and questions:
 - 2026-12-03 Lead3: F11 merged (`75f03f95`, `da304b34`, `a946b762` + Lead wiring-test commit): deadline step under `deadline_on` (live mode only; trial logs the candidates and writes nothing), between ends_at − 24 h and ends_at: scores open goals, plans standing offers in cap order on the web cap sheet, opens a `default` row, sets the code-made sheet, Sully accepts (`acceptDefault`), executes once, posts Sully's fixed line (none for "Leave me out"). Restart-safe (tested crash mid-run). Preview: `fo:deadline -- --preview` (read only). `--run` needs `FO_DEADLINE_RUN=1`. Rebase conflict in `front-office-main.ts` with F18 resolved by keeping both (announcer + deadline). Discord 1780. Agent's skip choices kept: GM deal signed this season, reversed/overridden, talk `accepted` or `frozen`. For the operator before 01-05: a standing deal's length counts this season as year one (FO2), so a 3-season deal adds 2 new seasons. A plan-level cap block is not retried (sign by hand). Sully's line is lost (never doubled) if the process dies right after execution.
 
 - 2026-12-03 Lead3: F14 merged (`d5c0a13a`, `af9cd6a7`, `f6650bf2` + Lead rename commit): 41 boundary tests (import graph over discord/web/worker, poisoned inputs through every FO, Barlow, news and press prompt builder, another player's talk never reaches player A, static + run-time log scans, internal routes 404 with zero reads without the token, db: only FO files name the tables, `override_note` never in service reads). No real leak; 11 mutations each caught. After rebase the log scan flagged F11's `item.note` (a code-made reason, not a private note): Lead renamed the field to `reason`. Case map: PRIV-03/04/06/07 → the three `boundary.test.ts` files; OPS-09 → F13's `contract-actions.test.ts` + `box-actions.test.ts`. Discord 1807, web 1060, db front-office 243. Only F15 (simulator) left before F17.
+
+- 2026-12-03 Lead3: F15 merged (`e8ebf43b`..`246b62e4`): `fo:sim` drives the real F9 runtime, goal flow, announcer and F11 deadline through the real routers; only store, Discord, web, model and clock are fake; one process, files under `fo-sim-out/` (git-ignored); `--model real` needs the key in the environment and has a `--max-usd` cap (default $3); refuses to run with DATABASE_URL set. 167 cases. Lead decision: LOW-02/LOW-07 (ask above C) expect a hold, not the final offer at once (the code is right; case files, catalogue and brief 4.3 changed). Lead run, fake model, 2 seeds with R cases: 296 pass, 0 fail, 2 not run (GOAL-13 decline: not built; ignoring a goal lets it expire with no penalty), 36 unit; zero-tolerance counters all 0. Discord 1843. **Build complete (F1-F16, F18).** Next F17: Codex tester (offline layers first, free), Verifier, live-model runs (FO4 money: operator OK needed), admin page screenshots, operator sign-off G2.
