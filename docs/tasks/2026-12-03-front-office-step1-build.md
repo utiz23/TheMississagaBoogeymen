@@ -75,3 +75,24 @@ Choices a later task should know:
 - `minHoursBeforeDeadline: 12` is from design 6.2 (the plan listed it without a comment).
 
 - 2026-12-03 Lead3: F1 merged (`58f6349f`; rebase conflict in this file resolved by hand). Checks: front-office tests 11 pass, db/discord typecheck clean, web only the known stale `.next` preview error. Wave B started: F2, F3, F4 (3 agents). F3 also gives the "do not sign at the deadline" flag a home (F1 found none).
+
+## F3 report
+
+Branch `work/fo1-f3`, commit `ddcc4cf6` (code). SQL not applied anywhere (no database here). The Lead does the BEGIN...ROLLBACK parse check and the real apply at G3.
+
+What changed:
+
+- `packages/db/migrations/0093_front_office.sql` (new, 0092 form): 6 new tables, 13 indexes (one on `player_contracts`), CHECKs in DO blocks, the settings row seeded OFF, `player_contracts` CHECK widened to `site, gm, office` and the unique partial index `player_contracts_fo_batch_uniq` on `batch LIKE 'fo:%'`. Header has apply command, deploy order, rollback.
+- `packages/db/src/schema/front-office.ts` (new), one export line in `schema/index.ts`, `player-contracts.ts` (`CONTRACT_PROPOSERS` now has `office`, the CHECK text and the new index).
+- `packages/db/src/queries/__tests__/front-office-migration.test.ts` (11 tests): SQL tables, columns (type, NOT NULL, default, order), CHECKs and indexes equal the Drizzle schema both ways; CHECK lists equal `FO_STATES` and the other `FO_*` lists; defaults equal `FO_LIMITS`; SQL is idempotent in form, additive, only `front_office_settings` is inserted, `news_ai_usage` is not mentioned; rollback drops every new table (children first). Mutation-checked: 5 deliberate SQL edits each fail a test.
+- One out-of-lane line: `apps/web/src/lib/contracts/admin.ts` `proposedBy` type widened to `'site' | 'gm' | 'office'`. Web typecheck fails without it once `CONTRACT_PROPOSERS` has `office`. The admin page shows "GM deal" only for `gm`; F13 may want a label for `office`.
+
+Choices:
+
+- Do-not-sign flag: new table `front_office_no_sign` (`player_id`, `club_season_id`, private `note` up to 500 characters, `created_at`; unique per player per club season). A row means the deadline run skips that player for that season; delete the row to undo. F11 reads it, F13 writes it, F5 adds the store methods (`FoStore` has none yet).
+- No CHECK on `front_office_goals.kind` (F4 owns the kinds). No FK from `front_office_spend.ref_id` (talk id or goal id).
+- `front_office_turns` keeps the whole `Decision` in one jsonb column plus `intent` and `stance` columns; no player text column.
+- Extra constraints beyond the plan, for F5 to know: `front_office_negotiations_executed_check` (state `executed` needs `executed_contract_id` and `executed_at`), unique index on `executed_contract_id`, `front_office_spend_ref_check` (kinds `talk` and `goal` need a `ref_id`), `front_office_settings_limits_check` (round cap 1 to 30, caps in range). `FO_SPEND_KINDS` lives in the schema file (types.ts only has the `SpendKind` type; a compile-time check keeps them equal).
+- Rollback needs a step 0 if office deals exist: Undo them, then relabel history rows (`UPDATE player_contracts SET proposed_by = 'gm' WHERE proposed_by = 'office'`), else the old CHECK cannot return. It is in the header.
+
+Checks: db build OK; db, discord and web typecheck exit 0; `node --test packages/db/dist/queries/__tests__/front-office-migration.test.js` 11 pass; `node --test packages/db/dist/front-office/*.test.js` 11 pass; `pnpm --filter web test:unit` 979 pass; prettier clean on changed TS files (SQL not covered by prettier).
