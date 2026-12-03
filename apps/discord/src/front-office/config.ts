@@ -1,0 +1,118 @@
+import { amountOr, intOr, trimSlash } from '../env-parse.ts'
+import { CHEL_ROLE_ID } from '../press/config.ts'
+
+/**
+ * Front office service config (container `frontoffice`). Modelled on `loadPressConfig`: problems
+ * name the variable and never its value (tokens are secrets). A config with a problem makes the
+ * service log one line and idle: it never logs in to Discord and never opens a database pool.
+ */
+
+export const FO_BOT_IDS = ['ray', 'dot', 'bunk', 'hal', 'sully'] as const
+export type FoBotId = (typeof FO_BOT_IDS)[number]
+
+/** The display names of the five bots (log lines only; the voices come later). */
+export const FO_BOT_NAMES: Readonly<Record<FoBotId, string>> = {
+  ray: 'Ray',
+  dot: 'Dot',
+  bunk: 'Bunk',
+  hal: 'Hal',
+  sully: 'Sully',
+}
+
+export type FoMode = 'trial' | 'live'
+
+export interface FoConfig {
+  mode: FoMode
+  tokens: Record<FoBotId, string>
+  guildId: string
+  /**
+   * The only channel the service posts in (threads under it included): the test channel in trial,
+   * #chel (the live channel) in live.
+   */
+  channelId: string
+  /** The Discord user id of the operator. In trial only this user may use `/deal`. */
+  gmUserId: string
+  /** The role that may use `/deal` in live (the "Chel" role; `FO_CHEL_ROLE_ID`, else the club's). */
+  chelRoleId: string
+  internalToken: string
+  webBaseUrl: string
+  /** Sonnet 5.5 by default: the lines (design 9, `FO_MODEL`). */
+  model: string
+  /** Haiku 5.5 by default: screen and intent (`FO_FAST_MODEL`). */
+  fastModel: string
+  /** The shared news limit (`NEWS_MONTHLY_LIMIT_USD`); the 80% and 95% gates read it. */
+  monthlyLimitUsd: number
+  pollIntervalMs: number
+}
+
+type Env = Record<string, string | undefined>
+
+/** A Discord ID (snowflake): 17 to 20 digits. Same rule as the press config. */
+const DISCORD_ID_RE = /^[0-9]{17,20}$/
+
+/** Live only on exactly `live`. Anything else is trial (fail-closed). */
+export function foMode(env: Env): FoMode {
+  return env['FO_MODE'] === 'live' ? 'live' : 'trial'
+}
+
+/** The env variable of one bot's token, e.g. `FO_TOKEN_RAY`. */
+export const foTokenVar = (id: FoBotId): string => `FO_TOKEN_${id.toUpperCase()}`
+
+/**
+ * Reads the front office process's whole environment. The API key is checked for presence only and
+ * is never stored in the config. Trial needs the test channel, live needs the live channel.
+ */
+export function loadFoConfig(
+  env: Env,
+): { ok: true; config: FoConfig } | { ok: false; problems: string[] } {
+  const problems: string[] = []
+  const mode = foMode(env)
+
+  const tokens = {} as Record<FoBotId, string>
+  for (const id of FO_BOT_IDS) {
+    const name = foTokenVar(id)
+    const token = env[name]?.trim() ?? ''
+    if (token === '') problems.push(`${name} is unset`)
+    else tokens[id] = token
+  }
+
+  const snowflake = (name: string): string => {
+    const v = env[name]?.trim() ?? ''
+    if (!DISCORD_ID_RE.test(v)) {
+      problems.push(`${name} is unset or not a Discord ID`)
+      return ''
+    }
+    return v
+  }
+  const guildId = snowflake('FO_GUILD_ID')
+  const gmUserId = snowflake('FO_GM_USER_ID')
+  const channelId = snowflake(mode === 'live' ? 'FO_LIVE_CHANNEL_ID' : 'FO_TEST_CHANNEL_ID')
+
+  if ((env['ANTHROPIC_API_KEY']?.trim() ?? '') === '') problems.push('ANTHROPIC_API_KEY is unset')
+  const internalToken = env['DISCORD_INTERNAL_TOKEN'] ?? ''
+  if (internalToken.length < 16) {
+    problems.push('DISCORD_INTERNAL_TOKEN is unset or shorter than 16 characters')
+  }
+  const web = env['WEB_INTERNAL_URL']?.trim() ?? ''
+  if (web === '') problems.push('WEB_INTERNAL_URL is unset')
+
+  if (problems.length > 0) return { ok: false, problems }
+  const chelRaw = env['FO_CHEL_ROLE_ID']?.trim() ?? ''
+  return {
+    ok: true,
+    config: {
+      mode,
+      tokens,
+      guildId,
+      channelId,
+      gmUserId,
+      chelRoleId: DISCORD_ID_RE.test(chelRaw) ? chelRaw : CHEL_ROLE_ID,
+      internalToken,
+      webBaseUrl: trimSlash(web),
+      model: env['FO_MODEL']?.trim() || 'claude-sonnet-5-5',
+      fastModel: env['FO_FAST_MODEL']?.trim() || 'claude-haiku-5-5',
+      monthlyLimitUsd: amountOr(env['NEWS_MONTHLY_LIMIT_USD'], 20),
+      pollIntervalMs: intOr(env['FO_POLL_INTERVAL_MS'], 15000),
+    },
+  }
+}

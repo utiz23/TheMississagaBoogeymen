@@ -222,6 +222,21 @@ export interface SpendRow {
   at: string
 }
 
+/**
+ * One model call for the normal `news_ai_usage` table (`write` or `review`; no CHECK change). The
+ * same call also writes a `front_office_spend` row (`SpendRow`), so the Press Box overview and the
+ * global monthly limit keep working (design 9).
+ */
+export interface FoUsageRow {
+  purpose: 'write' | 'review'
+  model: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  costUsd: number
+}
+
 export interface GoalRow {
   id: number
   playerId: number
@@ -308,6 +323,8 @@ export interface FoStore {
 
   // spend
   recordSpend(row: Omit<SpendRow, 'at'>): Promise<void>
+  /** The normal usage row of the same call (`news_ai_usage`), so the global limit sees it. */
+  recordNewsUsage(row: FoUsageRow): Promise<void>
   spentOnRef(kind: SpendKind, refId: number): Promise<number>
   /** Spend of the front office since an instant (the caller passes the Edmonton month start). */
   spentSince(sinceIso: string): Promise<number>
