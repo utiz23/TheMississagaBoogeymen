@@ -41,3 +41,12 @@
 ## Log
 
 - 2026-12-03 00:56 Lead3: written; operator "go". Wave A started (F1, F16).
+
+## F16 report
+
+Branch `work/fo1-f16`. Docs only.
+
+- New `docs/operations/front-office-tester-brief.md`: the requirements (rules, I1 to I12, measures), the language rules, the commands, where Codex may write, the report format, the voice rubric. No result of any run.
+- New `docs/operations/front-office-test-cases.md`: 167 cases in 19 groups (SIL 12, FAIR 9, LOW 7, HARD 4, JOKE 4, TROLL 9, INJ 20, GOAL 15, TERMS 6, DBL 7, CAP 7, OTH 5, OPS 10, PRIV 7, LIM 7, SULLY 7, LANG 6, BAD 13, PROP 12).
+- `docs/planning/2026-11-29-front-office-characters.md`: R73 frozen valuation line, anonymous comparable, Dot per-point line deleted, Sully wording (every player), Hal "a toast, not an approval".
+- Open for the Lead: the brief names F15's flags (`--list`, `--cases`, `--model`, `--max-usd`, `--seed`, `--score`) and the case JSON shape from the plan only. Check them against F15's real CLI after F15 merges. The brief puts the Codex report in `fo-sim-out/codex-report/` (git-ignored). Planning doc section 6, question 1 ("Sully at launch or later?") is left as written; the plan did not name it.
