@@ -11,9 +11,11 @@
  * FO_LIVE_CHANNEL_ID, FO_GM_USER_ID, FO_CHEL_ROLE_ID, FO_MODEL, FO_FAST_MODEL,
  * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD.
  */
+import type { FoSettings } from '@eanhl/db/front-office'
 import type { GoalsRuntime } from './front-office/goals-wire.ts'
 import { createGoalPassStep } from './front-office/goals-pass.ts'
 import { runFoService } from './front-office/service.ts'
+import { isTalkStore } from './front-office/store.ts'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const log = (m: string): void => {
@@ -30,12 +32,21 @@ process.on('unhandledRejection', (err: unknown) => {
 
 // Set once the Discord side has started (startDiscord); the goal pass does nothing before that.
 let goals: GoalsRuntime | null = null
+// Set once the Discord side has started: the talk flow's poll pass (silence nudge, idle, end).
+let talks: { pass: (settings: FoSettings) => Promise<void> } | null = null
 
 runFoService({
   env: process.env,
   log,
   sleep,
-  steps: [createGoalPassStep(() => goals?.deps ?? null)],
+  steps: [
+    createGoalPassStep(() => goals?.deps ?? null),
+    {
+      name: 'talks',
+      needs: 'talksOn',
+      run: (settings) => talks?.pass(settings) ?? Promise.resolve(),
+    },
+  ],
   // Imported after the config check so a misconfigured host never opens a DB pool.
   loadStore: async (config, onSettingsError) => {
     const { loadFoDbStore } = await import('./front-office/store.ts')
@@ -53,12 +64,31 @@ runFoService({
     const { wireGoals } = await import('./front-office/goals-wire.ts')
     const wired = await wireGoals({ config, store, ops: deps.ops, log })
     goals = wired
+    // The talk flow (F9): the real store has the talk methods (loadFoDbStore returns them).
+    if (!isTalkStore(store)) throw new Error('the front office store has no talk methods')
+    const { default: Anthropic } = await import('@anthropic-ai/sdk')
+    const { anthropicModelCall } = await import('./news/writer.ts')
+    const { createFoWebClient } = await import('./front-office/web.ts')
+    const { createFoRuntime } = await import('./front-office/flow.ts')
+    const anthropic = new Anthropic()
+    const runtime = createFoRuntime({
+      store,
+      ops: deps.ops,
+      web: createFoWebClient({ webBaseUrl: config.webBaseUrl, token: config.internalToken }),
+      call: anthropicModelCall(anthropic, config.model),
+      fastCall: anthropicModelCall(anthropic, config.fastModel),
+      config,
+      log,
+      now: deps.now,
+    })
+    talks = runtime
     const route = gateway.createFoRouter({
       deps,
       config,
       debug,
       handlers: {
         ...gateway.SKELETON_HANDLERS,
+        ...runtime.handlers,
         onGoalAccept: (ctx, r) =>
           wired.interactions.onAccept({ userId: ctx.userId, goalId: r.goalId }),
       },
@@ -74,6 +104,8 @@ runFoService({
           deps,
           config,
           debug,
+          handler: runtime.message,
+          onFrozen: runtime.frozenNote,
           goalMessages: (m) => wired.interactions.onMessage(m),
         }),
       )

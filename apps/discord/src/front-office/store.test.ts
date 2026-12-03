@@ -4,6 +4,7 @@ import type { FoUsageRow, NegotiationRow } from '@eanhl/db/front-office'
 import {
   SETTINGS_ALL_OFF,
   createFoServiceStore,
+  isTalkStore,
   type FoQueryFns,
   type FoServiceStoreDeps,
 } from './store.ts'
@@ -160,4 +161,10 @@ void test('the pass reads recent talks through the admin list', async () => {
   const { q, calls } = fakeQ()
   await createFoServiceStore(deps(q)).listTalksForPass()
   assert.deepEqual(calls[0], ['listNegotiationsAdmin', [200]])
+})
+
+void test('isTalkStore: the real store has the talk methods; a skeleton store does not', () => {
+  assert.equal(isTalkStore(createFoServiceStore(deps(fakeQ().q))), true)
+  const skeleton = { getSettings: async () => SETTINGS_ALL_OFF } as never
+  assert.equal(isTalkStore(skeleton), false)
 })

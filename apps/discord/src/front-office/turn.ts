@@ -20,14 +20,27 @@ import {
 } from '@eanhl/db/front-office'
 import { seasonsLeftOf } from '@eanhl/db/news'
 import type { ModelCall } from '../news/writer.ts'
-import { OFFLIMITS_LOG, SCREEN_SCHEMA, SCREEN_SYSTEM, parseScreen, screenPrompt, screenText } from '../press/hard-lines.ts'
+import {
+  OFFLIMITS_LOG,
+  SCREEN_SCHEMA,
+  SCREEN_SYSTEM,
+  parseScreen,
+  screenPrompt,
+  screenText,
+} from '../press/hard-lines.ts'
 import type { MessageScreen } from '../press/hard-lines.ts'
 import type { FoDiscordOps } from './discord-ops.ts'
 import type { FoConfig, FoBotId } from './config.ts'
-import { INTENT_ESTIMATE_USD, readIntent, type AsksAbout } from './intent.ts'
+import { INTENT_ESTIMATE_USD, readIntent } from './intent.ts'
 import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } from './prompts.ts'
 import { foRecorder, spendGate, type FoCall, type SpendVerdict } from './spend.ts'
-import { plainMessage, runCapCheck, sheetLabels, sheetMessage, type CapOutcome } from './sheet-post.ts'
+import {
+  plainMessage,
+  runCapCheck,
+  sheetLabels,
+  sheetMessage,
+  type CapOutcome,
+} from './sheet-post.ts'
 import type { FoTalkStore, TalkPassRow } from './store.ts'
 import type { CapSheetRead, CapSheetView, FoWebClient } from './web.ts'
 import { writeFoLine } from './writer.ts'
@@ -49,7 +62,8 @@ export const OPENING_TALK_PATIENCE = FO_LIMITS.patienceStart
 /** What the model-less replies say (fixed text; no numbers). */
 export const CAP_UNAVAILABLE_TEXT =
   'I cannot read the cap numbers right now. Say it again in a minute.'
-export const SHEET_FAILED_TEXT = 'I could not put the term sheet together. Say it again in a minute.'
+export const SHEET_FAILED_TEXT =
+  'I could not put the term sheet together. Say it again in a minute.'
 
 /** Ray's lines by the stance of the decision. A `reply_only` answer uses the hold line. */
 const RAY_KEY: Readonly<Record<Decision['stance'], FoLineKey | null>> = {
@@ -89,7 +103,10 @@ export interface RosterInfo {
 export interface Rt {
   deps: FoFlowDeps
   record: (call: FoCall) => Promise<number>
-  gateFor: (talkId: number | null, phase?: 'new' | 'running') => (est: number) => Promise<SpendVerdict>
+  gateFor: (
+    talkId: number | null,
+    phase?: 'new' | 'running',
+  ) => (est: number) => Promise<SpendVerdict>
   /** The names on the last cap sheet read (cached for 5 minutes); empty when it cannot be read. */
   roster: () => Promise<RosterInfo>
 }
@@ -173,18 +190,16 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     if (d.wild === true) hist.wildSoFar++
     hist.prevAsk = d.ask ?? null
     if (d.stance === 'move' || d.stance === 'agree') {
-      for (const k of d.reasonKeys ?? []) hist.usedReasons.add(k)
+      for (const k of d.reasonKeys) hist.usedReasons.add(k)
     }
   }
   return hist
 }
 
-const sameTerms = (a: DealTerms | null | undefined, b: DealTerms | null | undefined): boolean =>
-  a != null &&
-  b != null &&
-  a.contractType === b.contractType &&
-  a.capHit === b.capHit &&
-  a.seasons === b.seasons
+function sameTerms(a: DealTerms | null | undefined, b: DealTerms | null | undefined): boolean {
+  if (!a || !b) return false
+  return a.contractType === b.contractType && a.capHit === b.capHit && a.seasons === b.seasons
+}
 
 // ── checked reasons ────────────────────────────────────────────────────────
 
@@ -441,7 +456,10 @@ export async function parkTalk(
   const last = hist.offers.at(-1) ?? null
   let posted: { sheet: Sheet; hash: string } | null = null
   const sheetStands =
-    last !== null && talk.state === 'offered' && talk.sheet !== null && sameTerms(talk.sheet.terms, last)
+    last !== null &&
+    talk.state === 'offered' &&
+    talk.sheet !== null &&
+    sameTerms(talk.sheet.terms, last)
   if (last !== null && !sheetStands && validateSheet(last, talk.snapshot).ok) {
     const cs = await web.capSheet()
     if (cs.status === 'ok') {
@@ -491,7 +509,11 @@ async function switchMode(
           allowedNumbers: [last.capHit, last.seasons],
         }
   if (to === 'agent') {
-    await speak(rt, c, { speaker: 'sully', key: 'agent_round', ...(view === undefined ? {} : { decision: view }) })
+    await speak(rt, c, {
+      speaker: 'sully',
+      key: 'agent_round',
+      ...(view === undefined ? {} : { decision: view }),
+    })
   } else {
     await speak(rt, c, { speaker: 'sully', key: 'step_back' })
   }
@@ -684,7 +706,9 @@ export async function runTurn(
   const keepsSheet = talk.state === 'offered' && sameTerms(talk.sheet?.terms, finalStored.offer)
   await store.updateNegotiation(talk.id, {
     ...base,
-    ...(talk.state === 'offered' && sheetPost === null && !keepsSheet ? { state: 'open' as const } : {}),
+    ...(talk.state === 'offered' && sheetPost === null && !keepsSheet
+      ? { state: 'open' as const }
+      : {}),
   })
 
   // 9. the voices
@@ -726,7 +750,12 @@ export async function runTurn(
       await speak(rt, c, {
         speaker: 'dot',
         key: out.ok ? 'cap_ok' : 'cap_blocked',
-        decision: { stance: 'hold', offer: lastOffer, reasonKeys: [], allowedNumbers: [lastOffer.capHit, lastOffer.seasons] },
+        decision: {
+          stance: 'hold',
+          offer: lastOffer,
+          reasonKeys: [],
+          allowedNumbers: [lastOffer.capHit, lastOffer.seasons],
+        },
         facts,
       })
       dotSpoke = true

@@ -423,9 +423,16 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
       if (FINAL.has(cur.state)) return cur
       for (const k of Object.keys(patch)) {
         if (
-          !['state', 'mode', 'baseContractId', 'patience', 'roundsUsed', 'threadId', 'lastPlayerAt', 'endedReason'].includes(
-            k,
-          )
+          ![
+            'state',
+            'mode',
+            'baseContractId',
+            'patience',
+            'roundsUsed',
+            'threadId',
+            'lastPlayerAt',
+            'endedReason',
+          ].includes(k)
         )
           throw new RangeError(`updateNegotiation may not write ${k}`)
       }
@@ -438,7 +445,8 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
       if (cur === undefined) return { ok: false, code: 'not_found' }
       if (cur.state !== 'open' && cur.state !== 'offered') return { ok: false, code: 'not_open' }
       if (version <= cur.sheetVersion) return { ok: false, code: 'stale_version' }
-      if (sheet.talkId !== talkId || sheet.version !== version) return { ok: false, code: 'bad_sheet' }
+      if (sheet.talkId !== talkId || sheet.version !== version)
+        return { ok: false, code: 'bad_sheet' }
       if (sheetHash(talkId, version, sheet.terms, cur.clubSeasonId) !== hash)
         return { ok: false, code: 'bad_hash' }
       if (!validateSheet(sheet.terms, cur.snapshot).ok) return { ok: false, code: 'bad_sheet' }
@@ -452,7 +460,11 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
       const owner = st.players.get(cur.playerId)?.discordId
       if (owner == null || owner !== userId) return { ok: false, code: 'wrong_user' }
       const same = cur.sheetHash !== null && cur.sheetVersion === version && cur.sheetHash === hash
-      if (same && (cur.state === 'accepted' || cur.state === 'executed') && cur.acceptedBy === 'player')
+      if (
+        same &&
+        (cur.state === 'accepted' || cur.state === 'executed') &&
+        cur.acceptedBy === 'player'
+      )
         return { ok: true, already: true }
       if (cur.state !== 'offered') return { ok: false, code: 'wrong_state' }
       if (!same) return { ok: false, code: 'stale_sheet' }
@@ -464,8 +476,10 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
     executeAgreedDeal: async (id, acceptedBy: AcceptedBy): Promise<ExecResult> => {
       st.execCalls++
       const cur = row(id)
-      if (cur.state === 'executed') return { status: 'already_done', contractId: cur.executedContractId }
-      if (cur.state !== 'accepted' || cur.acceptedBy !== acceptedBy) return { status: 'not_accepted' }
+      if (cur.state === 'executed')
+        return { status: 'already_done', contractId: cur.executedContractId }
+      if (cur.state !== 'accepted' || cur.acceptedBy !== acceptedBy)
+        return { status: 'not_accepted' }
       if (st.execForce !== null) {
         const forced = st.execForce
         put({ ...cur, state: forced.status === 'blocked_stale' ? 'blocked_stale' : 'blocked' })

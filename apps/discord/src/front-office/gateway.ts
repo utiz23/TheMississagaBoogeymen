@@ -191,14 +191,13 @@ export interface FoHandlers {
   /** F10: the Accept button of a season goal. Absent: "not open yet". Gated by `goals_on`, not `talks_on`. */
   onGoalAccept?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'goal' }>): Promise<FoReply>
   /** A teammate button of "Ask Dot" (F9). */
-  onDotPick(ctx: FoCtx, route: Extract<FoRoute, { kind: 'dot' }>): Promise<FoReply>
+  onDotPick?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'dot' }>): Promise<FoReply>
 }
 
 export const SKELETON_HANDLERS: FoHandlers = {
   onMenu: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
   onAccept: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
   onNotYet: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
-  onDotPick: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
 }
 
 // ── The interaction router (pure over a port) ────────────────────────────────
@@ -275,7 +274,13 @@ export function createFoRouter(args: {
               : h.onGoalAccept(ctx, r),
         }
       case 'dot':
-        return { kind: 'dot', run: (ctx) => h.onDotPick(ctx, r) }
+        return {
+          kind: 'dot',
+          run: (ctx) =>
+            h.onDotPick === undefined
+              ? Promise.resolve({ text: NOT_OPEN_TEXT })
+              : h.onDotPick(ctx, r),
+        }
     }
   }
 

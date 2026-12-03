@@ -12,10 +12,7 @@ import {
 } from '@eanhl/db/front-office'
 import { formatUsd } from './checks.ts'
 import type { FoBotId } from './config.ts'
-import {
-  guardPress,
-  type GuardReason,
-} from './guards.ts'
+import { guardPress, type GuardReason } from './guards.ts'
 import {
   dotId,
   type FoCtx,
@@ -60,11 +57,13 @@ export const LEFT_OUT_TEXT =
 export const NO_SEASON_TEXT = 'Talks are not open yet. The season has no end date.'
 export const TOO_LATE_TEXT =
   'It is too close to the deadline to open talks. The deadline signing will run as planned.'
-export const NO_DEAL_TEXT = 'You have no approved deal, so there is nothing to talk about. The operator handles that.'
+export const NO_DEAL_TEXT =
+  'You have no approved deal, so there is nothing to talk about. The operator handles that.'
 export const HAD_TALKS_TEXT = 'You already had your talks this season.'
 export const MONEY_TEXT = 'The front office budget is used up for now. Try again later.'
 export const NO_FAIR_TEXT = 'The front office has no deal data for you yet.'
-export const UNAVAILABLE_TEXT = 'The front office could not read your numbers. Try again in a minute.'
+export const UNAVAILABLE_TEXT =
+  'The front office could not read your numbers. Try again in a minute.'
 export const OPEN_FAILED_TEXT = 'The talks could not be opened. Try again in a minute.'
 export const STALE_TEXT = 'That sheet is no longer open.'
 export const FROZEN_TEXT = 'These talks are paused. Nothing moves until they reopen.'
@@ -88,7 +87,7 @@ export const DOT_PER_DAY = 3
 // ── the runtime ────────────────────────────────────────────────────────────
 
 export interface FoRuntime {
-  handlers: FoHandlers
+  handlers: FoHandlers & Required<Pick<FoHandlers, 'onDotPick'>>
   message: FoMessageHandler
   /** The one fixed note of a frozen talk (the gateway calls it when a guard answers `frozen`). */
   frozenNote: (talk: NegotiationRow) => Promise<void>
@@ -98,7 +97,14 @@ export interface FoRuntime {
 
 const reasonText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
-const LIVE: readonly NegotiationState[] = ['open', 'offered', 'accepted', 'parked', 'frozen', 'idle']
+const LIVE: readonly NegotiationState[] = [
+  'open',
+  'offered',
+  'accepted',
+  'parked',
+  'frozen',
+  'idle',
+]
 
 const JOIN_BOTS: readonly FoBotId[] = ['dot', 'bunk', 'hal', 'sully']
 
@@ -130,7 +136,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
   async function openTalks(ctx: FoCtx, mode: Mode): Promise<FoReply> {
     const player = await playerOf(ctx.userId)
-    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (!player?.isMember) return { text: NOT_MEMBER_TEXT }
     if (player.pressLevel === 'out') return { text: LEFT_OUT_TEXT }
     if (opening.has(player.id)) return { text: UNAVAILABLE_TEXT }
     opening.add(player.id)
@@ -147,7 +153,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
   ): Promise<FoReply> {
     const now = deps.now()
     const season = await store.getClubSeason()
-    if (season === null || season.endsAt === null) return { text: NO_SEASON_TEXT }
+    if (season?.endsAt == null) return { text: NO_SEASON_TEXT }
     // The deadline is the season end minus 24 hours; talks open at least 12 hours before it.
     const deadline = new Date(season.endsAt).getTime() - FO_LIMITS.deadlineLeadHours * 3_600_000
     if (now.getTime() > deadline - FO_LIMITS.minHoursBeforeDeadline * 3_600_000)
@@ -186,7 +192,9 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       seasons: snap.fair.seasons,
     }
     if (!validateSheet(offer, snap).ok) {
-      log(`[frontoffice] open talks: player ${String(player.id)}: the opening offer is not a legal sheet`)
+      log(
+        `[frontoffice] open talks: player ${String(player.id)}: the opening offer is not a legal sheet`,
+      )
       return { text: OPEN_FAILED_TEXT }
     }
 
@@ -245,13 +253,21 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
   /** The player already has a live talk: point to it; "Talk to my agent" also puts Sully on it. */
   async function reopenLive(talk: TalkPassRow, mode: Mode): Promise<FoReply> {
-    const where = talk.threadId === null ? 'Your talks are already open.' : `Your talks are open here: <#${talk.threadId}>`
-    if (mode === 'agent' && talk.mode !== 'agent' && (talk.state === 'open' || talk.state === 'offered')) {
+    const where =
+      talk.threadId === null
+        ? 'Your talks are already open.'
+        : `Your talks are open here: <#${talk.threadId}>`
+    if (
+      mode === 'agent' &&
+      talk.mode !== 'agent' &&
+      (talk.state === 'open' || talk.state === 'offered')
+    ) {
       await store.updateNegotiation(talk.id, { mode: 'agent' })
       const player = await store.getPlayer(talk.playerId)
       if (player !== null) {
         const turns = await store.listTurns(talk.id)
-        const last = [...turns].reverse().find((t) => t.decision.offer !== null)?.decision.offer ?? null
+        const last =
+          [...turns].reverse().find((t) => t.decision.offer !== null)?.decision.offer ?? null
         const c = await makeCtx(rt, { ...talk, mode: 'agent' }, player, null, talk.roundsUsed)
         await speak(rt, c, {
           speaker: 'sully',
@@ -278,7 +294,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
   /** A fixed card from the cap sheet: type, cap hit, seasons left, last season. No model, no talk. */
   async function checkMyDeal(ctx: FoCtx): Promise<FoReply> {
     const player = await playerOf(ctx.userId)
-    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (!player?.isMember) return { text: NOT_MEMBER_TEXT }
     const r = await web.capSheet()
     if (r.status !== 'ok') return { text: UNAVAILABLE_TEXT }
     const deal = r.sheet.deals.find((d) => d.playerId === player.id)
@@ -294,7 +310,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
   async function askDotMenu(ctx: FoCtx): Promise<FoReply> {
     const player = await playerOf(ctx.userId)
-    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (!player?.isMember) return { text: NOT_MEMBER_TEXT }
     if (player.pressLevel === 'out') return { text: DOT_SILENT_TEXT }
     const r = await web.capSheet()
     if (r.status !== 'ok') return { text: UNAVAILABLE_TEXT }
@@ -320,7 +336,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
   async function askDotPick(ctx: FoCtx, mateId: number): Promise<FoReply> {
     const player = await playerOf(ctx.userId)
-    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (!player?.isMember) return { text: NOT_MEMBER_TEXT }
     if (player.pressLevel === 'out') return { text: DOT_SILENT_TEXT }
     const day = edmontonDay(deps.now())
     const used = dotUse.get(player.id)
@@ -330,7 +346,8 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     if (r.status !== 'ok') return { text: UNAVAILABLE_TEXT }
     const own = r.sheet.deals.find((d) => d.playerId === player.id)
     const other = r.sheet.deals.find((d) => d.playerId === mateId && !d.isAi)
-    if (own === undefined || other === undefined || mateId === player.id) return { text: STALE_TEXT }
+    if (own === undefined || other === undefined || mateId === player.id)
+      return { text: STALE_TEXT }
     dotUse.set(player.id, { day, n: n + 1 })
     const info = rosterOf(r.sheet)
     const line = await dotCompareLine(player, own, other, r.sheet, info.names)
@@ -346,7 +363,11 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
   ): Promise<string | null> {
     const last = (d: CapSheetView['deals'][number]): string | undefined => {
       const label = sheet.payrollBySeason.find((s) => s.k === d.yearsLeft - 1)?.label
-      return label === null || label === undefined ? undefined : label
+      return label ?? undefined
+    }
+    const lastLabel = (d: CapSheetView['deals'][number]): { lastSeasonLabel?: string } => {
+      const l = last(d)
+      return l === undefined ? {} : { lastSeasonLabel: l }
     }
     const deal = (d: CapSheetView['deals'][number], who: 'own' | 'named') => ({
       who,
@@ -354,7 +375,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       contractType: d.contractType === 'one-way' ? ('one-way' as const) : ('two-way' as const),
       capHit: d.capHit,
       seasonsLeft: d.yearsLeft,
-      ...(last(d) === undefined ? {} : { lastSeasonLabel: last(d) as string }),
+      ...lastLabel(d),
     })
     const r = await writeFoLine({
       input: {
@@ -490,7 +511,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
   // ── the handlers the gateway takes ──────────────────────────────────────
 
-  const handlers: FoHandlers = {
+  const handlers: FoRuntime['handlers'] = {
     onMenu: (ctx: FoCtx, action: MenuAction) => {
       switch (action) {
         case 'open':
@@ -528,7 +549,11 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     let actions = 0
     for (const t of await store.listTalksForPass()) {
       if (actions >= MAX_ACTIONS_PER_PASS) break
-      if (t.origin !== 'talks' || (t.state !== 'open' && t.state !== 'offered') || t.threadId === null)
+      if (
+        t.origin !== 'talks' ||
+        (t.state !== 'open' && t.state !== 'offered') ||
+        t.threadId === null
+      )
         continue
       const since = new Date(t.lastPlayerAt ?? t.openedAt).getTime()
       const age = now.getTime() - since

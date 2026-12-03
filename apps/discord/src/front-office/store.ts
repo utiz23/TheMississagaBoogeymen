@@ -82,6 +82,16 @@ export type FoTalkStore = FoServiceStore &
     listTalksForPass(): Promise<TalkPassRow[]>
   }
 
+/** True when a service store also has the talk methods (the real one does; a skeleton fake may not). */
+export function isTalkStore(store: FoServiceStore): store is FoTalkStore {
+  const s = store as Partial<FoTalkStore>
+  return (
+    typeof s.openNegotiation === 'function' &&
+    typeof s.executeAgreedDeal === 'function' &&
+    typeof s.listTalksForPass === 'function'
+  )
+}
+
 /** Every switch OFF: what a missing row, a missing column or a failed read means (design 9). */
 export const SETTINGS_ALL_OFF: FoSettings = Object.freeze({
   talksOn: false,

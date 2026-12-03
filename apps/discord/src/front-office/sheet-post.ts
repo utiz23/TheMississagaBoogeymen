@@ -62,9 +62,7 @@ export function sheetLabels(
 ): { start: string; end: string } {
   const start = cap.currentLabel === '' ? fallbackStart : cap.currentLabel
   const named = cap.payrollBySeason.find((s) => s.k === seasons - 1)?.label
-  const end =
-    named ??
-    (seasons <= 1 ? start : `${String(seasons - 1)} seasons after ${start}`)
+  const end = named ?? (seasons <= 1 ? start : `${String(seasons - 1)} seasons after ${start}`)
   return { start, end }
 }
 
@@ -89,7 +87,11 @@ export type CapOutcome =
  * own deal on the sheet (its owner key is read from the sheet, not built). A bad number throws
  * `RangeError` in the rules; this returns `null` then (the caller treats it as unavailable).
  */
-export function runCapCheck(cap: CapSheetView, playerId: number, next: DealTerms): CapOutcome | null {
+export function runCapCheck(
+  cap: CapSheetView,
+  playerId: number,
+  next: DealTerms,
+): CapOutcome | null {
   const own = cap.deals.find((d) => d.playerId === playerId)
   try {
     const r = capCheck({
