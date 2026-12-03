@@ -82,6 +82,14 @@ export const FO_LIMITS = Object.freeze({
   goalPartlyShare: 0.9,
   /** Hal sets goals for deals of this cap hit or more, in dollars (10.1). */
   halDealCapHit: 10_000_000,
+  /** A production goal's target is the player's own number for the window plus this share (10.2). */
+  goalUpliftPct: 0.05,
+  /** A save percentage goal adds this to his own save percentage (a fraction: 0.005 = half a point); 5% of .900 would be out of reach (10.2). */
+  goalSavePctUplift: 0.005,
+  /** Bunk's position goal needs a second position in this share of the player's games or more (10.2). */
+  goalRoleShare: 0.25,
+  /** Bunk's games-played goal needs the player to have played this share of the club's games or less (10.2, my call). */
+  goalAttendanceMax: 0.875,
 } as const)
 
 /**

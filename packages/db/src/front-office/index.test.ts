@@ -54,7 +54,8 @@ void test('no module of the folder imports an ORM or a package (relative imports
   for (const f of files) {
     const text = readFileSync(new URL(f, SRC), 'utf8')
     for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\b[^;]*?from\s+['"]([^'"]+)['"]/g)) {
-      assert.match(m[1]!, /^\.\.?\//, `${f} imports ${m[1]}`)
+      const from = m[1] ?? ''
+      assert.match(from, /^\.\.?\//, `${f} imports ${from}`)
     }
     assert.doesNotMatch(text, /^\s*import\s+['"]/m, `${f} has a bare side-effect import`)
   }

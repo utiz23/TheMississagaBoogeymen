@@ -41,6 +41,10 @@ const EXPECTED = {
   goalCounterHi: 1.3,
   goalPartlyShare: 0.9,
   halDealCapHit: 10_000_000,
+  goalUpliftPct: 0.05,
+  goalSavePctUplift: 0.005,
+  goalRoleShare: 0.25,
+  goalAttendanceMax: 0.875,
 }
 
 void test('FO_LIMITS holds exactly the design values', () => {

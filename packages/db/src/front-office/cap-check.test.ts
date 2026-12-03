@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import { capCheck, type CapCheckInput, type CapDeal } from './cap-check.js'
 import { seasonsLeftOf } from '../news/memory/detect-contract-year.js'
 
+function must<T>(x: T | undefined): T {
+  assert.ok(x !== undefined)
+  return x
+}
+
 const CAP = 104_000_000
 const M = 1_000_000
 
@@ -85,7 +90,7 @@ void test('every season is walked: payroll is reported for each season of the ne
     input({ deals: [deal('a', 50 * M, 1)], replaceOwner: 'z', next: next(2 * M, 7) }),
   )
   assert.equal(r.ok, true)
-  if (r.ok) assert.deepEqual(r.payrollBySeason, [52 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M])
+  assert.deepEqual(r.payrollBySeason, [52 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M])
 })
 
 void test('the first season that breaks the cap is reported', () => {
@@ -151,7 +156,7 @@ function randomInput(rnd: () => number): CapCheckInput {
   const deals: CapDeal[] = []
   for (let i = 0; i < n; i++) {
     deals.push({
-      ownerKey: `p${i}`,
+      ownerKey: `p${String(i)}`,
       capHit: 850_000 + Math.floor(rnd() * 800) * 25_000,
       lengthYears: 1 + Math.floor(rnd() * 7),
       signedIndex: currentIndex - 6 + Math.floor(rnd() * 8),
@@ -159,7 +164,7 @@ function randomInput(rnd: () => number): CapCheckInput {
   }
   return {
     deals,
-    replaceOwner: rnd() < 0.7 ? `p${Math.floor(rnd() * (n + 2))}` : 'fa',
+    replaceOwner: rnd() < 0.7 ? `p${String(Math.floor(rnd() * (n + 2)))}` : 'fa',
     next: {
       contractType: 'one-way',
       capHit: 850_000 + Math.floor(rnd() * 800) * 25_000,
@@ -178,7 +183,7 @@ void test('property: the check agrees with the plain oracle and never passes a d
     const a = randomInput(rnd)
     const r = capCheck(a)
     const o = oracle(a)
-    assert.equal(r.ok, o.ok, `case ${i}`)
+    assert.equal(r.ok, o.ok, `case ${String(i)}`)
     if (r.ok) {
       passed++
       assert.deepEqual(r.payrollBySeason, o.payroll)
@@ -190,7 +195,7 @@ void test('property: the check agrees with the plain oracle and never passes a d
       assert.equal(r.over, r.payroll - a.cap)
     }
   }
-  assert.ok(passed > 200 && failed > 200, `mix: ${passed} pass, ${failed} fail`)
+  assert.ok(passed > 200 && failed > 200, `mix: ${String(passed)} pass, ${String(failed)} fail`)
 })
 
 void test('property: a higher cap hit never turns a fail into a pass; a lower cap never turns a pass into a fail', () => {
@@ -225,6 +230,7 @@ void test('property: payroll never rises from one season to the next (so the fir
   for (let i = 0; i < 1000; i++) {
     const a = randomInput(rnd)
     const o = oracle(a)
-    for (let k = 1; k < o.payroll.length; k++) assert.ok(o.payroll[k]! <= o.payroll[k - 1]!)
+    for (let k = 1; k < o.payroll.length; k++)
+      assert.ok(must(o.payroll[k]) <= must(o.payroll[k - 1]))
   }
 })
