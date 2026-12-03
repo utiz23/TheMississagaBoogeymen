@@ -98,7 +98,8 @@ void test('schema: one approved and one open proposal per player, checks match t
     readFileSync(
       new URL('../../../migrations/0090_contract_explanations.sql', import.meta.url),
       'utf8',
-    )
+    ) +
+    readFileSync(new URL('../../../migrations/0093_front_office.sql', import.meta.url), 'utf8')
   for (const c of cfg.checks) assert.ok(sql.includes(c.name), `migration lacks check ${c.name}`)
   for (const n of names)
     assert.ok(n !== undefined && sql.includes(n), `migration lacks index ${String(n)}`)
