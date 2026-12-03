@@ -29,6 +29,7 @@ void test('main registers the goal step, the talks step and the announce steps',
   const steps = stepsLiteral()
   assert.match(steps, /createGoalPassStep\(\(\) => goals\?\.deps \?\? null\)/)
   assert.match(steps, /name: 'talks',\s+needs: 'talksOn'/)
+  assert.match(steps, /createDeadlineStep\(\(\) => deadline\)/)
   assert.match(steps, /\.\.\.announceSteps\(\(\) => announcer\)/)
 })
 
@@ -48,6 +49,8 @@ void test('startDiscord builds the announcer from the announce store, the Barlow
   assert.match(code, /announcer = createAnnouncer\(\{/)
   assert.match(code, /sendBarlow: barlowSenderFromEnv\(process\.env, config\.channelId\)/)
   assert.match(code, /channelId: config\.channelId/)
+  assert.match(code, /deadline = \{/)
+  assert.match(code, /scoreGoals: \(at\) => scoreOpenGoalsAt\(wired\.deps, at\)/)
   assert.match(code, /rosterNames: async \(\) => \(await announceRoster\.roster\(\)\)\.names/)
   assert.match(code, /ops: deps\.ops/)
 })
