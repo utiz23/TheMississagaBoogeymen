@@ -38,7 +38,7 @@ teammates or club members.
 - **Personality:** confident, fair, a closer. Respects players who make a good case. Not cruel, not a pushover.
 - **What he argues from:**
   - the size rule and its "why" (the player's whole stat history, position group, value score);
-  - comparables: "A forward on a one-way deal has 1,811 games at 1.82 points a game. You have 372. I'm not paying you like him.";
+  - comparables: "I have forwards with five times your games and more points a game. I'm not paying you like them." (no exact numbers: with about 6 players, exact numbers point to one teammate);
   - cap space and the deals that end soon.
 - **Signature lines:** "I want you here. At the right number." / "That's a number, not an argument." /
   "Walk me through it." / "We have a deal."
@@ -117,7 +117,7 @@ teammates or club members.
 ## 6. Open questions for you
 
 1. **Cast:** do Ray (GM), Bunk (Coach), Dot (Capologist) and Hal (Owner) fit? Change names or personalities as you
-   like. Sully at launch or later?
+   like. Sully at launch or later? **Answered 2026-12-02: at launch, the agent of every player.**
 2. **Coach's weight:** how much can Bunk move an offer? (Proposal: a small nudge inside the fair range, never past it.)
 3. **Who may open talks:** only players in a contract year, or anyone once per season?
 4. **Binding or not:** does an agreed deal go live at once (you can still override), or wait for your OK like the
