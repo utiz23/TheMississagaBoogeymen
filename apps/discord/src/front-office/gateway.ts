@@ -53,6 +53,7 @@ export type FoRoute =
   | { kind: 'menu'; action: MenuAction }
   | { kind: 'accept'; talkId: number; version: number; hash8: string }
   | { kind: 'notyet'; talkId: number; version: number }
+  | { kind: 'goal'; goalId: number }
 
 const ID_RE = /^[1-9][0-9]{0,14}$/
 const VERSION_RE = /^[1-9][0-9]{0,5}$/
@@ -60,7 +61,8 @@ const HASH8_RE = /^[0-9a-f]{8}$/
 
 /**
  * `fo:menu:<open|dot|check|agent>`, `fo:accept:<talk>:<version>:<hash8>` or
- * `fo:notyet:<talk>:<version>`; anything else is null (never a guess).
+ * `fo:notyet:<talk>:<version>` or `fo:goal:<goal id>` (a goal's Accept); anything else is null
+ * (never a guess).
  */
 export function routeFoCustomId(customId: string): FoRoute | null {
   const parts = customId.split(':')
@@ -81,6 +83,11 @@ export function routeFoCustomId(customId: string): FoRoute | null {
     if (rest.length !== 2 || !ID_RE.test(talk) || !VERSION_RE.test(version)) return null
     return { kind, talkId: Number(talk), version: Number(version) }
   }
+  if (kind === 'goal') {
+    const [goal = ''] = rest
+    if (rest.length !== 1 || !ID_RE.test(goal)) return null
+    return { kind, goalId: Number(goal) }
+  }
   return null
 }
 
@@ -89,6 +96,9 @@ export const acceptId = (talkId: number, version: number, hash8: string): string
   `fo:accept:${String(talkId)}:${String(version)}:${hash8}`
 export const notYetId = (talkId: number, version: number): string =>
   `fo:notyet:${String(talkId)}:${String(version)}`
+
+/** The Accept button of a season goal pitch (F10). */
+export const goalAcceptId = (goalId: number): string => `fo:goal:${String(goalId)}`
 
 const BUTTON = 2
 const ROW = 1
@@ -171,6 +181,8 @@ export interface FoHandlers {
   onMenu(ctx: FoCtx, action: MenuAction): Promise<FoReply>
   onAccept(ctx: FoCtx, route: Extract<FoRoute, { kind: 'accept' }>): Promise<FoReply>
   onNotYet(ctx: FoCtx, route: Extract<FoRoute, { kind: 'notyet' }>): Promise<FoReply>
+  /** F10: the Accept button of a season goal. Absent: "not open yet". Gated by `goals_on`, not `talks_on`. */
+  onGoalAccept?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'goal' }>): Promise<FoReply>
 }
 
 export const SKELETON_HANDLERS: FoHandlers = {
@@ -222,6 +234,8 @@ export function createFoRouter(args: {
 
   interface Plan {
     kind: string
+    /** The switch that must be ON (a goal press needs `goals_on`, everything else `talks_on`). */
+    needs?: 'goalsOn'
     run: (ctx: FoCtx) => Promise<FoReply>
   }
   function plan(input: FoInteractionInput): Plan | null {
@@ -241,6 +255,15 @@ export function createFoRouter(args: {
         return { kind: 'accept', run: (ctx) => h.onAccept(ctx, r) }
       case 'notyet':
         return { kind: 'notyet', run: (ctx) => h.onNotYet(ctx, r) }
+      case 'goal':
+        return {
+          kind: 'goal',
+          needs: 'goalsOn',
+          run: (ctx) =>
+            h.onGoalAccept === undefined
+              ? Promise.resolve({ text: NOT_OPEN_TEXT })
+              : h.onGoalAccept(ctx, r),
+        }
     }
   }
 
@@ -271,7 +294,7 @@ export function createFoRouter(args: {
         return
       }
       const settings = await deps.store.getSettings()
-      if (!settings.talksOn) {
+      if (!settings[p.needs ?? 'talksOn']) {
         await port.editReply({ content: CLOSED_TEXT })
         done = true
         return
@@ -332,6 +355,12 @@ export function createFoMessageRouter(args: {
   debug?: (m: string) => void
   rate?: RateLimiter
   lock?: TurnLock
+  /**
+   * F10: a message in a thread that is not a talk. It answers true when the thread is a season
+   * goal thread and the message was handled (or deliberately ignored); false means "not a goal
+   * thread either". It runs only after the talk lookup found nothing.
+   */
+  goalMessages?: (input: MessageInput) => Promise<boolean>
 }): (input: MessageInput) => Promise<void> {
   const { deps, config, handler = skeletonMessageHandler, debug = () => undefined } = args
   const rate = args.rate ?? createRateLimiter()
@@ -342,6 +371,7 @@ export function createFoMessageRouter(args: {
     try {
       const talk = await deps.store.getNegotiationByThread(m.channelId)
       if (talk === null) {
+        if (args.goalMessages !== undefined && (await args.goalMessages(m))) return
         // Most threads of the server are not talks: a debug line, not a log line.
         debug(ignoredLine(m.channelId, 'not_a_talk'))
         return
