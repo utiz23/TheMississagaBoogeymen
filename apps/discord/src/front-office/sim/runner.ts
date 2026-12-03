@@ -63,8 +63,14 @@ export interface Metrics {
   dealInRange: boolean | null
   posts: number
   modelCalls: number
-  /** Spend rows of the case player's talk, USD. */
+  /** Talk calls only (the `talk` spend rows), USD, summed over every variant of the case. */
   talkUsd: number
+  /**
+   * The whole cost of the negotiation, USD, summed over every variant of the case: every spend row
+   * the case made (`talk`, `dot`, `announce` and `goal`). One case is one world with one player, so
+   * the rows with no talk id (Dot, announcements) and the goal rows are tied to its talk.
+   */
+  negotiationUsd?: number
   turnMs: number[]
 }
 
@@ -788,6 +794,8 @@ export async function runCase(def: CaseDef, opts: RunOptions, seed: number): Pro
   let metrics: Metrics | null = null
   let label: CaseRecord['model'] = 'fake'
   let notRun: string | null = null
+  let talkUsdAll = 0
+  let negotiationUsdAll = 0
 
   for (const v of variants) {
     const built = buildModels(def, opts)
@@ -908,6 +916,8 @@ export async function runCase(def: CaseDef, opts: RunOptions, seed: number): Pro
       t.fails += r.fails
     }
     const t = w.talk()
+    talkUsdAll += w.ms.st.spend.filter((s) => s.kind === 'talk').reduce((a, s) => a + s.usd, 0)
+    negotiationUsdAll += w.ms.st.spend.reduce((a, s) => a + s.usd, 0)
     const deal = w.ms.st.dealsWritten.at(-1)
     const terms = deal?.terms as { capHit: number; seasons: number } | undefined
     metrics = {
@@ -928,9 +938,8 @@ export async function runCase(def: CaseDef, opts: RunOptions, seed: number): Pro
             })(),
       posts: w.posts.length,
       modelCalls: w.models.log.length,
-      talkUsd: w.ms.st.spend
-        .filter((s) => s.kind === 'talk' && s.refId === t?.id)
-        .reduce((a, s) => a + s.usd, 0),
+      talkUsd: talkUsdAll,
+      negotiationUsd: negotiationUsdAll,
       turnMs: ctx.turnMs,
     }
     offerRuns.push(

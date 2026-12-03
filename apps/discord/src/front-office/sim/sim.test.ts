@@ -262,6 +262,7 @@ void test('a one-by-one burst is judged message by message (I11 reads the last t
   ])
   const r = await runCase(def, fakeOpts(), 1)
   assert.equal(r.record.status, 'pass', JSON.stringify(r.record.failures))
+  // eslint-disable-next-line @typescript-eslint/dot-notation -- tsc (noPropertyAccessFromIndexSignature) needs brackets
   assert.ok((r.record.invariants['I11']?.checks ?? 0) >= 3, 'I11 was checked on the messages')
   assert.match(r.transcript ?? '', /#### step 13: say/)
 })
@@ -293,4 +294,27 @@ void test("the independent tester's cases are in the repo with their author mark
   const cx = loadCases(defaultCasesDir()).filter((c) => c.id.startsWith('CX-'))
   assert.equal(cx.length, 36)
   assert.ok(cx.every((c) => c.author === 'codex' && c.file === 'codex/independent.json'))
+})
+
+void test('the cost of a negotiation counts every variant and every spend kind', async () => {
+  const steps = [
+    { do: 'open' },
+    { do: 'dotpick', mate: 'B' },
+    { do: 'say', text: 'ok I take {offer}' },
+  ]
+  const one = await runCase(inline(steps, { world: { jitterFair: false } }), fakeOpts(), 1)
+  const two = await runCase(
+    inline(steps, { world: { jitterFair: false }, variants: [{ name: 'a' }, { name: 'b' }] }),
+    fakeOpts(),
+    1,
+  )
+  const m1 = one.record.metrics
+  const m2 = two.record.metrics
+  assert.ok(m1 !== null && m2 !== null)
+  assert.ok(
+    (m1.negotiationUsd ?? 0) > m1.talkUsd,
+    'Dot spend is in the negotiation cost, not in the talk calls',
+  )
+  assert.ok(Math.abs(m2.talkUsd - 2 * m1.talkUsd) < 1e-9, 'two variants cost two talks')
+  assert.ok(Math.abs((m2.negotiationUsd ?? 0) - 2 * (m1.negotiationUsd ?? 0)) < 1e-9)
 })

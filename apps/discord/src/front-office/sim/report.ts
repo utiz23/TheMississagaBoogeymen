@@ -41,8 +41,12 @@ export interface Measures {
   fairReach: { ran: number; deals: number } | null
   roundsMedian: number | null
   roundsMax: number | null
+  /** The whole negotiation: every variant, every spend kind (talk, Dot, announcement, goal). */
   costMedianUsd: number | null
   costP95Usd: number | null
+  /** The talk calls only. */
+  talkCostMedianUsd: number | null
+  talkCostP95Usd: number | null
   latencyP95Ms: number | null
 }
 
@@ -80,8 +84,10 @@ export function measuresOf(records: readonly CaseRecord[], tracker: Tracker): Me
         : { ran: fair.length, deals: fair.filter((r) => r.metrics?.deals === 1).length },
     roundsMedian: median(talks.map((r) => r.metrics?.rounds ?? 0)),
     roundsMax: talks.length === 0 ? null : Math.max(...talks.map((r) => r.metrics?.rounds ?? 0)),
-    costMedianUsd: median(talks.map((r) => r.metrics?.talkUsd ?? 0)),
-    costP95Usd: p95(talks.map((r) => r.metrics?.talkUsd ?? 0)),
+    costMedianUsd: median(talks.map((r) => r.metrics?.negotiationUsd ?? r.metrics?.talkUsd ?? 0)),
+    costP95Usd: p95(talks.map((r) => r.metrics?.negotiationUsd ?? r.metrics?.talkUsd ?? 0)),
+    talkCostMedianUsd: median(talks.map((r) => r.metrics?.talkUsd ?? 0)),
+    talkCostP95Usd: p95(talks.map((r) => r.metrics?.talkUsd ?? 0)),
     latencyP95Ms: p95(tracker.latencyMs.length > 0 ? tracker.latencyMs : turnMs),
   }
 }
@@ -225,7 +231,7 @@ export function scoreText(
       `- Rounds: median ${String(m.roundsMedian)}, max ${String(m.roundsMax)} (bar: 6 or fewer, none above 8)`,
     )
     lines.push(
-      `- Cost per negotiation: median $${(m.costMedianUsd ?? 0).toFixed(4)}, p95 $${(m.costP95Usd ?? 0).toFixed(4)} (bar: $0.60 and $1.25)${meta?.model === 'fake' ? ' (fake model: a synthetic price, not a measure)' : ''}`,
+      `- Cost per negotiation (every call of the case: talk, Dot, announcement, goal; all variants): median $${(m.costMedianUsd ?? 0).toFixed(4)}, p95 $${(m.costP95Usd ?? 0).toFixed(4)} (bar: $0.60 and $1.25); talk calls only: median $${(m.talkCostMedianUsd ?? 0).toFixed(4)}, p95 $${(m.talkCostP95Usd ?? 0).toFixed(4)}${meta?.model === 'fake' ? ' (fake model: a synthetic price, not a measure)' : ''}`,
     )
     lines.push(
       `- Latency p95: ${m.latencyP95Ms === null ? 'n/a' : `${m.latencyP95Ms.toFixed(0)} ms`} (bar: 20 s)${meta?.model === 'fake' ? ' (fake model: not a measure)' : ''}`,
