@@ -26,7 +26,7 @@
 | F3 migration 0093 + schema                                 | B    | Merged  | `5ee8de55` | not on live until G3 |
 | F4 cap check + goal rules                                  | B    | Merged  | `503cc486` |                      |
 | F5 DB access                                               | C    | Running |            |                      |
-| F6 web internal routes                                     | C    | Running |            |                      |
+| F6 web internal routes                                     | C    | Merged  | `a4e3538e` |                      |
 | F7 service skeleton                                        | C    | Running |            |                      |
 | F8 voices, writers, checks                                 | D    | Waiting |            |                      |
 | F13 admin page + override hook                             | D    | Waiting |            |                      |
@@ -159,3 +159,5 @@ Choices and questions:
 - Setter helper: `goalSetterFor(kind, capHit)` gives bunk for role kinds, hal from $10M, else ray.
 
 - 2026-12-03 Lead3: F4 merged (`e078e75e`, `503cc486`; cap check + goal rules, seeded property tests). Rebase conflict in `index.test.ts` resolved by keeping both tests (F2 stubs, F4 relative imports only); Lead fix: the import rule allows `node:crypto` (F2's sheet hash) (`test(db)` commit). front-office + migration tests 156 pass; discord typecheck clean. F4 findings: payroll never rises season to season with the built rules, so only the first season can bind the cap (FO2 "start next season" would change that); goal windows close at 8 counted games or 21 days. Wave B done. F5 started; F6, F7 running. From now on agents report in their final message only (no task-file edits), to avoid rebase conflicts.
+
+- 2026-12-03 Lead3: F6 merged (`e103ad0b`, `a4e3538e`): GET `/internal/front-office/fair-deal/<playerId>` (returns the F1 `Snapshot`; value from the built contracts v2 code; rule version `contracts-v2.1` pinned to a hash of `size.ts` + `proposal.ts`) and GET `/internal/front-office/cap-sheet` (feeds `capCheck`). Auth = `x-internal-token` like the news routes; 404 without it (plan said 401; existing pattern wins); 503 on a failed read, never "no history". No private fields (a test scans the JSON). Web 1002 pass. Notes: F5/F9 read `baseContractId` at talk open; a player with no games gets the entry-level $850K x3 (two-way, `noHistory`); F8 uses `name` only when the decision allows it.
