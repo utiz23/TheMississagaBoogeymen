@@ -55,7 +55,8 @@ void test('no module of the folder imports an ORM or a package (relative imports
     const text = readFileSync(new URL(f, SRC), 'utf8')
     for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\b[^;]*?from\s+['"]([^'"]+)['"]/g)) {
       const from = m[1] ?? ''
-      assert.match(from, /^\.\.?\//, `${f} imports ${from}`)
+      // node:crypto is allowed: the term sheet hash (F2) is deterministic.
+      assert.match(from, /^(\.\.?\/|node:crypto$)/, `${f} imports ${from}`)
     }
     assert.doesNotMatch(text, /^\s*import\s+['"]/m, `${f} has a bare side-effect import`)
   }
