@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tests index fixed fixtures */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { capCheck } from '@eanhl/db/front-office'
 import type { PublicContractRow } from '@eanhl/db/queries'
 import { CAP_LIMIT } from '../contracts/size.ts'
 import { buildCalendarFromTitles, seasonIndexOf, seasonsLeft } from '../contracts/seasons.ts'
@@ -243,4 +244,40 @@ void test('a failed read or no running season gives 503, never a payroll of 0', 
     ).status,
     503,
   )
+})
+
+void test('the sheet deals feed capCheck (F4) and agree with the sheet payroll by season', () => {
+  const sheet = buildCapSheet(input)
+  const deals = sheet.deals.map((d) => ({
+    ownerKey: d.ownerKey,
+    capHit: d.capHit,
+    lengthYears: d.lengthYears,
+    signedIndex: d.signedIndex,
+  }))
+  const next = { contractType: 'one-way' as const, capHit: 1_000_000, seasons: 3 }
+  // A free agent adds only the new cap hit.
+  const added = capCheck({
+    deals,
+    replaceOwner: 'p24',
+    next,
+    currentIndex: sheet.currentIndex,
+    cap: sheet.cap,
+  })
+  assert.ok(added.ok)
+  added.payrollBySeason.forEach((p, k) => {
+    assert.equal(p, sheet.payrollBySeason[k]!.payroll + 1_000_000)
+  })
+  // A replacement frees the old deal in every season.
+  const replaced = capCheck({
+    deals,
+    replaceOwner: 'p21',
+    next,
+    currentIndex: sheet.currentIndex,
+    cap: sheet.cap,
+  })
+  assert.ok(replaced.ok)
+  replaced.payrollBySeason.forEach((p, k) => {
+    const old = k < 4 ? 9_000_000 : 0
+    assert.equal(p, sheet.payrollBySeason[k]!.payroll - old + 1_000_000)
+  })
 })
