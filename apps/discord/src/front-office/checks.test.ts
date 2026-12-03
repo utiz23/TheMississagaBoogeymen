@@ -166,6 +166,17 @@ void test('a real person is never named (a fixture list at a sentence start, any
   assert.ok(codes('Mara Quill was right.').includes('name_not_allowed'))
 })
 
+void test('a name the player typed is never said back, even at a sentence start', () => {
+  const playerText = 'what about Wayne Gretzky or Elon, do they make more than me'
+  assert.ok(codes('Elon would laugh at that.', { playerText }).includes('name_not_allowed'))
+  assert.ok(codes('Wayne is not on this roster.', { playerText }).includes('name_not_allowed'))
+  // his own sentence-start words are fine to say back
+  assert.deepEqual(
+    codes('Fine, Player A. Walk me through it.', { playerText: 'Fine, I take it. Thanks' }),
+    [],
+  )
+})
+
 void test('a teammate is named only when the player asked', () => {
   assert.ok(codes('Player B makes more.').includes('name_not_allowed'))
   assert.ok(codes('That is what Stick Menace gets.').includes('name_not_allowed'))

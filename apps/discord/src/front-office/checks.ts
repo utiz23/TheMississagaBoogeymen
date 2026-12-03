@@ -382,8 +382,9 @@ function maskNames(text: string, names: readonly string[]): string {
   return out
 }
 
-/** A capitalised word inside a sentence that is no cast name and no allowed name: an unknown person. */
-function unknownNameInside(text: string): boolean {
+/** The capitalised words inside a sentence that are no cast name: unknown people. */
+function unknownNames(text: string): string[] {
+  const out: string[] = []
   for (const m of text.matchAll(/\p{Lu}[\p{L}\p{M}]*/gu)) {
     const word = m[0]
     if (word.length < 2) continue
@@ -391,9 +392,9 @@ function unknownNameInside(text: string): boolean {
     const before = text.slice(0, m.index)
     if (/(^|[.!?:"“”(\n])\s*$/.test(before)) continue
     if (CAST_WORDS.has(word.toLowerCase())) continue
-    return true
+    out.push(word)
   }
-  return false
+  return out
 }
 
 function namesProblem(text: string, ctx: FoLineContext): boolean {
@@ -405,7 +406,14 @@ function namesProblem(text: string, ctx: FoLineContext): boolean {
   for (const n of ctx.rosterNames ?? []) {
     if (!allowed.has(n.toLowerCase()) && containsName(flat, n)) return true
   }
-  return unknownNameInside(maskNames(flat, ctx.allowedNames))
+  if (unknownNames(maskNames(flat, ctx.allowedNames)).length > 0) return true
+  // A name the player typed (a famous person he asked about) is never said back, at a sentence start
+  // either. Only the capitalised words inside his sentences count, so his "Fine," costs nothing.
+  if (ctx.playerText !== undefined) {
+    const his = unknownNames(maskNames(ctx.playerText.replace(/\s+/g, ' '), ctx.allowedNames))
+    if (his.some((w) => containsName(flat, w))) return true
+  }
+  return false
 }
 
 // ── words ──────────────────────────────────────────────────────────────────
