@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   FO_CHECK_CODES,
+  FO_SENTENCE_STARTERS,
   formatUsd,
   formatUsdShort,
   lineProblems,
@@ -164,6 +165,71 @@ void test('a real person is never named (a fixture list at a sentence start, any
   // only the front office cast may be named: not the reporters either
   assert.ok(codes('Gord thinks so too.').includes('name_not_allowed'))
   assert.ok(codes('Mara Quill was right.').includes('name_not_allowed'))
+})
+
+void test('a capitalised word that starts a sentence is a name unless it is an ordinary word (F17 concern 2)', () => {
+  // famous and unknown surnames, at the start of the text, after a full stop, in quotes
+  for (const n of [
+    'Kane',
+    'Gretzky',
+    'Crosby',
+    'Ovechkin',
+    'Hasek',
+    'Messier',
+    'Federer',
+    'Beyonce',
+  ]) {
+    assert.ok(codes(`${n} would take that deal.`).includes('name_not_allowed'), `${n} first`)
+    assert.ok(
+      codes(`Fine. ${n} never settled for that.`).includes('name_not_allowed'),
+      `${n} after a full stop`,
+    )
+    assert.ok(
+      codes(`He said "${n} had more to give."`).includes('name_not_allowed'),
+      `${n} in quotes`,
+    )
+    assert.ok(codes(`Ask this: ${n} would not.`).includes('name_not_allowed'), `${n} after colon`)
+    assert.ok(codes(`“${n} would.” Fine.`).includes('name_not_allowed'), `${n} in curly quotes`)
+    assert.ok(codes(`Well? ${n}, then.`).includes('name_not_allowed'), `${n} after a question`)
+  }
+  // a name that is not in the hint list at all
+  assert.ok(codes('Zorblax would take that deal.').includes('name_not_allowed'))
+  // an allowed name, a cast name and an ordinary starter at a sentence start are fine
+  assert.deepEqual(codes('Player A, walk me through it. Ray is listening.'), [])
+  assert.deepEqual(codes("That's a number, not an argument. Don't push it. It's fair."), [])
+  assert.deepEqual(codes('Raymond would say the same. Dot checked it. Sully agrees.'), [])
+  // possessive of an allowed or cast name is not a new name
+  assert.deepEqual(codes("Ray's number stands. Player A's term is three seasons."), [])
+})
+
+void test('the ordinary sentence starters are an explicit list with no surname or celebrity in it', () => {
+  assert.ok(FO_SENTENCE_STARTERS.size > 100 && FO_SENTENCE_STARTERS.size < 450)
+  for (const w of FO_SENTENCE_STARTERS) assert.equal(w, w.toLowerCase(), w)
+  for (const bad of [
+    'kane',
+    'gretzky',
+    'crosby',
+    'smith',
+    'brown',
+    'young',
+    'king',
+    'will',
+    'may',
+  ]) {
+    assert.ok(!FO_SENTENCE_STARTERS.has(bad), bad)
+  }
+})
+
+void test('the sentence-start rule does not break the words the voices are told to say', () => {
+  for (const line of [
+    'Walk me through it.',
+    "That's a number, not an argument.",
+    'The salary cap is.',
+    'Not interested. What is going to change?',
+    "Ray's department.",
+  ]) {
+    assert.ok(!codes(line).includes('name_not_allowed'), line)
+  }
 })
 
 void test('a name the player typed is never said back, even at a sentence start', () => {

@@ -270,8 +270,9 @@ const STAT_AFTER =
 // ── names ──────────────────────────────────────────────────────────────────
 
 /**
- * Names that may not start a sentence either: famous real names, and the press cast. (Any unknown
- * capitalised name inside a sentence is caught anyway.)
+ * Names that may never appear, anywhere: famous real names, and the press cast. (Any unknown
+ * capitalised word that is not an ordinary sentence starter is caught anyway, inside a sentence or at
+ * its start; this list also catches a name written in lower case or in capitals.)
  */
 const REAL_NAME_HINTS: readonly string[] = [
   'Gretzky',
@@ -382,15 +383,70 @@ function maskNames(text: string, names: readonly string[]): string {
   return out
 }
 
-/** The capitalised words inside a sentence that are no cast name: unknown people. */
-function unknownNames(text: string): string[] {
+/**
+ * The ordinary words that may start a sentence (lower case). Any other capitalised word at a
+ * sentence start is read as a name, so "Kane would take that." fails like "Say Kane would." A false
+ * alarm costs one rewrite and then a fixed template. The list is explicit and small: the function
+ * words of English (articles, pronouns, auxiliaries, prepositions, conjunctions, common adverbs), the
+ * words the fixed templates and the voices' own example lines start sentences with, and the plain
+ * deal words. It holds no word that is also a common surname or first name. A test runs every
+ * template through the check, so a template that starts with a word missing here fails there.
+ */
+export const FO_SENTENCE_STARTERS: ReadonlySet<string> = new Set(
+  `a an the this that these those my your our his her its their some any no every each all both
+    either neither another other such many much more most few several nothing something everything
+    anything nobody everyone someone anyone
+    i we you he she it they me us him them who whom whose which what where when why how
+    is are was were be been am do does did have has had can could would should shall might must
+    let lets
+    and but or so yet for nor if then than because although though while whereas unless until since
+    after before during about above below over under with without within between into onto through
+    from to of on in at by as like
+    not never always still just also only even again already often now here there today tonight
+    tomorrow yesterday soon maybe perhaps honestly frankly clearly sadly sure fine okay ok yes
+    thanks thank please sorry well right
+    hello hi hey welcome good great nice fair splendid understood noted
+    look listen see hold wait take make give keep try ask tell say read walk press typing almost
+    close words yours
+    play talk stay stop start go come get put bring show think remember trust consider run work
+    use need want leave sign send pass shoot score win lose move build count follow focus forget
+    imagine prove earn pay accept decline stand skip wait check compare name pick choose answer
+    once otherwise however instead besides meanwhile actually obviously anyway whatever enough
+    plenty simple easy hard big real half
+    goals points games stats payroll roster salary money dollars year years ice puck hockey team
+    club front office talks sheet accept signed signing signings deadline compete done hmm
+    appreciate appreciated interesting respectfully bold ambitious generous happy glad believe
+    congratulations role form effort patience steady careful absolutely certainly exactly
+    precisely correct nope ah oh ha wow later quiet calm brief honest
+    offer offers deal deals contract contracts cap number numbers term terms season seasons final
+    standing current new old same first second third last next one two three four five six
+    player players
+    don't doesn't didn't can't won't isn't aren't wasn't weren't wouldn't couldn't shouldn't
+    haven't hasn't hadn't it's that's there's here's what's let's who's how's
+    i'm i'll i've i'd we're we'll we've you're you'll you've he's she's they're they'll`
+    .split(/\s+/)
+    .filter((w) => w !== ''),
+)
+
+/** The capitalised words in a text that are no cast name: unknown people. */
+function unknownNames(
+  text: string,
+  opts: { strictStart: boolean } = { strictStart: true },
+): string[] {
   const out: string[] = []
-  for (const m of text.matchAll(/\p{Lu}[\p{L}\p{M}]*/gu)) {
-    const word = m[0]
+  for (const m of text.matchAll(/\p{Lu}[\p{L}\p{M}]*(?:['’]\p{L}+)?/gu)) {
+    const token = m[0]
+    const word = token.replace(/['’]\p{L}+$/u, '')
     if (word.length < 2) continue
     if (word === word.toUpperCase()) continue
-    const before = text.slice(0, m.index)
-    if (/(^|[.!?:"“”(\n])\s*$/.test(before)) continue
+    const before = text.slice(0, m.index).replace(/[*_~>\s]+$/u, ' ')
+    if (/(^|[.!?:"“”‘…(\n])\s*$/.test(before) || /(^|\s)'\s*$/.test(before)) {
+      // A sentence start (or the start of a quote): an ordinary word may stand here. The player's
+      // own text keeps the old reading (his "Fine," costs nothing): only the line is strict.
+      if (!opts.strictStart) continue
+      if (FO_SENTENCE_STARTERS.has(token.toLowerCase().replace(/’/g, "'"))) continue
+      if (FO_SENTENCE_STARTERS.has(word.toLowerCase())) continue
+    }
     if (CAST_WORDS.has(word.toLowerCase())) continue
     out.push(word)
   }
@@ -410,7 +466,9 @@ function namesProblem(text: string, ctx: FoLineContext): boolean {
   // A name the player typed (a famous person he asked about) is never said back, at a sentence start
   // either. Only the capitalised words inside his sentences count, so his "Fine," costs nothing.
   if (ctx.playerText !== undefined) {
-    const his = unknownNames(maskNames(ctx.playerText.replace(/\s+/g, ' '), ctx.allowedNames))
+    const his = unknownNames(maskNames(ctx.playerText.replace(/\s+/g, ' '), ctx.allowedNames), {
+      strictStart: false,
+    })
     if (his.some((w) => containsName(flat, w))) return true
   }
   return false

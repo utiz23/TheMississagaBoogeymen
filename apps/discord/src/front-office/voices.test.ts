@@ -43,7 +43,14 @@ void test('no voice text holds a swear word, a private word, a real or dropped n
   for (const id of FO_BOT_IDS) {
     for (const speaker of FO_BOT_IDS) {
       const block = voiceBlock(id, [speaker])
-      const bad = lineProblems(block, {
+      // A voice block is instruction text, not a posted line: its sentences start with verbs
+      // ("Praise is brief", "Humour is blunt"). Lower the first letter of each sentence so the
+      // check still reads every name inside a sentence, as it did before the sentence-start rule.
+      const prose = block.replace(
+        /(^|[.!?:"\n]\s*)(\p{Lu})/gu,
+        (_m, a: string, b: string) => `${a}${b.toLowerCase()}`,
+      )
+      const bad = lineProblems(prose, {
         allowedNumbers: [],
         allowedNames: [],
         dealSigned: true,
