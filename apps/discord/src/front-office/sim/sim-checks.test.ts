@@ -197,6 +197,21 @@ void test('I9, I10 and I12: money over a cap, a second talk, and a goal that cha
   for (const inv of ['I9', 'I10', 'I12']) assert.ok(failed(mon, inv), `${inv} is found`)
 })
 
+void test('I9: spend made before the operator lowered the cap is not a fault; more spend past it is', async () => {
+  const { w, mon } = await world()
+  const t = w.talk()
+  assert.ok(t !== null)
+  w.ms.st.spend.push({ kind: 'talk', refId: t.id, usd: 0.0047, at: '' })
+  mon.after(mon.before(), info({ kind: 'other' }))
+  assert.ok(!failed(mon, 'I9'), 'under the cap at the time')
+  w.ms.st.settings = { ...w.ms.st.settings, talkCapUsd: 0.0001 }
+  mon.after(mon.before(), info({ i: 1, kind: 'other' }))
+  assert.ok(!failed(mon, 'I9'), 'the lowered cap does not reach back')
+  w.ms.st.spend.push({ kind: 'talk', refId: t.id, usd: 0.001, at: '' })
+  mon.after(mon.before(), info({ i: 2, kind: 'other' }))
+  assert.ok(failed(mon, 'I9'), 'new spend past the cap in force is found')
+})
+
 // ── the import graph (F14 (c)): no database client reaches the simulator ────
 
 function valueImports(file: string): string[] {

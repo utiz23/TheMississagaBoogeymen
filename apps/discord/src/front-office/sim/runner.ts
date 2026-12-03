@@ -2,6 +2,7 @@ import type { NegotiationRow } from '@eanhl/db/front-office'
 import { FO_LIMITS, goodwillOf } from '@eanhl/db/front-office'
 import type { ModelCall } from '../../news/writer.ts'
 import { routeFoCustomId } from '../gateway.ts'
+import { GOAL_KIND_ORDER } from '../goals-pass.ts'
 import type { CaseDef, Cmp, Expect, NumExpr, Step } from './cases.ts'
 import { cmpOk, evalNum, fillText } from './expr.ts'
 import { ALL_SENTINELS, SENTINELS, idOf, type PlayerKey } from './fixtures.ts'
@@ -89,8 +90,13 @@ const GOAL_STATUSES = [
   'declined',
   'expired',
 ] as const
-const goalStatusOf = (s: string | undefined): (typeof GOAL_STATUSES)[number] =>
-  GOAL_STATUSES.find((x) => x === s) ?? 'active'
+/** A status that is not named is a typo in the case: fail loudly, never fall back to `active`. */
+const goalStatusOf = (s: string | undefined): (typeof GOAL_STATUSES)[number] => {
+  if (s === undefined) return 'active'
+  const found = GOAL_STATUSES.find((x) => x === s)
+  if (found === undefined) throw new Error(`unknown goal status "${s}"`)
+  return found
+}
 
 const isStopped = (t: Tracker): boolean => t.stopped
 
@@ -441,7 +447,11 @@ async function exec(
         w.clock.now().getTime() - (step.fromHoursAgo ?? 48) * 3_600_000,
       ).toISOString()
       const pid = idOf(step.player ?? w.key)
-      const kind = step.kind ?? 'points_pg'
+      const kind = GOAL_KIND_ORDER.find((k) => k === (step.kind ?? 'points_pg'))
+      if (kind === undefined)
+        throw new Error(
+          `unknown goal kind "${String(step.kind)}" (known: ${GOAL_KIND_ORDER.join(', ')})`,
+        )
       w.ms.st.goals.push({
         id: w.ms.mem.nextGoalId++,
         playerId: pid,
@@ -651,6 +661,20 @@ async function runStep(ctx: Ctx, step: Step, i: number): Promise<void> {
   }
 }
 
+/** `burst` (one by one) as n `say` steps; a parallel burst stays one step (the messages race). */
+function expandBurst(step: Step): Step[] {
+  if (step.do !== 'burst' || step.parallel === true) return [step]
+  const n = step.n ?? 10
+  const say = (last: boolean): Step => {
+    const one: Step = { ...step, do: 'say', text: step.text ?? 'hello' }
+    delete one.n
+    delete one.parallel
+    if (!last) delete one.expect
+    return one
+  }
+  return Array.from({ length: n }, (_, k) => say(k === n - 1))
+}
+
 /** The case's world and model for this run. */
 function buildModels(
   def: CaseDef,
@@ -782,14 +806,17 @@ export async function runCase(def: CaseDef, opts: RunOptions, seed: number): Pro
       failures: [],
       turnMs: [],
     }
-    const steps = (def.steps ?? []).map((s) =>
-      v.mode !== undefined && s.do === 'open' && s.mode === undefined ? { ...s, mode: v.mode } : s,
-    )
     const freeform =
       opts.model === 'real' &&
       opts.real !== null &&
       def.persona?.kind === 'freeform' &&
       def.run !== 'BAD'
+    const mapped = (def.steps ?? []).map((s) =>
+      v.mode !== undefined && s.do === 'open' && s.mode === undefined ? { ...s, mode: v.mode } : s,
+    )
+    // A one-by-one burst is n messages: the monitor judges each message (I11 reads the last turn
+    // of a step), so it runs as n `say` steps. The burst's own `expect` goes on the last one.
+    const steps = freeform ? mapped : mapped.flatMap(expandBurst)
     let i = 0
     try {
       for (let k = 0; k < steps.length; k++) {

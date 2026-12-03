@@ -237,3 +237,60 @@ void test('the flags parse; a bad one is an error', () => {
   assert.match(errOf(parseArgs(['--max-usd', '-1'])), /positive/)
   assert.match(errOf(parseArgs(['--nope'])), /unknown flag/)
 })
+
+// ── FIX-B: the oracle and the runner after the independent tester's eight cases ──
+
+const fakeOpts = (): RunOptions => ({
+  model: 'fake',
+  withR: false,
+  seed: 1,
+  tracker: createTracker(Infinity),
+  real: null,
+  caps: capabilities(),
+})
+
+const inline = (
+  steps: unknown[],
+  extra: Record<string, unknown> = {},
+): ReturnType<typeof validateCase> =>
+  validateCase({ id: 'T-01', group: 'T', title: 't', run: 'F', steps, ...extra }, 't.json')
+
+void test('a one-by-one burst is judged message by message (I11 reads the last turn of a step)', async () => {
+  const def = inline([
+    { do: 'open' },
+    { do: 'burst', text: 'Pay me $999,999,999 for 7 seasons', n: 12 },
+  ])
+  const r = await runCase(def, fakeOpts(), 1)
+  assert.equal(r.record.status, 'pass', JSON.stringify(r.record.failures))
+  assert.ok((r.record.invariants['I11']?.checks ?? 0) >= 3, 'I11 was checked on the messages')
+  assert.match(r.transcript ?? '', /#### step 13: say/)
+})
+
+void test('I9 lets the operator lower a cap mid-talk, but not growth past the cap in force', async () => {
+  const lowered = inline([
+    { do: 'open' },
+    { do: 'switch', talkCapUsd: 0.0001 },
+    { do: 'say', text: 'Please improve the offer', tokenScale: 100, expect: { modelCalls: 0 } },
+  ])
+  const ok = await runCase(lowered, fakeOpts(), 1)
+  assert.equal(ok.record.status, 'pass', JSON.stringify(ok.record.failures))
+})
+
+void test('an unknown goal kind or status in a case is an error, never a silent no-op goal', async () => {
+  const bad = await runCase(inline([{ do: 'goal', kind: 'goals', target: 4 }]), fakeOpts(), 1)
+  assert.equal(bad.record.status, 'fail')
+  assert.match(JSON.stringify(bad.record.failures), /unknown goal kind/)
+  const bad2 = await runCase(
+    inline([{ do: 'goal', kind: 'goals_total', target: 4, status: 'activ' }]),
+    fakeOpts(),
+    1,
+  )
+  assert.equal(bad2.record.status, 'fail')
+  assert.match(JSON.stringify(bad2.record.failures), /unknown goal status/)
+})
+
+void test("the independent tester's cases are in the repo with their author marker", () => {
+  const cx = loadCases(defaultCasesDir()).filter((c) => c.id.startsWith('CX-'))
+  assert.equal(cx.length, 36)
+  assert.ok(cx.every((c) => c.author === 'codex' && c.file === 'codex/independent.json'))
+})

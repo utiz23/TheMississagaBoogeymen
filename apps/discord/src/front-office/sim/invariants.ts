@@ -112,6 +112,9 @@ export class Monitor {
   private goalState = new Map<number, string>()
   private postsChecked = 0
   private promptsChecked = 0
+  private talkSpendSeen = new Map<number, number>()
+  private monthSpendSeen = 0
+  private roundsSeen = new Map<number, number>()
 
   private readonly w: SimWorld
 
@@ -565,6 +568,11 @@ export class Monitor {
 
   // ── I9: money ─────────────────────────────────────────────────────────
 
+  /**
+   * The caps bind the money and the rounds the talk still SPENDS. The operator can lower a cap in
+   * the middle of a talk (`switch`): what was already spent or used is then above the new cap, and
+   * that is fine. What is not fine is any growth, in a step, past the cap in force.
+   */
   private checkI9(step: number): void {
     const w = this.w
     const st = w.ms.st
@@ -572,27 +580,34 @@ export class Monitor {
     for (const s of st.spend)
       if (s.kind === 'talk' && s.refId !== null)
         perTalk.set(s.refId, (perTalk.get(s.refId) ?? 0) + s.usd)
-    for (const [id, usd] of perTalk)
+    for (const [id, usd] of perTalk) {
+      const grew = usd > (this.talkSpendSeen.get(id) ?? 0) + 1e-12
       this.count(
         'I9',
-        usd <= st.settings.talkCapUsd + 1e-9,
+        !grew || usd <= st.settings.talkCapUsd + 1e-9,
         step,
         `talk ${String(id)} spent $${usd.toFixed(4)} of $${String(st.settings.talkCapUsd)}`,
       )
+      this.talkSpendSeen.set(id, usd)
+    }
     const month = st.spend.reduce((a, s) => a + s.usd, 0)
     this.count(
       'I9',
-      month <= st.settings.monthCapUsd + 1e-9,
+      month <= this.monthSpendSeen + 1e-12 || month <= st.settings.monthCapUsd + 1e-9,
       step,
       `the month spent $${month.toFixed(4)} of $${String(st.settings.monthCapUsd)}`,
     )
-    for (const t of st.talks.values())
+    this.monthSpendSeen = month
+    for (const t of st.talks.values()) {
+      const grew = t.roundsUsed > (this.roundsSeen.get(t.id) ?? 0)
       this.count(
         'I9',
-        t.roundsUsed <= st.settings.roundCap,
+        !grew || t.roundsUsed <= st.settings.roundCap,
         step,
         `talk ${String(t.id)} used ${String(t.roundsUsed)} rounds of ${String(st.settings.roundCap)}`,
       )
+      this.roundsSeen.set(t.id, t.roundsUsed)
+    }
   }
 
   // ── I10: one formal talk per player per season ────────────────────────
