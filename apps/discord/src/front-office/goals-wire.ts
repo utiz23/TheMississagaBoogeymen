@@ -44,6 +44,9 @@ export function createGoalsStore(
     getSettings: () => base.getSettings(),
     recordSpend: (row) => base.recordSpend(row),
     recordNewsUsage: (row) => base.recordNewsUsage(row),
+    ...(base.recordSpendAndUsage === undefined
+      ? {}
+      : { recordSpendAndUsage: base.recordSpendAndUsage.bind(base) }),
     spentOnRef: (kind, refId) => base.spentOnRef(kind, refId),
     spentSince: (sinceIso) => base.spentSince(sinceIso),
     newsMonthSpend: () => base.newsMonthSpend(),

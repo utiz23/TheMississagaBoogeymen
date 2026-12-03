@@ -34,6 +34,8 @@ import { writeFoLine, type FoLineResult } from './writer.ts'
  */
 
 /** The goal methods and the spend methods this flow needs. The real store is composed in goals-wire.ts. */
+import type { FoServiceStore } from './store.ts'
+
 export type GoalsStore = Pick<
   FoStore,
   | 'getSettings'
@@ -56,6 +58,8 @@ export type GoalsStore = Pick<
 > & {
   /** The players.id of the member who owns a Discord user id; null for a guest or a bot. */
   playerIdOfDiscordUser(userId: string): Promise<number | null>
+  /** Both spend rows of one model call in one transaction; `foRecorder` uses it when present. */
+  recordSpendAndUsage?: NonNullable<FoServiceStore['recordSpendAndUsage']>
 }
 
 /** What the goal pass logs once per change, not once per pass. */
