@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  CONTRACT_NOTICE_TEXT,
   approveAllBox,
   approveBox,
   editApproveBox,
@@ -15,6 +16,7 @@ import type { Proposal } from '../../../lib/contracts/proposal.ts'
 
 const NOW = new Date('2026-11-28T20:00:00Z')
 const SEASON = { titleId: 7, seasonId: 31, label: 'Season 2, NHL 27' }
+const ADMIN = { playerId: 2, name: 'Silky' }
 const FRESH: Proposal = {
   contractType: 'one-way',
   capHit: 4_600_000,
@@ -34,6 +36,8 @@ const SEEN = { playerId: '8', contractType: 'one-way', capHit: '4600000', length
 function fakes(
   opts: {
     admin?: boolean
+    /** What the GM edit throws (for example the retryable error of the override hook). */
+    saveGmThrows?: Error
     member?: boolean
     title?: boolean
     stored?: 'match' | 'none' | 'other'
@@ -43,6 +47,7 @@ function fakes(
 ) {
   const {
     admin = true,
+    saveGmThrows,
     member = true,
     title = true,
     stored = 'match',
@@ -55,7 +60,7 @@ function fakes(
   const deps: ContractActionDeps = {
     requireAdmin: () => {
       calls.push('requireAdmin')
-      return admin ? Promise.resolve({}) : Promise.reject(new Error('NEXT_REDIRECT'))
+      return admin ? Promise.resolve(ADMIN) : Promise.reject(new Error('NEXT_REDIRECT'))
     },
     now: () => NOW,
     currentSeason: () => Promise.resolve(title ? SEASON : null),
@@ -98,7 +103,7 @@ function fakes(
     saveGmDeal: (a) => {
       calls.push('saveGmDeal')
       writes.push({ kind: 'saveGmDeal', args: a })
-      return Promise.resolve(2)
+      return saveGmThrows === undefined ? Promise.resolve(2) : Promise.reject(saveGmThrows)
     },
   }
   return { deps, calls, writes }
@@ -241,8 +246,86 @@ void test("edit and approve: the GM's own numbers, with the note, from the curre
       signedTitleId: 7,
       signedSeasonId: 31,
       now: NOW,
+      actor: ADMIN,
     },
   })
+})
+
+const EDIT = {
+  playerId: '8',
+  contractType: 'two-way',
+  lengthYears: '1',
+  capHit: '850000',
+  gmNote: 'a reason',
+}
+
+void test('edit and approve passes the admin as the actor and the GM note as the private override note source', async () => {
+  const f = fakes()
+  await editApproveBox(form(EDIT), f.deps)
+  const args = f.writes[0]?.args
+  assert.ok(args)
+  assert.deepEqual(args.actor, ADMIN)
+  assert.equal(args.gmNote, 'a reason')
+})
+
+void test('FO3: editing the deal of YOUR OWN player needs the typed name; a wrong or empty name writes nothing', async () => {
+  for (const typed of [undefined, '', 'Silk', 'Player A']) {
+    const f = fakes({ member: true })
+    const fields = { ...EDIT, playerId: String(ADMIN.playerId) }
+    const r = await editApproveBox(
+      form(typed === undefined ? fields : { ...fields, confirmName: typed }),
+      f.deps,
+    )
+    assert.deepEqual(r, { ok: false, code: 'name_required' })
+    assert.equal(f.writes.length, 0)
+  }
+})
+
+void test('FO3: the typed name matches ignoring case and spaces, then the edit is saved', async () => {
+  const f = fakes()
+  const r = await editApproveBox(
+    form({ ...EDIT, playerId: String(ADMIN.playerId), confirmName: '  sILKY ' }),
+    f.deps,
+  )
+  assert.deepEqual(r, { ok: true, code: 'edited' })
+  assert.equal(f.writes.length, 1)
+})
+
+void test("FO3: another player's deal needs no name", async () => {
+  const f = fakes()
+  assert.deepEqual(await editApproveBox(form(EDIT), f.deps), { ok: true, code: 'edited' })
+})
+
+void test('FO3: bad numbers on your own deal are reported as bad input, not as a missing name', async () => {
+  const f = fakes()
+  const r = await editApproveBox(
+    form({ ...EDIT, playerId: String(ADMIN.playerId), lengthYears: '9' }),
+    f.deps,
+  )
+  assert.equal(r.ok, false)
+  assert.equal(r.code, 'bad_input')
+})
+
+void test('override hook: a retryable write error (a deadlock rolled the edit back) is a clean "try again" notice', async () => {
+  const retryable = Object.assign(new Error('internal text with SQL'), { retryable: true })
+  const f = fakes({ saveGmThrows: retryable })
+  const r = await editApproveBox(form(EDIT), f.deps)
+  assert.deepEqual(r, { ok: false, code: 'busy' })
+  assert.match(CONTRACT_NOTICE_TEXT.busy ?? '', /Nothing was saved/)
+  assert.ok(!JSON.stringify(r).includes('SQL'))
+})
+
+void test('override hook: any other write error is not swallowed', async () => {
+  const boom = new Error('connection lost')
+  const f = fakes({ saveGmThrows: boom })
+  await assert.rejects(editApproveBox(form(EDIT), f.deps), (e: unknown) => e === boom)
+  const notRetry = fakes({ saveGmThrows: Object.assign(new Error('x'), { retryable: false }) })
+  await assert.rejects(editApproveBox(form(EDIT), notRetry.deps), /x/)
+})
+
+void test('the notice texts for the two new codes are fixed text', () => {
+  assert.match(CONTRACT_NOTICE_TEXT.name_required ?? '', /own deal/)
+  assert.match(CONTRACT_NOTICE_TEXT.busy ?? '', /Try again/)
 })
 
 void test('edit and approve: bad numbers write nothing', async () => {

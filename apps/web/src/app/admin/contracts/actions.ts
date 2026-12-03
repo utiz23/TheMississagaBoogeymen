@@ -27,7 +27,10 @@ import {
 /** GM actions of /admin/contracts. The rules live in `contract-actions.ts` (tested with fakes). */
 
 const deps: ContractActionDeps = {
-  requireAdmin,
+  requireAdmin: async () => {
+    const user = await requireAdmin()
+    return { playerId: user.playerId, name: user.gamertag ?? user.name }
+  },
   now: () => new Date(),
   currentSeason: async () => {
     const clock = await loadSeasonClock()

@@ -7,6 +7,7 @@ import {
   parseSeasonStart,
 } from '../../../lib/contracts/form.ts'
 import type { Proposal } from '../../../lib/contracts/proposal.ts'
+import { namesMatch } from '../front-office/confirm.ts'
 
 /**
  * The GM actions of /admin/contracts, written so a test can drive them (the server actions in
@@ -20,11 +21,28 @@ import type { Proposal } from '../../../lib/contracts/proposal.ts'
  *   - "Propose again" stores a fresh proposal from the rule; it shows nowhere public.
  *   - "Approve all" approves every open proposal at once (the backfilled deals).
  *   - "Set end" and "Start next season" keep the club season calendar (deal terms count seasons).
+ *   - Front office step 1: "Edit and approve" is the operator's override (design 8.4, B3). The
+ *     query closes the player's open front office talks in the same transaction. A write that
+ *     rolled back and is safe to repeat (a deadlock) is the notice `busy`. FO3: on the operator's
+ *     OWN deal the player's name must be typed first (`name_required`).
  */
+
+/** Who is signed in: the admin and his linked player (for the audit line and for FO3). */
+export interface ContractActor {
+  playerId: number | null
+  name: string
+}
+
+/** A write error that rolled back and is safe to repeat (`GmEditRetryableError` of the db package). */
+export function isRetryableWrite(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && (err as { retryable?: unknown }).retryable === true
+  )
+}
 
 export interface ContractActionDeps {
   /** Throws (a redirect) when the caller is not the admin. */
-  requireAdmin(): Promise<unknown>
+  requireAdmin(): Promise<ContractActor>
   now(): Date
   /** The running club season: where "now" is, and the season a new deal starts in. */
   currentSeason(): Promise<{ titleId: number; seasonId: number; label: string } | null>
@@ -54,6 +72,8 @@ export interface ContractActionDeps {
     signedTitleId: number
     signedSeasonId: number
     now: Date
+    /** Who made the edit (the audit line of a closed front office talk). */
+    actor: ContractActor
   }): Promise<number>
   /** Approve every open proposal; returns how many. */
   approveAll(now: Date): Promise<number>
@@ -84,6 +104,8 @@ export type ContractNotice =
         | 'no_season'
         | 'bad_date'
         | 'bad_number'
+        | 'name_required'
+        | 'busy'
     }
 
 export const CONTRACT_NOTICE_TEXT: Readonly<Record<string, string>> = {
@@ -101,6 +123,9 @@ export const CONTRACT_NOTICE_TEXT: Readonly<Record<string, string>> = {
   not_member: 'That player is not a current member, so no deal can be made.',
   changed: 'The proposal changed while you looked. Read it again, then approve.',
   no_proposal: 'There is no proposal to approve. Use "Propose again".',
+  name_required:
+    'This is your own deal. Type your player name exactly in the box to confirm. Nothing was saved.',
+  busy: 'Another change was running at the same moment. Nothing was saved. Try again.',
 }
 
 async function member(
@@ -169,21 +194,35 @@ export async function editApproveBox(
   form: FormData,
   deps: ContractActionDeps,
 ): Promise<ContractNotice> {
-  await deps.requireAdmin()
+  const actor = await deps.requireAdmin()
   const who = await member(form, deps)
   if (!who.ok) return who.notice
   const deal = parseDealFields(form)
   if (!deal.ok) return { ok: false, code: 'bad_input', message: deal.message }
   const note = parseNote(form)
   if (!note.ok) return { ok: false, code: 'bad_input', message: note.message }
-  await deps.saveGmDeal({
-    playerId: who.playerId,
-    input: deal.value,
-    gmNote: note.value,
-    signedTitleId: who.season.titleId,
-    signedSeasonId: who.season.seasonId,
-    now: deps.now(),
-  })
+  // FO3: your own deal needs your player's name typed first.
+  if (actor.playerId !== null && who.playerId === actor.playerId) {
+    const typed = form.get('confirmName')
+    if (!namesMatch(typeof typed === 'string' ? typed : null, actor.name)) {
+      return { ok: false, code: 'name_required' }
+    }
+  }
+  try {
+    await deps.saveGmDeal({
+      playerId: who.playerId,
+      input: deal.value,
+      gmNote: note.value,
+      signedTitleId: who.season.titleId,
+      signedSeasonId: who.season.seasonId,
+      now: deps.now(),
+      actor,
+    })
+  } catch (err) {
+    // The whole edit rolled back (nothing half written); say so and let the GM press again.
+    if (isRetryableWrite(err)) return { ok: false, code: 'busy' }
+    throw err
+  }
   return { ok: true, code: 'edited' }
 }
 

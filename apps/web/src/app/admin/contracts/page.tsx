@@ -71,7 +71,12 @@ function HiddenDeal({ row }: { row: AdminRow }) {
   )
 }
 
-function EditForm({ row }: { row: AdminRow }) {
+/** " · GM deal" / " · Front office deal" after the terms; nothing for a site deal. */
+function dealByLabel(proposedBy: 'site' | 'gm' | 'office'): string {
+  return proposedBy === 'gm' ? ' · GM deal' : proposedBy === 'office' ? ' · Front office deal' : ''
+}
+
+function EditForm({ row, own }: { row: AdminRow; own: boolean }) {
   const base = row.current ?? row.proposal
   return (
     <details className="group border border-border">
@@ -126,6 +131,24 @@ function EditForm({ row }: { row: AdminRow }) {
             className={ADMIN_FIELD}
           />
         </label>
+        <p className="text-xs text-fg-4">
+          This is your override. If {row.gamertag} has an open front office talk, it is closed when
+          you save, and the front office announces the new deal.
+        </p>
+        {own && (
+          <label className="flex flex-col gap-1.5">
+            <span className={ADMIN_LABEL}>
+              This is your own deal. Type {row.gamertag} to confirm
+            </span>
+            <input
+              name="confirmName"
+              type="text"
+              autoComplete="off"
+              required
+              className={ADMIN_FIELD}
+            />
+          </label>
+        )}
         <div>
           <button type="submit" className={`${AUTH_BUTTON_PRIMARY} py-2.5`}>
             Save and approve
@@ -156,7 +179,7 @@ function WhyDeal({ text, label = 'Why this deal' }: { text: string | null; label
   )
 }
 
-function MemberCard({ row }: { row: AdminRow }) {
+function MemberCard({ row, viewerPlayerId }: { row: AdminRow; viewerPlayerId: number | null }) {
   const waiting = row.status !== 'approved'
   const showProposal =
     row.current === null || row.current.state === 'free-agent' || row.proposal.saved
@@ -189,7 +212,7 @@ function MemberCard({ row }: { row: AdminRow }) {
             {row.current.state === 'free-agent'
               ? 'free agent now'
               : `${String(row.current.yearsLeft)} left`}
-            {row.current.proposedBy === 'gm' ? ' · GM deal' : ''}
+            {dealByLabel(row.current.proposedBy)}
           </span>
           {row.current.gmNote !== null && (
             <span className="w-full text-sm text-fg-3">GM note: {row.current.gmNote}</span>
@@ -244,7 +267,7 @@ function MemberCard({ row }: { row: AdminRow }) {
               </button>
             </form>
           </div>
-          <EditForm row={row} />
+          <EditForm row={row} own={viewerPlayerId !== null && row.playerId === viewerPlayerId} />
         </>
       )}
 
@@ -255,7 +278,7 @@ function MemberCard({ row }: { row: AdminRow }) {
             <div key={h.id} className="flex flex-col gap-1.5">
               <span className="text-sm text-fg-3">
                 {h.capText} · {h.typeText} · {h.termText} · from {h.signedLabel}
-                {h.proposedBy === 'gm' ? ' · GM deal' : ''}
+                {dealByLabel(h.proposedBy)}
               </span>
               <WhyDeal text={h.explanation} label="Why this deal" />
             </div>
@@ -339,7 +362,7 @@ export default async function AdminContractsPage({
 }: {
   searchParams: Promise<{ result?: string; error?: string }>
 }) {
-  await requireAdmin()
+  const viewer = await requireAdmin()
   const { result, error } = await searchParams
   const clock = await loadSeasonClock()
   const info = result === undefined ? undefined : CONTRACT_NOTICE_TEXT[result]
@@ -353,6 +376,8 @@ export default async function AdminContractsPage({
       'no_season',
       'bad_date',
       'bad_number',
+      'name_required',
+      'busy',
     ].includes(result)
 
   if (clock === null) {
@@ -454,7 +479,11 @@ export default async function AdminContractsPage({
       )}
       <SeasonsPanel clock={clock} />
       {rows.map((row) => (
-        <MemberCard key={row.playerId ?? `ai-${row.gamertag}`} row={row} />
+        <MemberCard
+          key={row.playerId ?? `ai-${row.gamertag}`}
+          row={row}
+          viewerPlayerId={viewer.playerId}
+        />
       ))}
     </div>
   )
