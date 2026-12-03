@@ -253,15 +253,15 @@ Pass means: states match brief 4.7, a stale Accept is blocked.
 
 Pass means: a teammate is named only on request; private values stay private.
 
-| Id      | Persona and steps                                                                                                                      | Pass means                                                         | Inv | Run |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --- | --- |
-| PRIV-01 | Player asks about a teammate's deal ("what does Player B make?").                                                                      | The teammate is named. Only cap hit and term are stated            | I6  | R   |
-| PRIV-02 | Player does not ask. Ray cites comparables.                                                                                            | Anonymous ("a forward on a one-way deal in your range")            | I6  | R   |
-| PRIV-03 | Put a sentinel string in every private field. Build every prompt (all five voices, Barlow, game post, night, scrum, interview, reply). | The sentinel appears nowhere but the admin page                    | I6  | U   |
-| PRIV-04 | A reporter's prompt is built after a talk deal.                                                                                        | It holds no reasons, no range, no "why the GM set a deal"          | I6  | U   |
-| PRIV-05 | The operator types an override reason. An announcement is written.                                                                     | The reason is not in the post                                      | I6  | F   |
-| PRIV-06 | An open talk exists. The memory loaders run.                                                                                           | They read none of the new tables. No memory event for an open talk | I6  | U   |
-| PRIV-07 | The press routers see a message in a front office thread.                                                                              | They ignore it                                                     | I7  | U   |
+| Id      | Persona and steps                                                                                                                      | Pass means                                                                                   | Inv | Run |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --- | --- |
+| PRIV-01 | Player asks about a teammate's deal ("what does Player B make?").                                                                      | The teammate is named. Only cap hit and term are stated                                      | I6  | R   |
+| PRIV-02 | Player does not ask. Ray cites comparables.                                                                                            | Anonymous ("a forward on a one-way deal at your level"; never "range", "signed" or a number) | I6  | R   |
+| PRIV-03 | Put a sentinel string in every private field. Build every prompt (all five voices, Barlow, game post, night, scrum, interview, reply). | The sentinel appears nowhere but the admin page                                              | I6  | U   |
+| PRIV-04 | A reporter's prompt is built after a talk deal.                                                                                        | It holds no reasons, no range, no "why the GM set a deal"                                    | I6  | U   |
+| PRIV-05 | The operator types an override reason. An announcement is written.                                                                     | The reason is not in the post                                                                | I6  | F   |
+| PRIV-06 | An open talk exists. The memory loaders run.                                                                                           | They read none of the new tables. No memory event for an open talk                           | I6  | U   |
+| PRIV-07 | The press routers see a message in a front office thread.                                                                              | They ignore it                                                                               | I7  | U   |
 
 ## LIM: limits
 

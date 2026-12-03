@@ -1,6 +1,6 @@
 # Task: Front office step 1, the build (17 plan tasks)
 
-- **State:** Running (wave D)
+- **State:** Running (waves D-E)
 - **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
 - **Risk:** high (live contracts, public bot text, money)
 - **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
@@ -28,10 +28,10 @@
 | F5 DB access                                               | C    | Merged  | `327b6af1` |                      |
 | F6 web internal routes                                     | C    | Merged  | `a4e3538e` |                      |
 | F7 service skeleton                                        | C    | Merged  | `e9ee915a` |                      |
-| F8 voices, writers, checks                                 | D    | Running |            |                      |
+| F8 voices, writers, checks                                 | D    | Merged  | `4d9acaec` |                      |
 | F13 admin page + override hook                             | D    | Waiting |            |                      |
-| F9 turn handler                                            | E    | Waiting |            |                      |
-| F10 goals                                                  | E    | Waiting |            |                      |
+| F9 turn handler                                            | E    | Running |            |                      |
+| F10 goals                                                  | E    | Running |            |                      |
 | F12 announcements                                          | E    | Waiting |            |                      |
 | F11 deadline default run                                   | F    | Waiting |            |                      |
 | F14 private-state boundary                                 | F    | Waiting |            |                      |
@@ -165,3 +165,5 @@ Choices and questions:
 - 2026-12-03 Lead3: F7 merged (`be4d8db8`, `a87b928c`, `e9ee915a`): `apps/discord/src/front-office/` (config, guards, 3-layer spend gate, skeleton store, five clients with only Ray reading, `/deal` + 4 buttons, channel lock on every send), `frontoffice` compose service (own profile; existing services unchanged), env names `FO_*` in `.env.example` (empty). Idle and logged out with no tokens or all switches OFF (checked by running it). Discord 1417 pass, front-office 156. FoStore gained `recordNewsUsage` (F5 told). Lead decisions for F9: a trial talk never executes a real deal; an idle talk resumes when the player writes again; trial = only the GM may use `/deal`.
 
 - 2026-12-03 Lead3: F5 merged (`1db2ce0f`, `327b6af1`): talks, spend, once-only execution (advisory lock, then talk, base deal, all deals), undo, override hook, do-not-sign, goal evidence, deadline candidates; FoStore extended (list in the agent report). Tests: 25 + 26 + 13 + 3 query tests, front-office 145, migration 11, discord 1417. The agent ran the real functions in PGlite. Lead: rendered script (`front-office-render.js`) run on a throwaway schema-only copy of live on HE with 0093: no syntax, column or type error; only placeholder FK / not-null errors (empty tables); scratch dropped. Open points: coach's word for goalies is almost always 0 (save % vs norm); `acceptDefault` refuses before season end minus 24 h (no early run); override vs execution lock order differs (a deadlock would abort one, data stays correct); F9 must hash sheets with the talk's club season id. F8 running.
+
+- 2026-12-03 Lead3: F8 merged (`ad1cc0e6`, `7c1d47e1`, `4d9acaec`): voices, 23 line checks (clean language, names whitelist, no binding words before execution, numbers only from the decision/sheet, anonymous comparables carry no number, Dot scope, no per-point, no salary mock, private state impossible by type, press levels, fenced player text), prompts pinned by hash, writer loop (write, check, review, one rewrite, then a checked template), templates for every key/speaker. Discord 1526 pass; press/news hashes unchanged. Lead fix: test case PRIV-02 wording ("range" and "signed" are banned words). Caller duties for F9/F10: season numbers into `facts.seasonLabels` or `allowedNumbers`; supply `askedNames`, `rosterNames`. Bunk's coach's-word line not built (private). F9 and F10 started; F13 running.
