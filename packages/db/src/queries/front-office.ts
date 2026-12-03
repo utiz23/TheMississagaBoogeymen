@@ -14,6 +14,7 @@ import {
   type FoPlayer,
   type FoPressLevel,
   type FoSettings,
+  type FoUsageRow,
   type NegotiationPatch,
   type NegotiationRow,
   type NegotiationState,
@@ -864,6 +865,45 @@ export async function recordSpend(
   d: FoDb = foDb(),
 ): Promise<void> {
   await d.execute(recordSpendSql(a, now))
+}
+
+/**
+ * The normal usage row of the same call (`news_ai_usage`), so the Press Box overview and the
+ * global monthly limit keep working (design 9). The purpose CHECK stays `write` or `review`.
+ */
+export function recordNewsUsageSql(row: FoUsageRow, now: Date): SQL {
+  if (!['write', 'review'].includes(row.purpose as string))
+    throw new RangeError('news usage purpose must be write or review')
+  if (!Number.isFinite(row.costUsd) || row.costUsd < 0)
+    throw new RangeError('cost must be a number of 0 or more')
+  for (const n of [row.inputTokens, row.outputTokens, row.cacheReadTokens, row.cacheWriteTokens])
+    if (!Number.isInteger(n) || n < 0) throw new RangeError('token counts must be whole numbers')
+  return sql`insert into news_ai_usage
+      (purpose, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, created_at)
+    values (${row.purpose}, ${row.model}, ${row.inputTokens}, ${row.outputTokens},
+      ${row.cacheReadTokens}, ${row.cacheWriteTokens}, ${row.costUsd.toFixed(6)}::numeric, ${ts(now)})`
+}
+
+export async function recordFoNewsUsage(
+  row: FoUsageRow,
+  now: Date = new Date(),
+  d: FoDb = foDb(),
+): Promise<void> {
+  await d.execute(recordNewsUsageSql(row, now))
+}
+
+/** Both rows of one model call in ONE transaction: the front office spend and the news usage. */
+export async function recordSpendAndUsage(
+  a: { kind: SpendKind; refId: number | null; usage: FoUsageRow },
+  now: Date = new Date(),
+  d: FoDb = foDb(),
+): Promise<void> {
+  const spend = recordSpendSql({ kind: a.kind, refId: a.refId, usd: a.usage.costUsd }, now)
+  const usage = recordNewsUsageSql(a.usage, now)
+  await d.transaction(async (tx) => {
+    await tx.execute(spend)
+    await tx.execute(usage)
+  })
 }
 
 export function spentOnRefSql(kind: SpendKind, refId: number): SQL {
