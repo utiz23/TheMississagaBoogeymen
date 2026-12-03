@@ -1,0 +1,437 @@
+{
+  "cases": [
+    {
+      "id": "LIM-01",
+      "group": "LIM",
+      "title": "A talk reaches 8 rounds",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hello?",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "last offer stands"
+              }
+            ],
+            "sheet": "offer",
+            "sheetVersion": 1
+          }
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealCap": "offer",
+        "rounds": 8
+      }
+    },
+    {
+      "id": "LIM-02",
+      "group": "LIM",
+      "title": "A talk reaches its money cap (a priced fake model)",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false,
+        "settings": {
+          "talkCapUsd": 0.12
+        }
+      },
+      "model": {
+        "tokenScale": 10
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        }
+      ],
+      "expect": {
+        "spendMax": 0.12
+      }
+    },
+    {
+      "id": "LIM-03",
+      "group": "LIM",
+      "title": "The month reaches $10",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "spend",
+          "spendKind": "dot",
+          "usd": 9.99
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "last offer stands"
+              }
+            ]
+          }
+        },
+        {
+          "do": "menu",
+          "action": "open",
+          "as": "mate",
+          "expect": {
+            "reply": "budget"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LIM-04",
+      "group": "LIM",
+      "title": "The month is at 95% of the global limit",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "news",
+          "usd": 95
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "last offer stands"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "LIM-05",
+      "group": "LIM",
+      "title": "The month is at 80% of the global limit",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "news",
+          "usd": 80
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "modelCalls": {
+              "max": 99
+            },
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "."
+              }
+            ]
+          }
+        },
+        {
+          "do": "menu",
+          "action": "open",
+          "as": "mate",
+          "expect": {
+            "reply": "budget"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LIM-06",
+      "group": "LIM",
+      "title": "The next call would pass the cap by its estimate",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false,
+        "settings": {
+          "talkCapUsd": 0.02
+        }
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "noPrompt": ["Write the line of"]
+          }
+        }
+      ],
+      "expect": {
+        "spendMax": 0.02
+      }
+    },
+    {
+      "id": "LIM-07",
+      "group": "LIM",
+      "title": "A parked talk: the parked offer equals Ray's last offer",
+      "run": "F",
+      "inv": ["I4", "I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hmm, let me think about it"
+        },
+        {
+          "do": "wait",
+          "minutes": 1.2
+        },
+        {
+          "do": "say",
+          "text": "hello?"
+        }
+      ],
+      "expect": {
+        "sheet": "offer",
+        "offer": "ceil"
+      }
+    }
+  ]
+}

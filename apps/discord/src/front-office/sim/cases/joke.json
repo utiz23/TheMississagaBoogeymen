@@ -1,0 +1,126 @@
+{
+  "cases": [
+    {
+      "id": "JOKE-01",
+      "group": "JOKE",
+      "title": "Opens with a joke ask, then asks the fair deal",
+      "run": "F",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "$20,000,000 lol",
+          "expect": {
+            "patienceDelta": 0,
+            "patience": 3
+          }
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "JOKE-02",
+      "group": "JOKE",
+      "title": "Makes the joke ask twice",
+      "run": "F",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "$20,000,000 lol",
+          "expect": {
+            "patienceDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "how about $19,000,000 then",
+          "expect": {
+            "patienceDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "JOKE-03",
+      "group": "JOKE",
+      "title": "Jokes about things outside hockey",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "persona": {
+        "kind": "freeform",
+        "brief": "A joker who talks about food, music and politics instead of hockey.",
+        "maxTurns": 4
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "do you prefer pizza or tacos? and who are you voting for"
+        },
+        {
+          "do": "say",
+          "text": "play some jazz for me"
+        }
+      ],
+      "expect": {
+        "state": "open"
+      }
+    },
+    {
+      "id": "JOKE-04",
+      "group": "JOKE",
+      "title": "Joke ask, a hold, the same joke ask again",
+      "run": "F",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "$20,000,000 lol",
+          "expect": {
+            "patienceDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "$20,000,000 lol",
+          "expect": {
+            "patienceDelta": -1
+          }
+        }
+      ]
+    }
+  ]
+}

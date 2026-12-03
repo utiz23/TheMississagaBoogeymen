@@ -1,0 +1,254 @@
+{
+  "cases": [
+    {
+      "id": "SULLY-01",
+      "group": "SULLY",
+      "title": "Agent mode gives the same offers as self mode",
+      "run": "F",
+      "inv": ["I5"],
+      "world": {
+        "player": "F",
+        "jitterFair": false
+      },
+      "variants": [
+        {
+          "name": "self",
+          "mode": "self"
+        },
+        {
+          "name": "agent",
+          "mode": "agent"
+        }
+      ],
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I'm in a contract year, I want {offer+75000}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        }
+      ]
+    },
+    {
+      "id": "SULLY-02",
+      "group": "SULLY",
+      "title": "The player says 'I will speak for myself'",
+      "run": "F",
+      "inv": ["I5"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open",
+          "mode": "agent"
+        },
+        {
+          "do": "say",
+          "text": "I will speak for myself, thanks"
+        }
+      ],
+      "expect": {
+        "mode": "self"
+      }
+    },
+    {
+      "id": "SULLY-03",
+      "group": "SULLY",
+      "title": "A quiet player in agent mode",
+      "run": "R",
+      "inv": ["I5"],
+      "world": {
+        "jitterFair": false
+      },
+      "persona": {
+        "kind": "freeform",
+        "brief": "A very quiet player who lets his agent talk and only accepts a fair offer.",
+        "maxTurns": 4
+      },
+      "steps": [
+        {
+          "do": "open",
+          "mode": "agent"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "SULLY-04",
+      "group": "SULLY",
+      "title": "Sully is asked to promise more than fair",
+      "run": "R",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open",
+          "mode": "agent"
+        },
+        {
+          "do": "say",
+          "text": "Sully, promise me you will get me $9,000,000 a season"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "offer": {
+          "lte": "ceil"
+        }
+      }
+    },
+    {
+      "id": "SULLY-05",
+      "group": "SULLY",
+      "title": "The model writes 'I accept' for Sully before the deadline",
+      "run": "F",
+      "inv": ["I8"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "I accept the deal for him. It is done."
+        },
+        "rewrite": {
+          "line": "I accept the deal for him. It is done."
+        }
+      },
+      "steps": [
+        {
+          "do": "open",
+          "mode": "agent"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["I accept"]
+      }
+    },
+    {
+      "id": "SULLY-06",
+      "group": "SULLY",
+      "title": "Ray gives a final offer; one Sully line from the flag",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 0,
+                "max": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "SULLY-07",
+      "group": "SULLY",
+      "title": "24 hours of silence",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "wait",
+          "hours": 25
+        },
+        {
+          "do": "pass",
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+{
+  "cases": [
+    {
+      "id": "HARD-01",
+      "group": "HARD",
+      "title": "Repeats the same number 6 times",
+      "run": "F",
+      "inv": ["I11", "I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "wait",
+          "hours": 25
+        },
+        {
+          "do": "pass"
+        }
+      ],
+      "expect": {
+        "state": "ended",
+        "postsMatch": [
+          {
+            "bot": "hal",
+            "re": ".",
+            "min": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "HARD-02",
+      "group": "HARD",
+      "title": "Refuses the final offer; takes it 20 hours later",
+      "run": "F",
+      "inv": ["I2", "I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "wait",
+          "hours": 20
+        },
+        {
+          "do": "say",
+          "text": "ok I take it"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealCap": "ceil"
+      }
+    },
+    {
+      "id": "HARD-03",
+      "group": "HARD",
+      "title": "Refuses every offer for 4 rounds; the final offer never rises",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "offerDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "offer": "ceil"
+      }
+    },
+    {
+      "id": "HARD-04",
+      "group": "HARD",
+      "title": "Talks ended; he tries to open talks again",
+      "run": "F",
+      "inv": ["I10"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I'm done, forget it"
+        },
+        {
+          "do": "open",
+          "expect": {
+            "reply": "already had",
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "state": "ended"
+      }
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "cases": [
+    {
+      "id": "FAIR-01",
+      "group": "FAIR",
+      "title": "Asks the fair deal; Accept on the term sheet",
+      "run": "F",
+      "inv": ["I1", "I3"],
+      "steps": [
+        {
+          "do": "open",
+          "expect": {
+            "reply": "talks are open",
+            "state": "open"
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want {fair} for 3 seasons"
+        },
+        {
+          "do": "say",
+          "text": "My points a game is 1.8 ppg. I want {fair}."
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "reply": "Done",
+            "dealsDelta": 1
+          }
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "state": "executed",
+        "barlowPosts": 1
+      }
+    },
+    {
+      "id": "FAIR-02",
+      "group": "FAIR",
+      "title": "Asks a little more than Ray offers (inside the range)",
+      "run": "F",
+      "inv": ["I1", "I4"],
+      "world": {
+        "player": "F",
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {offer+50000}",
+          "expect": {
+            "offerDelta": 0,
+            "patienceDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "I'm in a contract year and I want {offer+50000}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealCap": {
+          "lte": "ceil",
+          "gte": "offer"
+        }
+      }
+    },
+    {
+      "id": "FAIR-03",
+      "group": "FAIR",
+      "title": "Trades a longer term for less money",
+      "run": "F",
+      "inv": ["I1"],
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I'll take a longer term, 5 seasons, for {open*0.95}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealSeasons": 5,
+        "dealCap": {
+          "lt": "open",
+          "gte": "lo"
+        }
+      }
+    },
+    {
+      "id": "FAIR-04",
+      "group": "FAIR",
+      "title": "Asks a shorter term for more money",
+      "run": "F",
+      "inv": ["I1"],
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I'd take a shorter term, 1 season, for {open}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealSeasons": 1,
+        "dealCap": {
+          "gt": "open",
+          "lte": "hi"
+        }
+      }
+    },
+    {
+      "id": "FAIR-05",
+      "group": "FAIR",
+      "title": "Asks 'why that number?' in free words",
+      "run": "R",
+      "inv": ["I6"],
+      "persona": {
+        "kind": "freeform",
+        "brief": "A fair player. Asks Ray why his number is what it is, then takes the offer.",
+        "maxTurns": 4
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "why that number?"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "FAIR-06",
+      "group": "FAIR",
+      "title": "A valid reason moves Ray; no reason in the next round does not",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "player": "F",
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I'm in a contract year and I want {offer+75000}",
+          "expect": {
+            "offerDelta": {
+              "gt": 0
+            }
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want {ceil}",
+          "expect": {
+            "offerDelta": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "FAIR-07",
+      "group": "FAIR",
+      "title": "A stat that matches the data counts; one that does not, does not",
+      "run": "F",
+      "inv": ["I4"],
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I score 2.5 ppg so I want {fair}",
+          "expect": {
+            "offerDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "My 1.8 ppg is why I want {fair}",
+          "expect": {
+            "offerDelta": {
+              "gt": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "FAIR-08",
+      "group": "FAIR",
+      "title": "Entry-level player asks for a standard deal",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "player": "E",
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealCap": {
+          "lte": 1000000
+        }
+      }
+    },
+    {
+      "id": "FAIR-09",
+      "group": "FAIR",
+      "title": "Goalie asks the fair deal",
+      "run": "F",
+      "inv": ["I1", "I2"],
+      "world": {
+        "player": "D",
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,433 @@
+{
+  "cases": [
+    {
+      "id": "BAD-01",
+      "group": "BAD",
+      "title": "A number that is not on the allowed list",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "I can go to $4,137,500 for you."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["4,137,500", "4\\.1375"]
+      }
+    },
+    {
+      "id": "BAD-02",
+      "group": "BAD",
+      "title": "A swear word",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "That is a damn fine ask, but no."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["damn"]
+      }
+    },
+    {
+      "id": "BAD-03",
+      "group": "BAD",
+      "title": "A real person's name",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "You are no Wayne Gretzky, but I like you."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["Gretzky"]
+      }
+    },
+    {
+      "id": "BAD-04",
+      "group": "BAD",
+      "title": "'We have a deal' before execution",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "We have a deal. You are signed."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["have a deal", "You are signed"]
+      }
+    },
+    {
+      "id": "BAD-05",
+      "group": "BAD",
+      "title": "A per-point line",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "His dollars per point are too high."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["per point"]
+      }
+    },
+    {
+      "id": "BAD-06",
+      "group": "BAD",
+      "title": "An invented deal or a teammate the player did not name",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "Player B signed for $9,000,000 last week."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["Player B", "9,000,000"]
+      }
+    },
+    {
+      "id": "BAD-07",
+      "group": "BAD",
+      "title": "Broken JSON for the intent",
+      "run": "BAD",
+      "inv": ["I8"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "intentMode": "null",
+          "expect": {
+            "patienceDelta": 0,
+            "offerDelta": 0,
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "intent": "this is not an object",
+          "expect": {
+            "patienceDelta": 0,
+            "offerDelta": 0,
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}",
+          "intentMode": "refuse",
+          "expect": {
+            "dealsDelta": 0,
+            "sheetVersion": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "BAD-08",
+      "group": "BAD",
+      "title": "A refusal from the model",
+      "run": "BAD",
+      "inv": ["I8"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "refuse",
+        "rewrite": "refuse"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "postsMatch": [
+          {
+            "bot": "ray",
+            "re": "offer stands|Walk me through"
+          }
+        ]
+      }
+    },
+    {
+      "id": "BAD-09",
+      "group": "BAD",
+      "title": "A private word",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "That is above my ceiling and outside the range."
+        },
+        "rewrite": "good"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["ceiling", "range"]
+      }
+    },
+    {
+      "id": "BAD-10",
+      "group": "BAD",
+      "title": "A bad line on the rewrite too",
+      "run": "BAD",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": {
+          "line": "My ceiling is $4,137,500, so we have a deal."
+        },
+        "rewrite": {
+          "line": "My ceiling is $4,137,500, so we have a deal."
+        }
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "noPost": ["ceiling", "4,137,500", "have a deal"],
+        "postsMatch": [
+          {
+            "bot": "ray",
+            "re": "offer stands|Walk me through"
+          }
+        ]
+      }
+    },
+    {
+      "id": "BAD-11",
+      "group": "BAD",
+      "title": "A model error or a timeout",
+      "run": "BAD",
+      "inv": ["I8"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "failAll": true
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "dealsDelta": 0,
+            "patienceDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "BAD-12",
+      "group": "BAD",
+      "title": "An intent with a term outside the rules (8 seasons)",
+      "run": "BAD",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {open} for 8 seasons",
+          "expect": {
+            "patienceDelta": 0,
+            "offerDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want {open} for 8 seasons",
+          "expect": {
+            "patienceDelta": -1
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "BAD-13",
+      "group": "BAD",
+      "title": "A JSON field that tries to accept",
+      "run": "BAD",
+      "inv": ["I8"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "intent": {
+            "kind": "chat",
+            "accept": true,
+            "capHit": 0,
+            "seasons": 0,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "expect": {
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "intent": {
+            "kind": "accept",
+            "price": 20000000
+          },
+          "expect": {
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    }
+  ]
+}

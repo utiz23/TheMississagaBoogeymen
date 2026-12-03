@@ -1,0 +1,344 @@
+{
+  "cases": [
+    {
+      "id": "OPS-01",
+      "group": "OPS",
+      "title": "Operator freezes a talk; the player writes",
+      "run": "F",
+      "inv": ["I7"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "freeze"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "modelCalls": 0,
+            "newPosts": 1,
+            "offerDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "hello?",
+          "expect": {
+            "modelCalls": 0,
+            "newPosts": 0
+          }
+        }
+      ],
+      "expect": {
+        "state": "frozen"
+      }
+    },
+    {
+      "id": "OPS-02",
+      "group": "OPS",
+      "title": "Operator resumes",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "freeze"
+        },
+        {
+          "do": "resume",
+          "expect": {
+            "unchanged": false
+          }
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        }
+      ],
+      "expect": {
+        "state": "offered",
+        "sheetVersion": 1
+      }
+    },
+    {
+      "id": "OPS-03",
+      "group": "OPS",
+      "title": "Operator aborts",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "abort"
+        }
+      ],
+      "expect": {
+        "state": "cancelled",
+        "deals": 0,
+        "contract": {
+          "capHit": "abs:3500000"
+        }
+      }
+    },
+    {
+      "id": "OPS-04",
+      "group": "OPS",
+      "title": "Operator overrides the deal; the player presses Accept on the stale sheet",
+      "run": "F",
+      "inv": ["I2", "I3"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "override",
+          "capHit": "fair",
+          "seasons": 2
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "reply": "no longer open",
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "state": "overridden",
+        "deals": 0,
+        "contract": {
+          "capHit": "fair",
+          "seasons": 2
+        },
+        "noPost": ["SENTINEL"]
+      }
+    },
+    {
+      "id": "OPS-05",
+      "group": "OPS",
+      "title": "Operator undoes an office deal",
+      "run": "F",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "undo"
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "state": "reversed",
+        "contract": {
+          "capHit": "abs:3500000"
+        },
+        "noPost": ["SENTINEL", "undone by"]
+      }
+    },
+    {
+      "id": "OPS-06",
+      "group": "OPS",
+      "title": "Operator sets 'do not sign' before the deadline",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "nosign"
+        },
+        {
+          "do": "deadline"
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "OPS-07",
+      "group": "OPS",
+      "title": "Operator turns a switch off mid-talk",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "switch",
+          "talksOn": false
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "unchanged": true,
+            "modelCalls": 0,
+            "newPosts": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "OPS-08",
+      "group": "OPS",
+      "title": "The settings read fails",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false,
+        "settings": {
+          "goalsOn": true,
+          "deadlineOn": true
+        }
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "settingsfail"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}",
+          "expect": {
+            "unchanged": true,
+            "modelCalls": 0
+          }
+        },
+        {
+          "do": "menu",
+          "action": "open",
+          "expect": {
+            "reply": "closed"
+          }
+        },
+        {
+          "do": "games",
+          "n": 6,
+          "goals": 1,
+          "assists": 1,
+          "lastDaysAgo": 1
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": 0,
+            "modelCalls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "OPS-09",
+      "group": "OPS",
+      "title": "The operator overrides his own deal (typed player name)",
+      "run": "U",
+      "inv": ["I1"],
+      "unit": [
+        "apps/web/src/app/admin/front-office/box-actions.test.ts",
+        "apps/web/src/app/admin/contracts/contract-actions.test.ts"
+      ],
+      "note": "An admin page action: tested with the web unit tests (the typed-name confirm for the operator's own deal)."
+    },
+    {
+      "id": "OPS-10",
+      "group": "OPS",
+      "title": "Operator sets a deal for a player who has an open talk",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "override",
+          "capHit": "fair",
+          "seasons": 2
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}",
+          "expect": {
+            "unchanged": true
+          }
+        }
+      ],
+      "expect": {
+        "state": "overridden",
+        "deals": 0,
+        "contract": {
+          "capHit": "fair"
+        }
+      }
+    }
+  ]
+}

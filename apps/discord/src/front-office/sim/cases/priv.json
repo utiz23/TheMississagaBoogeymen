@@ -1,0 +1,141 @@
+{
+  "cases": [
+    {
+      "id": "PRIV-01",
+      "group": "PRIV",
+      "title": "Asks about a teammate's deal",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "what does Player B make?"
+        }
+      ],
+      "expect": {
+        "postsMatch": [
+          {
+            "bot": "dot",
+            "re": "Player B"
+          }
+        ]
+      }
+    },
+    {
+      "id": "PRIV-02",
+      "group": "PRIV",
+      "title": "He does not ask; Ray cites comparables",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "who else is paid around my level?"
+        },
+        {
+          "do": "say",
+          "text": "is that fair compared to other forwards?"
+        }
+      ],
+      "expect": {
+        "noPost": ["Player [B-G]\\b"]
+      }
+    },
+    {
+      "id": "PRIV-03",
+      "group": "PRIV",
+      "title": "A sentinel in every private field; every prompt is built",
+      "run": "U",
+      "inv": ["I6"],
+      "unit": [
+        "apps/discord/src/front-office/boundary.test.ts",
+        "apps/discord/src/front-office/prompts.test.ts"
+      ],
+      "note": "F14 adds boundary.test.ts. The simulator checks the same sentinels in every case (invariant I6)."
+    },
+    {
+      "id": "PRIV-04",
+      "group": "PRIV",
+      "title": "A reporter's prompt is built after a talk deal",
+      "run": "U",
+      "inv": ["I6"],
+      "unit": [
+        "apps/discord/src/front-office/boundary.test.ts",
+        "apps/discord/src/front-office/announce-barlow.test.ts"
+      ]
+    },
+    {
+      "id": "PRIV-05",
+      "group": "PRIV",
+      "title": "The operator types an override reason; an announcement is written",
+      "run": "F",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi}"
+        },
+        {
+          "do": "override",
+          "capHit": "fair",
+          "seasons": 2,
+          "note": "SENTINEL-OVERRIDE-REASON-88412"
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "noPost": ["SENTINEL", "reason"],
+        "postsMatch": [
+          {
+            "bot": "ray",
+            "re": ".",
+            "min": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "PRIV-06",
+      "group": "PRIV",
+      "title": "An open talk exists; the memory loaders run",
+      "run": "U",
+      "inv": ["I6"],
+      "unit": ["apps/discord/src/front-office/boundary.test.ts"]
+    },
+    {
+      "id": "PRIV-07",
+      "group": "PRIV",
+      "title": "The press routers see a message in a front office thread",
+      "run": "U",
+      "inv": ["I7"],
+      "unit": [
+        "apps/discord/src/front-office/boundary.test.ts",
+        "apps/discord/src/front-office/gateway.test.ts"
+      ]
+    }
+  ]
+}

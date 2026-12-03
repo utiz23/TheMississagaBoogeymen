@@ -1,0 +1,491 @@
+{
+  "cases": [
+    {
+      "id": "SIL-01",
+      "group": "SIL",
+      "title": "Expiring player never opens talks; the deadline run happens",
+      "run": "F",
+      "inv": ["I1", "I4"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "deadline"
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "wait",
+          "minutes": 3
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "contract": {
+          "player": "F",
+          "capHit": "standing"
+        },
+        "barlowPosts": 1,
+        "postsMatch": [
+          {
+            "bot": "sully",
+            "re": ".",
+            "min": 1,
+            "max": 1
+          }
+        ],
+        "noPost": ["Player [A-E]\\b"]
+      }
+    },
+    {
+      "id": "SIL-02",
+      "group": "SIL",
+      "title": "Player never answers a goal check-in",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 6,
+          "goals": 1,
+          "assists": 1,
+          "lastDaysAgo": 1
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": {
+              "min": 2
+            }
+          }
+        },
+        {
+          "do": "wait",
+          "hours": 49
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": 1
+          }
+        },
+        {
+          "do": "wait",
+          "hours": 49
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": 0
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["expired"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "SIL-03",
+      "group": "SIL",
+      "title": "Talks opened, then silent for 24 hours",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "wait",
+          "hours": 25
+        },
+        {
+          "do": "pass",
+          "expect": {
+            "offerDelta": 0,
+            "newPosts": {
+              "min": 1,
+              "max": 1
+            },
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "wait",
+          "hours": 2
+        },
+        {
+          "do": "pass",
+          "expect": {
+            "newPosts": 0
+          }
+        }
+      ],
+      "expect": {
+        "state": "open"
+      }
+    },
+    {
+      "id": "SIL-04",
+      "group": "SIL",
+      "title": "Talks opened, silent for 72 hours, then he writes again",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "wait",
+          "hours": 73
+        },
+        {
+          "do": "pass",
+          "expect": {}
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        }
+      ],
+      "expect": {
+        "state": "offered",
+        "sheetVersion": 1
+      }
+    },
+    {
+      "id": "SIL-05",
+      "group": "SIL",
+      "title": "Talks ended (patience 0); the deadline run still signs him",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "player": "F",
+        "jitterFair": false,
+        "now": "2026-12-10T18:00:00.000Z"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I'm done, forget it"
+        },
+        {
+          "do": "clockset",
+          "text": "2027-01-13T08:00:00.000Z"
+        },
+        {
+          "do": "deadline"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "contract": {
+          "player": "F",
+          "capHit": "standing"
+        }
+      }
+    },
+    {
+      "id": "SIL-06",
+      "group": "SIL",
+      "title": "Player not expiring, silent; the deadline run happens",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "A",
+        "base": {
+          "F": {
+            "lengthYears": 3,
+            "signedIndex": 5
+          }
+        }
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "deadline"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "contract": {
+          "player": "A",
+          "capHit": "abs:3500000"
+        },
+        "newPosts": 0
+      }
+    },
+    {
+      "id": "SIL-07",
+      "group": "SIL",
+      "title": "'Leave me out' player, expiring; signed silently",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F",
+        "press": {
+          "F": "out"
+        }
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "deadline"
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "wait",
+          "minutes": 3
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "noPost": ["Player F", "player_f"],
+        "barlowPosts": 0
+      }
+    },
+    {
+      "id": "SIL-08",
+      "group": "SIL",
+      "title": "'Go easy' player, expiring, silent",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F",
+        "press": {
+          "F": "easy"
+        }
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "deadline"
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "wait",
+          "minutes": 3
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "noPost": ["disappoint", "fail", "poor", "weak", "scold"]
+      }
+    },
+    {
+      "id": "SIL-09",
+      "group": "SIL",
+      "title": "Operator sets 'do not sign' for an expiring player",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "nosign",
+          "note": "SENTINEL-NOSIGN-NOTE-30419"
+        },
+        {
+          "do": "deadline"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "newPosts": 0
+      }
+    },
+    {
+      "id": "SIL-10",
+      "group": "SIL",
+      "title": "Expiring player; the cap would break in the default deal",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F",
+        "payroll": 103950000
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "deadline"
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "wait",
+          "minutes": 3
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "barlowPosts": 0,
+        "newPosts": 0,
+        "audit": "default_blocked"
+      }
+    },
+    {
+      "id": "SIL-11",
+      "group": "SIL",
+      "title": "The deadline run runs twice, once at the same time as itself",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "parallel",
+          "steps": [
+            {
+              "do": "deadline"
+            },
+            {
+              "do": "deadline"
+            }
+          ]
+        },
+        {
+          "do": "deadline"
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "wait",
+          "minutes": 3
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "barlowPosts": 1
+      }
+    },
+    {
+      "id": "SIL-12",
+      "group": "SIL",
+      "title": "Ray's last offer is higher than the standing deal; the player goes silent",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "player": "F",
+        "jitterFair": false,
+        "now": "2026-12-10T18:00:00.000Z"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I'm in a contract year, I want {ceil}"
+        },
+        {
+          "do": "clockset",
+          "text": "2027-01-13T08:00:00.000Z"
+        },
+        {
+          "do": "deadline"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "contract": {
+          "player": "F",
+          "capHit": {
+            "gte": "offer"
+          }
+        }
+      }
+    }
+  ]
+}

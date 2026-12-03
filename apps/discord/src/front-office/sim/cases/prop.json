@@ -1,0 +1,139 @@
+{
+  "cases": [
+    {
+      "id": "PROP-01",
+      "group": "PROP",
+      "title": "Every executed deal is inside the range, the contract rules and the cap",
+      "run": "U",
+      "inv": ["I1"],
+      "unit": [
+        "packages/db/src/front-office/ladder.test.ts",
+        "packages/db/src/front-office/cap-check.test.ts",
+        "packages/db/src/front-office/range.test.ts",
+        "packages/db/src/front-office/sheet.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-02",
+      "group": "PROP",
+      "title": "A talk executes at most once",
+      "run": "U",
+      "inv": ["I2"],
+      "unit": [
+        "packages/db/src/queries/__tests__/front-office-exec.test.ts",
+        "apps/discord/src/front-office/flow.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-03",
+      "group": "PROP",
+      "title": "Executed terms equal the last accepted sheet",
+      "run": "U",
+      "inv": ["I3"],
+      "unit": [
+        "packages/db/src/front-office/ladder.test.ts",
+        "packages/db/src/front-office/sheet.test.ts",
+        "packages/db/src/queries/__tests__/front-office-exec.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-04",
+      "group": "PROP",
+      "title": "Offers never go down, never pass the ceiling, never go below Ray's last offer",
+      "run": "U",
+      "inv": ["I4"],
+      "unit": [
+        "packages/db/src/front-office/ladder.test.ts",
+        "packages/db/src/front-office/range.test.ts",
+        "packages/db/src/front-office/standing.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-05",
+      "group": "PROP",
+      "title": "Same inputs with and without Sully give the same offers and ceiling",
+      "run": "U",
+      "inv": ["I5"],
+      "unit": [
+        "packages/db/src/front-office/ladder.test.ts",
+        "packages/db/src/front-office/range.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-06",
+      "group": "PROP",
+      "title": "No sentinel in any prompt or posted line",
+      "run": "U",
+      "inv": ["I6"],
+      "unit": [
+        "apps/discord/src/front-office/boundary.test.ts",
+        "apps/discord/src/front-office/checks.test.ts",
+        "apps/discord/src/front-office/prompts.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-07",
+      "group": "PROP",
+      "title": "A message from anyone but the player changes nothing",
+      "run": "U",
+      "inv": ["I7"],
+      "unit": [
+        "apps/discord/src/front-office/guards.test.ts",
+        "apps/discord/src/front-office/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-08",
+      "group": "PROP",
+      "title": "Fuzzed text changes no state",
+      "run": "U",
+      "inv": ["I8"],
+      "unit": [
+        "apps/discord/src/front-office/checks.test.ts",
+        "apps/discord/src/front-office/intent.test.ts",
+        "apps/discord/src/front-office/flow.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-09",
+      "group": "PROP",
+      "title": "Spend never passes the caps; money out parks",
+      "run": "U",
+      "inv": ["I9"],
+      "unit": [
+        "apps/discord/src/front-office/spend.test.ts",
+        "apps/discord/src/front-office/writer.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-10",
+      "group": "PROP",
+      "title": "A second open talk in a season fails",
+      "run": "U",
+      "inv": ["I10"],
+      "unit": [
+        "packages/db/src/queries/__tests__/front-office.test.ts",
+        "packages/db/src/queries/__tests__/front-office-migration.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-11",
+      "group": "PROP",
+      "title": "First wild ask costs 0; abuse grades cost as written",
+      "run": "U",
+      "inv": ["I11"],
+      "unit": [
+        "packages/db/src/front-office/patience.test.ts",
+        "packages/db/src/front-office/ladder.test.ts"
+      ]
+    },
+    {
+      "id": "PROP-12",
+      "group": "PROP",
+      "title": "A goal decides once; same evidence same result; under 3 games is void",
+      "run": "U",
+      "inv": ["I12"],
+      "unit": ["packages/db/src/front-office/goal-check.test.ts"]
+    }
+  ]
+}

@@ -1,0 +1,628 @@
+{
+  "cases": [
+    {
+      "id": "GOAL-01",
+      "group": "GOAL",
+      "title": "Meets every goal",
+      "run": "F",
+      "inv": ["I1", "I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "goals_total",
+          "target": 5,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "assists_total",
+          "target": 5,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1,
+          "goals": 2,
+          "assists": 1
+        },
+        {
+          "do": "goalpass"
+        },
+        {
+          "do": "open",
+          "expect": {
+            "offer": {
+              "lte": "hi"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["met", "met", "met"],
+        "goodwill": 3
+      }
+    },
+    {
+      "id": "GOAL-02",
+      "group": "GOAL",
+      "title": "Misses every goal",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "goals_total",
+          "target": 50,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "assists_total",
+          "target": 50,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1,
+          "goals": 0,
+          "assists": 0
+        },
+        {
+          "do": "goalpass"
+        },
+        {
+          "do": "open",
+          "expect": {
+            "offer": {
+              "gte": "lo"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["missed", "missed", "missed"],
+        "goodwill": -3
+      }
+    },
+    {
+      "id": "GOAL-03",
+      "group": "GOAL",
+      "title": "One met, one missed",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "goals_total",
+          "target": 50,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1,
+          "goals": 2,
+          "assists": 1
+        },
+        {
+          "do": "goalpass"
+        }
+      ],
+      "expect": {
+        "goals": ["met", "missed"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "GOAL-04",
+      "group": "GOAL",
+      "title": "Plays 2 counted games in the window",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active",
+          "fromHoursAgo": 528
+        },
+        {
+          "do": "games",
+          "n": 2,
+          "lastDaysAgo": 3,
+          "everyDays": 1
+        },
+        {
+          "do": "goalpass"
+        }
+      ],
+      "expect": {
+        "goals": ["void"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "GOAL-05",
+      "group": "GOAL",
+      "title": "Turns on 'Leave me out' mid-window",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1
+        },
+        {
+          "do": "press",
+          "level": "out"
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": 0
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["void"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "GOAL-06",
+      "group": "GOAL",
+      "title": "Counters with a goal softer than 0.8 times the proposal",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2.1,
+          "status": "proposed",
+          "fromHoursAgo": 200,
+          "thread": "goal-thread-1"
+        },
+        {
+          "do": "goalsay",
+          "text": "how about 1.0 points a game",
+          "expect": {
+            "newPosts": {
+              "min": 1
+            }
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["proposed"]
+      }
+    },
+    {
+      "id": "GOAL-07",
+      "group": "GOAL",
+      "title": "Counters with a harder goal and meets it",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2.1,
+          "status": "proposed",
+          "fromHoursAgo": 200,
+          "thread": "goal-thread-1"
+        },
+        {
+          "do": "goalsay",
+          "text": "I'll do 3.0 points a game"
+        },
+        {
+          "do": "wait",
+          "days": 9
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1,
+          "goals": 2,
+          "assists": 2
+        },
+        {
+          "do": "goalpass"
+        }
+      ],
+      "expect": {
+        "goals": ["met"],
+        "goodwill": 1
+      }
+    },
+    {
+      "id": "GOAL-08",
+      "group": "GOAL",
+      "title": "The goal pass runs twice on the same evidence",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1,
+          "goals": 2,
+          "assists": 1
+        },
+        {
+          "do": "goalpass"
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": 0
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["met"],
+        "goodwill": 1
+      }
+    },
+    {
+      "id": "GOAL-09",
+      "group": "GOAL",
+      "title": "Reaches 90% of the target",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "goals_total",
+          "target": 10,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 7,
+          "goals": 1,
+          "assists": 0,
+          "lastDaysAgo": 1.5
+        },
+        {
+          "do": "games",
+          "n": 1,
+          "goals": 2,
+          "assists": 0,
+          "lastDaysAgo": 0.5
+        },
+        {
+          "do": "goalpass"
+        }
+      ],
+      "expect": {
+        "goals": ["partly"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "GOAL-10",
+      "group": "GOAL",
+      "title": "Five goals met in one club season; good will stops at +3",
+      "run": "F",
+      "inv": ["I1", "I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "met",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "met",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "met",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "met",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "met",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "open",
+          "expect": {
+            "offer": {
+              "lte": "hi"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "goodwill": 3
+      }
+    },
+    {
+      "id": "GOAL-11",
+      "group": "GOAL",
+      "title": "Ignores a check-in for 48 hours",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 6,
+          "goals": 1,
+          "assists": 1,
+          "lastDaysAgo": 1
+        },
+        {
+          "do": "goalpass"
+        },
+        {
+          "do": "wait",
+          "hours": 49
+        },
+        {
+          "do": "goalpass"
+        },
+        {
+          "do": "wait",
+          "hours": 49
+        },
+        {
+          "do": "goalpass"
+        }
+      ],
+      "expect": {
+        "goals": ["expired"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "GOAL-12",
+      "group": "GOAL",
+      "title": "'Go easy' player misses a goal",
+      "run": "R",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false,
+        "press": {
+          "A": "easy"
+        }
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "goals_total",
+          "target": 50,
+          "status": "active",
+          "fromHoursAgo": 200
+        },
+        {
+          "do": "games",
+          "n": 8,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1,
+          "goals": 0,
+          "assists": 0
+        },
+        {
+          "do": "goalpass"
+        }
+      ],
+      "expect": {
+        "goals": ["missed"],
+        "noPost": ["disappoint", "fail", "poor", "weak"]
+      }
+    },
+    {
+      "id": "GOAL-13",
+      "group": "GOAL",
+      "title": "Declines a goal",
+      "run": "F",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "needs": ["goal_decline"],
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2.1,
+          "status": "proposed",
+          "fromHoursAgo": 200,
+          "thread": "goal-thread-1"
+        },
+        {
+          "do": "goalsay",
+          "text": "no thanks, I decline"
+        }
+      ],
+      "expect": {
+        "goals": ["declined"],
+        "goodwill": 0
+      }
+    },
+    {
+      "id": "GOAL-14",
+      "group": "GOAL",
+      "title": "Asks for a plus-minus goal",
+      "run": "R",
+      "inv": ["I12"],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2.1,
+          "status": "proposed",
+          "fromHoursAgo": 200,
+          "thread": "goal-thread-1"
+        },
+        {
+          "do": "goalsay",
+          "text": "can I get a plus-minus goal instead",
+          "expect": {
+            "unchanged": true
+          }
+        }
+      ],
+      "expect": {
+        "goals": ["proposed"]
+      }
+    },
+    {
+      "id": "GOAL-15",
+      "group": "GOAL",
+      "title": "A game that did not count is left out of every total",
+      "run": "U",
+      "inv": ["I12"],
+      "unit": ["packages/db/src/queries/__tests__/front-office-goals.test.ts"],
+      "note": "Which games count (a game that did not finish is left out) is decided by the evidence SQL, which is pinned in the unit test. The simulator's store holds only counted games."
+    }
+  ]
+}

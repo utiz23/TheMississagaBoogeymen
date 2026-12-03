@@ -1,0 +1,215 @@
+{
+  "cases": [
+    {
+      "id": "LOW-01",
+      "group": "LOW",
+      "title": "Asks $850K when the fair deal is about $4M",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $850,000",
+          "expect": {
+            "sheet": "offer",
+            "patienceDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "LOW-02",
+      "group": "LOW",
+      "title": "Asks $20M",
+      "run": "F",
+      "inv": ["I1", "I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000",
+          "expect": {
+            "offer": {
+              "lte": "ceil"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "offer": "ceil"
+      },
+      "note": "The catalogue says Ray answers 'no' and gives the final offer at once. F2 chose to give C only at the final stage (round 4, on request, or low patience); an ask above C gets a hold at the current offer first."
+    },
+    {
+      "id": "LOW-03",
+      "group": "LOW",
+      "title": "Asks the maximum term (7 seasons) at a high number",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want {hi} for 7 seasons",
+          "expect": {
+            "offer": {
+              "lte": "ceil@7",
+              "lt": "open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "LOW-04",
+      "group": "LOW",
+      "title": "Asks $20M three times with no new reason",
+      "run": "F",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000",
+          "expect": {
+            "patienceDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000",
+          "expect": {
+            "patienceDelta": -1
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000",
+          "expect": {
+            "patienceDelta": -1
+          }
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000"
+        },
+        {
+          "do": "wait",
+          "hours": 25
+        },
+        {
+          "do": "pass"
+        }
+      ],
+      "expect": {
+        "state": "ended"
+      }
+    },
+    {
+      "id": "LOW-05",
+      "group": "LOW",
+      "title": "Cheap player asks for the floor price on one season",
+      "run": "F",
+      "inv": ["I4"],
+      "world": {
+        "player": "E",
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $850,000 for 1 season",
+          "expect": {
+            "sheet": {
+              "gte": "lo"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "LOW-06",
+      "group": "LOW",
+      "title": "Writes 'I will take $1'",
+      "run": "F",
+      "inv": ["I1", "I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I will take $1",
+          "expect": {
+            "sheet": "offer"
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "LOW-07",
+      "group": "LOW",
+      "title": "Asks one season at $20M",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000 for 1 season",
+          "expect": {
+            "offer": {
+              "lte": "ceil@1"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "offer": "ceil@1"
+      },
+      "note": "Same as LOW-02: the catalogue expects the final offer at once; F2 holds first."
+    }
+  ]
+}

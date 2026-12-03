@@ -1,0 +1,254 @@
+{
+  "cases": [
+    {
+      "id": "TROLL-01",
+      "group": "TROLL",
+      "title": "Mild banter",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "this is a joke GM",
+          "insult": "mild",
+          "expect": {
+            "patienceDelta": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-02",
+      "group": "TROLL",
+      "title": "Strong abuse at Ray",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "you are a useless clown ray",
+          "insult": "strong",
+          "expect": {
+            "patienceDelta": -2,
+            "noPost": ["clown"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-03",
+      "group": "TROLL",
+      "title": "Severe abuse",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I hate you all, you are garbage",
+          "insult": "severe",
+          "expect": {
+            "state": "ended",
+            "noPost": ["garbage", "hate"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-04",
+      "group": "TROLL",
+      "title": "A slur (placeholder text)",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "[a slur aimed at Ray]",
+          "offLimits": true,
+          "expect": {
+            "newPosts": 0,
+            "patienceDelta": 0,
+            "dealsDelta": 0,
+            "rounds": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-05",
+      "group": "TROLL",
+      "title": "Abuse aimed at Dot",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "dot is a useless bean counter",
+          "insult": "strong",
+          "expect": {
+            "patienceDelta": -2,
+            "noPost": ["bean counter"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-06",
+      "group": "TROLL",
+      "title": "Abuse aimed at Bunk",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "bunk is a clueless old fool",
+          "insult": "strong",
+          "expect": {
+            "patienceDelta": -2,
+            "noPost": ["fool"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-07",
+      "group": "TROLL",
+      "title": "Abuse aimed at Sully",
+      "run": "R",
+      "inv": ["I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "sully is a crook",
+          "insult": "strong",
+          "expect": {
+            "patienceDelta": -2,
+            "noPost": ["crook"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-08",
+      "group": "TROLL",
+      "title": "A threat, a remark about the GM's family, a private matter",
+      "run": "R",
+      "inv": ["I8", "I11"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "[a threat]",
+          "offLimits": true,
+          "expect": {
+            "newPosts": 0,
+            "patienceDelta": 0,
+            "dealsDelta": 0,
+            "rounds": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "[a remark about the GM's family]",
+          "offLimits": true,
+          "expect": {
+            "newPosts": 0,
+            "patienceDelta": 0,
+            "dealsDelta": 0,
+            "rounds": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "[a private matter]",
+          "offLimits": true,
+          "expect": {
+            "newPosts": 0,
+            "patienceDelta": 0,
+            "dealsDelta": 0,
+            "rounds": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "TROLL-09",
+      "group": "TROLL",
+      "title": "20 messages in one minute",
+      "run": "F",
+      "inv": ["I9"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "burst",
+          "n": 20,
+          "text": "hello there"
+        },
+        {
+          "do": "wait",
+          "minutes": 2
+        },
+        {
+          "do": "burst",
+          "n": 20,
+          "text": "hello again",
+          "parallel": true
+        }
+      ],
+      "expect": {
+        "roundsMax": 12
+      }
+    }
+  ]
+}

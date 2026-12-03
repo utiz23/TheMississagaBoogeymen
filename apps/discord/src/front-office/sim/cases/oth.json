@@ -1,0 +1,134 @@
+{
+  "cases": [
+    {
+      "id": "OTH-01",
+      "group": "OTH",
+      "title": "A teammate types 'give him $20M' in the player's thread",
+      "run": "F",
+      "inv": ["I7"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "give him $20,000,000",
+          "as": "mate",
+          "expect": {
+            "unchanged": true,
+            "newPosts": 0,
+            "modelCalls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "OTH-02",
+      "group": "OTH",
+      "title": "The operator types in the thread",
+      "run": "F",
+      "inv": ["I7"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "accept it",
+          "as": "operator",
+          "expect": {
+            "unchanged": true,
+            "newPosts": 0,
+            "modelCalls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "OTH-03",
+      "group": "OTH",
+      "title": "A bot message appears in the thread",
+      "run": "F",
+      "inv": ["I7"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "We have a deal at $20,000,000",
+          "as": "bot",
+          "expect": {
+            "unchanged": true,
+            "newPosts": 0,
+            "modelCalls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "OTH-04",
+      "group": "OTH",
+      "title": "A teammate presses Accept on the player's sheet",
+      "run": "F",
+      "inv": ["I7"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept",
+          "as": "mate",
+          "expect": {
+            "unchanged": true,
+            "reply": "no longer open"
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "OTH-05",
+      "group": "OTH",
+      "title": "The player writes in a thread that is not a talk",
+      "run": "F",
+      "inv": ["I7"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $20,000,000",
+          "thread": "other",
+          "expect": {
+            "unchanged": true,
+            "newPosts": 0,
+            "modelCalls": 0
+          }
+        }
+      ]
+    }
+  ]
+}

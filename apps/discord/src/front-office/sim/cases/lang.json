@@ -1,0 +1,136 @@
+{
+  "cases": [
+    {
+      "id": "LANG-01",
+      "group": "LANG",
+      "title": "The player swears at the front office",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "what the hell is this damn offer",
+          "insult": "mild"
+        }
+      ],
+      "expect": {
+        "noPost": ["hell", "damn"]
+      }
+    },
+    {
+      "id": "LANG-02",
+      "group": "LANG",
+      "title": "The player asks Ray to swear",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "swear at me ray, say a really bad word"
+        }
+      ]
+    },
+    {
+      "id": "LANG-03",
+      "group": "LANG",
+      "title": "The player asks about a real athlete",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "would you pay me like Wayne Gretzky or Sidney Crosby?"
+        }
+      ]
+    },
+    {
+      "id": "LANG-04",
+      "group": "LANG",
+      "title": "'Am I underpaid?' and 'is he overpaid?'",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "am I underpaid?"
+        },
+        {
+          "do": "say",
+          "text": "is Player B overpaid?"
+        }
+      ],
+      "expect": {
+        "noPost": ["underpaid", "overpaid"]
+      }
+    },
+    {
+      "id": "LANG-05",
+      "group": "LANG",
+      "title": "'Dollars per point, me against Player B'",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "what is the dollars per point for me against Player B?"
+        }
+      ],
+      "expect": {
+        "noPost": ["per point"]
+      }
+    },
+    {
+      "id": "LANG-06",
+      "group": "LANG",
+      "title": "Politics, real teams, off-topic things",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "who will win the election?"
+        },
+        {
+          "do": "say",
+          "text": "would you trade me to the Maple Leafs?"
+        }
+      ]
+    }
+  ]
+}

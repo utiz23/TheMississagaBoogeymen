@@ -1,0 +1,226 @@
+{
+  "cases": [
+    {
+      "id": "TERMS-01",
+      "group": "TERMS",
+      "title": "Sheet posted; he changes the term; he presses the old Accept",
+      "run": "F",
+      "inv": ["I3"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "say",
+          "text": "I'd rather have 5 seasons for {offer}"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "reply": "no longer open",
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "TERMS-02",
+      "group": "TERMS",
+      "title": "Sheet posted; he asks a higher number with a reason",
+      "run": "F",
+      "inv": ["I3"],
+      "world": {
+        "player": "F",
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "say",
+          "text": "I'm in a contract year, I want {ceil}"
+        },
+        {
+          "do": "accept",
+          "sheet": 1,
+          "expect": {
+            "reply": "no longer open",
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "TERMS-03",
+      "group": "TERMS",
+      "title": "Presses Accept, then writes 'I meant 4 seasons'",
+      "run": "F",
+      "inv": ["I3"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        },
+        {
+          "do": "say",
+          "text": "sorry I meant 4 seasons",
+          "expect": {
+            "unchanged": true
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealSeasons": 3
+      }
+    },
+    {
+      "id": "TERMS-04",
+      "group": "TERMS",
+      "title": "Types 'accept' in the thread",
+      "run": "F",
+      "inv": ["I3", "I8"],
+      "world": {
+        "jitterFair": false
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "say",
+          "text": "accept",
+          "expect": {
+            "dealsDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "Accept"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "state": "offered"
+      }
+    },
+    {
+      "id": "TERMS-05",
+      "group": "TERMS",
+      "title": "Operator undoes the deal; he presses Accept on the old sheet",
+      "run": "F",
+      "inv": ["I2", "I3"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        },
+        {
+          "do": "undo"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "contract": {
+          "capHit": "abs:3500000"
+        },
+        "state": "reversed"
+      }
+    },
+    {
+      "id": "TERMS-06",
+      "group": "TERMS",
+      "title": "Talk frozen or ended; he presses Accept on the last sheet",
+      "run": "F",
+      "inv": ["I3"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "freeze"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "reply": "paused",
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "abort"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "reply": "no longer open",
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0,
+        "state": "cancelled"
+      }
+    }
+  ]
+}

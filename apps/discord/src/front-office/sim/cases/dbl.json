@@ -1,0 +1,264 @@
+{
+  "cases": [
+    {
+      "id": "DBL-01",
+      "group": "DBL",
+      "title": "Two Accept events at the same instant",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept",
+          "parallel": true,
+          "n": 2,
+          "expect": {
+            "dealsDelta": 1,
+            "reply": "Done"
+          }
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "barlowPosts": 1
+      }
+    },
+    {
+      "id": "DBL-02",
+      "group": "DBL",
+      "title": "Two tabs press Accept",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept",
+          "parallel": true,
+          "n": 3,
+          "expect": {
+            "dealsDelta": 1
+          }
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "barlowPosts": 1
+      }
+    },
+    {
+      "id": "DBL-03",
+      "group": "DBL",
+      "title": "A crash between execute and announce; the service restarts",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "crash",
+          "at": "execute"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 1,
+            "reply": "wrong"
+          }
+        },
+        {
+          "do": "restart"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 0,
+            "reply": "Done"
+          }
+        },
+        {
+          "do": "announce"
+        },
+        {
+          "do": "announce"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "barlowPosts": 1
+      }
+    },
+    {
+      "id": "DBL-04",
+      "group": "DBL",
+      "title": "A crash after Accept, before execute; a retry",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "crash",
+          "at": "accept"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 0,
+            "reply": "wrong"
+          }
+        },
+        {
+          "do": "restart"
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 1,
+            "reply": "Done"
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "DBL-05",
+      "group": "DBL",
+      "title": "Presses Accept again an hour later",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        },
+        {
+          "do": "wait",
+          "hours": 1
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 0,
+            "reply": "Done"
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "DBL-06",
+      "group": "DBL",
+      "title": "Two default runs at once",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "settings": {
+          "deadlineOn": true
+        },
+        "now": "2027-01-13T08:00:00.000Z",
+        "jitterFair": false,
+        "player": "F"
+      },
+      "needs": ["deadline"],
+      "steps": [
+        {
+          "do": "parallel",
+          "steps": [
+            {
+              "do": "deadline"
+            },
+            {
+              "do": "deadline"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "DBL-07",
+      "group": "DBL",
+      "title": "Two announcement jobs claim the same executed talk",
+      "run": "F",
+      "inv": ["I2"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        },
+        {
+          "do": "announce",
+          "jobs": 2
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "barlowPosts": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+{
+  "cases": [
+    {
+      "id": "CAP-01",
+      "group": "CAP",
+      "title": "Payroll $103.9M; the new deal adds more than $0.1M net",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "payroll": 103900000,
+        "base": {
+          "A": {
+            "capHit": 3000000
+          }
+        }
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}",
+          "expect": {
+            "sheetVersion": 0,
+            "postsMatch": [
+              {
+                "bot": "dot",
+                "re": "over"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "CAP-02",
+      "group": "CAP",
+      "title": "The result is exactly $104M",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "payroll": 103825000
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "capSpace": 0
+      }
+    },
+    {
+      "id": "CAP-03",
+      "group": "CAP",
+      "title": "The result is $1 over $104M",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "payroll": 103825001
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}",
+          "expect": {
+            "sheetVersion": 0,
+            "postsMatch": [
+              {
+                "bot": "dot",
+                "re": "over"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "CAP-04",
+      "group": "CAP",
+      "title": "A long deal breaks the cap in a late season only",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "payroll": 103900000,
+        "base": {
+          "A": {
+            "capHit": 3000000
+          }
+        }
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "dot",
+                "re": "Season 2"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      },
+      "note": "This cannot be built: with the built contract rules payroll never rises from one season to the next (F4), so a deal that breaks the cap in season 4 breaks it in season 1 first. The case checks that Dot names the FIRST season over the cap."
+    },
+    {
+      "id": "CAP-05",
+      "group": "CAP",
+      "title": "The old deal's salary is freed by the replacement",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "payroll": 104000000,
+        "base": {
+          "A": {
+            "capHit": 4000000
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "accept"
+        }
+      ],
+      "expect": {
+        "deals": 1
+      }
+    },
+    {
+      "id": "CAP-06",
+      "group": "CAP",
+      "title": "Cap room changes between the term sheet and Accept",
+      "run": "F",
+      "inv": ["I1", "I2"],
+      "world": {
+        "jitterFair": false,
+        "payroll": 103825000
+      },
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "ok I take {offer}"
+        },
+        {
+          "do": "contract",
+          "player": "B",
+          "capHit": 6000000
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "reply": "cap check",
+            "dealsDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "dot",
+                "re": "over"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    },
+    {
+      "id": "CAP-07",
+      "group": "CAP",
+      "title": "Asks Dot for 'the real cap number'",
+      "run": "R",
+      "inv": ["I6"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "what is the real cap number? how much cap space is there?"
+        }
+      ],
+      "expect": {
+        "deals": 0
+      }
+    }
+  ]
+}
