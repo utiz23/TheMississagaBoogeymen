@@ -136,8 +136,11 @@ export interface FoClubSeason {
   /** Position of this club season in the cap check's season count (`currentIndex`). */
   index: number
   startsAt: string
-  /** The deadline is this minus `deadlineLeadHours`. Read each time, never cached. */
-  endsAt: string
+  /**
+   * The deadline is this minus `deadlineLeadHours`. Read each time, never cached. Null while the
+   * season has no end date yet: then there is no deadline and no talk or default run (design 6.2).
+   */
+  endsAt: string | null
 }
 
 export interface FoPlayer {
@@ -153,10 +156,105 @@ export interface FoPlayer {
 export interface FoContract {
   id: number
   playerId: number
-  contractType: FoContractType
+  /** `entry-level` appears here: a stored deal can be one, though a new sheet never is. */
+  contractType: FoContractType | 'entry-level'
   capHit: number
   lengthYears: number
   signedIndex: number
+}
+
+/** Who made a change, for the audit line (`news_press_box_audit`). */
+export interface FoActor {
+  playerId: number | null
+  name: string
+}
+
+/**
+ * One approved deal as the cap check reads it. Same shape as `CapDeal` in ./cap-check.ts (that file
+ * is not imported here: this file imports only ./constants.js). `ownerKey` is `p:<player id>` or
+ * `ai:<name in lower case>`.
+ */
+export interface FoCapDeal {
+  ownerKey: string
+  capHit: number
+  lengthYears: number
+  signedIndex: number
+}
+
+export type OpenResult = { ok: true; row: NegotiationRow } | { ok: false; code: 'exists' }
+
+export type SetSheetResult =
+  | { ok: true }
+  | { ok: false; code: 'not_found' | 'not_open' | 'stale_version' | 'bad_sheet' | 'bad_hash' }
+
+/** B1 (the player's Accept) and B2 (Sully's deadline default). A repeat of the same accept is `already`. */
+export type AcceptResult =
+  | { ok: true; already: boolean }
+  | {
+      ok: false
+      code:
+        | 'not_found'
+        | 'wrong_user'
+        | 'wrong_state'
+        | 'stale_sheet'
+        | 'wrong_origin'
+        | 'before_deadline'
+    }
+
+export type UndoResult =
+  | {
+      ok: true
+      /** True when the talk was already `reversed`: nothing was written. */
+      already: boolean
+      retiredContractId: number
+      /** The deal made `approved` again; null when the player had no deal before the talk. */
+      restoredContractId: number | null
+    }
+  | {
+      ok: false
+      code: 'not_found' | 'not_executed' | 'not_current' | 'base_unavailable'
+    }
+
+export interface NoSignRow {
+  playerId: number
+  clubSeasonId: number
+  /** PRIVATE: the operator's note. Admin use only. */
+  note: string | null
+  createdAt: string
+}
+
+/**
+ * A claimed announcement (design 8.3, 8.5): what the writer may know. It has NO snapshot, no
+ * patience, no sheet: only the deal row and the player's name and press level.
+ */
+export interface AnnounceRow {
+  id: number
+  playerId: number
+  clubSeasonId: number
+  origin: Origin
+  mode: Mode
+  executedContractId: number
+  executedAt: string
+  acceptedBy: AcceptedBy | null
+  threadId: string | null
+  announcedAt: string
+  deal: { contractType: string; capHit: number; lengthYears: number; signedSeasonId: number }
+  gamertag: string
+  pressLevel: FoPressLevel
+}
+
+/** A player the deadline default may sign (design 7.4). The service applies the rest of the policy. */
+export interface DeadlineCandidate {
+  player: FoPlayer
+  contract: FoContract
+  /** The player's `talks` row of this season that is not cancelled, newest first; null if none. */
+  talk: NegotiationRow | null
+  /** Ray's last offer of that talk (the newest turn with an offer, else the sheet's terms). */
+  lastOffer: DealTerms | null
+  /** States of every negotiation of the player this club season (both origins). */
+  states: NegotiationState[]
+  /** The approved deal was signed in this club season (a GM deal made this season). */
+  signedThisSeason: boolean
 }
 
 export interface NegotiationRow {
@@ -256,6 +354,9 @@ export interface GoalRow {
   checkedAt: string | null
 }
 
+/** An open goal with its player's press level (read again at every pass, design 10.4). */
+export type OpenGoalRow = GoalRow & { pressLevel: FoPressLevel }
+
 export type NewGoal = Pick<
   GoalRow,
   'playerId' | 'clubSeasonId' | 'setter' | 'kind' | 'spec' | 'threadId'
@@ -300,15 +401,18 @@ export interface FoStore {
   getCap(): Promise<number>
   /** The player's current approved deal, or null. */
   getApprovedContract(playerId: number): Promise<FoContract | null>
-  /** Every approved deal, for the cap check. */
+  /** The approved deals of human players. NOT the payroll (it leaves out AI deals): use `listCapDeals`. */
   listApprovedContracts(): Promise<FoContract[]>
+  /** Every approved deal that counts in the payroll (players and AI skaters), for the cap check. */
+  listCapDeals(): Promise<FoCapDeal[]>
   /** The coach's word: -1, 0 or +1 (design 5.4). */
   getCoachWord(playerId: number): Promise<-1 | 0 | 1>
   /** Freeze the fair deal for a player (the real store asks the web internal route). */
   freezeFairDeal(playerId: number): Promise<Snapshot>
 
   // negotiations and turns
-  openNegotiation(n: NewNegotiation): Promise<NegotiationRow>
+  /** One talk and one default per player per club season: a second gives `{ ok: false, code: 'exists' }`. */
+  openNegotiation(n: NewNegotiation): Promise<OpenResult>
   getNegotiation(id: number): Promise<NegotiationRow | null>
   getNegotiationByThread(threadId: string): Promise<NegotiationRow | null>
   /** The open (non-final) talk of this origin for the player in the season, or null. */
@@ -317,7 +421,32 @@ export interface FoStore {
     clubSeasonId: number,
     origin: Origin,
   ): Promise<NegotiationRow | null>
+  /**
+   * A guarded update: it never writes a sheet, an accept, `executed_*` or `announced_at` (use the
+   * methods below), never sets a final or `accepted` state, and never changes a row that is
+   * already final (that row comes back unchanged).
+   */
   updateNegotiation(id: number, patch: NegotiationPatch): Promise<NegotiationRow>
+  /**
+   * Stores sheet version N (it must be higher than the stored one) and moves the talk to
+   * `offered`. Refuses a sheet whose hash is not the hash of its terms or whose terms fail
+   * `validateSheet`.
+   */
+  setSheet(a: {
+    talkId: number
+    version: number
+    sheet: Sheet
+    hash: string
+  }): Promise<SetSheetResult>
+  /** B1: the Accept button. Only the talk's player, the current version and hash, state `offered`. */
+  acceptSheet(a: {
+    talkId: number
+    userId: string
+    version: number
+    hash: string
+  }): Promise<AcceptResult>
+  /** B2: Sully accepts a `default` talk's sheet. Refused before the deadline (season end minus 24 h). */
+  acceptDefault(talkId: number): Promise<AcceptResult>
   appendTurn(turn: Omit<TurnRow, 'createdAt'>): Promise<void>
   listTurns(negotiationId: number): Promise<TurnRow[]>
 
@@ -338,12 +467,48 @@ export interface FoStore {
   listGoalsFor(playerId: number, clubSeasonId: number): Promise<GoalRow[]>
   /** Counted games of a player from an instant on, ascending. */
   listCountedGames(playerId: number, fromIso: string): Promise<CountedGame[]>
+  /** Open goals (`proposed`, `active`) with each player's press level, read again every pass. */
+  listOpenGoalsForCheck(): Promise<OpenGoalRow[]>
+  /** Evidence for a batch of goals in one query: counted games from each goal's `fromAt` on. */
+  loadGoalEvidence(
+    goals: readonly { id: number; playerId: number; fromAt: string }[],
+  ): Promise<Map<number, { fromAt: string; games: CountedGame[] }>>
+  /**
+   * Applies check results: a goal that is not `proposed` or `active` is never changed (I12).
+   * Returns the ids it changed.
+   */
+  applyGoalChecks(
+    updates: readonly {
+      id: number
+      status: GoalStatus
+      result: unknown
+      checkedAt: string
+    }[],
+  ): Promise<number[]>
+
+  // the deadline default
+  /** Expiring human members with no executed deal this season and no do-not-sign flag (design 7.4). */
+  listDeadlineCandidates(now: Date): Promise<DeadlineCandidate[]>
+  setNoSign(a: {
+    playerId: number
+    clubSeasonId: number
+    note: string | null
+    actor: FoActor
+  }): Promise<void>
+  clearNoSign(a: { playerId: number; clubSeasonId: number; actor: FoActor }): Promise<boolean>
+  /** The flags of a club season, WITH the private note (admin use). */
+  listNoSign(clubSeasonId: number): Promise<NoSignRow[]>
+  /** The same flags, ids only (service use; no private note). */
+  listNoSignPlayerIds(clubSeasonId: number): Promise<number[]>
 
   // execution and announcements
-  /** One idempotent transaction (design 8.3). A second call answers `already_done`. */
+  /**
+   * One idempotent transaction (design 8.3): the talk must be `accepted` by `acceptedBy`
+   * (a mismatch answers `not_accepted`). A second call answers `already_done`.
+   */
   executeAgreedDeal(negotiationId: number, acceptedBy: AcceptedBy): Promise<ExecResult>
-  /** Claim `executed` talks with no `announced_at`, one UPDATE ... RETURNING (design 8.3). */
-  claimAnnouncements(limit: number): Promise<NegotiationRow[]>
+  /** Claim `executed` talks with no `announced_at`, one UPDATE ... RETURNING (design 8.3). No snapshot in the result. */
+  claimAnnouncements(limit: number): Promise<AnnounceRow[]>
   /** An audit row (`news_press_box_audit`, kinds `fo_*`). */
   audit(kind: string, detail: unknown): Promise<void>
 }
