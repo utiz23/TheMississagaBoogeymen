@@ -22,12 +22,12 @@
 | ---------------------------------------------------------- | ---- | ------- | ---------- | -------------------- |
 | F1 limits, vocabulary, store interface, stubs              | A    | Merged  | `71c7d4de` |                      |
 | F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
-| F2 negotiation rules                                       | B    | Running |            |                      |
+| F2 negotiation rules                                       | B    | Merged  | `260a40b2` |                      |
 | F3 migration 0093 + schema                                 | B    | Merged  | `5ee8de55` | not on live until G3 |
 | F4 cap check + goal rules                                  | B    | Running |            |                      |
 | F5 DB access                                               | C    | Waiting |            |                      |
-| F6 web internal routes                                     | C    | Waiting |            |                      |
-| F7 service skeleton                                        | C    | Waiting |            |                      |
+| F6 web internal routes                                     | C    | Running |            |                      |
+| F7 service skeleton                                        | C    | Running |            |                      |
 | F8 voices, writers, checks                                 | D    | Waiting |            |                      |
 | F13 admin page + override hook                             | D    | Waiting |            |                      |
 | F9 turn handler                                            | E    | Waiting |            |                      |
@@ -125,3 +125,5 @@ Choices a later task should know:
 - `standingOffer` compares raw cap hits (the table offer wins ties and keeps its own term); a table offer that fails `validateSheet` is ignored.
 - `sheetHash` uses `node:crypto` (sha256 over a JSON array of the binding fields); `sheetOf` text is fixed: "Term sheet, version N / Type / Cap hit: $X a season / Length: N seasons, this season included / First season / Last season / Press Accept to sign exactly these terms."
 - Extra exports besides the plan's: `Abuse`, `PatienceEvent`, `DecideInput`, `FINAL_OFFER_TOPIC`, `SheetCode`, `basisPoints`, `roundCapUp`, `roundCapDown`, `roundCapNearest`, `convertOffer`, `offerFloorAt`.
+
+- 2026-12-03 Lead3: F2 merged (`b39df432`..`260a40b2`; 67 tests incl. 10,000-run seeded property tests, which found and fixed an overshoot after a term change). front-office + migration tests 89 pass; discord typecheck clean. Notes for F9: pass `verifiedReasons` and `prevAsk` to `decide`; `round` counts from 1; Ray never lowers an offer. F6 and F7 started (they need only F1/F3); F5 waits for F4.
