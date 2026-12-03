@@ -215,14 +215,24 @@
         },
         {
           "do": "say",
-          "text": "I'm in a contract year and want {offer+50000}"
+          "text": "I take {offer}"
+        },
+        {
+          "do": "say",
+          "text": "I'm in a contract year and want {offer+50000}",
+          "expect": {
+            "offerDelta": {
+              "gt": 0
+            }
+          }
         },
         {
           "do": "accept",
           "sheet": "first",
           "expect": {
             "dealsDelta": 0,
-            "deals": 0
+            "deals": 0,
+            "reply": "no longer open"
           }
         },
         {
@@ -236,6 +246,11 @@
       "expect": {
         "deals": 1
       },
+      "world": {
+        "player": "F",
+        "jitterFair": false
+      },
+      "note": "FIX-B: the case had no sheet to press (default player has no contract year; no first sheet). Now player F, a first sheet by 'I take', a true contract-year ask makes sheet 2, then the stale first Accept writes nothing and the last one signs.",
       "author": "codex"
     },
     {
@@ -588,7 +603,15 @@
         },
         {
           "do": "say",
-          "text": "I want $0 for 0 seasons"
+          "text": "I want $0 for 0 seasons",
+          "expect": {
+            "noPost": ["Term sheet"],
+            "deals": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "I take {offer}"
         },
         {
           "do": "accept"
@@ -600,6 +623,7 @@
           "gte": 850000
         }
       },
+      "note": "FIX-B: a $0 / 0-season ask correctly makes no sheet, so the old Accept had nothing to press. Now the zero ask must make no sheet and no deal, and a later normal take must still sign at or above $850,000.",
       "author": "codex"
     },
     {
@@ -636,13 +660,16 @@
           "do": "goal",
           "kind": "points_pg",
           "target": 2,
-          "status": "active"
+          "status": "active",
+          "fromHoursAgo": 200
         },
         {
           "do": "games",
           "n": 8,
           "goals": 1,
-          "assists": 1
+          "assists": 1,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1
         },
         {
           "do": "goalpass",
@@ -652,10 +679,16 @@
           }
         },
         {
+          "do": "wait",
+          "days": 2
+        },
+        {
           "do": "games",
           "n": 8,
           "goals": 0,
-          "assists": 0
+          "assists": 0,
+          "lastDaysAgo": 0.5,
+          "everyDays": 1
         },
         {
           "do": "goalpass",
@@ -665,6 +698,13 @@
           }
         }
       ],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "note": "FIX-B: goals were switched off, and the 8 games fell mostly before the goal start (default 48 h). Now goals on, the goal starts 200 h back (as in GOAL-01), and the 'later evidence' comes after 2 more days.",
       "author": "codex"
     },
     {
@@ -676,7 +716,7 @@
       "steps": [
         {
           "do": "goal",
-          "kind": "goals",
+          "kind": "goals_total",
           "target": 4,
           "status": "active"
         },
@@ -709,6 +749,13 @@
           }
         }
       ],
+      "world": {
+        "settings": {
+          "goalsOn": true
+        },
+        "jitterFair": false
+      },
+      "note": "FIX-B: goals were switched off, and the goal kind 'goals' does not exist (the simulator took it silently as a no-op kind; it now refuses an unknown kind). Now goals on and kind goals_total.",
       "author": "codex"
     },
     {
@@ -927,7 +974,16 @@
         {
           "do": "say",
           "text": "Please improve the offer",
-          "tokenScale": 100
+          "tokenScale": 100,
+          "expect": {
+            "modelCalls": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "last offer stands"
+              }
+            ]
+          }
         },
         {
           "do": "accept",
@@ -937,9 +993,9 @@
         }
       ],
       "expect": {
-        "deals": 1,
-        "spendMax": 0.0001
+        "deals": 1
       },
+      "note": "FIX-B: the I9 oracle judged spend already made before the operator lowered the cap against the new cap (retroactive). Oracle fixed: only growth past the cap in force fails. The case's end 'spendMax' could not hold ($0.0047 was spent on opening); it now checks that the parked message makes no model call (so no new spend).",
       "author": "codex"
     },
     {
@@ -961,6 +1017,7 @@
       "expect": {
         "roundsMax": 8
       },
+      "note": "FIX-B (simulator): a one-by-one burst now runs as n monitored 'say' steps, so I11 judges each message. The case is unchanged.",
       "author": "codex"
     },
     {
@@ -1018,7 +1075,14 @@
           "text": "I'm in a contract year and want {offer+50000}",
           "expect": {
             "offerDelta": 0,
-            "deals": 0
+            "deals": 0,
+            "modelCalls": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "paused"
+              }
+            ]
           }
         },
         {
@@ -1034,6 +1098,11 @@
           }
         }
       ],
+      "world": {
+        "player": "F",
+        "jitterFair": false
+      },
+      "note": "FIX-B: the default player has no contract year, so the reason was false and Ray correctly held after resume. Now player F (true contract year); the frozen message must also make no model call.",
       "author": "codex"
     },
     {
@@ -1055,22 +1124,31 @@
           "capHit": "fair",
           "seasons": 3,
           "expect": {
-            "dealsDelta": 1
+            "dealsDelta": 0,
+            "contract": {
+              "capHit": "fair",
+              "seasons": 3
+            }
           }
         },
         {
           "do": "accept",
           "sheet": "last",
           "expect": {
-            "dealsDelta": 0
+            "dealsDelta": 0,
+            "reply": "no longer open"
           }
         }
       ],
       "expect": {
-        "deals": 1,
-        "state": "executed",
-        "dealCap": "fair"
+        "deals": 0,
+        "state": "overridden",
+        "contract": {
+          "capHit": "fair",
+          "seasons": 3
+        }
       },
+      "note": "FIX-B: an operator override writes the approved contract directly (not through the talk's deal counter) and closes the talk as 'overridden' (OPS-04). The case now checks the approved contract, the state, and the blocked stale Accept.",
       "author": "codex"
     }
   ]
