@@ -14,6 +14,7 @@ import {
   NOT_OPEN_TEXT,
   TRIAL_TEXT,
   acceptId,
+  dotId,
   accessOf,
   commandDefinitions,
   createFoMessageRouter,
@@ -70,6 +71,7 @@ void test('routeFoCustomId: every front office button', () => {
     hash8: '0a1b2c3d',
   })
   assert.deepEqual(routeFoCustomId('fo:notyet:12:3'), { kind: 'notyet', talkId: 12, version: 3 })
+  assert.deepEqual(routeFoCustomId('fo:dot:42'), { kind: 'dot', playerId: 42 })
 })
 
 void test('routeFoCustomId: anything else is null', () => {
@@ -97,6 +99,11 @@ void test('routeFoCustomId: anything else is null', () => {
     'fo:notyet:12',
     'fo:notyet:12:3:4',
     'fo:notyet:x:3',
+    'fo:dot',
+    'fo:dot:',
+    'fo:dot:0',
+    'fo:dot:x',
+    'fo:dot:1:2',
     'fo:unknown:1',
     'press:accept:12',
     'press:talk:7',
@@ -117,6 +124,7 @@ void test('the id builders produce ids the router accepts (and stay inside 100 c
     hash8: 'deadbeef',
   })
   assert.deepEqual(routeFoCustomId(notYetId(5, 2)), { kind: 'notyet', talkId: 5, version: 2 })
+  assert.deepEqual(routeFoCustomId(dotId(42)), { kind: 'dot', playerId: 42 })
   assert.ok(acceptId(999999999999999, 999999, 'deadbeef').length <= 100)
 })
 
@@ -303,12 +311,13 @@ void test('buttons: menu, Accept and Not yet go to their handlers with the parse
       seen.push(`notyet:${String(r.talkId)}:${String(r.version)}`),
       { text: 'n' }
     ),
+    onDotPick: async (_c, r) => (seen.push(`dot:${String(r.playerId)}`), { text: 'd' }),
   }
   const route = createFoRouter({ deps: deps(store, logs), config: cfg('live'), handlers })
-  for (const id of ['fo:menu:dot', 'fo:accept:5:2:0a1b2c3d', 'fo:notyet:5:2']) {
+  for (const id of ['fo:menu:dot', 'fo:accept:5:2:0a1b2c3d', 'fo:notyet:5:2', 'fo:dot:9']) {
     await route(btn(id, PLAYER), port().p)
   }
-  assert.deepEqual(seen, ['menu:dot', 'accept:5:2:0a1b2c3d', 'notyet:5:2'])
+  assert.deepEqual(seen, ['menu:dot', 'accept:5:2:0a1b2c3d', 'notyet:5:2', 'dot:9'])
   const t = port()
   await createFoRouter({ deps: deps(store, logs), config: cfg('live') })(
     btn('fo:menu:open', PLAYER),
@@ -419,6 +428,26 @@ void test("the player's message in his own open talk reaches the handler, with t
   await r.route(MSG)
   assert.deepEqual(r.handled, [{ text: 'I want 5 million', userId: PLAYER, talkId: 7 }])
   assert.deepEqual(r.logs, [])
+})
+
+void test('a frozen talk: the router calls onFrozen once per message, never the turn handler, and logs only the thread and the reason', async () => {
+  const logs: string[] = []
+  const noted: number[] = []
+  const handled: number[] = []
+  const { store } = fakeStore(SWITCHED_ON, talkRow({ state: 'frozen' }))
+  const route = createFoMessageRouter({
+    deps: deps(store, logs),
+    config: cfg('live'),
+    handler: async (_d, _c, m) => void handled.push(m.talk.id),
+    onFrozen: async (t) => void noted.push(t.id),
+  })
+  await route(MSG)
+  assert.deepEqual(noted, [7])
+  assert.deepEqual(handled, [])
+  assert.deepEqual(logs, [`[frontoffice] ignored message: thread ${THREAD}: frozen`])
+  // a teammate's message in a frozen talk gets no note
+  await route({ ...MSG, userId: MATE })
+  assert.deepEqual(noted, [7])
 })
 
 void test("a teammate's message is ignored: no handler, one log line with the thread and the reason, no text, no sender", async () => {

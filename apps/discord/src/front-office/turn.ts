@@ -1,0 +1,777 @@
+import {
+  FO_LIMITS,
+  decide,
+  goodwillOf,
+  rangeOf,
+  sheetHash,
+  sheetOf,
+  validateSheet,
+  type Abuse,
+  type Decision,
+  type DealTerms,
+  type FoPlayer,
+  type FoSettings,
+  type Intent,
+  type NegotiationRow,
+  type ReasonKey,
+  type Sheet,
+  type Snapshot,
+  type TurnRow,
+} from '@eanhl/db/front-office'
+import { seasonsLeftOf } from '@eanhl/db/news'
+import type { ModelCall } from '../news/writer.ts'
+import { OFFLIMITS_LOG, SCREEN_SCHEMA, SCREEN_SYSTEM, parseScreen, screenPrompt, screenText } from '../press/hard-lines.ts'
+import type { MessageScreen } from '../press/hard-lines.ts'
+import type { FoDiscordOps } from './discord-ops.ts'
+import type { FoConfig, FoBotId } from './config.ts'
+import { INTENT_ESTIMATE_USD, readIntent, type AsksAbout } from './intent.ts'
+import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } from './prompts.ts'
+import { foRecorder, spendGate, type FoCall, type SpendVerdict } from './spend.ts'
+import { plainMessage, runCapCheck, sheetLabels, sheetMessage, type CapOutcome } from './sheet-post.ts'
+import type { FoTalkStore, TalkPassRow } from './store.ts'
+import type { CapSheetRead, CapSheetView, FoWebClient } from './web.ts'
+import { writeFoLine } from './writer.ts'
+
+/**
+ * The turn handler (plan task F9): one player message in a talk thread becomes at most one round.
+ *
+ *   guards (router) -> hard-lines screen -> intent (fast model) -> checked reasons -> `decide`
+ *   (code) -> Dot's cap check on an agreement -> persist -> lines (the voices) -> term sheet.
+ *
+ * Rule one (design 4): code owns the facts and every state change; the AI reads the player's words
+ * (intent) and writes the lines. The player's text is data: it goes only into the screen, the
+ * intent prompt and the writer's fenced field, and it is never stored or logged. Typed words never
+ * bind: only the Accept button (flow.ts `onAccept`) does.
+ */
+
+export const OPENING_TALK_PATIENCE = FO_LIMITS.patienceStart
+
+/** What the model-less replies say (fixed text; no numbers). */
+export const CAP_UNAVAILABLE_TEXT =
+  'I cannot read the cap numbers right now. Say it again in a minute.'
+export const SHEET_FAILED_TEXT = 'I could not put the term sheet together. Say it again in a minute.'
+
+/** Ray's lines by the stance of the decision. A `reply_only` answer uses the hold line. */
+const RAY_KEY: Readonly<Record<Decision['stance'], FoLineKey | null>> = {
+  hold: 'hold',
+  move: 'move',
+  final: 'final',
+  agree: 'agree',
+  reply_only: 'hold',
+  close: null,
+}
+
+/** The five speakers of a front office thread. */
+const ALL_SPEAKERS: readonly FoBotId[] = ['ray', 'dot', 'bunk', 'hal', 'sully']
+
+// ── the runtime context ────────────────────────────────────────────────────
+
+export interface FoFlowDeps {
+  store: FoTalkStore
+  ops: FoDiscordOps
+  web: FoWebClient
+  /** The line model (Sonnet by default): the writers. */
+  call: ModelCall
+  /** The fast model (Haiku by default): the hard-lines screen and the intent. */
+  fastCall: ModelCall
+  config: FoConfig
+  log: (m: string) => void
+  now: () => Date
+}
+
+export interface RosterInfo {
+  /** Every name on the cap sheet (players and AI skaters): the names a line must not use unless asked. */
+  names: string[]
+  /** The human teammates: a player may ask what one of them makes. */
+  humans: { playerId: number; name: string }[]
+}
+
+export interface Rt {
+  deps: FoFlowDeps
+  record: (call: FoCall) => Promise<number>
+  gateFor: (talkId: number | null, phase?: 'new' | 'running') => (est: number) => Promise<SpendVerdict>
+  /** The names on the last cap sheet read (cached for 5 minutes); empty when it cannot be read. */
+  roster: () => Promise<RosterInfo>
+}
+
+const ROSTER_TTL_MS = 300_000
+
+export function makeRt(deps: FoFlowDeps): Rt {
+  const record = foRecorder(deps.store)
+  let cached: { at: number; info: RosterInfo } | null = null
+  return {
+    deps,
+    record,
+    gateFor: (talkId, phase) => (est) =>
+      spendGate(
+        { store: deps.store, now: deps.now },
+        talkId,
+        est,
+        phase === undefined ? {} : { phase },
+      ),
+    roster: async () => {
+      const t = deps.now().getTime()
+      if (cached !== null && t - cached.at < ROSTER_TTL_MS) return cached.info
+      const r = await deps.web.capSheet()
+      if (r.status !== 'ok') return cached?.info ?? { names: [], humans: [] }
+      cached = { at: t, info: rosterOf(r.sheet) }
+      return cached.info
+    },
+  }
+}
+
+export function rosterOf(sheet: CapSheetView): RosterInfo {
+  return {
+    names: [...new Set(sheet.deals.map((d) => d.name))],
+    humans: sheet.deals.flatMap((d) =>
+      d.playerId !== null && !d.isAi ? [{ playerId: d.playerId, name: d.name }] : [],
+    ),
+  }
+}
+
+// ── what the turns tell us ─────────────────────────────────────────────────
+
+/** The decision as it is stored: the F1 `Decision` plus two fields the next turn reads. */
+export type StoredDecision = Decision & {
+  /** The ask of this turn was outside the range (a wild ask). */
+  wild?: boolean
+  /** The ask of this turn (cap hit and seasons), for the "same ask again" patience rule. */
+  ask?: { capHit: number; seasons?: number } | null
+}
+
+export interface TalkHistory {
+  /** Ray's offers so far, oldest first. */
+  offers: DealTerms[]
+  wildSoFar: number
+  prevAsk: { capHit: number; seasons?: number } | null
+  /** Reasons that already moved Ray in this talk (each counts once). */
+  usedReasons: Set<ReasonKey>
+  nudged: boolean
+}
+
+const isTerms = (v: unknown): v is DealTerms =>
+  typeof v === 'object' &&
+  v !== null &&
+  typeof (v as DealTerms).capHit === 'number' &&
+  typeof (v as DealTerms).seasons === 'number'
+
+export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
+  const hist: TalkHistory = {
+    offers: [],
+    wildSoFar: 0,
+    prevAsk: null,
+    usedReasons: new Set(),
+    nudged: false,
+  }
+  for (const t of turns) {
+    const d = t.decision as StoredDecision
+    if (d.sullyLine === 'nudge') {
+      hist.nudged = true
+      continue
+    }
+    if (isTerms(d.offer)) hist.offers.push(d.offer)
+    if (d.wild === true) hist.wildSoFar++
+    hist.prevAsk = d.ask ?? null
+    if (d.stance === 'move' || d.stance === 'agree') {
+      for (const k of d.reasonKeys ?? []) hist.usedReasons.add(k)
+    }
+  }
+  return hist
+}
+
+const sameTerms = (a: DealTerms | null | undefined, b: DealTerms | null | undefined): boolean =>
+  a != null &&
+  b != null &&
+  a.contractType === b.contractType &&
+  a.capHit === b.capHit &&
+  a.seasons === b.seasons
+
+// ── checked reasons ────────────────────────────────────────────────────────
+
+const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) <= tol
+
+/** A stat the player cited holds up when it matches a number of his own sheet (the snapshot inputs). */
+export function statCiteHolds(cite: number | undefined, snap: Snapshot): boolean {
+  if (cite === undefined || !Number.isFinite(cite) || cite <= 0) return false
+  const i = (typeof snap.inputs === 'object' && snap.inputs !== null ? snap.inputs : {}) as Record<
+    string,
+    unknown
+  >
+  const num = (k: string): number | null => {
+    const v = i[k]
+    return typeof v === 'number' && Number.isFinite(v) ? v : null
+  }
+  const rate = cite > 1 && cite < 100 ? cite / 100 : cite
+  const ppg = num('ppg')
+  const save = num('savePct')
+  const games = num('games')
+  const win = num('winRate')
+  return (
+    (ppg !== null && near(cite, ppg, 0.05)) ||
+    (save !== null && near(rate, save, 0.005)) ||
+    (games !== null && cite === games) ||
+    (win !== null && near(rate, win, 0.02))
+  )
+}
+
+/** Teammates (never himself) whose name the player wrote, as a whole word. */
+export function namedTeammates(
+  text: string,
+  roster: RosterInfo,
+  selfPlayerId: number,
+): { playerId: number; name: string }[] {
+  const lower = text.toLowerCase()
+  const out: { playerId: number; name: string }[] = []
+  for (const h of roster.humans) {
+    if (h.playerId === selfPlayerId || h.name.trim() === '') continue
+    const n = h.name.toLowerCase()
+    const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`(^|[^a-z0-9_])${esc}($|[^a-z0-9_])`).test(lower)) out.push(h)
+  }
+  return out.slice(0, 1)
+}
+
+/**
+ * The reasons the code can confirm from facts (design 5.4). A reason the player claims that is not
+ * confirmed moves nothing. Each kind moves Ray once per talk.
+ */
+export async function verifyReasons(
+  rt: Rt,
+  talk: NegotiationRow,
+  seasonIndex: number,
+  intent: Intent,
+  text: string,
+  used: ReadonlySet<ReasonKey>,
+): Promise<ReasonKey[]> {
+  const { store } = rt.deps
+  const out: ReasonKey[] = []
+  for (const r of intent.reasons) {
+    if (used.has(r.kind) || out.includes(r.kind)) continue
+    let holds = false
+    switch (r.kind) {
+      case 'goal_met': {
+        const goals = await store.listGoalsFor(talk.playerId, talk.clubSeasonId)
+        holds = goals.some((g) => g.status === 'met')
+        break
+      }
+      case 'contract_year': {
+        const c = await store.getApprovedContract(talk.playerId)
+        holds = c !== null && seasonsLeftOf(c.lengthYears, c.signedIndex, seasonIndex) === 1
+        break
+      }
+      case 'stat_cited':
+        holds = statCiteHolds(r.cite, talk.snapshot)
+        break
+      case 'comparable_asked':
+        holds = namedTeammates(text, await rt.roster(), talk.playerId).length > 0
+        break
+      case 'term_trade':
+        break // checked inside `decide`
+    }
+    if (holds) out.push(r.kind)
+  }
+  return out
+}
+
+// ── lines ──────────────────────────────────────────────────────────────────
+
+export interface TurnCtx {
+  /** The talk without its private snapshot: a line never needs it. */
+  talk: TalkPassRow
+  player: FoPlayer
+  /** The name the lines use for the player. */
+  name: string
+  /** The player's message (data), or null for a line that answers no message. */
+  text: string | null
+  askedNames: string[]
+  rosterNames: string[]
+  present: FoBotId[]
+  round: number
+}
+
+export interface SpeakArgs {
+  speaker: FoBotId
+  key: FoLineKey
+  decision?: FoDecisionView
+  facts?: FoFacts
+  deal?: DealTerms
+}
+
+/** One line: the writer (model, checks, template fallback) and the post. Returns what was posted, or null. */
+export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | null> {
+  const { ops, call } = rt.deps
+  const input: FoBriefInput = {
+    speaker: a.speaker,
+    key: a.key,
+    present: c.present,
+    player: { name: c.name, pressLevel: c.player.pressLevel },
+    ...(a.decision === undefined ? {} : { decision: a.decision }),
+    ...(a.deal === undefined ? {} : { deal: a.deal }),
+    ...(a.facts === undefined ? {} : { facts: a.facts }),
+    playerText: c.text,
+    askedNames: c.askedNames,
+    rosterNames: c.rosterNames,
+  }
+  const r = await writeFoLine({
+    input,
+    call,
+    record: rt.record,
+    spend: { kind: 'talk', refId: c.talk.id, gate: rt.gateFor(c.talk.id) },
+    seed: c.round,
+  })
+  if (r.text === null || c.talk.threadId === null) return null
+  await ops.send(a.speaker, c.talk.threadId, plainMessage(r.text))
+  return r.text
+}
+
+/** A fixed line that is not written by a model and is not checked as a model line. */
+export async function say(rt: Rt, talk: NegotiationRow, bot: FoBotId, text: string): Promise<void> {
+  if (talk.threadId === null) return
+  await rt.deps.ops.send(bot, talk.threadId, plainMessage(text))
+}
+
+// ── the screen ─────────────────────────────────────────────────────────────
+
+/**
+ * The hard-lines check on the fast model (the press screen, `press/hard-lines.ts`), recorded
+ * against the talk. The press check's own 80% extras stop is not used here: the front office gate
+ * (`spendGate`) has already decided whether this talk may spend.
+ */
+export function foScreen(rt: Rt, talkId: number): MessageScreen {
+  return async (text, asker) => {
+    const res = await rt.deps.fastCall({
+      purpose: 'review',
+      system: SCREEN_SYSTEM,
+      user: screenPrompt(text, asker),
+      schema: SCREEN_SCHEMA,
+      effort: 'low',
+    })
+    await rt.record({
+      kind: 'talk',
+      refId: talkId,
+      purpose: 'review',
+      model: res.model,
+      usage: res.usage,
+    })
+    if (res.refused) throw new Error('refused')
+    if (res.json === null) throw new Error('no usable answer')
+    return parseScreen(res.json)
+  }
+}
+
+/** About 1 cent for the screen call. */
+export const SCREEN_ESTIMATE_USD = 0.01
+
+// ── context ────────────────────────────────────────────────────────────────
+
+export async function makeCtx(
+  rt: Rt,
+  talk: TalkPassRow,
+  player: FoPlayer,
+  text: string | null,
+  round: number,
+  roster?: RosterInfo,
+): Promise<TurnCtx> {
+  const info = roster ?? (await rt.roster())
+  const self = info.humans.find((h) => h.playerId === player.id)
+  const named = text === null ? [] : namedTeammates(text, info, player.id)
+  return {
+    talk,
+    player,
+    name: self?.name ?? player.gamertag,
+    text,
+    askedNames: named.map((n) => n.name),
+    rosterNames: info.names,
+    present: [...ALL_SPEAKERS],
+    round,
+  }
+}
+
+// ── the turn ───────────────────────────────────────────────────────────────
+
+const dotDeal = (
+  d: CapSheetView['deals'][number],
+  who: 'own' | 'named',
+  cap: CapSheetView,
+): FoDealFact => {
+  const last = cap.payrollBySeason.find((s) => s.k === d.yearsLeft - 1)?.label
+  return {
+    who,
+    ...(who === 'named' ? { name: d.name } : {}),
+    contractType: d.contractType === 'one-way' ? 'one-way' : 'two-way',
+    capHit: d.capHit,
+    seasonsLeft: d.yearsLeft,
+    ...(last === null || last === undefined ? {} : { lastSeasonLabel: last }),
+  }
+}
+
+const askOf = (intent: Intent): { capHit: number; seasons?: number } | null => {
+  if (intent.kind !== 'ask' && intent.kind !== 'counter') return null
+  const cap = intent.terms?.capHit
+  if (cap === undefined) return null
+  const seasons = intent.terms?.seasons
+  return seasons === undefined ? { capHit: cap } : { capHit: cap, seasons }
+}
+
+/** True when the ask is outside the range, or not a legal term (a wild ask, design 6.5). */
+export function isWildAsk(intent: Intent, snap: Snapshot): boolean {
+  if (intent.kind !== 'ask' && intent.kind !== 'counter') return false
+  const { hi } = rangeOf(snap.fair)
+  const cap = intent.terms?.capHit
+  const seasons = intent.terms?.seasons
+  const badSeasons =
+    seasons !== undefined &&
+    (!Number.isInteger(seasons) || seasons < FO_LIMITS.minSeasons || seasons > FO_LIMITS.maxSeasons)
+  return (cap !== undefined && cap > hi) || badSeasons
+}
+
+/**
+ * Parks a talk: money for it is spent, or the rounds are used. The last offer stands: if a term
+ * sheet at that offer is not on the table, one is made (cap check first), so the player can still
+ * press Accept. Money never traps or cheats the player.
+ */
+export async function parkTalk(
+  rt: Rt,
+  c: TurnCtx,
+  talk: NegotiationRow,
+  hist: TalkHistory,
+  why: 'rounds' | 'money',
+): Promise<void> {
+  const { store, log, web } = rt.deps
+  const last = hist.offers.at(-1) ?? null
+  let posted: { sheet: Sheet; hash: string } | null = null
+  const sheetStands =
+    last !== null && talk.state === 'offered' && talk.sheet !== null && sameTerms(talk.sheet.terms, last)
+  if (last !== null && !sheetStands && validateSheet(last, talk.snapshot).ok) {
+    const cs = await web.capSheet()
+    if (cs.status === 'ok') {
+      const out = runCapCheck(cs.sheet, talk.playerId, last)
+      if (out?.ok === true) {
+        const version = talk.sheetVersion + 1
+        const labels = sheetLabels(cs.sheet, last.seasons, cs.sheet.currentLabel)
+        const sheet = sheetOf(talk.id, version, last, labels.start, labels.end)
+        const hash = sheetHash(talk.id, version, last, talk.clubSeasonId)
+        const set = await store.setSheet({ talkId: talk.id, version, sheet, hash })
+        if (set.ok) posted = { sheet, hash }
+        else log(`[frontoffice] talk ${String(talk.id)}: park sheet refused (${set.code})`)
+      }
+    }
+  }
+  await speak(rt, c, { speaker: 'ray', key: 'parked' })
+  if (posted !== null && talk.threadId !== null) {
+    await rt.deps.ops.send('ray', talk.threadId, sheetMessage(posted.sheet, posted.hash))
+    await store.audit('fo_parked', {
+      target: `talk ${String(talk.id)}`,
+      summary: `Talk ${String(talk.id)} parked (${why})`,
+    })
+  }
+}
+
+/** The player changes who speaks for him. Nothing else changes: the decision code never reads the mode. */
+async function switchMode(
+  rt: Rt,
+  c: TurnCtx,
+  to: 'self' | 'agent',
+  hist: TalkHistory,
+): Promise<void> {
+  const { store } = rt.deps
+  const { talk } = c
+  const last = hist.offers.at(-1) ?? null
+  await store.updateNegotiation(talk.id, {
+    mode: to,
+    lastPlayerAt: rt.deps.now().toISOString(),
+  })
+  const view: FoDecisionView | undefined =
+    last === null
+      ? undefined
+      : {
+          stance: 'hold',
+          offer: last,
+          reasonKeys: [],
+          allowedNumbers: [last.capHit, last.seasons],
+        }
+  if (to === 'agent') {
+    await speak(rt, c, { speaker: 'sully', key: 'agent_round', ...(view === undefined ? {} : { decision: view }) })
+  } else {
+    await speak(rt, c, { speaker: 'sully', key: 'step_back' })
+  }
+}
+
+/**
+ * One player message that passed every guard (design 6.4). Never throws a model's mistake: a line
+ * that fails its checks is a template. A thrown error is a store or Discord failure and goes to the
+ * router, which logs it.
+ */
+export async function runTurn(
+  rt: Rt,
+  talk0: NegotiationRow,
+  text: string,
+  settings: FoSettings,
+): Promise<void> {
+  const { store, log, web } = rt.deps
+  const now = rt.deps.now()
+  const tag = `[frontoffice] talk ${String(talk0.id)}`
+  if (talk0.threadId === null) return
+
+  const player = await store.getPlayer(talk0.playerId)
+  // "Leave me out" is read again at every turn: no reply, no points, no money.
+  if (player === null || !player.isMember || player.pressLevel === 'out') {
+    log(`${tag}: no reply (the player is not open to the front office)`)
+    return
+  }
+
+  let talk = talk0
+  // An idle talk resumes when the player writes again.
+  if (talk.state === 'idle') talk = await store.updateNegotiation(talk.id, { state: 'open' })
+  if (talk.state !== 'open' && talk.state !== 'offered') return
+
+  const turns = await store.listTurns(talk.id)
+  const hist = foldTurns(turns)
+  const round = talk.roundsUsed + 1
+  const roster = await rt.roster()
+  const c = await makeCtx(rt, talk, player, text, round, roster)
+  const gate = rt.gateFor(talk.id)
+
+  if (talk.roundsUsed >= settings.roundCap) return parkTalk(rt, c, talk, hist, 'rounds')
+  const money = await gate(SCREEN_ESTIMATE_USD + INTENT_ESTIMATE_USD)
+  if (!money.ok) return parkTalk(rt, c, talk, hist, 'money')
+
+  // 1. the hard-lines screen: off-limits gets no reply and is not counted
+  const screened = await screenText(foScreen(rt, talk.id), text, 'barlow', undefined, {
+    gradeAbuse: true,
+  })
+  if (screened.offLimits) {
+    log(`${tag}: ${OFFLIMITS_LOG}`)
+    return
+  }
+  const abuse: Abuse = screened.insult
+
+  // 2. the intent
+  const sheetOpen = talk.state === 'offered' && talk.sheet !== null
+  const read = await readIntent({
+    text,
+    ctx: { offer: hist.offers.at(-1) ?? null, sheetOpen },
+    call: rt.deps.fastCall,
+    record: rt.record,
+    gate,
+    talkId: talk.id,
+  })
+  if (!read.ok) {
+    if (read.reason === 'spend_stop') return parkTalk(rt, c, talk, hist, 'money')
+    log(`${tag}: the intent could not be recorded; no reply`)
+    return
+  }
+  const { intent, asksAbout } = read
+
+  // 3. who speaks for the player: a change of mode only
+  if (intent.kind === 'agent_on' || intent.kind === 'agent_off') {
+    const to = intent.kind === 'agent_on' ? 'agent' : 'self'
+    await store.appendTurn({
+      negotiationId: talk.id,
+      round: talk.roundsUsed,
+      intent: intent.kind,
+      decision: modeDecision(),
+    })
+    return switchMode(rt, c, to, hist)
+  }
+
+  // 4. typed "accept" with a sheet on the table: words bind nothing
+  if (intent.kind === 'accept_attempt' && sheetOpen) {
+    await store.appendTurn({
+      negotiationId: talk.id,
+      round: talk.roundsUsed,
+      intent: intent.kind,
+      decision: modeDecision(),
+    })
+    await store.updateNegotiation(talk.id, { lastPlayerAt: now.toISOString() })
+    await speak(rt, c, { speaker: 'ray', key: 'press_accept' })
+    return
+  }
+
+  // 5. the decision (code)
+  const season = await store.getClubSeason()
+  if (season === null) {
+    log(`${tag}: no running season; no reply`)
+    return
+  }
+  const goals = await store.listGoalsFor(talk.playerId, talk.clubSeasonId)
+  const coach = await store.getCoachWord(talk.playerId)
+  const verified = await verifyReasons(rt, talk, season.index, intent, text, hist.usedReasons)
+  const decision = decide({
+    snap: talk.snapshot,
+    goodwill: goodwillOf(goals),
+    coach,
+    offers: hist.offers,
+    round,
+    patience: talk.patience,
+    intent,
+    abuse,
+    wildSoFar: hist.wildSoFar,
+    verifiedReasons: verified,
+    prevAsk: hist.prevAsk,
+  })
+  const stored: StoredDecision = {
+    ...decision,
+    wild: isWildAsk(intent, talk.snapshot),
+    ask: askOf(intent),
+  }
+  const patience = Math.max(0, talk.patience + decision.patienceDelta)
+  const base = { roundsUsed: talk.roundsUsed + 1, patience, lastPlayerAt: now.toISOString() }
+
+  // 6. the talk ends (a walk or severe abuse): one line, never the abuse repeated
+  if (decision.stance === 'close') {
+    await store.appendTurn({ negotiationId: talk.id, round, intent: intent.kind, decision: stored })
+    await store.updateNegotiation(talk.id, {
+      ...base,
+      state: 'ended',
+      endedReason: abuse === 'severe' ? 'abuse' : 'walked',
+    })
+    await speak(rt, c, { speaker: 'ray', key: abuse === 'severe' ? 'severe' : 'walk' })
+    return
+  }
+
+  // 7. an agreement needs Dot's cap check, then a term sheet (code-made)
+  let sheetPost: { sheet: Sheet; hash: string } | null = null
+  let capBlocked: Extract<CapOutcome, { ok: false }> | null = null
+  let finalStored = stored
+  let capRead: CapSheetRead | null = null
+  const getCap = async (): Promise<CapSheetView | null> => {
+    capRead ??= await web.capSheet()
+    return capRead.status === 'ok' ? capRead.sheet : null
+  }
+  const mustHaveCap = decision.stance === 'agree' && decision.offer !== null
+  const asksCap = intent.kind === 'question' && asksAbout === 'cap'
+  const cap = mustHaveCap || asksCap ? await getCap() : null
+  if (mustHaveCap && cap === null) {
+    // Nothing is stored: the round is not used and no patience is spent.
+    await say(rt, talk, 'ray', CAP_UNAVAILABLE_TEXT)
+    return
+  }
+  const lastOffer = hist.offers.at(-1) ?? null
+  if (decision.stance === 'agree' && decision.offer !== null && cap !== null) {
+    const out = runCapCheck(cap, talk.playerId, decision.offer)
+    if (out === null || !validateSheet(decision.offer, talk.snapshot).ok) {
+      await say(rt, talk, 'ray', SHEET_FAILED_TEXT)
+      return
+    }
+    if (out.ok) {
+      const version = talk.sheetVersion + 1
+      const labels = sheetLabels(cap, decision.offer.seasons, season.label)
+      const sheet = sheetOf(talk.id, version, decision.offer, labels.start, labels.end)
+      const hash = sheetHash(talk.id, version, decision.offer, talk.clubSeasonId)
+      const set = await store.setSheet({ talkId: talk.id, version, sheet, hash })
+      if (!set.ok) {
+        log(`${tag}: the term sheet was refused (${set.code})`)
+        await say(rt, talk, 'ray', SHEET_FAILED_TEXT)
+        return
+      }
+      sheetPost = { sheet, hash }
+    } else {
+      // The cap stops it. Ray's recorded offer stays where it was said (he never lowers an offer).
+      capBlocked = out
+      finalStored = { ...stored, stance: 'hold', offer: lastOffer }
+    }
+  }
+
+  // 8. persist
+  await store.appendTurn({
+    negotiationId: talk.id,
+    round,
+    intent: intent.kind,
+    decision: finalStored,
+  })
+  // A changed offer kills the old Accept button: the talk goes back to `open`.
+  const keepsSheet = talk.state === 'offered' && sameTerms(talk.sheet?.terms, finalStored.offer)
+  await store.updateNegotiation(talk.id, {
+    ...base,
+    ...(talk.state === 'offered' && sheetPost === null && !keepsSheet ? { state: 'open' as const } : {}),
+  })
+
+  // 9. the voices
+  const view: FoDecisionView = decision
+  const sullyAgent = talk.mode === 'agent' && decision.sullyLine !== 'final_advice'
+  if (sullyAgent) await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: view })
+  if (decision.halLine) await speak(rt, c, { speaker: 'hal', key: 'close_talk' })
+
+  const named = namedTeammates(text, roster, talk.playerId)
+  let dotSpoke = false
+  if (capBlocked !== null) {
+    await speak(rt, c, {
+      speaker: 'dot',
+      key: 'cap_blocked',
+      decision: view,
+      facts: {
+        cap: {
+          payroll: capBlocked.payroll,
+          cap: capBlocked.cap,
+          overBy: capBlocked.over,
+          ...(capBlocked.seasonLabel === null ? {} : { seasonLabel: capBlocked.seasonLabel }),
+        },
+      },
+    })
+    dotSpoke = true
+  } else if (asksCap && cap !== null && lastOffer !== null) {
+    const out = runCapCheck(cap, talk.playerId, lastOffer)
+    if (out !== null) {
+      const facts: FoFacts = out.ok
+        ? { cap: { payroll: out.payroll, cap: out.cap } }
+        : {
+            cap: {
+              payroll: out.payroll,
+              cap: out.cap,
+              overBy: out.over,
+              ...(out.seasonLabel === null ? {} : { seasonLabel: out.seasonLabel }),
+            },
+          }
+      await speak(rt, c, {
+        speaker: 'dot',
+        key: out.ok ? 'cap_ok' : 'cap_blocked',
+        decision: { stance: 'hold', offer: lastOffer, reasonKeys: [], allowedNumbers: [lastOffer.capHit, lastOffer.seasons] },
+        facts,
+      })
+      dotSpoke = true
+    }
+  } else if (intent.kind === 'question' && asksAbout === 'comparable' && named.length > 0) {
+    const sheet = await getCap()
+    if (sheet !== null) {
+      const own = sheet.deals.find((d) => d.playerId === talk.playerId)
+      const other = sheet.deals.find((d) => d.playerId === named[0]?.playerId)
+      if (own !== undefined && other !== undefined) {
+        await speak(rt, c, {
+          speaker: 'dot',
+          key: 'compare',
+          facts: { deals: [dotDeal(own, 'own', sheet), dotDeal(other, 'named', sheet)] },
+        })
+        dotSpoke = true
+      }
+    }
+  }
+
+  // Ray: not when Dot's answer was the whole reply, and not when the cap stopped the deal.
+  const rayKey = RAY_KEY[decision.stance]
+  const dotWasTheAnswer = dotSpoke && decision.stance === 'reply_only'
+  if (rayKey !== null && capBlocked === null && !dotWasTheAnswer) {
+    await speak(rt, c, { speaker: 'ray', key: rayKey, decision: view })
+  }
+  if (decision.sullyLine === 'final_advice') {
+    await speak(rt, c, { speaker: 'sully', key: 'final_advice' })
+  }
+  if (sheetPost !== null && talk.threadId !== null) {
+    await rt.deps.ops.send('ray', talk.threadId, sheetMessage(sheetPost.sheet, sheetPost.hash))
+  }
+}
+
+/** The stored decision of a turn that changes no offer (a mode change, a typed "accept"). */
+function modeDecision(): StoredDecision {
+  return {
+    stance: 'reply_only',
+    offer: null,
+    reasonKeys: [],
+    patienceDelta: 0,
+    allowedNumbers: [],
+    sullyLine: 'none',
+    halLine: false,
+    wild: false,
+    ask: null,
+  }
+}

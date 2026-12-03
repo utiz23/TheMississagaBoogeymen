@@ -54,6 +54,7 @@ export type FoRoute =
   | { kind: 'accept'; talkId: number; version: number; hash8: string }
   | { kind: 'notyet'; talkId: number; version: number }
   | { kind: 'goal'; goalId: number }
+  | { kind: 'dot'; playerId: number }
 
 const ID_RE = /^[1-9][0-9]{0,14}$/
 const VERSION_RE = /^[1-9][0-9]{0,5}$/
@@ -61,8 +62,8 @@ const HASH8_RE = /^[0-9a-f]{8}$/
 
 /**
  * `fo:menu:<open|dot|check|agent>`, `fo:accept:<talk>:<version>:<hash8>` or
- * `fo:notyet:<talk>:<version>` or `fo:goal:<goal id>` (a goal's Accept); anything else is null
- * (never a guess).
+ * `fo:notyet:<talk>:<version>`, `fo:goal:<goal id>` (a goal's Accept) or `fo:dot:<player>` (a
+ * teammate button of "Ask Dot"); anything else is null (never a guess).
  */
 export function routeFoCustomId(customId: string): FoRoute | null {
   const parts = customId.split(':')
@@ -77,6 +78,11 @@ export function routeFoCustomId(customId: string): FoRoute | null {
     if (rest.length !== 3 || !ID_RE.test(talk) || !VERSION_RE.test(version)) return null
     if (!HASH8_RE.test(hash)) return null
     return { kind, talkId: Number(talk), version: Number(version), hash8: hash }
+  }
+  if (kind === 'dot') {
+    const [player = ''] = rest
+    if (rest.length !== 1 || !ID_RE.test(player)) return null
+    return { kind, playerId: Number(player) }
   }
   if (kind === 'notyet') {
     const [talk = '', version = ''] = rest
@@ -96,6 +102,7 @@ export const acceptId = (talkId: number, version: number, hash8: string): string
   `fo:accept:${String(talkId)}:${String(version)}:${hash8}`
 export const notYetId = (talkId: number, version: number): string =>
   `fo:notyet:${String(talkId)}:${String(version)}`
+export const dotId = (playerId: number): string => `fo:dot:${String(playerId)}`
 
 /** The Accept button of a season goal pitch (F10). */
 export const goalAcceptId = (goalId: number): string => `fo:goal:${String(goalId)}`
@@ -183,12 +190,15 @@ export interface FoHandlers {
   onNotYet(ctx: FoCtx, route: Extract<FoRoute, { kind: 'notyet' }>): Promise<FoReply>
   /** F10: the Accept button of a season goal. Absent: "not open yet". Gated by `goals_on`, not `talks_on`. */
   onGoalAccept?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'goal' }>): Promise<FoReply>
+  /** A teammate button of "Ask Dot" (F9). */
+  onDotPick(ctx: FoCtx, route: Extract<FoRoute, { kind: 'dot' }>): Promise<FoReply>
 }
 
 export const SKELETON_HANDLERS: FoHandlers = {
   onMenu: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
   onAccept: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
   onNotYet: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
+  onDotPick: () => Promise.resolve({ text: NOT_OPEN_TEXT }),
 }
 
 // ── The interaction router (pure over a port) ────────────────────────────────
@@ -264,6 +274,8 @@ export function createFoRouter(args: {
               ? Promise.resolve({ text: NOT_OPEN_TEXT })
               : h.onGoalAccept(ctx, r),
         }
+      case 'dot':
+        return { kind: 'dot', run: (ctx) => h.onDotPick(ctx, r) }
     }
   }
 
@@ -361,6 +373,8 @@ export function createFoMessageRouter(args: {
    * thread either". It runs only after the talk lookup found nothing.
    */
   goalMessages?: (input: MessageInput) => Promise<boolean>
+  /** Called when the guard answers `frozen`: the one fixed note of a frozen talk (F9). */
+  onFrozen?: (talk: NegotiationRow) => Promise<void>
 }): (input: MessageInput) => Promise<void> {
   const { deps, config, handler = skeletonMessageHandler, debug = () => undefined } = args
   const rate = args.rate ?? createRateLimiter()
@@ -387,6 +401,7 @@ export function createFoMessageRouter(args: {
       )
       if (verdict !== 'ok') {
         deps.log(ignoredLine(m.channelId, verdict))
+        if (verdict === 'frozen' && args.onFrozen !== undefined) await args.onFrozen(talk)
         return
       }
       const turn: FoTurnMessage = { talk, userId: m.userId, text: m.text, settings }

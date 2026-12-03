@@ -56,9 +56,15 @@ function talk(over: Partial<NegotiationRow> = {}): NegotiationRow {
 
 const own = { threadId: 'T-1', senderPlayerId: 42 }
 
-void test('the player\'s own message in an open or offered talk is "ok"', () => {
+void test('the player\'s own message in an open, offered or idle talk is "ok" (an idle talk resumes)', () => {
   assert.equal(guardMessage(own, talk({ state: 'open' }), ON, NOW), 'ok')
   assert.equal(guardMessage(own, talk({ state: 'offered' }), ON, NOW), 'ok')
+  assert.equal(guardMessage(own, talk({ state: 'idle' }), ON, NOW), 'ok')
+  // a teammate's message in an idle talk is still ignored
+  assert.equal(
+    guardMessage({ ...own, senderPlayerId: 43 }, talk({ state: 'idle' }), ON, NOW),
+    'not_the_player',
+  )
 })
 
 void test('not a talk: no row, a row of another thread, a row with no thread', () => {

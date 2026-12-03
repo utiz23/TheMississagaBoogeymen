@@ -1,0 +1,586 @@
+import {
+  FO_LIMITS,
+  ceilingOf,
+  goodwillOf,
+  openingOffer,
+  validateSheet,
+  type DealTerms,
+  type FoSettings,
+  type Mode,
+  type NegotiationRow,
+  type NegotiationState,
+} from '@eanhl/db/front-office'
+import { formatUsd } from './checks.ts'
+import type { FoBotId } from './config.ts'
+import {
+  guardPress,
+  type GuardReason,
+} from './guards.ts'
+import {
+  dotId,
+  type FoCtx,
+  type FoHandlers,
+  type FoMessageHandler,
+  type FoReply,
+  type FoRoute,
+  type MenuAction,
+} from './gateway.ts'
+import { foThreadName } from './threads.ts'
+import {
+  makeCtx,
+  makeRt,
+  rosterOf,
+  runTurn,
+  say,
+  speak,
+  type FoFlowDeps,
+  type Rt,
+  type StoredDecision,
+} from './turn.ts'
+import { writeFoLine } from './writer.ts'
+import type { TalkPassRow } from './store.ts'
+import type { CapSheetView } from './web.ts'
+
+/**
+ * The talk flow outside one message (plan task F9): the `/deal` menu (Open talks, Ask Dot, Check my
+ * deal, Talk to my agent), the Accept and Not yet buttons, the frozen note and the poll pass
+ * (silence nudge, idle, the end at patience 0). `createFoRuntime` wires them to one set of
+ * dependencies; the gateway takes `handlers`, `message` and `frozenNote` from it.
+ *
+ * What binds (design 8.1): only the Accept button, by `acceptSheet` (the talk's own player, the
+ * current sheet version and hash) and then `executeAgreedDeal` (one idempotent transaction). A
+ * TRIAL talk (FO_MODE is not exactly `live`) runs everything up to Accept and then writes no deal.
+ */
+
+// ── fixed texts (no numbers, no names) ─────────────────────────────────────
+
+export const NOT_MEMBER_TEXT = 'The front office talks only to team members.'
+export const LEFT_OUT_TEXT =
+  'You chose "Leave me out", so the front office cannot open talks with you. Ask the operator to change that.'
+export const NO_SEASON_TEXT = 'Talks are not open yet. The season has no end date.'
+export const TOO_LATE_TEXT =
+  'It is too close to the deadline to open talks. The deadline signing will run as planned.'
+export const NO_DEAL_TEXT = 'You have no approved deal, so there is nothing to talk about. The operator handles that.'
+export const HAD_TALKS_TEXT = 'You already had your talks this season.'
+export const MONEY_TEXT = 'The front office budget is used up for now. Try again later.'
+export const NO_FAIR_TEXT = 'The front office has no deal data for you yet.'
+export const UNAVAILABLE_TEXT = 'The front office could not read your numbers. Try again in a minute.'
+export const OPEN_FAILED_TEXT = 'The talks could not be opened. Try again in a minute.'
+export const STALE_TEXT = 'That sheet is no longer open.'
+export const FROZEN_TEXT = 'These talks are paused. Nothing moves until they reopen.'
+export const DONE_TEXT = 'Done.'
+export const BLOCKED_STALE_TEXT =
+  'Your deal changed while talks ran, so this sheet cannot be used. Nothing was written.'
+export const BLOCKED_CAP_TEXT =
+  'The cap check stopped this deal. Dot has posted the numbers. Nothing was written.'
+export const BLOCKED_TEXT = 'This sheet cannot be used. Nothing was written.'
+export const TRIAL_TEXT_PRIVATE = 'Trial: no deal written.'
+export const TRIAL_LINE = 'Trial: the Accept was received. No deal was written.'
+export const NOT_YET_TEXT = 'No problem. That sheet is closed. Tell Ray what you want.'
+export const DOT_LIMIT_TEXT = 'Dot has answered three questions today. Ask again tomorrow.'
+export const DOT_NOBODY_TEXT = 'Dot has no teammates to compare with right now.'
+export const DOT_PICK_TEXT = 'Which teammate? Dot states his cap hit and term next to yours.'
+export const DOT_SILENT_TEXT = 'Dot has no answer for you right now.'
+export const NO_CHECK_TEXT = 'You have no approved deal.'
+
+export const DOT_PER_DAY = 3
+
+// ── the runtime ────────────────────────────────────────────────────────────
+
+export interface FoRuntime {
+  handlers: FoHandlers
+  message: FoMessageHandler
+  /** The one fixed note of a frozen talk (the gateway calls it when a guard answers `frozen`). */
+  frozenNote: (talk: NegotiationRow) => Promise<void>
+  /** The poll pass: the silence nudge, idle, the end at patience 0. Registered as a service step. */
+  pass: (settings: FoSettings) => Promise<void>
+}
+
+const reasonText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+const LIVE: readonly NegotiationState[] = ['open', 'offered', 'accepted', 'parked', 'frozen', 'idle']
+
+const JOIN_BOTS: readonly FoBotId[] = ['dot', 'bunk', 'hal', 'sully']
+
+/** The Edmonton calendar day of an instant, `YYYY-MM-DD` (the Dot limit is per day). */
+function edmontonDay(d: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Edmonton',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d)
+}
+
+const usdWords = (n: number): string => `${formatUsd(n)} a season`
+
+export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
+  const rt: Rt = makeRt(deps)
+  const { store, ops, web, config, log } = deps
+  const opening = new Set<number>()
+  const dotUse = new Map<number, { day: string; n: number }>()
+  const frozenNoted = new Set<number>()
+
+  async function playerOf(userId: string) {
+    const id = await store.playerIdOfDiscordUser(userId)
+    return id === null ? null : store.getPlayer(id)
+  }
+
+  // ── Open talks / Talk to my agent ───────────────────────────────────────
+
+  async function openTalks(ctx: FoCtx, mode: Mode): Promise<FoReply> {
+    const player = await playerOf(ctx.userId)
+    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (player.pressLevel === 'out') return { text: LEFT_OUT_TEXT }
+    if (opening.has(player.id)) return { text: UNAVAILABLE_TEXT }
+    opening.add(player.id)
+    try {
+      return await openTalksFor(player, mode)
+    } finally {
+      opening.delete(player.id)
+    }
+  }
+
+  async function openTalksFor(
+    player: NonNullable<Awaited<ReturnType<typeof playerOf>>>,
+    mode: Mode,
+  ): Promise<FoReply> {
+    const now = deps.now()
+    const season = await store.getClubSeason()
+    if (season === null || season.endsAt === null) return { text: NO_SEASON_TEXT }
+    // The deadline is the season end minus 24 hours; talks open at least 12 hours before it.
+    const deadline = new Date(season.endsAt).getTime() - FO_LIMITS.deadlineLeadHours * 3_600_000
+    if (now.getTime() > deadline - FO_LIMITS.minHoursBeforeDeadline * 3_600_000)
+      return { text: TOO_LATE_TEXT }
+    const contract = await store.getApprovedContract(player.id)
+    if (contract === null) return { text: NO_DEAL_TEXT }
+
+    // One formal talk per player per club season.
+    const mine = (await store.listTalksForPass()).filter(
+      (t) =>
+        t.playerId === player.id &&
+        t.clubSeasonId === season.id &&
+        t.origin === 'talks' &&
+        t.state !== 'cancelled',
+    )
+    const live = mine.find((t) => LIVE.includes(t.state))
+    if (live !== undefined) return reopenLive(live, mode)
+    if (mine.length > 0) return { text: HAD_TALKS_TEXT }
+
+    // Money first (a new talk needs the month under 80%).
+    const gate = await rt.gateFor(null, 'new')(0.1)
+    if (!gate.ok) return { text: MONEY_TEXT }
+
+    // The frozen fair deal. A failed read is never "no history".
+    const fair = await web.fairDeal(player.id)
+    if (fair.status === 'none') return { text: NO_FAIR_TEXT }
+    if (fair.status === 'unavailable') return { text: UNAVAILABLE_TEXT }
+    const snap = fair.snapshot
+
+    const goals = await store.listGoalsFor(player.id, season.id)
+    const coach = await store.getCoachWord(player.id)
+    const ceiling = ceilingOf(snap, goodwillOf(goals), coach, snap.fair.seasons)
+    const offer: DealTerms = {
+      contractType: snap.fair.contractType,
+      capHit: openingOffer(ceiling, snap, snap.fair.seasons),
+      seasons: snap.fair.seasons,
+    }
+    if (!validateSheet(offer, snap).ok) {
+      log(`[frontoffice] open talks: player ${String(player.id)}: the opening offer is not a legal sheet`)
+      return { text: OPEN_FAILED_TEXT }
+    }
+
+    // The thread: Ray posts a root message in the channel and starts the thread on it.
+    const channel = config.channelId
+    const mention = player.discordId
+    const rootId = await ops.send('ray', channel, {
+      content: `${mention === null ? player.gamertag : `<@${mention}>`} opened contract talks.`,
+      allowed_mentions: mention === null ? { parse: [] } : { parse: [], users: [mention] },
+    })
+    const threadId = await ops.thread('ray', channel, rootId, foThreadName(player.gamertag))
+
+    const opened = await store.openNegotiation({
+      playerId: player.id,
+      clubSeasonId: season.id,
+      origin: 'talks',
+      mode,
+      baseContractId: contract.id,
+      snapshot: snap,
+      threadId,
+      patience: FO_LIMITS.patienceStart,
+    })
+    if (!opened.ok) {
+      log(`[frontoffice] open talks: player ${String(player.id)}: a talk already exists`)
+      return { text: HAD_TALKS_TEXT }
+    }
+    const talk = opened.row
+    const stored: StoredDecision = {
+      stance: 'hold',
+      offer,
+      reasonKeys: [],
+      patienceDelta: 0,
+      allowedNumbers: [offer.capHit, offer.seasons],
+      sullyLine: 'none',
+      halLine: false,
+      wild: false,
+      ask: null,
+    }
+    await store.appendTurn({ negotiationId: talk.id, round: 0, intent: 'chat', decision: stored })
+
+    // The other bots join the thread (best effort: a failed join is logged, the talk goes on).
+    for (const bot of JOIN_BOTS) {
+      try {
+        await ops.join(bot, threadId)
+      } catch (err: unknown) {
+        log(`[frontoffice] talk ${String(talk.id)}: ${bot} could not join (${reasonText(err)})`)
+      }
+    }
+    const c = await makeCtx(rt, talk, player, null, 0)
+    await speak(rt, c, { speaker: 'ray', key: 'opening', decision: stored })
+    if (mode === 'agent') {
+      await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: stored })
+    }
+    return { text: `Your talks are open: <#${threadId}>` }
+  }
+
+  /** The player already has a live talk: point to it; "Talk to my agent" also puts Sully on it. */
+  async function reopenLive(talk: TalkPassRow, mode: Mode): Promise<FoReply> {
+    const where = talk.threadId === null ? 'Your talks are already open.' : `Your talks are open here: <#${talk.threadId}>`
+    if (mode === 'agent' && talk.mode !== 'agent' && (talk.state === 'open' || talk.state === 'offered')) {
+      await store.updateNegotiation(talk.id, { mode: 'agent' })
+      const player = await store.getPlayer(talk.playerId)
+      if (player !== null) {
+        const turns = await store.listTurns(talk.id)
+        const last = [...turns].reverse().find((t) => t.decision.offer !== null)?.decision.offer ?? null
+        const c = await makeCtx(rt, { ...talk, mode: 'agent' }, player, null, talk.roundsUsed)
+        await speak(rt, c, {
+          speaker: 'sully',
+          key: 'agent_round',
+          ...(last === null
+            ? {}
+            : {
+                decision: {
+                  stance: 'hold',
+                  offer: last,
+                  reasonKeys: [],
+                  allowedNumbers: [last.capHit, last.seasons],
+                },
+              }),
+        })
+      }
+      return { text: `Sully is on it. ${where}` }
+    }
+    return { text: where }
+  }
+
+  // ── Check my deal / Ask Dot ─────────────────────────────────────────────
+
+  /** A fixed card from the cap sheet: type, cap hit, seasons left, last season. No model, no talk. */
+  async function checkMyDeal(ctx: FoCtx): Promise<FoReply> {
+    const player = await playerOf(ctx.userId)
+    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    const r = await web.capSheet()
+    if (r.status !== 'ok') return { text: UNAVAILABLE_TEXT }
+    const deal = r.sheet.deals.find((d) => d.playerId === player.id)
+    if (deal === undefined) return { text: NO_CHECK_TEXT }
+    const last = r.sheet.payrollBySeason.find((s) => s.k === deal.yearsLeft - 1)?.label
+    const left = `${String(deal.yearsLeft)} ${deal.yearsLeft === 1 ? 'season' : 'seasons'} left`
+    return {
+      text: `Your deal: ${deal.contractType}, ${usdWords(deal.capHit)}, ${left}${
+        last === null || last === undefined ? '' : `, last season ${last}`
+      }.`,
+    }
+  }
+
+  async function askDotMenu(ctx: FoCtx): Promise<FoReply> {
+    const player = await playerOf(ctx.userId)
+    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (player.pressLevel === 'out') return { text: DOT_SILENT_TEXT }
+    const r = await web.capSheet()
+    if (r.status !== 'ok') return { text: UNAVAILABLE_TEXT }
+    const mates = r.sheet.deals
+      .filter((d) => d.playerId !== null && !d.isAi && d.playerId !== player.id)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 25)
+    if (mates.length === 0) return { text: DOT_NOBODY_TEXT }
+    const rows: unknown[] = []
+    for (let i = 0; i < mates.length; i += 5) {
+      rows.push({
+        type: 1,
+        components: mates.slice(i, i + 5).map((m) => ({
+          type: 2,
+          style: 2,
+          label: m.name.slice(0, 80),
+          custom_id: dotId(m.playerId ?? 0),
+        })),
+      })
+    }
+    return { text: DOT_PICK_TEXT, components: rows }
+  }
+
+  async function askDotPick(ctx: FoCtx, mateId: number): Promise<FoReply> {
+    const player = await playerOf(ctx.userId)
+    if (player === null || !player.isMember) return { text: NOT_MEMBER_TEXT }
+    if (player.pressLevel === 'out') return { text: DOT_SILENT_TEXT }
+    const day = edmontonDay(deps.now())
+    const used = dotUse.get(player.id)
+    const n = used?.day === day ? used.n : 0
+    if (n >= DOT_PER_DAY) return { text: DOT_LIMIT_TEXT }
+    const r = await web.capSheet()
+    if (r.status !== 'ok') return { text: UNAVAILABLE_TEXT }
+    const own = r.sheet.deals.find((d) => d.playerId === player.id)
+    const other = r.sheet.deals.find((d) => d.playerId === mateId && !d.isAi)
+    if (own === undefined || other === undefined || mateId === player.id) return { text: STALE_TEXT }
+    dotUse.set(player.id, { day, n: n + 1 })
+    const info = rosterOf(r.sheet)
+    const line = await dotCompareLine(player, own, other, r.sheet, info.names)
+    return { text: line ?? DOT_SILENT_TEXT }
+  }
+
+  async function dotCompareLine(
+    player: NonNullable<Awaited<ReturnType<typeof playerOf>>>,
+    own: CapSheetView['deals'][number],
+    other: CapSheetView['deals'][number],
+    sheet: CapSheetView,
+    rosterNames: string[],
+  ): Promise<string | null> {
+    const last = (d: CapSheetView['deals'][number]): string | undefined => {
+      const label = sheet.payrollBySeason.find((s) => s.k === d.yearsLeft - 1)?.label
+      return label === null || label === undefined ? undefined : label
+    }
+    const deal = (d: CapSheetView['deals'][number], who: 'own' | 'named') => ({
+      who,
+      ...(who === 'named' ? { name: d.name } : {}),
+      contractType: d.contractType === 'one-way' ? ('one-way' as const) : ('two-way' as const),
+      capHit: d.capHit,
+      seasonsLeft: d.yearsLeft,
+      ...(last(d) === undefined ? {} : { lastSeasonLabel: last(d) as string }),
+    })
+    const r = await writeFoLine({
+      input: {
+        speaker: 'dot',
+        key: 'compare',
+        present: ['dot'],
+        player: { name: own.name, pressLevel: player.pressLevel },
+        facts: { deals: [deal(own, 'own'), deal(other, 'named')] },
+        askedNames: [other.name],
+        rosterNames,
+      },
+      call: deps.call,
+      record: rt.record,
+      spend: { kind: 'dot', refId: null, gate: rt.gateFor(null, 'new') },
+    })
+    return r.text
+  }
+
+  // ── Accept and Not yet ──────────────────────────────────────────────────
+
+  async function pressGuard(
+    ctx: FoCtx,
+    talkId: number,
+    /** Accept only: a talk already `accepted` or `executed` still answers (a second click, a retry after a crash). */
+    again = false,
+  ): Promise<{ talk: NegotiationRow } | { reply: FoReply }> {
+    const talk = await store.getNegotiation(talkId)
+    const sender = await store.playerIdOfDiscordUser(ctx.userId)
+    const verdict: GuardReason = guardPress({ senderPlayerId: sender }, talk, ctx.settings)
+    const repeat =
+      again &&
+      verdict === 'wrong_state' &&
+      talk !== null &&
+      (talk.state === 'accepted' || talk.state === 'executed')
+    if ((verdict === 'ok' || repeat) && talk !== null) {
+      if (talk.origin !== 'talks') return { reply: { text: STALE_TEXT } }
+      return { talk }
+    }
+    return { reply: { text: verdict === 'frozen' ? FROZEN_TEXT : STALE_TEXT } }
+  }
+
+  async function onAccept(
+    ctx: FoCtx,
+    route: Extract<FoRoute, { kind: 'accept' }>,
+  ): Promise<FoReply> {
+    const g = await pressGuard(ctx, route.talkId, true)
+    if ('reply' in g) return g.reply
+    const { talk } = g
+    const hash = talk.sheetHash
+    // The button names a version and the first 8 characters of the hash; the sheet must be this one.
+    if (
+      hash === null ||
+      talk.sheet === null ||
+      talk.sheetVersion !== route.version ||
+      !hash.startsWith(route.hash8)
+    ) {
+      return { text: STALE_TEXT }
+    }
+    if (ctx.config.mode !== 'live') {
+      // Trial: everything up to Accept ran; no deal is written (Lead decision).
+      await store.audit('fo_trial_accept', {
+        target: `talk ${String(talk.id)}`,
+        summary: `Talk ${String(talk.id)} trial Accept on sheet ${String(talk.sheetVersion)}: no deal written`,
+      })
+      await say(rt, talk, 'ray', TRIAL_LINE)
+      return { text: TRIAL_TEXT_PRIVATE }
+    }
+    // B1: the Accept itself (locks the row; the wrong user, an old sheet or a closed talk change nothing).
+    const acc = await store.acceptSheet({
+      talkId: talk.id,
+      userId: ctx.userId,
+      version: route.version,
+      hash,
+    })
+    if (!acc.ok) return { text: STALE_TEXT }
+    const exec = await store.executeAgreedDeal(talk.id, 'player')
+    switch (exec.status) {
+      case 'executed':
+      case 'already_done':
+        return { text: DONE_TEXT }
+      case 'blocked_stale':
+        return { text: BLOCKED_STALE_TEXT }
+      case 'blocked_cap': {
+        await dotBlocked(talk, exec)
+        return { text: BLOCKED_CAP_TEXT }
+      }
+      case 'blocked_range':
+      case 'not_accepted':
+        return { text: BLOCKED_TEXT }
+    }
+  }
+
+  /** Dot posts the true numbers when the execution transaction found the cap broken. */
+  async function dotBlocked(
+    talk: NegotiationRow,
+    exec: { season: number; payroll: number; over: number },
+  ): Promise<void> {
+    const player = await store.getPlayer(talk.playerId)
+    if (player === null || talk.sheet === null) return
+    const cs = await web.capSheet()
+    const label =
+      cs.status === 'ok'
+        ? cs.sheet.payrollBySeason.find((s) => s.k === exec.season - cs.sheet.currentIndex)?.label
+        : undefined
+    const c = await makeCtx(rt, talk, player, null, talk.roundsUsed)
+    await speak(rt, c, {
+      speaker: 'dot',
+      key: 'cap_blocked',
+      deal: talk.sheet.terms,
+      facts: {
+        cap: {
+          payroll: exec.payroll,
+          cap: exec.payroll - exec.over,
+          overBy: exec.over,
+          ...(label === null || label === undefined ? {} : { seasonLabel: label }),
+        },
+      },
+    })
+  }
+
+  async function onNotYet(
+    ctx: FoCtx,
+    route: Extract<FoRoute, { kind: 'notyet' }>,
+  ): Promise<FoReply> {
+    const g = await pressGuard(ctx, route.talkId)
+    if ('reply' in g) return g.reply
+    const { talk } = g
+    if (talk.sheetVersion !== route.version) return { text: STALE_TEXT }
+    // The sheet is closed; the talk goes back to `open`. A new sheet needs a new agreement.
+    await store.updateNegotiation(talk.id, { state: 'open' })
+    return { text: NOT_YET_TEXT }
+  }
+
+  // ── the handlers the gateway takes ──────────────────────────────────────
+
+  const handlers: FoHandlers = {
+    onMenu: (ctx: FoCtx, action: MenuAction) => {
+      switch (action) {
+        case 'open':
+          return openTalks(ctx, 'self')
+        case 'agent':
+          return openTalks(ctx, 'agent')
+        case 'check':
+          return checkMyDeal(ctx)
+        case 'dot':
+          return askDotMenu(ctx)
+      }
+    },
+    onDotPick: (ctx, route) => askDotPick(ctx, route.playerId),
+    onAccept,
+    onNotYet,
+  }
+
+  const message: FoMessageHandler = async (_deps, _config, msg) => {
+    await runTurn(rt, msg.talk, msg.text, msg.settings)
+  }
+
+  async function frozenNote(talk: NegotiationRow): Promise<void> {
+    if (frozenNoted.has(talk.id)) return
+    frozenNoted.add(talk.id)
+    await say(rt, talk, 'ray', FROZEN_TEXT)
+  }
+
+  // ── the poll pass ───────────────────────────────────────────────────────
+
+  const HOUR = 3_600_000
+  const MAX_ACTIONS_PER_PASS = 5
+
+  async function pass(_settings: FoSettings): Promise<void> {
+    const now = deps.now()
+    let actions = 0
+    for (const t of await store.listTalksForPass()) {
+      if (actions >= MAX_ACTIONS_PER_PASS) break
+      if (t.origin !== 'talks' || (t.state !== 'open' && t.state !== 'offered') || t.threadId === null)
+        continue
+      const since = new Date(t.lastPlayerAt ?? t.openedAt).getTime()
+      const age = now.getTime() - since
+      try {
+        if (t.patience <= 0 && age >= FO_LIMITS.silenceNudgeHours * HOUR) {
+          // At patience 0 the final offer stands for 24 hours, then the talk ends.
+          actions++
+          await store.updateNegotiation(t.id, { state: 'ended', endedReason: 'patience' })
+          await endLine(t)
+        } else if (age >= FO_LIMITS.idleHours * HOUR) {
+          actions++
+          await store.updateNegotiation(t.id, { state: 'idle', endedReason: 'silence' })
+        } else if (age >= FO_LIMITS.silenceNudgeHours * HOUR) {
+          const turns = await store.listTurns(t.id)
+          if (turns.some((x) => x.decision.sullyLine === 'nudge')) continue
+          actions++
+          await nudge(t)
+        }
+      } catch (err: unknown) {
+        log(`[frontoffice] pass: talk ${String(t.id)}: ${reasonText(err)}`)
+      }
+    }
+  }
+
+  async function nudge(t: TalkPassRow): Promise<void> {
+    const player = await store.getPlayer(t.playerId)
+    if (player === null || !player.isMember || player.pressLevel === 'out') return
+    const c = await makeCtx(rt, t, player, null, t.roundsUsed)
+    // The turn row first: the nudge is said once, even if a later pass runs before the post lands.
+    await store.appendTurn({
+      negotiationId: t.id,
+      round: t.roundsUsed,
+      intent: 'chat',
+      decision: {
+        stance: 'hold',
+        offer: null,
+        reasonKeys: [],
+        patienceDelta: 0,
+        allowedNumbers: [],
+        sullyLine: 'nudge',
+        halLine: false,
+      },
+    })
+    await speak(rt, c, { speaker: 'sully', key: 'nudge' })
+  }
+
+  async function endLine(t: TalkPassRow): Promise<void> {
+    const player = await store.getPlayer(t.playerId)
+    if (player === null || !player.isMember || player.pressLevel === 'out') return
+    const c = await makeCtx(rt, t, player, null, t.roundsUsed)
+    await speak(rt, c, { speaker: 'ray', key: 'ended' })
+  }
+
+  return { handlers, message, frozenNote, pass }
+}

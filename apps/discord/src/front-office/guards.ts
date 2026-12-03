@@ -31,8 +31,11 @@ export interface GuardPress {
   senderPlayerId: number | null
 }
 
-/** The states in which a typed message is read (design 6.4). */
-export const MESSAGE_STATES: readonly NegotiationState[] = ['open', 'offered']
+/**
+ * The states in which a typed message is read (design 6.4). An `idle` talk resumes when the player
+ * writes again (Lead decision, F9): the turn handler moves it back to `open`.
+ */
+export const MESSAGE_STATES: readonly NegotiationState[] = ['open', 'offered', 'idle']
 /** The only state in which Accept and Not yet work: a term sheet is on the table. */
 export const PRESS_STATES: readonly NegotiationState[] = ['offered']
 
