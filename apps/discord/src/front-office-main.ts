@@ -11,6 +11,8 @@
  * FO_LIVE_CHANNEL_ID, FO_GM_USER_ID, FO_CHEL_ROLE_ID, FO_MODEL, FO_FAST_MODEL,
  * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD.
  */
+import type { GoalsRuntime } from './front-office/goals-wire.ts'
+import { createGoalPassStep } from './front-office/goals-pass.ts'
 import { runFoService } from './front-office/service.ts'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -26,10 +28,14 @@ process.on('unhandledRejection', (err: unknown) => {
   log(`[frontoffice] unhandled rejection: ${reason(err)}`)
 })
 
+// Set once the Discord side has started (startDiscord); the goal pass does nothing before that.
+let goals: GoalsRuntime | null = null
+
 runFoService({
   env: process.env,
   log,
   sleep,
+  steps: [createGoalPassStep(() => goals?.deps ?? null)],
   // Imported after the config check so a misconfigured host never opens a DB pool.
   loadStore: async (config, onSettingsError) => {
     const { loadFoDbStore } = await import('./front-office/store.ts')
@@ -44,13 +50,33 @@ runFoService({
       log,
       now: () => new Date(),
     }
-    const route = gateway.createFoRouter({ deps, config, debug })
+    const { wireGoals } = await import('./front-office/goals-wire.ts')
+    const wired = await wireGoals({ config, store, ops: deps.ops, log })
+    goals = wired
+    const route = gateway.createFoRouter({
+      deps,
+      config,
+      debug,
+      handlers: {
+        ...gateway.SKELETON_HANDLERS,
+        onGoalAccept: (ctx, r) =>
+          wired.interactions.onAccept({ userId: ctx.userId, goalId: r.goalId }),
+      },
+    })
     const clients = await gateway.startFoClients(config, log)
     for (const client of clients.values()) gateway.attachFoRouter(client, route)
     const ray = clients.get('ray')
     if (ray !== undefined) {
       gateway.registerFoCommands(ray, config.guildId, log)
-      gateway.attachFoMessages(ray, gateway.createFoMessageRouter({ deps, config, debug }))
+      gateway.attachFoMessages(
+        ray,
+        gateway.createFoMessageRouter({
+          deps,
+          config,
+          debug,
+          goalMessages: (m) => wired.interactions.onMessage(m),
+        }),
+      )
     }
   },
 }).catch((err: unknown) => {
