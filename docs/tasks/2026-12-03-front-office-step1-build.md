@@ -98,3 +98,30 @@ Choices:
 Checks: db build OK; db, discord and web typecheck exit 0; `node --test packages/db/dist/queries/__tests__/front-office-migration.test.js` 11 pass; `node --test packages/db/dist/front-office/*.test.js` 11 pass; `pnpm --filter web test:unit` 979 pass; prettier clean on changed TS files (SQL not covered by prettier).
 
 - 2026-12-03 Lead3: F3 merged (`5ee8de55`; 6 tables, `office` proposer, `fo:` batch index; do-not-sign = table `front_office_no_sign`). Lead scratch-apply: schema-only copy of live in a throwaway database on HE, 0093 applied twice (both exit 0), 6 tables, 18 CHECKs, 18 indexes, settings row all OFF; scratch database dropped. Live read-only: 0 `fo:` batches, proposers only gm/site, so the new CHECK and index fit. Checks: 22 db tests, web 979, discord/web typecheck clean. Notes for later tasks: F5 must set `executed_contract_id` + `executed_at` in the same update as state `executed`, and add store methods for `front_office_no_sign`; F13 may label `office` deals.
+
+## F2 report
+
+Branch `work/fo1-f2` (from `1ded56c8`), 5 commits `a7bc2bb8`..`a407d0c8`. Only F2 paths touched, plus the two F1 test files named below.
+
+What changed (all in `packages/db/src/front-office/`): `range.ts`, `ladder.ts`, `patience.ts`, `goodwill.ts`, `sheet.ts`, `standing.ts` filled in, each with a `.test.ts`. Pure: a test per file reads the source and checks for no clock, no random and no `mode`.
+
+Checks: db build OK; `node --test packages/db/dist/front-office/*.test.js` 78 pass, 0 fail (F2 adds 67: range 15, patience 7, goodwill 3, sheet 11, ladder 24, standing 7); db and discord typecheck exit 0; prettier and eslint clean on the changed files. RED was seen for range, patience and sheet (build failed on the missing exports). For `convertOffer` and `standing.ts` the test and the code were written in one step, so no separate RED run.
+
+Property tests (seeded, 10,000 runs each): `ladder.test.ts` runs 10,000 talks of up to 8 rounds with random asks, terms, reasons, abuse, good will and coach, and checks I1 (every offer passes `validateSheet` and stays in the range), I4 (no offer below an earlier one for the same term, none above C of its term, no raise without a move/final/agree, a move only with a checked reason), I5 (an extra `mode` field changes nothing), I11 (first wild ask free, fair ask free, abuse costs), plus no agreed deal below the player's ask. It asserts it reached more than 1,000 moves, finals and agrees. `range.test.ts`: ceiling and opening inside the range; converting a term there and back never raises an offer. `standing.test.ts`: standing offer is a legal sheet, never below the table offer or the shifted fair deal, same with an extra Sully argument, monotone in good will.
+
+Changes to F1 files (needed, outside the F2 list): `constants.ts` and `constants.test.ts` got 8 numbers (below); `index.test.ts`: the "stubs import nothing" test now skips a file that no longer carries the line "Stub from F1" (a filled-in module must import). F4 will need the same change for its files: if F4 changed that test differently, expect a trivial conflict in `index.test.ts`.
+
+FO_LIMITS additions (each with a design comment): `minCapHit` 850000, `maxCapHit` 20800000, `elcMaxCapHit` 1000000, `minSeasons` 1, `maxSeasons` 7 (design 5.2); `patienceAskCost` 1, `patienceStrongAbuseCost` 2, `patienceFinalAt` 1 (design 6.5).
+
+Choices a later task should know:
+
+- `decide` takes two optional inputs the plan did not list: `verifiedReasons` (the reasons the caller checked against facts: `goal_met`, `contract_year`, `stat_cited`, `comparable_asked`; a claimed reason not in the list moves nothing; `term_trade` is checked inside) and `prevAsk` (last turn's ask, to catch "same ask again, no new reason"). F9 must pass them. `Intent.asksAbout === FINAL_OFFER_TOPIC` (`'final_offer'`) means the player asked for the final offer.
+- `round` is counted from 1 (the player's messages, this one included). Final offer at `round >= finalOfferRound`, on request, or when patience after this message is at or below `patienceFinalAt`.
+- Reading of design 5.4 / 6.3: an ask above Ray's offer and at or below C is agreed only after a checked reason or at the final stage (else hold). An ask above C does not get C at once; it gets C at the final stage. An ask at or below Ray's offer is answered with the offer (`agree` at the offer). A term trade only reprices (it moves nothing by itself), so flipping the term cannot walk Ray up to C.
+- Term change: an earlier offer is converted along Ray's own ceiling line (F x (1+shift) x 2% per season), rounded down, and an offer the range floor held up is first cut to the exact line (`offerFloorAt`). This is what keeps every offer at or below C for its term. An offer is never lowered: if good will drops mid-talk, Ray's last offer stands even above the new C (a unit test pins it).
+- Rounding: ceiling and opening to the nearest $25K (ties up), range inward, an agreed ask up to the next step (never below the ask), converted floors down.
+- `openingOffer(ceiling, snap, seasons)` ignores `seasons` (C already holds the term). `decide` never emits `sullyLine: 'nudge'` (that is a clock matter for F9/F11); `final_advice` only when the final offer is first posted.
+- `validateSheet`: type must be the type the snapshot fixed; an `'entry-level'` type is `elc_cap` above $1M, else `bad_type`; `min_max` is the contract rules ($850K..$20.8M), checked before `out_of_range` (range and $25K step). It does not check C (only `decide` knows good will).
+- `standingOffer` compares raw cap hits (the table offer wins ties and keeps its own term); a table offer that fails `validateSheet` is ignored.
+- `sheetHash` uses `node:crypto` (sha256 over a JSON array of the binding fields); `sheetOf` text is fixed: "Term sheet, version N / Type / Cap hit: $X a season / Length: N seasons, this season included / First season / Last season / Press Accept to sign exactly these terms."
+- Extra exports besides the plan's: `Abuse`, `PatienceEvent`, `DecideInput`, `FINAL_OFFER_TOPIC`, `SheetCode`, `basisPoints`, `roundCapUp`, `roundCapDown`, `roundCapNearest`, `convertOffer`, `offerFloorAt`.
