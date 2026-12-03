@@ -1,4 +1,4 @@
-import { FO_LIMITS, type FoStore, type SpendKind } from '@eanhl/db/front-office'
+import { FO_LIMITS, type FoStore, type FoUsageRow, type SpendKind } from '@eanhl/db/front-office'
 import { costUsd, type Usage } from '../news/cost.ts'
 
 /**
@@ -108,24 +108,41 @@ export interface FoCall {
  * nothing and throws (the table would refuse it).
  */
 export function foRecorder(
-  store: Pick<FoStore, 'recordSpend' | 'recordNewsUsage'>,
+  store: Pick<FoStore, 'recordSpend' | 'recordNewsUsage'> & {
+    /** One transaction for both rows (the F5 `recordSpendAndUsage`); used when the store has it. */
+    recordSpendAndUsage?: (a: {
+      kind: SpendKind
+      refId: number | null
+      usage: FoUsageRow
+    }) => Promise<void>
+  },
 ): (call: FoCall) => Promise<number> {
   return async (call) => {
     if ((call.kind === 'talk' || call.kind === 'goal') && call.refId === null) {
       throw new Error(`front office spend: kind ${call.kind} needs a ref id`)
     }
     const usd = costUsd(call.model, call.usage)
+    const usageRow: FoUsageRow = {
+      purpose: call.purpose,
+      model: call.model,
+      inputTokens: call.usage.input_tokens,
+      outputTokens: call.usage.output_tokens,
+      cacheReadTokens: call.usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: call.usage.cache_creation_input_tokens ?? 0,
+      costUsd: usd,
+    }
+    if (store.recordSpendAndUsage !== undefined) {
+      // One transaction: both rows or neither (F5 `recordSpendAndUsage`).
+      try {
+        await store.recordSpendAndUsage({ kind: call.kind, refId: call.refId, usage: usageRow })
+      } catch {
+        throw new Error('front office spend: a usage row was not written')
+      }
+      return usd
+    }
     const results = await Promise.allSettled([
       store.recordSpend({ kind: call.kind, refId: call.refId, usd }),
-      store.recordNewsUsage({
-        purpose: call.purpose,
-        model: call.model,
-        inputTokens: call.usage.input_tokens,
-        outputTokens: call.usage.output_tokens,
-        cacheReadTokens: call.usage.cache_read_input_tokens ?? 0,
-        cacheWriteTokens: call.usage.cache_creation_input_tokens ?? 0,
-        costUsd: usd,
-      }),
+      store.recordNewsUsage(usageRow),
     ])
     if (results.some((r) => r.status === 'rejected')) {
       throw new Error('front office spend: a usage row was not written')

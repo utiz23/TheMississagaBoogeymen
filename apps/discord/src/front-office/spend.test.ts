@@ -220,3 +220,57 @@ void test('the recorder: when one write fails the other is still tried, and the 
   )
   assert.equal(usageWrites, 1)
 })
+
+void test('the recorder: a store with recordSpendAndUsage gets ONE call (one transaction) and no separate writes', async () => {
+  const seen: unknown[] = []
+  let separate = 0
+  const record = foRecorder({
+    recordSpend: async () => void separate++,
+    recordNewsUsage: async () => void separate++,
+    recordSpendAndUsage: async (a) => void seen.push(a),
+  })
+  const u = { input_tokens: 1000, output_tokens: 100 }
+  const usd = await record({
+    kind: 'talk',
+    refId: 7,
+    purpose: 'review',
+    model: 'claude-haiku-5-5',
+    usage: u,
+  })
+  assert.equal(separate, 0)
+  assert.deepEqual(seen, [
+    {
+      kind: 'talk',
+      refId: 7,
+      usage: {
+        purpose: 'review',
+        model: 'claude-haiku-5-5',
+        inputTokens: 1000,
+        outputTokens: 100,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: usd,
+      },
+    },
+  ])
+})
+
+void test('the recorder: a failed single transaction throws with no detail', async () => {
+  const record = foRecorder({
+    recordSpend: async () => undefined,
+    recordNewsUsage: async () => undefined,
+    recordSpendAndUsage: async () => {
+      throw new Error('relation secret_table does not exist')
+    },
+  })
+  await assert.rejects(
+    record({
+      kind: 'dot',
+      refId: null,
+      purpose: 'write',
+      model: 'claude-sonnet-5-5',
+      usage: { input_tokens: 1, output_tokens: 1 },
+    }),
+    (err: Error) => !err.message.includes('secret_table'),
+  )
+})
