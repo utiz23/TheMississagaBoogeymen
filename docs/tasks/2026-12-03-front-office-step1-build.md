@@ -23,7 +23,7 @@
 | F1 limits, vocabulary, store interface, stubs              | A    | Merged  | `71c7d4de` |                      |
 | F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
 | F2 negotiation rules                                       | B    | Running |            |                      |
-| F3 migration 0093 + schema                                 | B    | Running |            | not on live until G3 |
+| F3 migration 0093 + schema                                 | B    | Merged  | `5ee8de55` | not on live until G3 |
 | F4 cap check + goal rules                                  | B    | Running |            |                      |
 | F5 DB access                                               | C    | Waiting |            |                      |
 | F6 web internal routes                                     | C    | Waiting |            |                      |
@@ -96,3 +96,5 @@ Choices:
 - Rollback needs a step 0 if office deals exist: Undo them, then relabel history rows (`UPDATE player_contracts SET proposed_by = 'gm' WHERE proposed_by = 'office'`), else the old CHECK cannot return. It is in the header.
 
 Checks: db build OK; db, discord and web typecheck exit 0; `node --test packages/db/dist/queries/__tests__/front-office-migration.test.js` 11 pass; `node --test packages/db/dist/front-office/*.test.js` 11 pass; `pnpm --filter web test:unit` 979 pass; prettier clean on changed TS files (SQL not covered by prettier).
+
+- 2026-12-03 Lead3: F3 merged (`5ee8de55`; 6 tables, `office` proposer, `fo:` batch index; do-not-sign = table `front_office_no_sign`). Lead scratch-apply: schema-only copy of live in a throwaway database on HE, 0093 applied twice (both exit 0), 6 tables, 18 CHECKs, 18 indexes, settings row all OFF; scratch database dropped. Live read-only: 0 `fo:` batches, proposers only gm/site, so the new CHECK and index fit. Checks: 22 db tests, web 979, discord/web typecheck clean. Notes for later tasks: F5 must set `executed_contract_id` + `executed_at` in the same update as state `executed`, and add store methods for `front_office_no_sign`; F13 may label `office` deals.
