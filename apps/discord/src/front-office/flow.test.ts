@@ -1076,11 +1076,9 @@ void test('sweeper: a blocked result stays blocked (no retry, no throw); a throw
   assert.equal(textsOf(blocked.ops, 'dot').length, 0, 'the sweeper posts nothing')
 
   const boom = await strandedRig()
-  boom.store.executeAgreedDeal = async () => {
-    throw new Error('db down')
-  }
+  boom.store.executeAgreedDeal = () => Promise.reject(new Error('db down'))
   await boom.rt.pass(boom.st.settings)
-  assert.ok(boom.logs.some((l) => /db down/.test(l)))
+  assert.ok(boom.logs.some((l) => l.includes('db down')))
   assert.equal(cur(boom).state, 'accepted', 'left for the next pass')
 })
 

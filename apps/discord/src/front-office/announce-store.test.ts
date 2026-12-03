@@ -144,17 +144,14 @@ void test('the announcement store passes the one-transaction spend call through 
     sql,
     base: {
       ...base(),
-      recordSpend: async () => {
-        throw new Error('two-statement path used: recordSpend')
-      },
-      recordNewsUsage: async () => {
-        throw new Error('two-statement path used: recordNewsUsage')
-      },
-      recordSpendAndUsage: async (a) => {
+      recordSpend: () => Promise.reject(new Error('two-statement path used: recordSpend')),
+      recordNewsUsage: () => Promise.reject(new Error('two-statement path used: recordNewsUsage')),
+      recordSpendAndUsage: (a) => {
         calls.push(a)
+        return Promise.resolve()
       },
     },
-    audit: async () => {},
+    audit: () => Promise.resolve(),
   })
   assert.equal(typeof s.recordSpendAndUsage, 'function')
   const usage = {

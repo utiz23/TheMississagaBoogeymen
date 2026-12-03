@@ -573,8 +573,9 @@ void test('with a one-transaction store, every model call writes both rows throu
   const both: { kind: string; refId: number | null }[] = []
   const r = rig({
     store: {
-      recordSpendAndUsage: async (a) => {
+      recordSpendAndUsage: (a) => {
         both.push({ kind: a.kind, refId: a.refId })
+        return Promise.resolve()
       },
     },
   })
