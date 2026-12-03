@@ -32,7 +32,8 @@ export type ContractType = (typeof CONTRACT_TYPES)[number]
 export const CONTRACT_STATUSES = ['proposed', 'approved', 'replaced'] as const
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number]
 
-export const CONTRACT_PROPOSERS = ['site', 'gm'] as const
+/** 'office' = a deal the front office made (migration 0093; batch `fo:<talk id>`). */
+export const CONTRACT_PROPOSERS = ['site', 'gm', 'office'] as const
 export type ContractProposer = (typeof CONTRACT_PROPOSERS)[number]
 
 export const CONTRACT_AI_SIDES = ['home', 'away'] as const
@@ -101,7 +102,13 @@ export const playerContracts = pgTable(
       'player_contracts_status_check',
       sql`${table.status} IN ('proposed', 'approved', 'replaced')`,
     ),
-    check('player_contracts_proposed_by_check', sql`${table.proposedBy} IN ('site', 'gm')`),
+    check(
+      'player_contracts_proposed_by_check',
+      sql`${table.proposedBy} IN ('site', 'gm', 'office')`,
+    ),
+    uniqueIndex('player_contracts_fo_batch_uniq')
+      .on(table.batch)
+      .where(sql`${table.batch} LIKE 'fo:%'`),
     check(
       'player_contracts_explanation_check',
       sql`${table.explanation} IS NULL OR char_length(${table.explanation}) <= 4000`,

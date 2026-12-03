@@ -30,7 +30,8 @@ export interface DealSummary {
   signedLabel: string
   /** "Season 4, NHL 28". */
   endsLabel: string | null
-  proposedBy: 'site' | 'gm'
+  /** 'office' = a front office deal (migration 0093). */
+  proposedBy: 'site' | 'gm' | 'office'
   why: string | null
   /** The in-depth explanation (admin page only). */
   explanation: string | null
