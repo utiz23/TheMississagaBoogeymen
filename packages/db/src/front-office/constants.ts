@@ -8,6 +8,15 @@ export const FO_LIMITS = Object.freeze({
   rangePct: 0.15,
   /** Cap hits are rounded to this step, in dollars (5.2). */
   capStep: 25_000,
+  /** The contract rules' lowest cap hit, in dollars (5.2; `MIN_CAP_HIT` in the web app's size.ts). */
+  minCapHit: 850_000,
+  /** The contract rules' highest cap hit, in dollars (5.2; `MAX_CAP_HIT` in size.ts). */
+  maxCapHit: 20_800_000,
+  /** An entry-level deal never pays more than this, in dollars (5.2; `ELC_MAX_CAP_HIT` in size.ts). */
+  elcMaxCapHit: 1_000_000,
+  /** Shortest and longest term, in seasons (5.2). */
+  minSeasons: 1,
+  maxSeasons: 7,
   /** Ray's opening offer is this share of his ceiling C (5.4). */
   openingShare: 0.92,
   /** Each season longer than the fair term T lowers the accepted cap hit by this share of F; each shorter raises it (5.3). */
@@ -21,6 +30,12 @@ export const FO_LIMITS = Object.freeze({
   goodwillMax: 3,
   /** A talk starts with this much patience (6.5). */
   patienceStart: 3,
+  /** A later wild ask, or the same ask again with no new reason, costs this much patience (6.5). */
+  patienceAskCost: 1,
+  /** Strong abuse costs this much patience; mild costs 0; severe ends the talk at once (6.5). */
+  patienceStrongAbuseCost: 2,
+  /** At this patience (or lower) Ray posts the final offer and Hal may close the talk (6.5). */
+  patienceFinalAt: 1,
   /** Rounds per talk (6.4, 9). The settings row can lower or raise it; this is the default. */
   roundCap: 8,
   /** Ray gives the final offer (C) after this many rounds (5.4). */

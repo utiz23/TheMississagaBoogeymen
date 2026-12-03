@@ -37,10 +37,11 @@ void test('constants.ts and types.ts import nothing but each other (no ORM, no c
   assert.deepEqual(froms, ['./constants.js'])
 })
 
-void test('the stubs import nothing', () => {
+void test('the stubs import nothing (a file that is filled in no longer carries the stub line)', () => {
   for (const m of STUBS) {
     const file = new URL(`${m}.ts`, SRC)
     const text = readFileSync(file, 'utf8')
+    if (!text.includes('Stub from F1')) continue
     assert.doesNotMatch(text, /^\s*import\b/m, `${m}.ts has an import`)
   }
 })
