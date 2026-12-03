@@ -45,3 +45,17 @@ void test('the stubs import nothing (a file that is filled in no longer carries 
     assert.doesNotMatch(text, /^\s*import\b/m, `${m}.ts has an import`)
   }
 })
+
+void test('no module of the folder imports an ORM or a package (relative imports only)', () => {
+  // Pure rules: the only way out of the folder is a relative path (no drizzle, no discord.js, no clock).
+  // The stubs of F1 import nothing at all; the filled modules import siblings and, for F4, the
+  // pure contract-year helper.
+  const files = readdirSync(SRC).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+  for (const f of files) {
+    const text = readFileSync(new URL(f, SRC), 'utf8')
+    for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\b[^;]*?from\s+['"]([^'"]+)['"]/g)) {
+      assert.match(m[1]!, /^\.\.?\//, `${f} imports ${m[1]}`)
+    }
+    assert.doesNotMatch(text, /^\s*import\s+['"]/m, `${f} has a bare side-effect import`)
+  }
+})
