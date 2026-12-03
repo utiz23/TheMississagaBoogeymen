@@ -140,9 +140,9 @@ const occurrences = (s: string, sub: string): number => s.split(sub).length - 1
 
 const GOLDEN = {
   scrumUser: '5c78642203214578342fc6634333f10e9489698ccd20517d7bd0d8f7a6b5376f',
-  scrumSystem: '8afc5e1c52bd237bbfd1f4fe418b9bc3fd4831adc06c18f2cda6468f8264536c',
+  scrumSystem: '52f53ca3ddcf957258e8ebedd496c3001a319dcca342832ef2cf9fcb7f6d48c4',
   interviewUser: '6db1d1591d36cfaf8c621ee346216b176f69a8a000512c97c3f93a749af70415',
-  interviewSystem: 'fe326fc8d50f928da22cef3c6ffdd88268c733d3fd8ca7b9bae10979467d4b0c',
+  interviewSystem: '4030a4117902320609424e2399efefdb9666b7cf97b33fe7418b5aa8f0e821c3',
   reply: '288c02efa720d983014ba0df4e1c3f021f0cff0e48302333664cfd1da818ef36',
   addressed: 'eb9f72764ecff88a09c78488749869de7adc69e74d8076dab49e692a51700668',
 }
