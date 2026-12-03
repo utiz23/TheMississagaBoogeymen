@@ -1,6 +1,6 @@
 # Task: Front office step 1, the build (17 plan tasks)
 
-- **State:** Running (wave C)
+- **State:** Running (wave D)
 - **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
 - **Risk:** high (live contracts, public bot text, money)
 - **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
@@ -25,10 +25,10 @@
 | F2 negotiation rules                                       | B    | Merged  | `260a40b2` |                      |
 | F3 migration 0093 + schema                                 | B    | Merged  | `5ee8de55` | not on live until G3 |
 | F4 cap check + goal rules                                  | B    | Merged  | `503cc486` |                      |
-| F5 DB access                                               | C    | Running |            |                      |
+| F5 DB access                                               | C    | Merged  | `327b6af1` |                      |
 | F6 web internal routes                                     | C    | Merged  | `a4e3538e` |                      |
 | F7 service skeleton                                        | C    | Merged  | `e9ee915a` |                      |
-| F8 voices, writers, checks                                 | D    | Waiting |            |                      |
+| F8 voices, writers, checks                                 | D    | Running |            |                      |
 | F13 admin page + override hook                             | D    | Waiting |            |                      |
 | F9 turn handler                                            | E    | Waiting |            |                      |
 | F10 goals                                                  | E    | Waiting |            |                      |
@@ -163,3 +163,5 @@ Choices and questions:
 - 2026-12-03 Lead3: F6 merged (`e103ad0b`, `a4e3538e`): GET `/internal/front-office/fair-deal/<playerId>` (returns the F1 `Snapshot`; value from the built contracts v2 code; rule version `contracts-v2.1` pinned to a hash of `size.ts` + `proposal.ts`) and GET `/internal/front-office/cap-sheet` (feeds `capCheck`). Auth = `x-internal-token` like the news routes; 404 without it (plan said 401; existing pattern wins); 503 on a failed read, never "no history". No private fields (a test scans the JSON). Web 1002 pass. Notes: F5/F9 read `baseContractId` at talk open; a player with no games gets the entry-level $850K x3 (two-way, `noHistory`); F8 uses `name` only when the decision allows it.
 
 - 2026-12-03 Lead3: F7 merged (`be4d8db8`, `a87b928c`, `e9ee915a`): `apps/discord/src/front-office/` (config, guards, 3-layer spend gate, skeleton store, five clients with only Ray reading, `/deal` + 4 buttons, channel lock on every send), `frontoffice` compose service (own profile; existing services unchanged), env names `FO_*` in `.env.example` (empty). Idle and logged out with no tokens or all switches OFF (checked by running it). Discord 1417 pass, front-office 156. FoStore gained `recordNewsUsage` (F5 told). Lead decisions for F9: a trial talk never executes a real deal; an idle talk resumes when the player writes again; trial = only the GM may use `/deal`.
+
+- 2026-12-03 Lead3: F5 merged (`1db2ce0f`, `327b6af1`): talks, spend, once-only execution (advisory lock, then talk, base deal, all deals), undo, override hook, do-not-sign, goal evidence, deadline candidates; FoStore extended (list in the agent report). Tests: 25 + 26 + 13 + 3 query tests, front-office 145, migration 11, discord 1417. The agent ran the real functions in PGlite. Lead: rendered script (`front-office-render.js`) run on a throwaway schema-only copy of live on HE with 0093: no syntax, column or type error; only placeholder FK / not-null errors (empty tables); scratch dropped. Open points: coach's word for goalies is almost always 0 (save % vs norm); `acceptDefault` refuses before season end minus 24 h (no early run); override vs execution lock order differs (a deadlock would abort one, data stays correct); F9 must hash sheets with the talk's club season id. F8 running.
