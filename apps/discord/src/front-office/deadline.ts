@@ -136,7 +136,7 @@ export interface PlanItem {
   /** Set when `status` is `skip`. */
   skip: SkipCode | null
   /** Set when `status` is `blocked` or `wait`: a plain reason. */
-  note: string | null
+  reason: string | null
   /** The deal that would be signed (`sign`), or that failed the cap (`blocked`). */
   terms: DealTerms | null
   /** `table_offer`: Ray's last offer is the standing offer; `standing_deal`: F with the shift. */
@@ -228,7 +228,7 @@ export function buildPlan(input: PlanInput): DeadlinePlan {
       contract: c.contract,
       status: 'skip',
       skip: null,
-      note: null,
+      reason: null,
       terms: null,
       why: null,
       tableOffer: c.lastOffer,
@@ -255,7 +255,7 @@ export function buildPlan(input: PlanInput): DeadlinePlan {
           : {
               ...base,
               status: 'wait',
-              note: 'the fair deal could not be read; the run tries again on the next pass',
+              reason: 'the fair deal could not be read; the run tries again on the next pass',
             },
       )
       continue
@@ -275,7 +275,11 @@ export function buildPlan(input: PlanInput): DeadlinePlan {
     // The standing offer is a legal sheet by construction. A hole here is a bug: never sign it.
     const legal = validateSheet(terms, snapshot)
     if (!legal.ok) {
-      rows.push({ ...item, status: 'blocked', note: `the sheet check refused it (${legal.code})` })
+      rows.push({
+        ...item,
+        status: 'blocked',
+        reason: `the sheet check refused it (${legal.code})`,
+      })
       continue
     }
     // Never below what was on the table (review focus 6).
@@ -284,7 +288,7 @@ export function buildPlan(input: PlanInput): DeadlinePlan {
         rows.push({
           ...item,
           status: 'blocked',
-          note: 'the standing offer is below the table offer',
+          reason: 'the standing offer is below the table offer',
         })
         continue
       }
@@ -302,14 +306,18 @@ export function buildPlan(input: PlanInput): DeadlinePlan {
     if (terms === null) continue
     const out = runCapCheck(work, item.playerId, terms)
     if (out === null) {
-      checked.push({ ...item, status: 'blocked', note: 'the cap check could not read the numbers' })
+      checked.push({
+        ...item,
+        status: 'blocked',
+        reason: 'the cap check could not read the numbers',
+      })
     } else if (!out.ok) {
       const when = out.seasonLabel ?? 'a later season'
       checked.push({
         ...item,
         status: 'blocked',
         cap: out,
-        note: `over the cap by ${formatUsd(out.over)} in ${when}`,
+        reason: `over the cap by ${formatUsd(out.over)} in ${when}`,
       })
     } else {
       checked.push({ ...item, cap: out })
@@ -579,13 +587,13 @@ async function settleOne(
     if (opened.ok) {
       await store.updateNegotiation(opened.row.id, {
         state: 'blocked',
-        endedReason: `deadline: ${item.note ?? 'blocked'}`.slice(0, 300),
+        endedReason: `deadline: ${item.reason ?? 'blocked'}`.slice(0, 300),
       })
       await store.audit('fo_default_blocked', {
         target: `player ${String(item.playerId)}`,
-        summary: `Deadline default for player ${String(item.playerId)} not signed: ${item.note ?? 'blocked'}`,
+        summary: `Deadline default for player ${String(item.playerId)} not signed: ${item.reason ?? 'blocked'}`,
       })
-      log(`${tag}: not signed (${item.note ?? 'blocked'}); see the admin page`)
+      log(`${tag}: not signed (${item.reason ?? 'blocked'}); see the admin page`)
     }
     return settle('blocked')
   }

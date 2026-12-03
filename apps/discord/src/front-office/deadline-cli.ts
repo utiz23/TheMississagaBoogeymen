@@ -140,7 +140,7 @@ export function formatPreview(a: {
     out.push('NOT SIGNED, BLOCKED (the run records this and signs by hand only):')
     for (const i of blocked)
       out.push(
-        `- ${i.gamertag}: wanted ${i.terms === null ? 'n/a' : termsText(i.terms)}. ${i.note ?? 'blocked'}.`,
+        `- ${i.gamertag}: wanted ${i.terms === null ? 'n/a' : termsText(i.terms)}. ${i.reason ?? 'blocked'}.`,
       )
   }
   if (skip.length > 0) {
@@ -152,7 +152,7 @@ export function formatPreview(a: {
   if (wait.length > 0) {
     out.push('')
     out.push('CANNOT READ YET (the run tries again on its next pass):')
-    for (const i of wait) out.push(`- ${i.gamertag}: ${i.note ?? 'not readable'}`)
+    for (const i of wait) out.push(`- ${i.gamertag}: ${i.reason ?? 'not readable'}`)
   }
   out.push('')
   out.push(

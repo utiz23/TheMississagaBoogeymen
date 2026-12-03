@@ -230,7 +230,7 @@ test('plan: the cap is checked highest cap hit first, each check seeing the earl
   )
   const blocked = items.find((i) => i.status === 'blocked')
   assert.equal(blocked?.cap?.ok, false)
-  assert.match(blocked?.note ?? '', /over the cap by \$500,000/)
+  assert.match(blocked?.reason ?? '', /over the cap by \$500,000/)
   // Counter-check: sorted by id the biggest deal would be the one that fails.
   assert.equal(items[0]?.playerId, 3)
 })
