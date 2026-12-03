@@ -1,6 +1,6 @@
 # Task: Front office step 1, the build (17 plan tasks)
 
-- **State:** Running (wave A)
+- **State:** Running (wave B)
 - **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
 - **Risk:** high (live contracts, public bot text, money)
 - **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
@@ -22,9 +22,9 @@
 | ---------------------------------------------------------- | ---- | ------- | ---------- | -------------------- |
 | F1 limits, vocabulary, store interface, stubs              | A    | Merged  | `71c7d4de` |                      |
 | F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
-| F2 negotiation rules                                       | B    | Waiting |            |                      |
-| F3 migration 0093 + schema                                 | B    | Waiting |            | not on live until G3 |
-| F4 cap check + goal rules                                  | B    | Waiting |            |                      |
+| F2 negotiation rules                                       | B    | Running |            |                      |
+| F3 migration 0093 + schema                                 | B    | Running |            | not on live until G3 |
+| F4 cap check + goal rules                                  | B    | Running |            |                      |
 | F5 DB access                                               | C    | Waiting |            |                      |
 | F6 web internal routes                                     | C    | Waiting |            |                      |
 | F7 service skeleton                                        | C    | Waiting |            |                      |
@@ -73,3 +73,5 @@ Choices a later task should know:
 - `types.ts` has one import: `type NegotiationState` from `./constants.js`. A test pins that.
 - `FoStore` is my reading of "every method the service needs". F5, F7, F9 to F11 may add or change methods here (the "do not edit" rule is on index files, not on this interface). The "do not sign at deadline" flag has no method yet; its home is not set in the design's table list.
 - `minHoursBeforeDeadline: 12` is from design 6.2 (the plan listed it without a comment).
+
+- 2026-12-03 Lead3: F1 merged (`58f6349f`; rebase conflict in this file resolved by hand). Checks: front-office tests 11 pass, db/discord typecheck clean, web only the known stale `.next` preview error. Wave B started: F2, F3, F4 (3 agents). F3 also gives the "do not sign at the deadline" flag a home (F1 found none).
