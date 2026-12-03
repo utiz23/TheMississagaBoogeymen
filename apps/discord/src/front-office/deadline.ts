@@ -185,6 +185,8 @@ export function skipCodeOf(c: DeadlineCandidate): SkipCode | null {
   if (c.states.includes('reversed')) return 'talk_reversed'
   if (c.states.includes('overridden')) return 'talk_overridden'
   // Only his `talks` row counts here: a `default` row of this run is resumed, never skipped.
+  // An `accepted` talks row is the player's own Accept. It is skipped, not executed here: the talk
+  // poll pass (flow.ts `sweepAccepted`, live mode, after 60 seconds) finishes it with its own accepter.
   if (c.talk?.state === 'accepted') return 'talk_accepted'
   if (c.talk?.state === 'frozen') return 'talk_frozen'
   return null

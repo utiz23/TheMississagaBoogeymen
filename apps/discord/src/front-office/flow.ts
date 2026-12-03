@@ -544,10 +544,38 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
   const HOUR = 3_600_000
   const MAX_ACTIONS_PER_PASS = 5
 
+  /** A talk accepted this long ago with no deal is a crash's leftover, not an Accept in progress. */
+  const SWEEP_AFTER_MS = 60_000
+
+  /**
+   * The accepted-talk sweeper (live mode only, never in trial). The Accept handler writes the accept
+   * and then the deal in two steps; a crash between them leaves a talk `accepted` with no deal, and
+   * nothing else would finish it (the deadline run skips `talk_accepted` on purpose: it leaves that
+   * talk to this sweep). `executeAgreedDeal` is idempotent (`already_done` when done). A blocked
+   * result (stale, cap, range) is left as the database set it: the talk is `blocked`, audited by
+   * the database itself, and is not `accepted` any more, so it is not tried again. Logs the id only.
+   */
+  async function sweepAccepted(rows: readonly TalkPassRow[], now: Date): Promise<void> {
+    if (config.mode !== 'live') return
+    for (const t of rows) {
+      if (t.state !== 'accepted' || t.origin !== 'talks' || t.acceptedBy === null) continue
+      if (t.acceptedAt === null) continue
+      if (now.getTime() - new Date(t.acceptedAt).getTime() < SWEEP_AFTER_MS) continue
+      try {
+        const exec = await store.executeAgreedDeal(t.id, t.acceptedBy)
+        log(`[frontoffice] sweep: talk ${String(t.id)}: ${exec.status}`)
+      } catch (err: unknown) {
+        log(`[frontoffice] sweep: talk ${String(t.id)}: ${reasonText(err)}`)
+      }
+    }
+  }
+
   async function pass(_settings: FoSettings): Promise<void> {
     const now = deps.now()
     let actions = 0
-    for (const t of await store.listTalksForPass()) {
+    const rows = await store.listTalksForPass()
+    await sweepAccepted(rows, now)
+    for (const t of rows) {
       if (actions >= MAX_ACTIONS_PER_PASS) break
       if (
         t.origin !== 'talks' ||

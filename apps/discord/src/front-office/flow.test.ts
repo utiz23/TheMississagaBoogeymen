@@ -1013,6 +1013,91 @@ void test('the pass: at patience 0 the final offer stands 24 hours, then the tal
   assert.equal(quiet.ops.posts.length, before)
 })
 
+// ── the accepted-talk sweeper (a crash between Accept and the deal) ────────────
+
+/** A talk the player accepted, whose process died before the deal was written. */
+async function strandedRig(
+  opts: Parameters<typeof makeRig>[0] = {},
+  ageMs = 120_000,
+): Promise<Rig> {
+  const rig = await sheetRig(opts)
+  const t = cur(rig)
+  rig.st.talks.set(t.id, {
+    ...t,
+    state: 'accepted',
+    acceptedBy: 'player',
+    acceptedAt: new Date(rig.clock.now.getTime() - ageMs).toISOString(),
+  })
+  return rig
+}
+
+void test('sweeper: a live talk left accepted for over 60 seconds is executed by the poll pass, once', async () => {
+  const rig = await strandedRig()
+  const id = cur(rig).id
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(cur(rig).state, 'executed')
+  assert.equal(rig.st.dealsWritten.length, 1)
+  assert.equal(rig.st.execCalls, 1)
+  assert.ok(
+    rig.logs.some((l) => l.includes(`talk ${String(id)}`) && /sweep: talk \d+: executed/.test(l)),
+    'the talk id is logged',
+  )
+  // a second pass finds nothing to do
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.execCalls, 1)
+  assert.equal(rig.st.dealsWritten.length, 1)
+})
+
+void test('sweeper: a talk accepted less than 60 seconds ago is left alone (the Accept handler is still running)', async () => {
+  const rig = await strandedRig({}, 59_000)
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.execCalls, 0)
+  assert.equal(cur(rig).state, 'accepted')
+  rig.clock.now = new Date(rig.clock.now.getTime() + 2_000)
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(cur(rig).state, 'executed')
+})
+
+void test('sweeper: never in trial mode', async () => {
+  const rig = await strandedRig({ mode: 'trial' })
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.execCalls, 0)
+  assert.equal(rig.st.dealsWritten.length, 0)
+  assert.equal(cur(rig).state, 'accepted')
+})
+
+void test('sweeper: a blocked result stays blocked (no retry, no throw); a throw is logged and the pass goes on', async () => {
+  const blocked = await strandedRig()
+  blocked.st.execForce = { status: 'blocked_cap', season: 5, payroll: 104_175_000, over: 175_000 }
+  await blocked.rt.pass(blocked.st.settings)
+  await blocked.rt.pass(blocked.st.settings)
+  assert.equal(blocked.st.execCalls, 1, 'the blocked talk is no longer accepted: not tried again')
+  assert.equal(blocked.st.dealsWritten.length, 0)
+  assert.equal(textsOf(blocked.ops, 'dot').length, 0, 'the sweeper posts nothing')
+
+  const boom = await strandedRig()
+  boom.store.executeAgreedDeal = async () => {
+    throw new Error('db down')
+  }
+  await boom.rt.pass(boom.st.settings)
+  assert.ok(boom.logs.some((l) => /db down/.test(l)))
+  assert.equal(cur(boom).state, 'accepted', 'left for the next pass')
+})
+
+void test('sweeper: only accepted talks origin `talks` with an accepter; executed, offered and deadline rows are left alone', async () => {
+  const rig = await strandedRig()
+  const t = cur(rig)
+  rig.st.talks.set(t.id, { ...t, origin: 'default' })
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.execCalls, 0, 'the deadline run resumes its own rows')
+  rig.st.talks.set(t.id, { ...t, acceptedBy: null })
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.execCalls, 0)
+  rig.st.talks.set(t.id, { ...t, state: 'executed', executedContractId: 9 })
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.execCalls, 0)
+})
+
 // ── small pure helpers ──────────────────────────────────────────────────────
 
 void test('foldTurns: offers in order, wild count, the last ask, used reasons, the nudge flag', () => {
