@@ -113,3 +113,6 @@ tools/game_ocr/diagnostics/
 
 # Private GM lore (spec 12.19): never commit take files
 *takes.local.json
+
+# Front office simulator output (plan task F15): run folders, transcripts, Codex reports
+fo-sim-out/

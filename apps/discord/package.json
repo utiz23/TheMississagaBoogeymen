@@ -12,6 +12,7 @@
     "memory": "node dist/memory/cli.js",
     "memory:dryrun": "node dist/memory/dryrun-cli.js",
     "claims": "node dist/memory/claims-cli.js",
+    "fo:sim": "node dist/front-office/sim/cli.js",
     "fo:deadline": "node dist/front-office/deadline-cli.js"
   },
   "dependencies": {
