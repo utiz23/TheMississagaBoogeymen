@@ -53,6 +53,11 @@ const TOOLS = [
     note: 'Approve or change the pretend player deals.',
   },
   {
+    href: '/admin/front-office',
+    label: 'Front office',
+    note: 'Switches, spend, freeze, undo, do not sign.',
+  },
+  {
     href: '/admin/news',
     label: 'News desk',
     note: 'On/off, spending, delete items, press levels.',
