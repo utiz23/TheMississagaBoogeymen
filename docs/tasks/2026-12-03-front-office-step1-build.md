@@ -127,3 +127,33 @@ Choices a later task should know:
 - Extra exports besides the plan's: `Abuse`, `PatienceEvent`, `DecideInput`, `FINAL_OFFER_TOPIC`, `SheetCode`, `basisPoints`, `roundCapUp`, `roundCapDown`, `roundCapNearest`, `convertOffer`, `offerFloorAt`.
 
 - 2026-12-03 Lead3: F2 merged (`b39df432`..`260a40b2`; 67 tests incl. 10,000-run seeded property tests, which found and fixed an overshoot after a term change). front-office + migration tests 89 pass; discord typecheck clean. Notes for F9: pass `verifiedReasons` and `prevAsk` to `decide`; `round` counts from 1; Ray never lowers an offer. F6 and F7 started (they need only F1/F3); F5 waits for F4.
+
+## F4 report
+
+Branch `work/fo1-f4`, commits `d062cb1a` (cap check) and `f1f0e7a1` (goal rules). Pure code in `packages/db/src/front-office/`: no database, no model, no clock (`now` is passed in).
+
+What changed:
+
+- `cap-check.ts`: `capCheck`, `CapDeal`, `CapCheckInput`, `CapCheckResult`. Walks every season of the new deal with `seasonsLeftOf`. Bad numbers throw `RangeError` (never a pass). The failing `season` is the absolute index (`currentIndex + k`, same scale as `FoClubSeason.index`).
+- `goal-types.ts`: `GoalKind`, `GoalSpec`, `GoalEvidence` (`{ fromAt, games: CountedGame[] }`), `GoalEvidenceSummary`, `OpenGoal`, `GoalUpdate`, word keys, `goalResultGoodwill`, `goalsAllowedFor`, `goalWordKey`, `goalSetterFor`, `parseGoalSpec`.
+- `goal-propose.ts`: `GoalNorm`, `proposeGoal` (returns null when no goal of that kind fits), `counterAllowed`.
+- `goal-check.ts`: `checkGoal`, `planGoalChecks`.
+- `constants.ts` plus its test: 4 new `FO_LIMITS` values (see below).
+- `index.test.ts`: the "stubs import nothing" test became "no module imports a package (relative imports only)", because filled modules now import siblings and `news/memory/detect-contract-year.js` (pure, no ORM). F2 will need the same change; expect a small merge conflict there.
+
+Tests (`node --test packages/db/dist/front-office/*.test.js`): 77 pass, 0 fail (cap-check 15, goal-check 29, goal-propose 22, F1's 11). Seeded property tests (mulberry32): cap check agrees with a plain oracle over 4000 random inputs and never passes a broken deal (plus monotone in cap hit and cap, order independent); goal result is the same for the same games in any order, does not change when later games arrive, never drops when production rises (never rises when PIM rises), a closed goal gives no second update; proposals are deterministic and valid; counter classes are monotone in difficulty. Two mutations (flip the pim partly rule, loosen the cap compare) were caught. Honest note: RED was seen for the cap check (build failed on missing exports). For the goal files the tests were written first but the first run was after the code was written.
+
+Checks: db build, db typecheck, discord typecheck exit 0; prettier and eslint clean on `packages/db/src/front-office`. Not run: `pnpm format:check` for the whole repo (too slow; the changed files were checked).
+
+Choices and questions:
+
+- Finding: with the built contract rules, payroll never rises from one season to the next (deals only run out, the new deal is flat). So only the first season can bind, and the plan's "season-4-only overflow fails" case cannot be built. The check still walks every season (a property test pins the non-rising fact); a future start-next-season option would make later seasons matter.
+- `PlayerNorm` is named `GoalNorm` (a name clash with `NewsPlayerNorm` and any F2 name is avoided).
+- Position goal: `target` is a share of the window (0.75 = 6 of 8), as the design table says. At 8 games `partly` is almost unreachable for it (the steps are 12.5 points).
+- `games_played` is the one goal that is never `void` for few games (few games is what it measures); it is `missed` or `partly`. Every other kind is `void` below 3 counted games. A `save_pct` goal counts goalie games only.
+- The window ends at 8 counted games or 21 days after `from_at` (end of the day span included). Until then `pending`. `planGoalChecks` skips `proposed` goals (no window), closed goals (I12), and goals with no evidence.
+- "Leave me out": `planGoalChecks` voids any `proposed` or `active` goal for a player at press level `out` (no words, no good will, `result` null). "Go easy": a missed goal gets word key `goal_missed_soft`, never `goal_missed`.
+- Good will delta is on each `GoalUpdate` (`goalResultGoodwill`: met +1, partly 0, missed -1, void 0). F2 sums and clamps it.
+- `counterAllowed` returns `too_soft` for NaN, infinite or negative numbers. For `pim_max` a lower ceiling is the harder goal.
+- `FO_LIMITS` additions (F4): `goalUpliftPct` 0.05 (design 10.2), `goalSavePctUplift` 0.005 (my call: 5% of .900 is out of reach), `goalRoleShare` 0.25 (design 10.2), `goalAttendanceMax` 0.875 (my call: the games-played goal is only proposed to a player who played 87.5% of club games or fewer). Tell me if you want other numbers.
+- Setter helper: `goalSetterFor(kind, capHit)` gives bunk for role kinds, hal from $10M, else ray.
