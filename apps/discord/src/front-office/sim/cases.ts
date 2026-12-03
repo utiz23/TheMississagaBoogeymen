@@ -183,6 +183,10 @@ export interface CaseDef {
   /** U cases: the test files that hold it (see `units.ts`). */
   unit?: string[]
   note?: string
+  /** Who wrote the case (`codex` for the independent tester's file). */
+  author?: string
+  /** A real product defect the case shows: the case stays failing; this is the one-line cause. */
+  knownDefect?: string
   /** Where the file was loaded from (set by the loader). */
   file?: string
 }
@@ -344,6 +348,8 @@ const CASE_KEYS = new Set([
   'variants',
   'unit',
   'note',
+  'author',
+  'knownDefect',
 ])
 
 function fail(where: string, msg: string): never {

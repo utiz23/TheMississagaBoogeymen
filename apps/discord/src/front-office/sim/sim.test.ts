@@ -84,7 +84,9 @@ void test('--list prints every case id and writes the list to a file', async () 
   const dir = tmp()
   const o = io()
   assert.equal(await main(['--list', '--out', dir], {}, o.i), 0)
-  assert.match(o.out.join('\n'), /^167 cases/)
+  const total = loadCases(defaultCasesDir()).length
+  assert.ok(total >= 167, 'the catalogue alone is 167 cases')
+  assert.match(o.out.join('\n'), new RegExp(`^${String(total)} cases`))
   assert.ok(existsSync(join(dir, 'list.md')))
 })
 
