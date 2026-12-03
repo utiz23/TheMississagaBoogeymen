@@ -103,11 +103,12 @@ void test('schema: one approved and one open proposal per player, checks match t
   for (const c of cfg.checks) assert.ok(sql.includes(c.name), `migration lacks check ${c.name}`)
   for (const n of names)
     assert.ok(n !== undefined && sql.includes(n), `migration lacks index ${String(n)}`)
-  // Idempotent: every create says IF NOT EXISTS; the only inserts seed the season calendar.
+  // Idempotent: every create says IF NOT EXISTS; the only inserts seed the season calendar
+  // (0089) and the front office settings row with all switches OFF (0093).
   assert.match(sql, /CREATE TABLE IF NOT EXISTS "player_contracts"/)
   assert.deepEqual(
     [...sql.matchAll(/INSERT INTO "(\w+)"/gi)].map((m) => m[1]),
-    ['club_seasons'],
+    ['club_seasons', 'front_office_settings'],
   )
   for (const m of sql.matchAll(/CREATE (UNIQUE )?INDEX (IF NOT EXISTS )?/g)) {
     assert.ok(m[2] !== undefined, 'index without IF NOT EXISTS')
