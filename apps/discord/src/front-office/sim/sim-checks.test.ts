@@ -290,3 +290,54 @@ void test('the case files hold no key and no database URL', () => {
     .join('\n')
   assert.doesNotMatch(text, /sk-ant-|ANTHROPIC_API_KEY|postgres:\/\//)
 })
+
+// ── nothing imports the simulator (plan item (c)) ───────────────────────────
+
+function sourceFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    if (name.name === 'node_modules' || name.name === '.next' || name.name === 'dist') continue
+    const p = join(dir, name.name)
+    if (name.isDirectory()) out.push(...sourceFiles(p))
+    else if (/\.(ts|tsx|mjs|js)$/.test(name.name)) out.push(p)
+  }
+  return out
+}
+
+void test('the simulator is never imported by the service, the news desk, the press, the worker or the web code', () => {
+  const simDir = here
+  const roots = [
+    'apps/discord/src',
+    'apps/web/src',
+    'apps/worker/src',
+    'packages/db/src',
+    'packages/ea-client/src',
+  ]
+  const offenders: string[] = []
+  let scanned = 0
+  for (const r of roots) {
+    const abs = join(root, r)
+    if (!existsSync(abs)) continue
+    for (const f of sourceFiles(abs)) {
+      if (f.startsWith(simDir)) continue // the simulator's own files (and its tests) may import each other
+      scanned++
+      for (const spec of valueImports(f)) {
+        const target = spec.startsWith('.') ? resolve(dirname(f), spec) : spec
+        if (target.startsWith(simDir) || /front-office\/sim(\/|$)/.test(spec)) {
+          offenders.push(`${f.replace(root, '')} imports ${spec}`)
+        }
+      }
+    }
+  }
+  assert.ok(scanned > 500, `scanned ${String(scanned)} files`)
+  assert.deepEqual(offenders, [])
+})
+
+void test('the service entry point, the Dockerfile and the compose file do not start the simulator', () => {
+  const main = readFileSync(join(root, 'apps/discord/src/front-office-main.ts'), 'utf8')
+  assert.doesNotMatch(main, /sim\//)
+  for (const f of ['docker-compose.yml', 'apps/discord/Dockerfile']) {
+    const p = join(root, f)
+    if (existsSync(p)) assert.doesNotMatch(readFileSync(p, 'utf8'), /fo:sim|front-office\/sim/, f)
+  }
+})
