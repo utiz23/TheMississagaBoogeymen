@@ -136,3 +136,36 @@ void test('claimChanges with a bad limit runs nothing', async () => {
   assert.deepEqual(await s.claimChanges(1.5), [])
   assert.equal(seen.length, 0)
 })
+
+void test('the announcement store passes the one-transaction spend call through (spend row and usage row together)', async () => {
+  const calls: unknown[] = []
+  const { sql } = fakeSql([])
+  const s = createAnnounceStore({
+    sql,
+    base: {
+      ...base(),
+      recordSpend: async () => {
+        throw new Error('two-statement path used: recordSpend')
+      },
+      recordNewsUsage: async () => {
+        throw new Error('two-statement path used: recordNewsUsage')
+      },
+      recordSpendAndUsage: async (a) => {
+        calls.push(a)
+      },
+    },
+    audit: async () => {},
+  })
+  assert.equal(typeof s.recordSpendAndUsage, 'function')
+  const usage = {
+    purpose: 'write' as const,
+    model: 'claude-sonnet-5-5',
+    inputTokens: 1,
+    outputTokens: 2,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: 0.01,
+  }
+  await s.recordSpendAndUsage?.({ kind: 'announce', refId: null, usage })
+  assert.deepEqual(calls, [{ kind: 'announce', refId: null, usage }])
+})

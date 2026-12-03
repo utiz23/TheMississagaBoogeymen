@@ -16,6 +16,8 @@ import type { FoServiceStore, SqlRunner } from './store.ts'
  * of a deal that was never announced (`announced_at` null) is not announced at all.
  */
 
+type SpendAndUsageArg = Parameters<NonNullable<FoServiceStore['recordSpendAndUsage']>>[0]
+
 export interface ChangeRow {
   id: number
   playerId: number
@@ -37,6 +39,8 @@ export interface AnnounceStore extends Pick<
   | 'spentSince'
   | 'newsMonthSpend'
 > {
+  /** Both rows of one model call in one transaction (the F5 `recordSpendAndUsage`); `foRecorder` uses it when present. */
+  recordSpendAndUsage?: NonNullable<FoServiceStore['recordSpendAndUsage']>
   /** Claim talks the operator reversed or overrode and nobody has announced yet. */
   claimChanges(limit: number): Promise<ChangeRow[]>
   /** An audit line (`news_press_box_audit`, kind `fo_*`). The summary never holds a name or a private value. */
@@ -80,14 +84,16 @@ export function createAnnounceStore(deps: {
     | 'spentOnRef'
     | 'spentSince'
     | 'newsMonthSpend'
-  >
+  > & { recordSpendAndUsage?: NonNullable<FoServiceStore['recordSpendAndUsage']> }
   audit: (entry: { kind: string; target: string; summary: string }) => Promise<void>
 }): AnnounceStore {
   const { sql } = deps
+  const both = deps.base.recordSpendAndUsage
   return {
     claimAnnouncements: (limit) => deps.base.claimAnnouncements(limit),
     recordSpend: (row) => deps.base.recordSpend(row),
     recordNewsUsage: (row) => deps.base.recordNewsUsage(row),
+    ...(both === undefined ? {} : { recordSpendAndUsage: (a: SpendAndUsageArg) => both(a) }),
     getSettings: () => deps.base.getSettings(),
     spentOnRef: (kind, refId) => deps.base.spentOnRef(kind, refId),
     spentSince: (sinceIso) => deps.base.spentSince(sinceIso),
@@ -153,12 +159,14 @@ export function createAnnounceStore(deps: {
 export async function loadAnnounceStore(store: FoServiceStore): Promise<AnnounceStore> {
   const { sql } = await import('@eanhl/db')
   const queries = await import('@eanhl/db/queries')
+  const both = store.recordSpendAndUsage?.bind(store)
   return createAnnounceStore({
     sql: sql as unknown as SqlRunner,
     base: {
       claimAnnouncements: (limit): Promise<AnnounceRow[]> => queries.claimAnnouncements(limit),
       recordSpend: (row) => store.recordSpend(row),
       recordNewsUsage: (row) => store.recordNewsUsage(row),
+      ...(both === undefined ? {} : { recordSpendAndUsage: (a: SpendAndUsageArg) => both(a) }),
       getSettings: () => store.getSettings(),
       spentOnRef: (kind, refId) => store.spentOnRef(kind, refId),
       spentSince: (sinceIso) => store.spentSince(sinceIso),

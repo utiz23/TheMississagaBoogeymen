@@ -569,6 +569,22 @@ void test('model calls are recorded as announce spend with no talk id', async ()
   assert.ok(spend.every((s) => s.kind === 'announce' && s.refId === null))
 })
 
+void test('with a one-transaction store, every model call writes both rows through recordSpendAndUsage and none through the two-statement path', async () => {
+  const both: { kind: string; refId: number | null }[] = []
+  const r = rig({
+    store: {
+      recordSpendAndUsage: async (a) => {
+        both.push({ kind: a.kind, refId: a.refId })
+      },
+    },
+  })
+  r.rows.push(row())
+  await createAnnouncer(r.deps).run(ON)
+  assert.ok(both.length >= 4, 'Ray write and review, Barlow write and review')
+  assert.ok(both.every((s) => s.kind === 'announce' && s.refId === null))
+  assert.deepEqual(r.recorded, [], 'recordSpend and recordNewsUsage were not used')
+})
+
 void test('a claim that fails is logged and the pass goes on with the work it has', async () => {
   const r = rig()
   r.rows.push(row())
