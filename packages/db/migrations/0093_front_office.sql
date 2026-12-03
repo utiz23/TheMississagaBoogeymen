@@ -6,7 +6,8 @@
 --      and the limits talk_cap_usd (1.25), month_cap_usd (10), round_cap (8). Seeded OFF. A missing
 --      table, a missing row or a failed read means OFF in the code.
 --   2. front_office_negotiations: one row per talk or deadline default. State, mode, the frozen fair-deal
---      snapshot (PRIVATE), patience, the current term sheet, accept and execute stamps, override_note
+--      snapshot (PRIVATE), patience, the current term sheet, accept, execute and announce stamps
+--      (announced_at, undo_announced_at), override_note
 --      (PRIVATE). Unique partial indexes: one live talk per player per club season (origin 'talks'),
 --      one default per player per club season (origin 'default'), one talk per executed deal.
 --   3. front_office_turns: one row per decision, for audit and replay. The player's text is NOT stored.
@@ -103,10 +104,15 @@ CREATE TABLE IF NOT EXISTS "front_office_negotiations" (
   "executed_contract_id" integer REFERENCES "player_contracts"("id"),
   "executed_at" timestamp with time zone,
   "announced_at" timestamp with time zone,
+  "undo_announced_at" timestamp with time zone,
   "ended_reason" text,
   "override_note" text,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
+
+-- The Undo announcement claim (F12/F18): set when Ray's "undone" line is claimed for a reversed talk.
+-- Also in the CREATE above; this line keeps a re-run, or a table made before the column existed, safe.
+ALTER TABLE "front_office_negotiations" ADD COLUMN IF NOT EXISTS "undo_announced_at" timestamp with time zone;
 
 -- One talk per player per club season (a cancelled one frees the slot). Same for the default run.
 CREATE UNIQUE INDEX IF NOT EXISTS "front_office_negotiations_talk_uniq"

@@ -182,6 +182,22 @@ void test('column defaults equal between SQL and Drizzle, and match FO_LIMITS', 
   assert.match(negSql, /"mode" text DEFAULT 'self' NOT NULL/)
 })
 
+void test('undo_announced_at: nullable in the schema and the CREATE, and an idempotent ADD COLUMN for a re-run', () => {
+  const col = getTableConfig(frontOfficeNegotiations).columns.find(
+    (c) => c.name === 'undo_announced_at',
+  )
+  assert.ok(col !== undefined, 'schema has undo_announced_at')
+  assert.equal(col.notNull, false)
+  assert.match(
+    createBlock('front_office_negotiations'),
+    /"undo_announced_at" timestamp with time zone,/,
+  )
+  assert.match(
+    codeOnly,
+    /ALTER TABLE "front_office_negotiations" ADD COLUMN IF NOT EXISTS "undo_announced_at" timestamp with time zone;/,
+  )
+})
+
 void test('the settings row is seeded with every switch OFF', () => {
   assert.match(
     codeOnly,

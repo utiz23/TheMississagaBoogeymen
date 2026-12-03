@@ -139,6 +139,8 @@ export const frontOfficeNegotiations = pgTable(
     executedAt: timestamp('executed_at', { withTimezone: true }),
     /** The announcement job claims `executed` rows with this null (design 8.3). */
     announcedAt: timestamp('announced_at', { withTimezone: true }),
+    /** The announcement job claims `reversed` rows with `announced_at` set and this null (Ray's undo line). */
+    undoAnnouncedAt: timestamp('undo_announced_at', { withTimezone: true }),
     endedReason: text('ended_reason'),
     /** The operator's private reason for an override. PRIVATE (R85); only the admin side reads it. */
     overrideNote: text('override_note'),

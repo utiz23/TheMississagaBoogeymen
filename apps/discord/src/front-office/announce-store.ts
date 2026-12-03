@@ -10,11 +10,10 @@ import type { FoServiceStore, SqlRunner } from './store.ts'
  * claimed by F5, so this file claims them, in the same style: one `UPDATE ... RETURNING` per kind,
  * rows another claimer holds are skipped, so nothing is announced twice.
  *
- * Markers (no schema change): an `overridden` talk is claimed by setting `announced_at` (it was
- * null: a talk that was never executed). A `reversed` talk already has `announced_at` (the signing
- * was announced), so its claim moves `ended_reason` from the Undo text to the same text with
- * " (announced)". An Undo of a deal that was never announced (`announced_at` null) is not
- * announced at all.
+ * Claim markers: an `overridden` talk is claimed by setting `announced_at` (it was null: a talk that
+ * was never executed). A `reversed` talk already has `announced_at` (the signing was announced), so
+ * its claim sets `undo_announced_at` (migration 0093). `ended_reason` is never changed here. An Undo
+ * of a deal that was never announced (`announced_at` null) is not announced at all.
  */
 
 export interface ChangeRow {
@@ -27,10 +26,6 @@ export interface ChangeRow {
   /** `overridden`: the player's approved deal now (the one the operator set); `reversed`: null (the line names no terms). */
   deal: { contractType: string; capHit: number; lengthYears: number } | null
 }
-
-/** What `undoOfficeDeal` (F5) writes as `ended_reason`; a test reads F5's source to pin it. */
-export const UNDO_REASON = 'undone by the operator'
-export const UNDO_ANNOUNCED = `${UNDO_REASON} (announced)`
 
 export interface AnnounceStore extends Pick<
   FoStore,
@@ -104,11 +99,11 @@ export function createAnnounceStore(deps: {
       const reversed = await sql`
         with claimed as (
           update front_office_negotiations as n
-          set ended_reason = ${UNDO_ANNOUNCED}, updated_at = now()
+          set undo_announced_at = now(), updated_at = now()
           where n.id in (
             select q.id from front_office_negotiations q
             where q.state = 'reversed' and q.announced_at is not null
-              and q.ended_reason = ${UNDO_REASON}
+              and q.undo_announced_at is null
             order by q.id
             limit ${limit}
             for update skip locked)

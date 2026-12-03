@@ -1,12 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import {
-  createAnnounceStore,
-  UNDO_ANNOUNCED,
-  UNDO_REASON,
-  type AnnounceStore,
-} from './announce-store.ts'
+import { createAnnounceStore, type AnnounceStore } from './announce-store.ts'
 import type { SqlRunner } from './store.ts'
 
 /** A SQL runner that keeps each statement (text with ? for values) and answers from a script. */
@@ -43,25 +37,22 @@ function store(answers: Record<string, unknown>[][]): {
   return { s: createAnnounceStore({ sql, base: base(), audit: async () => {} }), seen }
 }
 
-void test('the undo marker is the text F5 writes when it reverses a talk', () => {
-  const src = readFileSync(
-    new URL('../../../../packages/db/src/queries/front-office-exec.ts', import.meta.url),
-    'utf8',
-  )
-  assert.ok(src.includes(`set state = 'reversed', ended_reason = '${UNDO_REASON}'`))
-  assert.equal(UNDO_ANNOUNCED, `${UNDO_REASON} (announced)`)
-})
-
 void test('claimChanges claims only reversed (announced before) and overridden (never announced) talks, one UPDATE ... RETURNING each, skip locked', async () => {
   const { s, seen } = store([[], []])
   await s.claimChanges(5)
   assert.equal(seen.length, 2)
   const [rev, ovr] = seen
-  assert.match(rev?.text ?? '', /update front_office_negotiations as n\s+set ended_reason = \?/)
-  assert.match(rev?.text ?? '', /q\.state = 'reversed' and q\.announced_at is not null/)
-  assert.match(rev?.text ?? '', /q\.ended_reason = \?/)
+  assert.match(
+    rev?.text ?? '',
+    /update front_office_negotiations as n\s+set undo_announced_at = now\(\), updated_at = now\(\)/,
+  )
+  assert.match(
+    rev?.text ?? '',
+    /q\.state = 'reversed' and q\.announced_at is not null\s+and q\.undo_announced_at is null/,
+  )
   assert.match(rev?.text ?? '', /for update skip locked/)
-  assert.deepEqual(rev?.values, [UNDO_ANNOUNCED, UNDO_REASON, 5])
+  assert.doesNotMatch(rev?.text ?? '', /ended_reason/, 'the undo claim leaves ended_reason alone')
+  assert.deepEqual(rev?.values, [5])
   assert.match(ovr?.text ?? '', /set announced_at = now\(\)/)
   assert.match(ovr?.text ?? '', /q\.state = 'overridden' and q\.announced_at is null/)
   assert.match(ovr?.text ?? '', /for update skip locked/)
