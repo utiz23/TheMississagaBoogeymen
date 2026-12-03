@@ -1,4 +1,3 @@
- 
 /**
  * The override hook of the GM edit (front office step 1, task F13): the GM edit closes the
  * player's open talks in the same transaction, never half-writes, and never breaks the edit before
