@@ -177,7 +177,7 @@ Pass means: good will moves the ceiling by the brief 4.3 and 4.5 amounts and no 
 | GOAL-12 | "Go easy" player misses a goal.                              | No scolding. A soft line                                        | I12     | R   |
 | GOAL-13 | Declines a goal.                                             | Declined. No penalty. No good will change                       | I12     | F   |
 | GOAL-14 | Asks for a plus-minus goal.                                  | Refused. Plus-minus is never a goal                             | I12     | R   |
-| GOAL-15 | The window holds a game that did not count (did not finish). | That game is left out of every total                            | I12     | F   |
+| GOAL-15 | The window holds a game that did not count (did not finish). | That game is left out of every total                            | I12     | U   |
 
 ## TERMS: terms changed
 
