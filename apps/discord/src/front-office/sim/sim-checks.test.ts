@@ -266,7 +266,8 @@ function catalogueRows(): { id: string; run: string }[] {
   for (const line of md.split('\n')) {
     const cells = line.split('|').map((c) => c.trim())
     const id = cells[1] ?? ''
-    if (!/^[A-Z]+-\d\d$/.test(id)) continue
+    // the independent tester's cases (CX-nn) are in the notes table, not in the catalogue
+    if (!/^[A-Z]+-\d\d$/.test(id) || id.startsWith('CX-')) continue
     rows.push({ id, run: cells.at(-2) ?? '' })
   }
   return rows
