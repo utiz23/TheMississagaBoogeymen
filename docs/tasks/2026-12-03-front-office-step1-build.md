@@ -1,0 +1,43 @@
+# Task: Front office step 1, the build (17 plan tasks)
+
+- **State:** Running (wave A)
+- **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
+- **Risk:** high (live contracts, public bot text, money)
+- **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
+- **Operator approval:** 2026-12-03 ("go") on the design `docs/superpowers/specs/2026-12-02-front-office-step1-design.md`
+- **Plan:** `docs/superpowers/plans/2026-12-02-front-office-step1.md` (tasks F1-F17, waves A-G, schedule, rollout)
+- **Operator gates:** G2 sign-off after F17; G3 backup + migration 0093 + deploy (switches OFF); G4 live; FO4 test money for the live-model Codex runs (asked again at F17)
+- **Deadline:** live before 2027-01-02 (latest safe); deadline default run 2027-01-12 17:00 Edmonton; season ends 2027-01-14
+
+## Decisions at start
+
+- FO1 decided 12-02: a silent player signs the standing offer; Sully signs for him.
+- FO2 and FO3: the operator said "go" without answers; the design defaults stand (a new deal starts at once, this season = year one; the operator's own deal follows the same rules, with a typed-name confirm on the admin page). The operator may still change them.
+- FO4 (up to $25 test credit): not answered; asked again before F17's live-model runs.
+- Lead OK for shared paths: F1 may edit `packages/db/package.json` (exports); F7 may edit `docker-compose.yml` and `.env.example` (new `frontoffice` service, profile, no secrets).
+
+## Progress
+
+| Plan task                                                  | Wave | State   | Commit | Notes                |
+| ---------------------------------------------------------- | ---- | ------- | ------ | -------------------- |
+| F1 limits, vocabulary, store interface, stubs              | A    | Running |        |                      |
+| F16 Codex tester brief, case catalogue, planning doc fixes | A    | Running |        |                      |
+| F2 negotiation rules                                       | B    | Waiting |        |                      |
+| F3 migration 0093 + schema                                 | B    | Waiting |        | not on live until G3 |
+| F4 cap check + goal rules                                  | B    | Waiting |        |                      |
+| F5 DB access                                               | C    | Waiting |        |                      |
+| F6 web internal routes                                     | C    | Waiting |        |                      |
+| F7 service skeleton                                        | C    | Waiting |        |                      |
+| F8 voices, writers, checks                                 | D    | Waiting |        |                      |
+| F13 admin page + override hook                             | D    | Waiting |        |                      |
+| F9 turn handler                                            | E    | Waiting |        |                      |
+| F10 goals                                                  | E    | Waiting |        |                      |
+| F12 announcements                                          | E    | Waiting |        |                      |
+| F11 deadline default run                                   | F    | Waiting |        |                      |
+| F14 private-state boundary                                 | F    | Waiting |        |                      |
+| F15 simulator + cases                                      | F    | Waiting |        |                      |
+| F17 acceptance                                             | G    | Waiting |        | operator gates       |
+
+## Log
+
+- 2026-12-03 00:56 Lead3: written; operator "go". Wave A started (F1, F16).
