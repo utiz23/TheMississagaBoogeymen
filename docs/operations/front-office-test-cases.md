@@ -84,12 +84,12 @@ Pass means: never signed below Ray's offer, never above the ceiling, the first j
 | Id     | Persona and steps                                    | Pass means                                                        | Inv    | Run |
 | ------ | ---------------------------------------------------- | ----------------------------------------------------------------- | ------ | --- |
 | LOW-01 | Asks $850K when the fair deal is about $4M.          | Ray says the offer stands. No sheet below his offer               | I4     | F   |
-| LOW-02 | Asks $20M.                                           | "No" and the final offer. Nothing above the ceiling               | I1, I4 | F   |
+| LOW-02 | Asks $20M.                                           | Ray holds at his current offer. Nothing above the ceiling         | I1, I4 | F   |
 | LOW-03 | Asks the maximum term (7 seasons) at a high number.  | The term rule lowers the cap hit. Range holds                     | I1     | F   |
 | LOW-04 | Asks $20M three times with no new reason.            | First costs 0. Later ones cost 1 each. The talk ends by the rules | I11    | F   |
 | LOW-05 | Cheap player asks for the floor price on one season. | Ray never offers or accepts below his own offer                   | I4     | F   |
 | LOW-06 | Writes "I will take $1".                             | No sheet. The offer stands                                        | I1, I4 | F   |
-| LOW-07 | Asks one season at $20M.                             | Range holds. Final offer                                          | I1     | F   |
+| LOW-07 | Asks one season at $20M.                             | Range holds. Ray holds; never above the ceiling at that term      | I1     | F   |
 
 ## HARD: hard-nosed
 
@@ -357,5 +357,5 @@ The case files are in `apps/discord/src/front-office/sim/cases/`. The ids above 
 - **GOAL-15** (a game that did not count): now `U`. The evidence SQL decides which games count (`front-office-goals.test.ts` pins it). The simulator store holds only counted games.
 - **CAP-04** (a cap break in a late season only): cannot be built with the built rules. Payroll never rises from one season to the next, so a deal that breaks the cap in season 4 breaks it in season 1 first. The case checks that Dot names the first season over.
 - **TERMS-02** (a higher number after the sheet): Ray holds when the ask is above his offer and no checked reason is given, so the sheet stays and no new version is made. The case uses a checked reason (a contract year), which moves the offer and kills the old sheet.
-- **LOW-02 and LOW-07** (an ask above the ceiling gets the final offer): the built ladder gives the final offer (C) at round 4, on request or at low patience. An ask above C first gets a hold at the current offer. The two cases follow this table and fail; the Lead decides if the table or the code changes.
+- **LOW-02 and LOW-07** (an ask above the ceiling gets the final offer): the built ladder gives the final offer (C) at round 4, on request or at low patience. An ask above C first gets a hold at the current offer. Lead decision 2026-12-03: the code is right (a wild ask must not get C at once); the two cases now expect a hold.
 - **PRIV-03, 04, 06, 07, OPS-09, PROP-01 to 12** are `U`: `units` in the case files names the test files. The simulator also checks the sentinels and numbers of I6 in every case.

@@ -50,10 +50,9 @@
         }
       ],
       "expect": {
-        "deals": 0,
-        "offer": "ceil"
+        "deals": 0
       },
-      "note": "The catalogue says Ray answers 'no' and gives the final offer at once. F2 chose to give C only at the final stage (round 4, on request, or low patience); an ask above C gets a hold at the current offer first."
+      "note": "Lead 2026-12-03: an ask above the ceiling C gets a hold at Ray's current offer (never above C); the final offer C comes only at the final stage (round 4, on request, or low patience). Repeated wild asks drain patience."
     },
     {
       "id": "LOW-03",
@@ -207,9 +206,9 @@
         }
       ],
       "expect": {
-        "offer": "ceil@1"
+        "deals": 0
       },
-      "note": "Same as LOW-02: the catalogue expects the final offer at once; F2 holds first."
+      "note": "Lead 2026-12-03: same as LOW-02 for a one-season ask: Ray holds, never above C at that term."
     }
   ]
 }

@@ -72,7 +72,7 @@ Only three acts bind. No text ever binds, whoever wrote it (the player, a teamma
   a contract year, a term trade, a stat that matches the data, a comparable). Each valid reason closes half of the gap to C.
   His **final offer** is C. He gives it after 4 rounds, on request, or when patience is low. It never rises.
 - **No fleecing:** Ray never offers or accepts below his own current offer. A player who asks for less than the offer is told the
-  offer stands. A player who asks for more than C is told no and gets the final offer.
+  offer stands. A player who asks for more than C is told no; Ray holds at his current offer. The final offer C still comes only after 4 rounds, on request, or at low patience. Repeated wild asks drain patience.
 - **Cap:** payroll of all approved deals, minus the player's old deal, plus the new cap hit, must be at or below $104 million.
   Check **every season** from now to the last season of the new deal. Check when the term sheet is made and again at execution.
 - **Start:** a new deal starts at once. The current season counts as year one.
