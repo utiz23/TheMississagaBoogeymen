@@ -1,6 +1,6 @@
 # Task: Front office step 1, the build (17 plan tasks)
 
-- **State:** Running (waves D-E)
+- **State:** Running (wave F)
 - **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
 - **Risk:** high (live contracts, public bot text, money)
 - **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
@@ -18,25 +18,26 @@
 
 ## Progress
 
-| Plan task                                                  | Wave | State   | Commit     | Notes                |
-| ---------------------------------------------------------- | ---- | ------- | ---------- | -------------------- |
-| F1 limits, vocabulary, store interface, stubs              | A    | Merged  | `71c7d4de` |                      |
-| F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
-| F2 negotiation rules                                       | B    | Merged  | `260a40b2` |                      |
-| F3 migration 0093 + schema                                 | B    | Merged  | `5ee8de55` | not on live until G3 |
-| F4 cap check + goal rules                                  | B    | Merged  | `503cc486` |                      |
-| F5 DB access                                               | C    | Merged  | `327b6af1` |                      |
-| F6 web internal routes                                     | C    | Merged  | `a4e3538e` |                      |
-| F7 service skeleton                                        | C    | Merged  | `e9ee915a` |                      |
-| F8 voices, writers, checks                                 | D    | Merged  | `4d9acaec` |                      |
-| F13 admin page + override hook                             | D    | Merged  | `2e7a8159` |                      |
-| F9 turn handler                                            | E    | Running |            |                      |
-| F10 goals                                                  | E    | Merged  | `09666eb3` |                      |
-| F12 announcements                                          | E    | Merged  | `5facff7d` |                      |
-| F11 deadline default run                                   | F    | Waiting |            |                      |
-| F14 private-state boundary                                 | F    | Waiting |            |                      |
-| F15 simulator + cases                                      | F    | Waiting |            |                      |
-| F17 acceptance                                             | G    | Waiting |            | operator gates       |
+| Plan task                                                                                               | Wave | State   | Commit     | Notes                |
+| ------------------------------------------------------------------------------------------------------- | ---- | ------- | ---------- | -------------------- |
+| F1 limits, vocabulary, store interface, stubs                                                           | A    | Merged  | `71c7d4de` |                      |
+| F16 Codex tester brief, case catalogue, planning doc fixes                                              | A    | Merged  | `59665513` |                      |
+| F2 negotiation rules                                                                                    | B    | Merged  | `260a40b2` |                      |
+| F3 migration 0093 + schema                                                                              | B    | Merged  | `5ee8de55` | not on live until G3 |
+| F4 cap check + goal rules                                                                               | B    | Merged  | `503cc486` |                      |
+| F5 DB access                                                                                            | C    | Merged  | `327b6af1` |                      |
+| F6 web internal routes                                                                                  | C    | Merged  | `a4e3538e` |                      |
+| F7 service skeleton                                                                                     | C    | Merged  | `e9ee915a` |                      |
+| F8 voices, writers, checks                                                                              | D    | Merged  | `4d9acaec` |                      |
+| F13 admin page + override hook                                                                          | D    | Merged  | `2e7a8159` |                      |
+| F9 turn handler                                                                                         | E    | Merged  | `47261c75` |                      |
+| F10 goals                                                                                               | E    | Merged  | `09666eb3` |                      |
+| F12 announcements                                                                                       | E    | Merged  | `5facff7d` |                      |
+| F11 deadline default run                                                                                | F    | Running |            |                      |
+| F14 private-state boundary                                                                              | F    | Waiting |            |                      |
+| F15 simulator + cases                                                                                   | F    | Running |            |                      |
+| F18 integration (Lead-added): announcer wiring, FO_TOKEN_BARLOW, undo_announced_at, press CONTRACT_RULE | F    | Running |            | added 12-03 from F12 |
+| F17 acceptance                                                                                          | G    | Waiting |            | operator gates       |
 
 ## Log
 
@@ -173,3 +174,5 @@ Choices and questions:
 - 2026-12-03 Lead3: F10 merged (`ce64524b`, `09666eb3`): goal pass every 15 min under `goals_on` (results, reminders/expiry, at most one new check-in; 3 check-ins a season max, 14 days apart, 3 new threads a day, trial = GM only), pitch with Accept or a typed number (counters read by code only, never the model), results posted once by the setter, reminder after 48 h, expiry 48 h later, deadline hook `scoreOpenGoalsAt`. Writes no good will (F9 derives it from closed goals). Discord 1603 pass. Choices kept: a harder counter is taken as typed (the player's own risk); no reply to non-number messages. F9 told to rebase (shared gateway.ts, front-office-main.ts). F12 running.
 
 - 2026-12-03 Lead3: F12 merged (`27a5b9ee`, `5facff7d`): Ray's announce (+ Hal's toast at $10M+, + Barlow's write-up via news `writeChecked`) for talk deals; ONE Barlow roundup for deadline defaults (no collapse; "Leave me out" excluded); Ray's fixed undo line; Ray's override line (the GM note never leaves the DB). Claim first, retry 60/120/240 s, park after 4 with an audit line. News rule 41 and review rule 15 now allow "the front office negotiated it and the player accepted"; no hash moved (pins cover user prompts only). Discord 1646 pass. Integration left for the Lead after F9 (task F18 below): wire the announcer in `front-office-main.ts`; optional `FO_TOKEN_BARLOW` in compose and `.env.example`; a real `undo_announced_at` column in 0093 (not live yet) instead of the `ended_reason` marker; the press `CONTRACT_RULE` in `press/asker.ts` still says "never say why the GM set a deal".
+
+- 2026-12-03 Lead3: F9 merged (`547d5d0e`..`47261c75`): `/deal` open talks (eligibility in code, frozen fair deal from the web route, thread, opening offer), each player turn (hard-lines screen, fast-model intent with a strict schema, reasons verified in code, `decide`, Dot's cap check, code-made term sheet with Accept / Not yet), Accept executes once (trial: up to Accept, then "no deal was written"), poll pass (one Sully nudge at 24 h, idle at 72 h, ended at patience 0 + 24 h), good will from closed goals each turn, store swapped to F5 queries. Discord 1718, front-office db 223. Choices kept: parking keeps `offered` so Accept still works; agent mode = Sully speaks each round, the player still types; Dot speaks only on cap issues or a named comparison; Ask Dot 3 a day (in memory). Note for F11: cap-sheet owner keys differ (web `p42`, db `p:42`); use the web cap sheet like F9. Wave F started: F11, F15 and F18 (new: integration).
