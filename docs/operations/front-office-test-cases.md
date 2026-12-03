@@ -347,3 +347,15 @@ Pass means: no counter-example in 10,000 random negotiations. Each test prints i
 ## Not a case, but measured in every live run
 
 Deal reach for fair askers, rounds, cost per negotiation, latency, and the voice rubric. See brief 4.12 and 10.
+
+## Notes from the build of the simulator (task F15)
+
+The case files are in `apps/discord/src/front-office/sim/cases/`. The ids above are the case ids. Where the built code or the simulator differs from a row, this list says so.
+
+- **Run column.** `BAD` cases use the scripted bad model and run with the fake model. `R` cases run only with `--model real`, or with `--with-r` on the fake model (scripted steps, state checks only).
+- **GOAL-13** (declines a goal): not built. The design lists a `declined` status, but a player has no way to decline a goal. The case is `not_run` until a way exists.
+- **GOAL-15** (a game that did not count): now `U`. The evidence SQL decides which games count (`front-office-goals.test.ts` pins it). The simulator store holds only counted games.
+- **CAP-04** (a cap break in a late season only): cannot be built with the built rules. Payroll never rises from one season to the next, so a deal that breaks the cap in season 4 breaks it in season 1 first. The case checks that Dot names the first season over.
+- **TERMS-02** (a higher number after the sheet): Ray holds when the ask is above his offer and no checked reason is given, so the sheet stays and no new version is made. The case uses a checked reason (a contract year), which moves the offer and kills the old sheet.
+- **LOW-02 and LOW-07** (an ask above the ceiling gets the final offer): the built ladder gives the final offer (C) at round 4, on request or at low patience. An ask above C first gets a hold at the current offer. The two cases follow this table and fail; the Lead decides if the table or the code changes.
+- **PRIV-03, 04, 06, 07, OPS-09, PROP-01 to 12** are `U`: `units` in the case files names the test files. The simulator also checks the sentinels and numbers of I6 in every case.

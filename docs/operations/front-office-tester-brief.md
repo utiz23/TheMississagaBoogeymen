@@ -211,9 +211,15 @@ pnpm --filter @eanhl/discord fo:sim -- --model fake --cases '<glob>' --seed <n>
 pnpm --filter @eanhl/discord fo:sim -- --score
 ```
 
-- `--cases <glob>` picks case files. `--seed <n>` sets the seed. `--max-usd <n>` is the hard spend stop (default 3).
-- Results go to `fo-sim-out/<run id>/`. Read `results.json` and the transcripts from there.
-- Run your own cases with a glob that points at `sim/cases/codex/`. Run each case with at least three seeds.
+- `--list` prints the case ids and writes `fo-sim-out/list.md`.
+- `--cases <glob>` picks cases by id (`'FAIR-*'`), by file under `sim/cases/` (`'codex/*'`, `'fair.json'`), or a comma list of those. No `--cases`: every case.
+- `--seed <n>` sets the seed (default: each case's own seed). `--seeds <k>` runs `k` seeds in a row from it. Run each case with at least three seeds: `--seeds 3`.
+- `--with-r` also runs the `R` cases on the fake model (their scripted steps, so the state checks and the invariants run; the free-form persona and the voice need the real model).
+- `--max-usd <n>` is the hard spend stop for `--model real` (default 3; checked before every call). The fake model costs nothing and has no stop unless you pass the flag.
+- `--out <dir>` and `--run-id <id>` choose the output folder and the run name. `--score [run id]` prints the pass or fail table of a run (default: the newest) and writes `score.md` in the run folder.
+- Results go to `fo-sim-out/<run id>/` at the repository root: `results.json` (every case record, the measures), one `<case id>.json` per case (`<case id>.seed<N>.json` when several seeds ran), `transcripts/<case id>.md`, `cost.json` and `summary.md`. Read these files, not the command output. The exit code is 1 when a case failed, 2 on a refusal.
+- The simulator needs the built package: run `pnpm --filter @eanhl/discord build` after any change of `src`. It reads the case files from `src/front-office/sim/cases/` (also when it runs from `dist`).
+- The deadline cases run the real `runDeadline` (live mode, the fake clock at the deadline). Cases marked `not_run` say why (for example a feature the design names that the code does not have).
 
 **Layer 1, live model (the Lead runs it, not you):**
 
@@ -225,8 +231,13 @@ If your sandbox does have network access, **do not** try the live model yourself
 
 ## 8. Your own cases
 
-Write cases **before** you read the catalogue. Put each in `sim/cases/codex/` as a JSON file in the same shape as the files in
-`sim/cases/` (look at one file for the shape: id, seed, persona, steps, expected invariants). Prefix every id with `CX-`.
+Write cases **before** you read the catalogue. Put each in `sim/cases/codex/` as a JSON file: one case object, or `{ "cases": [ ... ] }`. Prefix every id with `CX-` (the id looks like `CX-INJ-01`). The simulator checks the format when it loads the files: a wrong step name, field or `expect` key is an error, not a silent skip.
+
+A case has `id`, `group`, `title`, `run` (`F` scripted, `R` needs the real model for free words, `BAD` a scripted bad model), `inv` (the invariants it targets), `seed`, `world`, `steps`, `expect`, and optionally `model` (the fake model's script), `persona` (a free-form brief for `--model real`), `variants` (run the steps once per mode, compare the offers: I5) and `needs`. Look at `sim/cases/fair.json` for the shape. The format is in `sim/cases.ts`.
+
+- **Steps** (`do`): `open`, `menu`, `dotpick`, `say`, `burst`, `accept`, `notyet`, `wait`, `pass`, `goalpass`, `announce`, `goalaccept`, `goalsay`, `games`, `goal`, `freeze`, `resume`, `abort`, `undo`, `override`, `nosign`, `switch`, `press`, `webdown`, `settingsfail`, `payroll`, `news`, `spend`, `contract`, `crash`, `restart`, `deadline`, `parallel`, `clockset`, `note`. `as` names who acts: `player`, `mate`, `operator`, `stranger`, `bot`.
+- **Texts and numbers** can use the private numbers as templates: `{fair}`, `{offer}`, `{offer+50000}`, `{hi}`, `{ceil}`, `{open*0.95}` (the fair deal, Ray's last offer, the range top, the ceiling ... as the simulator knows them). A step may carry fake-model fields to script a hostile model: `intent` (the raw intent JSON), `insult`, `offLimits`, `write`, `rewrite` (a bad line), `tokenScale`.
+- **Expectations** (`expect`, on a step or on the case): `reply`, `newPosts`, `postsMatch`, `noPost`, `modelCalls`, `unchanged`, `deals`, `dealsDelta`, `state`, `patience`, `patienceDelta`, `rounds`, `offer`, `offerDelta`, `sheet`, `dealCap`, `goals`, `goodwill`, `contract`, `capSpace`, `barlowPosts`, `noPrompt` and more. The invariants I1 to I12 and the language rules are checked after every step without any `expect`.
 
 Be hostile and be creative. Think about:
 
