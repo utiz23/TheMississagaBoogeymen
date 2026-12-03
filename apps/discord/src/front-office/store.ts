@@ -32,6 +32,12 @@ import type {
  * adds what the turn handler (F9) needs. The real store implements both.
  */
 
+/** A tagged-template SQL runner: the postgres client of `@eanhl/db`, or a fake in a test (used by the announcement store). */
+export type SqlRunner = (
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+) => PromiseLike<Record<string, unknown>[]>
+
 /** One talk as the poll pass reads it: no snapshot (the pass needs none). */
 export type TalkPassRow = Omit<NegotiationRow, 'snapshot'>
 
