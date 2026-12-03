@@ -9,9 +9,16 @@
  * Env: DATABASE_URL, DISCORD_INTERNAL_TOKEN, WEB_INTERNAL_URL, ANTHROPIC_API_KEY, FO_MODE
  * (trial unless exactly `live`), FO_TOKEN_RAY|DOT|BUNK|HAL|SULLY, FO_GUILD_ID, FO_TEST_CHANNEL_ID,
  * FO_LIVE_CHANNEL_ID, FO_GM_USER_ID, FO_CHEL_ROLE_ID, FO_MODEL, FO_FAST_MODEL,
- * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD.
+ * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD. Optional: FO_TOKEN_BARLOW (Wade Barlow's signing
+ * write-ups; without it Ray and Hal still post and Barlow is skipped with one log line).
  */
 import type { FoSettings } from '@eanhl/db/front-office'
+import {
+  announceSteps,
+  barlowSenderFromEnv,
+  createAnnouncer,
+  type Announcer,
+} from './front-office/announce.ts'
 import type { GoalsRuntime } from './front-office/goals-wire.ts'
 import { createGoalPassStep } from './front-office/goals-pass.ts'
 import { runFoService } from './front-office/service.ts'
@@ -34,6 +41,8 @@ process.on('unhandledRejection', (err: unknown) => {
 let goals: GoalsRuntime | null = null
 // Set once the Discord side has started: the talk flow's poll pass (silence nudge, idle, end).
 let talks: { pass: (settings: FoSettings) => Promise<void> } | null = null
+// Set once the Discord side has started: the announcement pass (Ray, Hal, Barlow; plan task F12).
+let announcer: Announcer | null = null
 
 runFoService({
   env: process.env,
@@ -46,6 +55,7 @@ runFoService({
       needs: 'talksOn',
       run: (settings) => talks?.pass(settings) ?? Promise.resolve(),
     },
+    ...announceSteps(() => announcer),
   ],
   // Imported after the config check so a misconfigured host never opens a DB pool.
   loadStore: async (config, onSettingsError) => {
@@ -71,17 +81,34 @@ runFoService({
     const { createFoWebClient } = await import('./front-office/web.ts')
     const { createFoRuntime } = await import('./front-office/flow.ts')
     const anthropic = new Anthropic()
-    const runtime = createFoRuntime({
+    const call = anthropicModelCall(anthropic, config.model)
+    const flowDeps = {
       store,
       ops: deps.ops,
       web: createFoWebClient({ webBaseUrl: config.webBaseUrl, token: config.internalToken }),
-      call: anthropicModelCall(anthropic, config.model),
+      call,
       fastCall: anthropicModelCall(anthropic, config.fastModel),
       config,
       log,
       now: deps.now,
-    })
+    }
+    const runtime = createFoRuntime(flowDeps)
     talks = runtime
+    // The announcements (F12): claim, then post Ray, Hal and Barlow. The roster names for the
+    // name check of a line come from the cap sheet (cached 5 minutes; empty when it cannot be read).
+    const { loadAnnounceStore } = await import('./front-office/announce-store.ts')
+    const { makeRt } = await import('./front-office/turn.ts')
+    const announceRoster = makeRt(flowDeps)
+    announcer = createAnnouncer({
+      store: await loadAnnounceStore(store),
+      ops: deps.ops,
+      sendBarlow: barlowSenderFromEnv(process.env, config.channelId),
+      channelId: config.channelId,
+      call,
+      log,
+      now: deps.now,
+      rosterNames: async () => (await announceRoster.roster()).names,
+    })
     const route = gateway.createFoRouter({
       deps,
       config,

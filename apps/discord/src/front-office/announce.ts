@@ -135,6 +135,11 @@ export function createAnnouncer(deps: AnnounceDeps): Announcer {
   const maxAttempts = deps.maxAttempts ?? ANNOUNCE_MAX_ATTEMPTS
   const backoffMs = deps.backoffMs ?? ANNOUNCE_BACKOFF_MS
 
+  if (deps.sendBarlow === undefined)
+    log(
+      '[frontoffice] announce: FO_TOKEN_BARLOW is not set, Barlow write-ups and the deadline roundup are skipped; Ray and Hal still post',
+    )
+
   const queue: Work[] = []
   let roundup: { rows: AnnounceRow[]; lastAt: number } | null = null
   let busy = false

@@ -267,6 +267,9 @@ services:
       FO_TOKEN_BUNK: ${FO_TOKEN_BUNK:-}
       FO_TOKEN_HAL: ${FO_TOKEN_HAL:-}
       FO_TOKEN_SULLY: ${FO_TOKEN_SULLY:-}
+      # Optional: Wade Barlow's write-ups of signings (the same bot as PRESS_TOKEN_BARLOW). Unset = Ray's
+      # lines still post, Barlow's are skipped with one log line.
+      FO_TOKEN_BARLOW: ${FO_TOKEN_BARLOW:-}
       FO_GUILD_ID: ${FO_GUILD_ID:-}
       FO_TEST_CHANNEL_ID: ${FO_TEST_CHANNEL_ID:-}
       FO_LIVE_CHANNEL_ID: ${FO_LIVE_CHANNEL_ID:-}

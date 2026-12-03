@@ -637,6 +637,24 @@ void test('Barlow sender: only the configured channel, his own token, no token i
   assert.equal(typeof barlowSenderFromEnv({ FO_TOKEN_BARLOW: 't' }, CHANNEL), 'function')
 })
 
+void test('without a Barlow sender the announcer logs one line at start (also for a talk deal, which has no roundup)', async () => {
+  const r = rig()
+  r.deps.sendBarlow = undefined
+  r.rows.push(row({ id: 1 }))
+  const a = createAnnouncer(r.deps)
+  assert.equal(r.logs.filter((l) => l.includes('FO_TOKEN_BARLOW')).length, 1)
+  await a.run(ON)
+  await a.run(ON)
+  assert.deepEqual(
+    r.sent.map((s) => s.who),
+    ['ray'],
+  )
+  assert.equal(r.logs.filter((l) => l.includes('FO_TOKEN_BARLOW')).length, 1)
+  const withBarlow = rig()
+  createAnnouncer(withBarlow.deps)
+  assert.equal(withBarlow.logs.filter((l) => l.includes('FO_TOKEN_BARLOW')).length, 0)
+})
+
 void test('without a Barlow sender Ray still announces; no write-up and no roundup, one log line', async () => {
   const r = rig()
   r.deps.sendBarlow = undefined
