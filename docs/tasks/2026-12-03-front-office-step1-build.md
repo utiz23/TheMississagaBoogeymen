@@ -18,25 +18,25 @@
 
 ## Progress
 
-| Plan task                                                  | Wave | State   | Commit | Notes                |
-| ---------------------------------------------------------- | ---- | ------- | ------ | -------------------- |
-| F1 limits, vocabulary, store interface, stubs              | A    | Running |        |                      |
-| F16 Codex tester brief, case catalogue, planning doc fixes | A    | Running |        |                      |
-| F2 negotiation rules                                       | B    | Waiting |        |                      |
-| F3 migration 0093 + schema                                 | B    | Waiting |        | not on live until G3 |
-| F4 cap check + goal rules                                  | B    | Waiting |        |                      |
-| F5 DB access                                               | C    | Waiting |        |                      |
-| F6 web internal routes                                     | C    | Waiting |        |                      |
-| F7 service skeleton                                        | C    | Waiting |        |                      |
-| F8 voices, writers, checks                                 | D    | Waiting |        |                      |
-| F13 admin page + override hook                             | D    | Waiting |        |                      |
-| F9 turn handler                                            | E    | Waiting |        |                      |
-| F10 goals                                                  | E    | Waiting |        |                      |
-| F12 announcements                                          | E    | Waiting |        |                      |
-| F11 deadline default run                                   | F    | Waiting |        |                      |
-| F14 private-state boundary                                 | F    | Waiting |        |                      |
-| F15 simulator + cases                                      | F    | Waiting |        |                      |
-| F17 acceptance                                             | G    | Waiting |        | operator gates       |
+| Plan task                                                  | Wave | State   | Commit     | Notes                |
+| ---------------------------------------------------------- | ---- | ------- | ---------- | -------------------- |
+| F1 limits, vocabulary, store interface, stubs              | A    | Running |            |                      |
+| F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
+| F2 negotiation rules                                       | B    | Waiting |            |                      |
+| F3 migration 0093 + schema                                 | B    | Waiting |            | not on live until G3 |
+| F4 cap check + goal rules                                  | B    | Waiting |            |                      |
+| F5 DB access                                               | C    | Waiting |            |                      |
+| F6 web internal routes                                     | C    | Waiting |            |                      |
+| F7 service skeleton                                        | C    | Waiting |            |                      |
+| F8 voices, writers, checks                                 | D    | Waiting |            |                      |
+| F13 admin page + override hook                             | D    | Waiting |            |                      |
+| F9 turn handler                                            | E    | Waiting |            |                      |
+| F10 goals                                                  | E    | Waiting |            |                      |
+| F12 announcements                                          | E    | Waiting |            |                      |
+| F11 deadline default run                                   | F    | Waiting |            |                      |
+| F14 private-state boundary                                 | F    | Waiting |            |                      |
+| F15 simulator + cases                                      | F    | Waiting |            |                      |
+| F17 acceptance                                             | G    | Waiting |            | operator gates       |
 
 ## Log
 
