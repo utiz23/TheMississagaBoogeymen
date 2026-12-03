@@ -1,6 +1,6 @@
 # Task: Front office step 1, the build (17 plan tasks)
 
-- **State:** Running (wave B)
+- **State:** Running (wave C)
 - **Lane:** Queries, Database, Web, Discord, Ops (per plan task)
 - **Risk:** high (live contracts, public bot text, money)
 - **Slug:** fo1 (branches `work/fo1-fN`, worktrees `.claude/worktrees/fo1-fN`)
@@ -24,8 +24,8 @@
 | F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
 | F2 negotiation rules                                       | B    | Merged  | `260a40b2` |                      |
 | F3 migration 0093 + schema                                 | B    | Merged  | `5ee8de55` | not on live until G3 |
-| F4 cap check + goal rules                                  | B    | Running |            |                      |
-| F5 DB access                                               | C    | Waiting |            |                      |
+| F4 cap check + goal rules                                  | B    | Merged  | `503cc486` |                      |
+| F5 DB access                                               | C    | Running |            |                      |
 | F6 web internal routes                                     | C    | Running |            |                      |
 | F7 service skeleton                                        | C    | Running |            |                      |
 | F8 voices, writers, checks                                 | D    | Waiting |            |                      |
@@ -157,3 +157,5 @@ Choices and questions:
 - `counterAllowed` returns `too_soft` for NaN, infinite or negative numbers. For `pim_max` a lower ceiling is the harder goal.
 - `FO_LIMITS` additions (F4): `goalUpliftPct` 0.05 (design 10.2), `goalSavePctUplift` 0.005 (my call: 5% of .900 is out of reach), `goalRoleShare` 0.25 (design 10.2), `goalAttendanceMax` 0.875 (my call: the games-played goal is only proposed to a player who played 87.5% of club games or fewer). Tell me if you want other numbers.
 - Setter helper: `goalSetterFor(kind, capHit)` gives bunk for role kinds, hal from $10M, else ray.
+
+- 2026-12-03 Lead3: F4 merged (`e078e75e`, `503cc486`; cap check + goal rules, seeded property tests). Rebase conflict in `index.test.ts` resolved by keeping both tests (F2 stubs, F4 relative imports only); Lead fix: the import rule allows `node:crypto` (F2's sheet hash) (`test(db)` commit). front-office + migration tests 156 pass; discord typecheck clean. F4 findings: payroll never rises season to season with the built rules, so only the first season can bind the cap (FO2 "start next season" would change that); goal windows close at 8 counted games or 21 days. Wave B done. F5 started; F6, F7 running. From now on agents report in their final message only (no task-file edits), to avoid rebase conflicts.
