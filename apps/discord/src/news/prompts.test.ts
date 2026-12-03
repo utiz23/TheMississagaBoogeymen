@@ -1221,10 +1221,35 @@ void test('system and review prompts: contracts (pretend deals), pay vs play, si
   assert.ok(s.includes('"top pay, quiet night" = a top-paid player under his norm'))
   assert.ok(s.includes('A low salary is never mocked in itself'))
   assert.ok(s.includes('Never call a deal "overpaid", "underpaid", a "bargain" or a "bust"'))
-  assert.ok(s.includes('Never say why the GM set a deal'))
+  // Front office step 1 (task F12): a deal may be negotiated in the front office thread and
+  // accepted by the player; nothing more about how it was reached may be said.
+  assert.ok(!s.includes('The GM sets the deals'), 'the old "the GM sets the deals" wording is gone')
+  assert.ok(!s.includes('Never say why the GM set a deal'), 'the old why-the-GM wording is gone')
+  assert.ok(
+    s.includes(
+      'The deals are made by the GM or by the front office: the GM sets some, and some are negotiated by the front office with the player, who accepts exact terms',
+    ),
+  )
+  assert.ok(
+    s.includes(
+      'You may say that the front office negotiated a deal and that the player accepted it, and nothing more about how it was reached',
+    ),
+  )
+  assert.ok(
+    s.includes(
+      'Never say why a deal was made, what was asked or offered in the talks, or any range, limit, note or list of the front office',
+    ),
+  )
+  // The rest of rule 41 is unchanged.
+  assert.ok(
+    s.includes('A low salary is never mocked in itself: it is a story only with a big night.'),
+  )
+  assert.ok(s.includes('"perPoint" (the cap hit per point of that game)'))
   const p = buildReviewPrompt({ facts: oct12Facts(), text: 'Some text.', criticized: [] })
   assert.ok(p.includes('15. A contract claim the sheet does not show'))
   assert.ok(p.includes('not a name in "contractNews"'))
+  assert.ok(p.includes('why a deal was made, what was asked or offered in the talks'))
+  assert.ok(!p.includes('why the GM set a deal'))
 })
 
 // ── Bot memory step 1 (Task 11): the MEMORY block in the news writers' prompts ──────────────────────
