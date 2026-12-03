@@ -20,7 +20,7 @@
 
 | Plan task                                                  | Wave | State   | Commit     | Notes                |
 | ---------------------------------------------------------- | ---- | ------- | ---------- | -------------------- |
-| F1 limits, vocabulary, store interface, stubs              | A    | Running |            |                      |
+| F1 limits, vocabulary, store interface, stubs              | A    | Merged  | `71c7d4de` |                      |
 | F16 Codex tester brief, case catalogue, planning doc fixes | A    | Merged  | `59665513` |                      |
 | F2 negotiation rules                                       | B    | Waiting |            |                      |
 | F3 migration 0093 + schema                                 | B    | Waiting |            | not on live until G3 |
@@ -51,3 +51,25 @@ Branch `work/fo1-f16`. Docs only.
 - `docs/planning/2026-11-29-front-office-characters.md`: R73 frozen valuation line, anonymous comparable, Dot per-point line deleted, Sully wording (every player), Hal "a toast, not an approval".
 - Open for the Lead: the brief names F15's flags (`--list`, `--cases`, `--model`, `--max-usd`, `--seed`, `--score`) and the case JSON shape from the plan only. Check them against F15's real CLI after F15 merges. The brief puts the Codex report in `fo-sim-out/codex-report/` (git-ignored). Planning doc section 6, question 1 ("Sully at launch or later?") is left as written; the plan did not name it.
 - 2026-12-03 Lead3: F16 merged (brief, 167 cases in 19 groups, planning doc fixes). Lead fix: the anonymous comparable line had exact career numbers that point to one teammate; now no numbers. Follow-ups: re-check the brief's CLI flags and case ids against F15's real CLI; unit-level cases (OPS-09, PRIV-03/04/06/07) need test file names from F13/F14; F8's comparables check must also block exact identifying numbers.
+
+## F1 report
+
+Branch `work/fo1-f1`, commit `71c7d4de` (code). Only F1 paths touched, plus the `./front-office` line in `packages/db/package.json` (Lead OK).
+
+What changed:
+
+- `packages/db/src/front-office/constants.ts`: `FO_LIMITS` (29 values, frozen, each commented with its design section), `FO_STATES` (13 states, the list the F3 CHECK uses), `NegotiationState` derived from it.
+- `types.ts`: the plan's types, plus `FO_*` lists (origins, modes, reason keys, contract types, intent kinds, stances, accepted-by, goal setters and statuses), `Sheet`, row types (`NegotiationRow`, `TurnRow`, `GoalRow`, `SpendRow`, `FoSettings`, `FoClubSeason`, `FoPlayer`, `FoContract`, `CountedGame`, `ExecResult`) and the `FoStore` interface (29 methods).
+- `index.ts` plus 11 stubs (`export {}` and a purpose line) in `front-office/`; 3 stubs and 3 export lines in `queries/`.
+- Tests: `constants.test.ts` (4), `types.test.ts` (4), `index.test.ts` (3).
+
+Checks: db build OK; `node --test packages/db/dist/front-office/*.test.js` 11 pass, 0 fail; db, discord and web typecheck exit 0; `@eanhl/discord test` 1331 pass; prettier clean; eslint clean on the changed files. The RED step was seen (build failed before implementation).
+
+Choices a later task should know:
+
+- `Sheet` is defined in `types.ts`. F2's `sheet.ts` must import it, not redefine it (two `export *` of one name is a compile error).
+- Goal kinds and specs are NOT in `types.ts`. `GoalRow.kind` is text and `spec`/`result` are `unknown`; F4 owns `GoalKind`, `GoalSpec`, `GoalEvidence` in `goal-types.ts`. Store method `listCountedGames` returns `CountedGame[]` (name chosen not to clash with F4's `GoalEvidence`).
+- `NegotiationRow` has no `overrideNote` (private; only the admin side touches it).
+- `types.ts` has one import: `type NegotiationState` from `./constants.js`. A test pins that.
+- `FoStore` is my reading of "every method the service needs". F5, F7, F9 to F11 may add or change methods here (the "do not edit" rule is on index files, not on this interface). The "do not sign at deadline" flag has no method yet; its home is not set in the design's table list.
+- `minHoursBeforeDeadline: 12` is from design 6.2 (the plan listed it without a comment).
