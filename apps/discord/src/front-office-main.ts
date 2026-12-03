@@ -20,7 +20,8 @@ import {
   type Announcer,
 } from './front-office/announce.ts'
 import type { GoalsRuntime } from './front-office/goals-wire.ts'
-import { createGoalPassStep } from './front-office/goals-pass.ts'
+import { createDeadlineStep, type DeadlineDeps } from './front-office/deadline.ts'
+import { createGoalPassStep, scoreOpenGoalsAt } from './front-office/goals-pass.ts'
 import { runFoService } from './front-office/service.ts'
 import { isTalkStore } from './front-office/store.ts'
 
@@ -43,6 +44,8 @@ let goals: GoalsRuntime | null = null
 let talks: { pass: (settings: FoSettings) => Promise<void> } | null = null
 // Set once the Discord side has started: the announcement pass (Ray, Hal, Barlow; plan task F12).
 let announcer: Announcer | null = null
+// Set once the Discord side has started: the deadline default run (F11).
+let deadline: DeadlineDeps | null = null
 
 runFoService({
   env: process.env,
@@ -50,6 +53,7 @@ runFoService({
   sleep,
   steps: [
     createGoalPassStep(() => goals?.deps ?? null),
+    createDeadlineStep(() => deadline),
     {
       name: 'talks',
       needs: 'talksOn',
@@ -109,6 +113,18 @@ runFoService({
       now: deps.now,
       rosterNames: async () => (await announceRoster.roster()).names,
     })
+    // The deadline default run (F11): its own store over the F5 queries; it scores open goals first.
+    const { loadDeadlineDbStore } = await import('./front-office/deadline-store.ts')
+    deadline = {
+      store: await loadDeadlineDbStore(),
+      ops: deps.ops,
+      web: createFoWebClient({ webBaseUrl: config.webBaseUrl, token: config.internalToken }),
+      config,
+      log,
+      now: deps.now,
+      scoreGoals: (at) => scoreOpenGoalsAt(wired.deps, at),
+      sleep,
+    }
     const route = gateway.createFoRouter({
       deps,
       config,
