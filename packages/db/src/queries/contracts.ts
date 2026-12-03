@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, sql, type SQL } from 'drizzle-orm'
 import { db } from '../client.js'
 import { playerContracts } from '../schema/index.js'
 import type {
@@ -8,6 +8,9 @@ import type {
   ContractType,
 } from '../schema/index.js'
 import { MEMBER_CONDITION, listRosterMenuMembers, type RosterMenuMember } from './club-members.js'
+import { execLockSql } from './front-office-exec.js'
+import { closeTalksOnGmEdit } from './gm-override.js'
+import type { FoTx } from './front-office.js'
 
 /**
  * Pretend player contracts (task contracts-a, migration 0088; contracts-v2, migration 0089). The
@@ -366,6 +369,12 @@ export async function approveContractProposal(args: {
 /**
  * The GM's own deal ("Edit and approve"): approved at once, `proposed_by` = gm. The old approved
  * deal and any open proposal become `replaced`.
+ *
+ * Override hook (front office step 1, design 8.4): the player's open front office talks become
+ * `overridden` in the SAME transaction (`closeTalksOnGmEdit`; the GM note is stored as the private
+ * override note). The execution advisory lock is taken first, so this edit and an execution take
+ * their locks in one order and cannot deadlock; if one still fails with a retryable code, the
+ * whole edit rolls back and `GmEditRetryableError` is thrown.
  */
 export async function saveGmContract(args: {
   playerId: number
@@ -374,8 +383,11 @@ export async function saveGmContract(args: {
   signedTitleId: number
   signedSeasonId: number
   now: Date
+  /** Who made the edit, for the audit line of a closed talk. */
+  actor?: { playerId: number | null; name: string }
 }): Promise<number> {
   return db.transaction(async (tx) => {
+    await tx.execute(execLockSql())
     await retire(tx, args.playerId, 'approved', args.now)
     await retire(tx, args.playerId, 'proposed', args.now)
     const [row] = await tx
@@ -394,7 +406,23 @@ export async function saveGmContract(args: {
         approvedAt: args.now,
       })
       .returning({ id: playerContracts.id })
-    return insertedId(row)
+    const id = insertedId(row)
+    await closeTalksOnGmEdit(
+      (fn) =>
+        tx.transaction((sp) =>
+          fn({
+            execute: async <T extends Record<string, unknown>>(query: SQL) =>
+              (await sp.execute<T>(query)) as readonly T[],
+          } satisfies FoTx),
+        ),
+      args.playerId,
+      {
+        note: args.gmNote,
+        now: args.now,
+        actor: args.actor ?? { playerId: null, name: 'admin' },
+      },
+    )
+    return id
   })
 }
 
