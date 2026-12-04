@@ -1,6 +1,6 @@
 # Task: Every bot conversation ends with a clear closing line
 
-- **State:** Running
+- **State:** Merged 2026-12-03 (deploy with the front office restart: press, frontoffice)
 - **Lane:** Discord (front office + press)
 - **Risk:** medium (public bot text)
 - **Slug:** clear-endings (branch `work/clear-endings`, worktree `.claude/worktrees/clear-endings`)
@@ -142,3 +142,4 @@ template test runs every variant); none repeats the player's words (tested with 
   line a second time. Rare; left as is.
 - Existing lint errors in the touched files (repo-wide lint is already red); my changed lines add only the usual non-null assertions in
   tests, which the neighbouring tests already use.
+- 2026-12-03 Lead3: operator "approve endings + fixed sentence". Lead additions: the pause line reads "Jan 12 at 5:00 PM Edmonton time"; `press/closing-end.ts` appends "That is all from me." (scrum) / "That is the end of the interview." to a model-written last line unless it already says it is over. Merged; discord 1886 pass; fake sim 0 fail.
