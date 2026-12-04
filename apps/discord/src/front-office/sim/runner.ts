@@ -379,6 +379,18 @@ async function exec(
       )
       break
     }
+    case 'pick': {
+      // Talk v2: press "Take N seasons" on the latest offer post (`n` = the term; none: the first deal).
+      const which = step.sheet === 'first' || step.sheet === 'prev' ? step.sheet : 'last'
+      const id = w.pickId(step.n, which)
+      if (id === null) throw new Error('there is no offer post with a pick button for that term')
+      info.kind = 'click'
+      out.reply = (await w.click(id, as)).text
+      ctx.trace.push(
+        `- ${as} presses "Take ${String(step.n ?? 'first deal')} seasons": "${out.reply}"`,
+      )
+      break
+    }
     case 'notyet': {
       const id = w.notYetId()
       if (id === null) throw new Error('there is no term sheet to press Not yet on')

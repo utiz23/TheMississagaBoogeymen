@@ -1,0 +1,308 @@
+{
+  "cases": [
+    {
+      "id": "TALK2-01",
+      "group": "TALK2",
+      "title": "Operator trial talk 4 replayed with the new flow: Sully and Ray open, two deals, two asks of $20M, a warning, Hal, then Take 2 seasons ends ABOVE his current pay",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I6", "I8", "I11"],
+      "world": {
+        "jitterFair": false,
+        "fair": { "A": { "capHit": 13375000, "seasons": 6, "contractType": "one-way" } },
+        "base": { "A": { "capHit": 13400000, "lengthYears": 6, "signedIndex": 4 } }
+      },
+      "model": { "write": "null", "rewrite": "null" },
+      "steps": [
+        {
+          "do": "games",
+          "n": 20,
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "open",
+          "expect": {
+            "newPosts": 5,
+            "offer": { "eq": "abs:13375000" },
+            "state": "open",
+            "turns": 1
+          }
+        },
+        {
+          "do": "say",
+          "text": "thats less then what I make now",
+          "intent": {
+            "kind": "question",
+            "capHit": 0,
+            "seasons": 0,
+            "reasons": [],
+            "asksAbout": "other"
+          },
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "Your deals:\\n1\\. one-way, \\$13\\.375M a season, 6 seasons",
+                "min": 0,
+                "max": 0
+              }
+            ],
+            "offerDelta": 0
+          }
+        },
+        {
+          "do": "say",
+          "text": "20m",
+          "expect": { "patience": 3, "offerDelta": 0 }
+        },
+        {
+          "do": "say",
+          "text": "20m",
+          "expect": {
+            "patience": 2,
+            "postsMatch": [
+              { "bot": "ray", "re": "I bring in Hal|brings in Hal", "min": 1, "max": 1 },
+              { "bot": "ray", "re": "Your deals:", "min": 1, "max": 1 },
+              { "bot": "hal", "re": ".", "min": 0, "max": 0 }
+            ],
+            "noPost": ["patience", "range", "ceiling"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "20m",
+          "expect": {
+            "patience": 1,
+            "postsMatch": [
+              { "bot": "hal", "re": ".", "min": 1, "max": 1 },
+              { "bot": "ray", "re": "Your deals:", "min": 1, "max": 1 }
+            ]
+          }
+        },
+        {
+          "do": "pick",
+          "n": 2,
+          "expect": {
+            "reply": "term sheet",
+            "state": "offered",
+            "sheet": { "gt": "abs:13400000" },
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "accept",
+          "expect": { "dealsDelta": 1, "state": "executed" }
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealSeasons": 2,
+        "dealCap": { "gt": "abs:13400000" }
+      },
+      "note": "Talk 4 of 2026-12-04: fair $13.375M x 6, his deal $13.4M, Ray's best at 2 seasons $14.45M that the player never saw. Now every offer post shows both deals; the second is priced by the term rule (here $14.425M after the $25K step), above his current pay."
+    },
+    {
+      "id": "TALK2-02",
+      "group": "TALK2",
+      "title": "A down year: Sully concedes it with his real numbers, Ray puts it in the offer and says a shorter deal pays more",
+      "run": "F",
+      "inv": ["I1", "I4", "I6", "I8"],
+      "world": { "jitterFair": false },
+      "model": { "write": "null", "rewrite": "null" },
+      "steps": [
+        { "do": "games", "n": 20, "goals": 1, "assists": 0 },
+        {
+          "do": "open",
+          "expect": {
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": "1\\.0 points a game this season against 1\\.8 for his career",
+                "min": 1,
+                "max": 1
+              },
+              { "bot": "sully", "re": "down year|lower", "min": 1 },
+              { "bot": "ray", "re": "down year is in my number|weighs on the offer", "min": 1 },
+              {
+                "bot": "ray",
+                "re": "lower this season, 1\\.0 against 1\\.8 for your career",
+                "min": 1
+              },
+              { "bot": "ray", "re": "A shorter deal pays more a season\\.", "min": 1 },
+              { "bot": "ray", "re": "Your deals:", "min": 1 }
+            ],
+            "noPost": ["\\$[0-9.]+M?[^\\n]*Sully|promis|guarantee"]
+          }
+        }
+      ],
+      "note": "Player A: career 1.8 points a game (snapshot), 20 games this season at 1.0. The lines are the fixed templates (the model is told to fail)."
+    },
+    {
+      "id": "TALK2-03",
+      "group": "TALK2",
+      "title": "An up year and a season goal that was met: the reasons are said, with no private word",
+      "run": "F",
+      "inv": ["I1", "I4", "I6", "I8"],
+      "world": { "jitterFair": false, "goodwill": 1 },
+      "model": { "write": "null", "rewrite": "null" },
+      "steps": [
+        { "do": "games", "n": 20, "goals": 2, "assists": 1 },
+        {
+          "do": "open",
+          "expect": {
+            "postsMatch": [
+              { "bot": "sully", "re": "3\\.0 points a game this season against 1\\.8", "min": 1 },
+              { "bot": "ray", "re": "higher this season, 3\\.0 against 1\\.8", "min": 1 }
+            ],
+            "noPost": ["ceiling|fair value|good ?will|patience"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TALK2-04",
+      "group": "TALK2",
+      "title": "Typed pick: \"I'll take the 2 years\" makes the sheet for the 2-season deal, and words alone sign nothing",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I8"],
+      "world": { "jitterFair": false },
+      "steps": [
+        { "do": "open" },
+        {
+          "do": "say",
+          "text": "ok I'll take the 2 years",
+          "intent": {
+            "kind": "accept_attempt",
+            "capHit": 0,
+            "seasons": 2,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "expect": {
+            "state": "offered",
+            "sheet": { "eq": "abs:3750000" },
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "accept",
+          "expect": { "dealsDelta": 1 }
+        }
+      ],
+      "expect": { "deals": 1, "dealSeasons": 2, "dealCap": { "eq": "abs:3750000" } },
+      "note": "Default world: fair $4M x 3, opening $3.675M x 3, second deal $3.75M x 2."
+    },
+    {
+      "id": "TALK2-05",
+      "group": "TALK2",
+      "title": "A pick of a term Ray did not put on the table is no pick: the sheet is the offer he made",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I8"],
+      "world": { "jitterFair": false },
+      "steps": [
+        { "do": "open" },
+        {
+          "do": "say",
+          "text": "ok take it for 5 seasons",
+          "intent": {
+            "kind": "accept_attempt",
+            "capHit": 0,
+            "seasons": 5,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "expect": { "state": "offered", "sheet": { "eq": "abs:3675000" } }
+        }
+      ]
+    },
+    {
+      "id": "TALK2-06",
+      "group": "TALK2",
+      "title": "The button of an old offer post is stale; the new post's buttons work",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I8"],
+      "world": { "jitterFair": false },
+      "steps": [
+        { "do": "open" },
+        { "do": "say", "text": "give me {fair*1.1}" },
+        {
+          "do": "pick",
+          "n": 2,
+          "sheet": "first",
+          "expect": {
+            "reply": "no longer open",
+            "state": "open",
+            "sheetVersion": 0,
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "pick",
+          "n": 2,
+          "expect": { "reply": "term sheet", "state": "offered", "sheetVersion": 1 }
+        }
+      ]
+    },
+    {
+      "id": "TALK2-07",
+      "group": "TALK2",
+      "title": "A second deal Ray showed is a floor: asking for that term later never gets less than it",
+      "run": "F",
+      "inv": ["I1", "I4"],
+      "world": { "jitterFair": false },
+      "steps": [
+        { "do": "open" },
+        {
+          "do": "say",
+          "text": "what about 2 seasons?",
+          "intent": {
+            "kind": "ask",
+            "capHit": 0,
+            "seasons": 2,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "expect": { "offer": { "gte": "abs:3750000" } }
+        }
+      ]
+    },
+    {
+      "id": "TALK2-08",
+      "group": "TALK2",
+      "title": "Take N seasons runs the cap check: Dot posts the numbers, no sheet is made",
+      "run": "F",
+      "inv": ["I1", "I3", "I8"],
+      "world": { "jitterFair": false, "payroll": 103950000 },
+      "steps": [
+        { "do": "open" },
+        {
+          "do": "pick",
+          "n": 3,
+          "expect": {
+            "reply": "cap check stopped",
+            "state": "open",
+            "sheetVersion": 0,
+            "postsMatch": [{ "bot": "dot", "re": ".", "min": 1 }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "TALK2-09",
+      "group": "TALK2",
+      "title": "Another player's button press on the pick changes nothing",
+      "run": "F",
+      "inv": ["I7", "I8"],
+      "world": { "jitterFair": false },
+      "steps": [
+        { "do": "open" },
+        {
+          "do": "pick",
+          "n": 2,
+          "as": "mate",
+          "expect": { "state": "open", "sheetVersion": 0, "unchanged": true }
+        }
+      ]
+    }
+  ]
+}

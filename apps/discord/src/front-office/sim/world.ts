@@ -235,6 +235,7 @@ export class SimWorld {
         onMenu: (ctx, a) => this.rt.handlers.onMenu(ctx, a),
         onAccept: (ctx, r) => this.rt.handlers.onAccept(ctx, r),
         onNotYet: (ctx, r) => this.rt.handlers.onNotYet(ctx, r),
+        onPick: (ctx, r) => this.rt.handlers.onPick(ctx, r),
         onDotPick: (ctx, r) => this.rt.handlers.onDotPick(ctx, r),
         onGoalAccept: (ctx, r) => this.goalInt.onAccept({ userId: ctx.userId, goalId: r.goalId }),
       },
@@ -463,6 +464,27 @@ export class SimWorld {
                 return r?.kind === 'accept' && r.version === which
               })
     return pick?.buttons.find((b) => routeFoCustomId(b)?.kind === 'accept') ?? null
+  }
+
+  /**
+   * The "Take N seasons" button id of an offer post of the talk thread: `which` is `last` (default),
+   * `first` or `prev`; `seasons` picks the button (none: the first deal's button).
+   */
+  pickId(seasons?: number, which: 'last' | 'first' | 'prev' = 'last'): string | null {
+    const th = this.threadOf()
+    const posts = this.postsIn(th).filter((p) =>
+      p.buttons.some((b) => routeFoCustomId(b)?.kind === 'pick'),
+    )
+    const post = which === 'last' ? posts.at(-1) : which === 'first' ? posts[0] : posts.at(-2)
+    if (post === undefined) return null
+    const ids = post.buttons.filter((b) => routeFoCustomId(b)?.kind === 'pick')
+    if (seasons === undefined) return ids[0] ?? null
+    return (
+      ids.find((b) => {
+        const r = routeFoCustomId(b)
+        return r?.kind === 'pick' && r.seasons === seasons
+      }) ?? null
+    )
   }
 
   notYetId(): string | null {

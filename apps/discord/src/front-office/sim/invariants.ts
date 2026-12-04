@@ -157,6 +157,7 @@ export class Monitor {
     this.checkI1(snap, info.i)
     this.checkI2(info.i)
     this.checkI3(snap, info)
+    this.checkSheetsOffered(info.i)
     this.checkI4(info.i)
     this.checkI6(info.i)
     this.checkI7(snap, info)
@@ -406,6 +407,40 @@ export class Monitor {
     }
   }
 
+  /**
+   * Talk v2: a term sheet is made only for terms the code offered. Every sheet version of every talk
+   * must equal an offer or an option of one of its turns (a pick of a deal the code never put on the
+   * table would fail here). Checked once per sheet version.
+   */
+  private sheetsChecked = new Set<string>()
+  private checkSheetsOffered(step: number): void {
+    const w = this.w
+    for (const t of w.ms.st.talks.values()) {
+      // A deadline default sheet is the standing offer (code of the deadline run), not a talk turn.
+      if (t.sheet === null || t.origin !== 'talks') continue
+      const key = `${String(t.id)}:${String(t.sheetVersion)}`
+      if (this.sheetsChecked.has(key)) continue
+      this.sheetsChecked.add(key)
+      const terms = t.sheet.terms
+      const offered = w.ms.st.turns
+        .filter((x) => x.negotiationId === t.id)
+        .flatMap((x) => [x.decision.offer, ...(x.decision.options ?? [])])
+        .filter((o): o is DealTerms => o !== null)
+      const found = offered.some(
+        (o) =>
+          o.capHit === terms.capHit &&
+          o.seasons === terms.seasons &&
+          o.contractType === terms.contractType,
+      )
+      this.count(
+        'I3',
+        found,
+        step,
+        `sheet version ${String(t.sheetVersion)} of talk ${String(t.id)} (${String(terms.capHit)} x ${String(terms.seasons)}) is not a deal the code offered`,
+      )
+    }
+  }
+
   // ── I4: no fleecing ───────────────────────────────────────────────────
 
   private checkI4(step: number): void {
@@ -415,7 +450,13 @@ export class Monitor {
       const have = this.turnsSeen.get(t.id) ?? 0
       if (turns.length === have) continue
       this.turnsSeen.set(t.id, turns.length)
-      const offers = turns.map((x) => x.decision.offer).filter((o): o is DealTerms => o !== null)
+      // Talk v2: the deals of an offer post are offers too: the second option of every hold, move
+      // and final offer counts with the offer itself, in the order they were said.
+      const offers = turns.flatMap((x) => {
+        const o = x.decision.offer
+        const second = (x.decision.options ?? []).slice(1)
+        return [...(o === null ? [] : [o]), ...second]
+      })
       const byTerm = new Map<number, number>()
       for (const o of offers) {
         const before = byTerm.get(o.seasons)

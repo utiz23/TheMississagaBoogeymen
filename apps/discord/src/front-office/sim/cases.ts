@@ -199,6 +199,7 @@ const STEP_DO = new Set([
   'burst',
   'accept',
   'notyet',
+  'pick',
   'wait',
   'pass',
   'goalpass',
