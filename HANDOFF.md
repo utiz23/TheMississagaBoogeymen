@@ -134,6 +134,7 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 1. **Front office trial → go live:** operator finishes the trial in the bot test channel; then abort trial talks, set
    `FO_MODE=live`, deploy talk v2 (merged after its fixes), post the #chel announcement (operator). Deadline preview
    01-05, run 01-12 17:00 (Season 2 ends 01-14).
-2. **Operator review:** check the first game night with memory ON (still open); 32 memory claims at `/admin/press-box/memory`, then the claim switches; the autonomous run of
-   12-04 ([log](docs/tasks/2026-12-04-autonomous-run.md)): cast v2, portraits, conduct ladder, media scenes, send-down.
+2. **Operator review:** the 12-04 autonomous run ([summary](docs/tasks/2026-12-04-autonomous-run.md)): branches talk v2
+   (+ goalie fix), send-down, portraits (green, gated); cast v2 paused WIP. Also the first game night with memory ON
+   and the 32 claims at `/admin/press-box/memory`.
 3. Engine: AIP1 (AI positions) table → a read-only "AI fill-in roster" page; period import when WX1 re-runs.
