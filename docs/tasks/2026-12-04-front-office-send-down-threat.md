@@ -34,3 +34,5 @@ used for "call-ups"). One short line in voice, in #chel or in his goal thread, a
 
 - 2026-12-04 03:04 Lead3: written from the operator's idea; waits for answers.
 - 2026-12-04 03:08 Lead3: operator answers: words only (no roster or deal effect), Bunk only, public in #chel. Safety stance (operator): fewer content rules, fix problems additively; keep press levels and data-only numbers.
+
+- 2026-12-04 Lead3: guide for tone and situations: `docs/research/2026-12-04-media-blowups-guide.md` (real NHL blowups as patterns; real names never in prompts).

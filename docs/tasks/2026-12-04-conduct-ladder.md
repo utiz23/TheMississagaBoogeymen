@@ -65,3 +65,5 @@ rest; good will lost to conduct returns in full when points reach 0 and stay the
 
 - 2026-12-04 03:17 Lead3: written from the operator's idea and answers (1 ok, 2 strong+severe only, 3 apology and clean nights,
   4 site tag yes; volume + severity progression).
+
+- 2026-12-04 Lead3: guide for tone and situations: `docs/research/2026-12-04-media-blowups-guide.md` (real NHL blowups as patterns; real names never in prompts).
