@@ -380,7 +380,20 @@ export async function post(
 
 const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) <= tol
 
-/** A stat the player cited holds up when it matches a number of his own sheet (the snapshot inputs). */
+/** A save percentage within this many points (0-100 scale) of his sheet is the same number. */
+const SAVE_PCT_TOLERANCE = 0.2
+
+/**
+ * A save percentage on the 0-100 scale. A goalie writes ".915", "0.915", "91.5" or "91.5%": a value
+ * of 1 or less is a fraction. The fair-deal route stores `savePct` on the 0-100 scale (91.5).
+ */
+const savePoints = (v: number): number => (v <= 1 ? v * 100 : v)
+
+/**
+ * A stat the player cited holds up when it matches a number of his own sheet (the snapshot inputs).
+ * Points a game: within 0.05. Save percentage: within 0.2 points, in any of its written forms.
+ * Games: exact. Win rate (a fraction on the sheet): within 2 points.
+ */
 export function statCiteHolds(cite: number | undefined, snap: Snapshot): boolean {
   if (cite === undefined || !Number.isFinite(cite) || cite <= 0) return false
   const i = (typeof snap.inputs === 'object' && snap.inputs !== null ? snap.inputs : {}) as Record<
@@ -398,7 +411,7 @@ export function statCiteHolds(cite: number | undefined, snap: Snapshot): boolean
   const win = num('winRate')
   return (
     (ppg !== null && near(cite, ppg, 0.05)) ||
-    (save !== null && near(rate, save, 0.005)) ||
+    (save !== null && near(savePoints(cite), savePoints(save), SAVE_PCT_TOLERANCE + 1e-9)) ||
     (games !== null && cite === games) ||
     (win !== null && near(rate, win, 0.02))
   )

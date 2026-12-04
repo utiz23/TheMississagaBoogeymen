@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FO_LIMITS, ceilingOf, openingOffer, type NegotiationRow } from '@eanhl/db/front-office'
+import {
+  FO_LIMITS,
+  ceilingOf,
+  openingOffer,
+  type NegotiationRow,
+  type Snapshot,
+} from '@eanhl/db/front-office'
 import { createFoMessageRouter, routeFoCustomId, type FoRoute } from './gateway.ts'
 import {
   BLOCKED_CAP_TEXT,
@@ -1522,6 +1528,60 @@ void test("statCiteHolds: a cited stat must match the player's own sheet", () =>
   assert.equal(statCiteHolds(2.9, SNAPSHOT), false)
   assert.equal(statCiteHolds(undefined, SNAPSHOT), false)
   assert.equal(statCiteHolds(0, SNAPSHOT), false)
+})
+
+// The fair-deal route stores a goalie's save percentage on the 0-100 scale (91.5), and a goalie
+// writes it as ".915", "0.915", "91.5" or "91.5%". All four are the same number.
+const GOALIE_SNAPSHOT: Snapshot = {
+  ...SNAPSHOT,
+  inputs: { noHistory: false, role: 'goalie', ppg: null, savePct: 91.5, games: 30, winRate: 0.58 },
+}
+
+void test('statCiteHolds: a goalie save percentage holds in each way he can write it', () => {
+  // What the reader hands on for ".915", "0.915", "91.5" and "91.5%".
+  for (const text of ['.915', '0.915', '91.5', '91.5%']) {
+    const cite = Number.parseFloat(text)
+    assert.equal(statCiteHolds(cite, GOALIE_SNAPSHOT), true, text)
+  }
+  // Inside the tolerance of 0.2 points.
+  assert.equal(statCiteHolds(0.917, GOALIE_SNAPSHOT), true, '.917')
+  assert.equal(statCiteHolds(91.3, GOALIE_SNAPSHOT), true, '91.3')
+  // His games and his win rate still hold.
+  assert.equal(statCiteHolds(30, GOALIE_SNAPSHOT), true, 'games')
+  assert.equal(statCiteHolds(58, GOALIE_SNAPSHOT), true, 'win rate as a percentage')
+})
+
+void test('statCiteHolds: a false goalie save percentage does not hold', () => {
+  for (const cite of [0.95, 95, 0.93, 93, 0.918, 91.8, 0.912, 91.2, 0.0915, 9.15, 915]) {
+    assert.equal(statCiteHolds(cite, GOALIE_SNAPSHOT), false, String(cite))
+  }
+})
+
+void test('statCiteHolds: a save percentage stored as a fraction reads the same', () => {
+  const snap: Snapshot = {
+    ...SNAPSHOT,
+    inputs: {
+      noHistory: false,
+      role: 'goalie',
+      ppg: null,
+      savePct: 0.915,
+      games: 30,
+      winRate: 0.58,
+    },
+  }
+  assert.equal(statCiteHolds(0.915, snap), true)
+  assert.equal(statCiteHolds(91.5, snap), true)
+  assert.equal(statCiteHolds(0.95, snap), false)
+})
+
+void test('statCiteHolds: a skater sheet has no save percentage to match', () => {
+  // Skater behaviour is unchanged: points a game within 0.05, games exact, win rate within 2 points.
+  assert.equal(statCiteHolds(1.84, SNAPSHOT), true)
+  assert.equal(statCiteHolds(1.76, SNAPSHOT), true)
+  assert.equal(statCiteHolds(1.9, SNAPSHOT), false)
+  assert.equal(statCiteHolds(0.55, SNAPSHOT), true, 'win rate as a fraction')
+  assert.equal(statCiteHolds(0.915, SNAPSHOT), false)
+  assert.equal(statCiteHolds(91.5, SNAPSHOT), false)
 })
 
 void test('namedTeammates: a whole name, case-insensitive, never himself, at most one', () => {
