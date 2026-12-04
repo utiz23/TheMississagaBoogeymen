@@ -189,14 +189,27 @@ rule for everybody, with or without Sully.
   the range (1.15 F): the opening is C, and Ray says it is as close to the current deal as he can go. K above the top of the range
   (his numbers do not support the deal): the opening is 92% of C, below K, and Ray says in plain words that the numbers do not
   support the current deal. No private word is used in those lines. Ray never lowers an offer.
-- **Two deals on every offer post** (talk v2, 2026-12-04). The opening, a hold, a move and the final offer each come as two deals,
+- **Two deals with every offer** (talk v2, 2026-12-04). The opening, a hold, a move and the final offer each come as two deals,
   made by code (`dealOptions`): the offer itself, and the same offer at a second term. The second term: an offer longer than 2
   seasons is paired with 2 seasons; an offer of 1 or 2 seasons is paired with the fair term when that is 4 or more, else with 4.
   The second price is the term rule (5.3, rounded down to the $25K step), never lower than any offer Ray already made for that
   term (earlier offers moved to the term, and a second deal he already showed for that very term), inside the range, never above
   C of its own term unless Ray's own earlier offer for it was higher. Each deal has a "Take N seasons" button. A pick (button, or
-  words such as "I'll take the 2 years") makes the code-made term sheet for exactly that deal, after Dot's cap check; a term the
-  code did not offer is no pick. Nothing binds until Accept (8.1). The stored turn records both deals.
+  words such as "I'll take the 2 years") makes the code-made term sheet for exactly that deal, after Dot's cap check. Nothing
+  binds until Accept (8.1). The stored turn records both deals.
+- **The deals block is not repeated** (fix round, 2026-12-04). The block (the two deals and their buttons) is posted under
+  Ray's line only when a deal changed since the last block, when the last block is more than 4 thread messages up, on the first
+  final offer, or after a restart of the service (the count is kept in memory). Otherwise Ray's line says both deals are still
+  above (code adds that sentence when a model line leaves it out, and a line that says "below" is refused), and the buttons of
+  the block that is shown keep working. Only the latest block that was posted has live buttons.
+- **A term with no money** (fix round, 2026-12-04; code reads the term, not only the model). The player names a term and no
+  money ("what about 2 seasons?"). The term is one of the two deals on the table: Ray answers with that deal in fixed words
+  ("For 2 seasons, it's $X a season. Take it with the button above."). No round, no patience, and the offer on the table does
+  not change. The term is legal and not on the table, and he asks about it: the turn is a counter at that term, so Ray holds at
+  the term rule's price for it (5.3), never below an earlier offer for that term; the deals change, so the block is posted. He
+  says he takes a term that is not on the table ("ok take it for 5 seasons"): no term sheet, no round, no patience; Ray says
+  "That term isn't on the table. The deals are above." A why-question, a question about the cap, a teammate, a goal or the final
+  offer, a message with money, and a message with a reason the code can check go the normal way.
 - **Ray never raises by himself.** He moves up only after a **reason** the code can check: a goal met (from the goal records), a
   contract year (a fact), a term trade, a stat the player cited that matches the sheet, or a comparable he asked for. Each valid
   reason closes half of the gap to C. A move without a reason is a hold.
@@ -265,7 +278,9 @@ accepted -> blocked (cap check or stale deal at execution)
 1. Opening: code builds the snapshot and the opening deals. Before the player is asked anything, Sully (the agent) and Ray
    exchange three short lines in the thread (talk v2): Sully argues for the player with his own numbers this season against his
    career line, or concedes a down year honestly; Ray answers; Sully tells him to put it to the player. Each is one writer call
-   with a fixed template as fallback; the lines name no offer, no money and no term, and promise nothing. Then Ray posts his line
+   with a fixed template as fallback; the lines name no offer, no money and no term, and promise nothing. Ray's answer (fix
+   round) is one or two sentences about Sully's point on the numbers only: no number but the player's own, and no word about a
+   goal unless the player has a season goal (met, missed or still open), which the code passes as a fact and checks. Then Ray posts his line
    and the two deals with their buttons. The thread is named "Contract talks: <name>".
 2. Each **player message** in the thread: guards (6.4), screen, intent, decision (code), lines (AI), checks (4), post.
 3. **Offered:** when the player's ask is at or below C, or he says he takes Ray's offer, code runs Dot's cap check (8.2). If it

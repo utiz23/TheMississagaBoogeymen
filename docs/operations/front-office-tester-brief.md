@@ -73,17 +73,26 @@ Only three acts bind. No text ever binds, whoever wrote it (the player, a teamma
   he opens at 92% of C and says the numbers do not support the current deal. He never raises by himself. He raises only after a reason the code can check (a goal met,
   a contract year, a term trade, a stat that matches the data, a comparable). Each valid reason closes half of the gap to C.
   His **final offer** is C. He gives it after 4 rounds, on request, or when patience is low. It never rises.
-- **Two deals (talk v2):** every offer post (the opening, a hold, a move, the final offer) shows two code-made deals with a
+- **Two deals (talk v2):** every offer (the opening, a hold, a move, the final offer) comes as two code-made deals with a
   "Take N seasons" button each: the offer, and the same offer at a second term (2 seasons for an offer longer than 2; the fair
   term, at least 4, for a 1 or 2 season offer). Both are inside the range, on the step, never below an offer Ray already made for
   that term (including a second deal he showed), and never above C of their own term unless an earlier offer was higher. A
   pick, by button or by words ("I'll take the 2 years"), makes the term sheet for exactly that deal and nothing else; a pick of
   a term that was not offered, a stale button, or another user's press changes nothing. The sheet after a pick needs Accept as
   before. Test: a sheet that is not an offered deal is an I3 failure; an option below an earlier offer for its term is an I4 failure.
+- **The block is not repeated (fix round):** the two deals and their buttons are posted again only when a deal changed, when
+  the last block is more than 4 thread messages up, on the first final offer, or after a service restart. Otherwise Ray says
+  both deals are still above, and the buttons of that block still work. Test: a line that points "below" with no block under it
+  is a failure; a block that repeats after every message is a failure.
+- **A term with no money (fix round):** "what about 2 seasons?" for a deal on the table gets that deal in fixed words ("For 2
+  seasons, it's $X a season. Take it with the button above."), with no round and no patience cost. A question about a legal
+  term that is not on the table gets a hold at that term (the term rule's price, never below an earlier offer for it). "ok take
+  it for 5 seasons" with no 5-season deal gets "That term isn't on the table. The deals are above." and no sheet.
 - **The opening exchange (talk v2):** before the player's first message Sully and Ray exchange three short lines in the thread
   (Sully argues with the player's real numbers or concedes a down year; Ray answers; Sully ends it). Test: those lines name no
   offer, no money and no number of seasons, Sully promises nothing, and nothing binds. Lines that give a stat may carry only the
-  player's own numbers (this season, career line, games); another stat number is a failure.
+  player's own numbers (this season, career line, games); another stat number is a failure. Ray's answer is one or two
+  sentences about the numbers; a word about a goal is a failure unless the player has a season goal (met, missed or open).
 - **Reasons (talk v2):** the lines may say why the number is what it is, from facts only: his numbers this season against his
   career, a season goal, the term trade-off, and a push (Ray's time is short; a warning before Hal). Never the maximum, never the
   words ceiling, range, fair value, good will or patience.

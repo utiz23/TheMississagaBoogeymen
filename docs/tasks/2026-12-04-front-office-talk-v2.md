@@ -213,3 +213,80 @@ Your deals:
 - Points a game is written with one decimal at least ("1.0 points a game").
 - Deploy: `frontoffice` only. Open trial talks keep working (old turns have no `options`: the first new offer post makes options
   post number 1; old buttons do not exist).
+
+### Fix round (2026-12-04, after the real-model run `live-v2`)
+
+The real-model run showed three faults and one open question. All four are fixed in code, with fake-model tests. Nothing is
+pushed, merged or deployed. No schema change, no database, no Discord, no real model call.
+
+1. **The deals list repeated after every message.** Now the block (the two deals and their buttons) is posted under Ray's line
+   only when: a deal changed since the last block; or the last block is more than 4 thread messages up; or it is the first
+   final offer; or the service restarted (the count is in memory). Otherwise the line ends with "Both deals are still above."
+   and no block is posted. The buttons of the block that is shown keep working (a turn that posts no block is stored with
+   `optionsPosted: false`, so the latest block that was really posted stays the live one). The pointer is code's: a model line
+   that does not say "above" gets the fixed sentence added, and a line that says "below" or "under this line" fails the check
+   (`deals_below`) and is written again or replaced by the template. Rule: `optionsDue` in `turn.ts`.
+2. **"what about 2 seasons?" was read as a general question.** The code now reads a term with its unit itself (`termNamed`
+   in `intent.ts`: "2 seasons", "2 yrs", "2y", "2-year", "two years"; `namesMoney` says when money is in the text). A term and
+   no money (`termRead` in `turn.ts`):
+   - the term is one of the two deals on the table, and he asks about it: Ray answers in fixed words, "For 2 seasons, it's
+     $3.75M a season. Take it with the button above." ("below" when the block is posted with it, because it was far up). No
+     round, no patience, no model writer call, and the offer on the table does not change.
+   - the term is legal and not on the table, and the model read a question: the turn goes to the ladder as a counter at that
+     term. Ray holds at the term rule's price, never below an earlier offer for that term. A round like any hold; the deals
+     changed, so the block is posted.
+   - a why-question, a question about the cap, a teammate, a goal or the final offer, a message with a reason the code can
+     check, abuse and small talk go the normal way.
+     A typed pick now also finds the term by code when the model reports none ("I'll take the 2 years").
+3. **Ray's line to Sully named a goal that does not exist.** The `gm_ray` guide now says: answer only Sully's point about the
+   numbers, one or two short sentences, no number but the player's own, ask Sully for nothing, and name a goal only when the
+   facts name one. The code passes the fact (a goal he met, missed, or one that is still open: new `goalOpen`) and, when there is
+   none, the brief says "No season goal is in play. Do not mention a goal or goals." The code checks it: `gm_ray` lines have at
+   most 2 sentences, and the word "goal" with no goal in the facts fails (`goal_not_in_facts`). The `gm_ray` templates are now
+   one or two sentences and speak about the player ("The goal he met...", not "you").
+4. **TALK2-05, "ok take it for 5 seasons" with no 5-season deal.** The real intent model read it as a counter at 5 seasons, so
+   the designed sheet at the offer on the table was not made. **I chose the code rule:** an accept phrase with a term that is
+   not on the table makes no sheet. Ray says "That term isn't on the table. The deals are above." No round, no patience. It
+   holds for both readings of the model (`accept_attempt`, or an ask or counter with a plain take-word and no question mark).
+   The case and the design line are updated.
+
+**Sim cases.** TALK2-01 (the first "20m" has no second block; the block comes back at more than 4 messages; the final offer
+posts it), TALK2-05 (no sheet, both intent readings), TALK2-06 (a deal changes first), TALK2-07 (the real model's reading: a
+question with no term) changed. New: TALK2-10 (block not repeated), TALK2-11 (the opening post's button still works after a
+hold), TALK2-12 (a term that is not on the table; a why-question with a term).
+
+**Pinned prompt hashes changed: none.** The `hold`, `final` and `gm_ray` guides and two fact lines changed; the pinned samples
+(the five system prompts; the user prompts of `opening`, `move`, `cap_blocked`, `compare`, `goal_pitch`, `toast`,
+`final_advice`; the review prompts) did not.
+
+**Checks (all run in the worktree, DATABASE_URL and ANTHROPIC_API_KEY unset, one job at a time under the shared lock).**
+
+- `pnpm --filter @eanhl/db build`, db typecheck: clean. `node --test packages/db/dist/front-office/*.test.js`: 180 pass, 0 fail
+  (no change in `packages/db`).
+- `pnpm --filter @eanhl/discord typecheck`: clean. `pnpm --filter @eanhl/discord test`: **1978 pass, 0 fail** (1956 before the
+  fix round; +22: 20 in the new `talk-v2-fix.test.ts` and 2 in `intent.test.ts`; three tests in `talk-v2.test.ts` and one in
+  `flow.test.ts` were changed for the new behaviour).
+- `pnpm --filter @eanhl/discord build`, then `fo:sim -- --model fake --with-r --seeds 2`: **402 pass, 0 fail**, 2 not run
+  (GOAL-13, as before), 36 unit; TALK2 24 of 24 (12 cases x 2 seeds). Zero-tolerance counters all 0 (outside the range 0,
+  fleecing 0, double execution 0, private state 0, language 0, text that binds 0). `--cases 'codex/*' --seeds 2`: **72 pass, 0 fail**.
+- prettier on the changed files: clean. eslint on the changed files: no error in the lines of this round; 12 older errors stay
+  (10 `require-await` in the older `readIntent` tests of `intent.test.ts`, 2 `dot-notation` in `parseFoLine` of `prompts.ts`;
+  the repo's lint was red before). `git diff --check`: clean.
+
+**Not sure / for the Lead.**
+
+- "More than 4 thread messages up" counts the bots' posts and the player's messages that reach the turn handler. A message of
+  another user in the thread, or a player message that a guard stops, is not counted. The count is in memory: after a restart
+  the next offer line posts the block again (the safe side).
+- "On the final offer" is the FIRST final offer. The same final offer again (same deals) says "Both deals are still above."
+  If you want the block on every final-stage line, it is one condition in `optionsDue`.
+- A missed goal counts as goal context for `gm_ray` (it is in Ray's number, and the first build said it there). You wrote
+  "open or met"; say so if a missed goal must not be named.
+- The term answer and the "not on the table" line are fixed code text (no model, no cost). They are plain, not in Ray's
+  written voice.
+- For "ok take it for 5 seasons" the real run answered with the price for 5 seasons and a new block (a "Take 5 seasons"
+  button). That was also useful. With the code rule the player must ask ("what about 5 seasons?") to get that price.
+- The term rules use word lists ("take", "why", ...). A sentence the lists do not know goes the normal way (the model's
+  reading), as before. Only a real-model run shows how often that happens: the fake model cannot.
+- The agent-mode test (I5) now leaves `optionsPosted` out of the comparison: Sully's extra lines push the block up sooner, so
+  the block is posted again sooner. The offers and deals are the same in both modes.
