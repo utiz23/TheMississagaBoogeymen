@@ -23,7 +23,6 @@ import type { ModelCall } from '../news/writer.ts'
 import {
   OFFLIMITS_LOG,
   SCREEN_SCHEMA,
-  SCREEN_SYSTEM,
   parseScreen,
   screenPrompt,
   screenText,
@@ -32,6 +31,7 @@ import type { MessageScreen } from '../press/hard-lines.ts'
 import type { FoDiscordOps } from './discord-ops.ts'
 import type { FoConfig, FoBotId } from './config.ts'
 import { INTENT_ESTIMATE_USD, readIntent } from './intent.ts'
+import { FO_SCREEN_SYSTEM } from './screen-context.ts'
 import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } from './prompts.ts'
 import { foRecorder, spendGate, type FoCall, type SpendVerdict } from './spend.ts'
 import {
@@ -356,7 +356,7 @@ export function foScreen(rt: Rt, talkId: number): MessageScreen {
   return async (text, asker) => {
     const res = await rt.deps.fastCall({
       purpose: 'review',
-      system: SCREEN_SYSTEM,
+      system: FO_SCREEN_SYSTEM,
       user: screenPrompt(text, asker),
       schema: SCREEN_SCHEMA,
       effort: 'low',

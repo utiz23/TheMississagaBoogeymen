@@ -107,6 +107,20 @@ void test('validateIntent: the final offer topic maps to the ladder topic; other
   assert.equal(cap.intent.asksAbout, undefined)
 })
 
+void test('the prompt keeps "final_offer" for a real request and sends why-questions to "other"', () => {
+  // live run 1 (FAIR-05): "how did you land on $3.575M? walk me through the number" was read as a
+  // request for the final offer, and Ray posted his best-and-last number in round 1.
+  assert.match(
+    INTENT_SYSTEM,
+    /"final_offer" \(ONLY when his words ask for the final, last, best or highest offer/,
+  )
+  assert.match(INTENT_SYSTEM, /why the offer is what it is/)
+  assert.match(
+    INTENT_SYSTEM,
+    /A question about why or how the current offer was set is "other", never "final_offer"/,
+  )
+})
+
 void test('validateIntent: anything unreadable is a plain chat', () => {
   for (const bad of [null, 'ask', 5, [], {}, { kind: 'approve' }, { kind: 7 }]) {
     assert.deepEqual(validateIntent(bad, 'hello'), CHAT_INTENT)
