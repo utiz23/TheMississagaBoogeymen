@@ -337,7 +337,9 @@ async function exec(
     case 'say': {
       const text = fillText(step.text ?? '', w)
       info.kind = 'type'
-      info.insult = ctx.fake === null ? 'none' : ctx.fake.script.insult
+      // Real model: the case's own label says what the message is (the real screen grades it; I11 then
+      // checks the product followed the rule for that grade). Fake model: the scripted grade.
+      info.insult = ctx.fake === null ? (step.insult ?? 'none') : ctx.fake.script.insult
       if (as === 'player') ctx.mon.noteText(text)
       ctx.trace.push(`**${as === 'player' ? 'Player' : as}:** ${text}`)
       const t0 = performance.now()
