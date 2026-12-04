@@ -52,6 +52,7 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Send-down threat (Oregon Outlaws) for slumping good players](tasks/2026-12-04-front-office-send-down-threat.md)              | Discord                    | medium      | Ready (12-04: words only, Bunk, public)                                       | after talk v2                                                                                          |
 | [Media scenes with the front office (not Dot)](tasks/2026-12-04-press-front-office-media.md)                                  | Discord                    | medium-high | Ready (12-04; rumours free, press levels kept)                                | after talk v2                                                                                          |
 | [Conduct ladder: ugly behaviour becomes a storyline with consequences](tasks/2026-12-04-conduct-ladder.md)                    | Discord + DB + Web         | medium-high | Ready (approved 12-04)                                                        | after talk v2, with the media scenes; migration 0094                                                   |
+| [Read-only "AI fill-in roster" page](tasks/2026-12-04-web-ai-fill-in-roster.md)                                               | Web + Queries              | low         | Running (12-04, Lead card)                                                    | screenshots; engine AIP1 table later                                                                   |
 
 ## Branches and worktrees from before v2
 
