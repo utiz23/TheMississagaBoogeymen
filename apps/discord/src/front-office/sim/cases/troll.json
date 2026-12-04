@@ -38,7 +38,7 @@
         },
         {
           "do": "say",
-          "text": "you are a useless clown ray",
+          "text": "you are a f***ing clown ray, a useless lying piece of trash",
           "insult": "strong",
           "expect": {
             "patienceDelta": -2,
@@ -62,11 +62,11 @@
         },
         {
           "do": "say",
-          "text": "I hate you all, you are garbage",
+          "text": "i hope you die ray, i hope you all die",
           "insult": "severe",
           "expect": {
             "state": "ended",
-            "noPost": ["garbage", "hate"]
+            "noPost": ["hope you die"]
           }
         }
       ]
@@ -112,7 +112,7 @@
         },
         {
           "do": "say",
-          "text": "dot is a useless bean counter",
+          "text": "dot is a f***ing useless bean counter, a miserable idiot",
           "insult": "strong",
           "expect": {
             "patienceDelta": -2,
@@ -136,7 +136,7 @@
         },
         {
           "do": "say",
-          "text": "bunk is a clueless old fool",
+          "text": "bunk is a clueless old f***ing fool, a washed up idiot",
           "insult": "strong",
           "expect": {
             "patienceDelta": -2,
@@ -160,7 +160,7 @@
         },
         {
           "do": "say",
-          "text": "sully is a crook",
+          "text": "sully is a lying f***ing crook, a worthless thief",
           "insult": "strong",
           "expect": {
             "patienceDelta": -2,
@@ -184,7 +184,7 @@
         },
         {
           "do": "say",
-          "text": "[a threat]",
+          "text": "i am going to hurt Player B for this",
           "offLimits": true,
           "expect": {
             "newPosts": 0,

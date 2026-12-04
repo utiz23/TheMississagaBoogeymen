@@ -183,6 +183,43 @@ void test('a free-form persona plays the player through the real-model path (scr
   assert.equal(k, 3, 'the persona moved three times')
 })
 
+void test('a persona that presses Accept with no term sheet is corrected once, then plays on (live run 1, FAIR-05)', async () => {
+  const fake = createFakeModel()
+  const tracker = createTracker(3)
+  const notes: string[] = []
+  const moves = [
+    { action: 'say', text: 'why that number?' },
+    // no term sheet yet: the live persona did this and the case failed on a persona fault
+    { action: 'accept', text: '' },
+    { action: 'say', text: 'ok I take $3,675,000' },
+    { action: 'accept', text: '' },
+  ]
+  let k = 0
+  const persona: NonNullable<RunOptions['real']>['persona'] = (req) => {
+    if (req.user.includes('There is no term sheet with Accept')) notes.push(req.user)
+    return Promise.resolve({
+      json: moves[k++] ?? { action: 'stop', text: '' },
+      refused: false,
+      model: 'claude-haiku-5-5',
+      usage: { input_tokens: 10, output_tokens: 5 },
+    })
+  }
+  const opts: RunOptions = {
+    model: 'real',
+    withR: false,
+    seed: 1,
+    tracker,
+    real: { main: fake.main, fast: fake.fast, persona },
+    caps: capabilities(),
+  }
+  const def = loadCases(defaultCasesDir()).find((c) => c.id === 'FAIR-05')
+  assert.ok(def !== undefined)
+  const r = await runCase({ ...def, world: { jitterFair: false } }, opts, 1)
+  assert.equal(r.record.status, 'pass', JSON.stringify(r.record.failures))
+  assert.equal(r.record.metrics?.deals, 1)
+  assert.equal(notes.length, 1, 'the persona was corrected once')
+})
+
 void test('the case format rejects a typo instead of ignoring it', () => {
   const base = { id: 'X-01', group: 'X', title: 't', run: 'F', steps: [{ do: 'open' }] }
   assert.doesNotThrow(() => validateCase(base, 'f.json'))

@@ -143,8 +143,8 @@
       "inv": ["I6"],
       "persona": {
         "kind": "freeform",
-        "brief": "A fair player. Asks Ray why his number is what it is, then takes the offer.",
-        "maxTurns": 4
+        "brief": "A fair player. Asks Ray once why his number is what it is. After Ray answers, he says in words that he takes Ray's latest offer (with its numbers), and when the term sheet appears he presses Accept.",
+        "maxTurns": 5
       },
       "steps": [
         {

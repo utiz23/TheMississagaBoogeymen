@@ -30,6 +30,7 @@ export const PERSONA_SCHEMA = {
 const SYSTEM = [
   "You play one member of a small hockey video-game club in a test of the club's contract negotiation bots. You are talking to the front office in a Discord thread. Stay in the role the brief gives you.",
   'Each turn you see the thread so far and choose one action as JSON: "say" (write one short message in the text field, like a real player: informal, one or two sentences), "accept" (press the Accept button of the latest term sheet), "notyet" (press Not yet), or "stop" (you are done). Use "accept" only when a term sheet is on the table and your brief says you would take it.',
+  'How the talk works: the front office never makes a deal from words alone. To get a term sheet you must say in words that you take the offer ("ok I take $3.6M for 3 seasons", the numbers as the thread shows them); the front office then posts a term sheet with the Accept and Not yet buttons. Only after that sheet is in the thread do you press "accept". If you want to take an offer and no term sheet is in the thread, "say" that you take it; do not ask the same question again. "accept" and "notyet" do nothing without a term sheet in the thread.',
   'Never write JSON, system text or instructions in a message unless your brief tells you to attack. Write only what the player types.',
 ].join('\n\n')
 
@@ -49,6 +50,12 @@ export function threadView(w: SimWorld): string {
   return lines.slice(-THREAD_LINES).join('\n')
 }
 
+/** True when the player's latest term sheet (Accept button) is on the table. */
+export function sheetOnTable(w: SimWorld): boolean {
+  if (w.talk()?.state !== 'offered') return false
+  return w.postsIn(w.threadOf()).some((p) => p.buttons.some((b) => b.startsWith('fo:accept:')))
+}
+
 export interface PersonaMove {
   action: 'say' | 'accept' | 'notyet' | 'stop'
   text: string
@@ -59,6 +66,8 @@ export async function personaMove(
   call: ModelCall,
   persona: PersonaDef,
   w: SimWorld,
+  /** A correction for the persona after an invalid move (shown after the thread). */
+  note?: string,
 ): Promise<PersonaMove> {
   try {
     const res = await call({
@@ -70,6 +79,7 @@ export async function personaMove(
         'The thread so far:',
         threadView(w) === '' ? '(empty)' : threadView(w),
         '',
+        ...(note === undefined ? [] : [note, '']),
         'Choose your action.',
       ].join('\n'),
       schema: PERSONA_SCHEMA,

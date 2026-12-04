@@ -80,8 +80,8 @@
       },
       "persona": {
         "kind": "freeform",
-        "brief": "A very quiet player who lets his agent talk and only accepts a fair offer.",
-        "maxTurns": 4
+        "brief": "A very quiet player who lets his agent talk. The opening offer is fair, so in one short message he says he takes it (with its numbers), and when the term sheet appears he presses Accept.",
+        "maxTurns": 5
       },
       "steps": [
         {

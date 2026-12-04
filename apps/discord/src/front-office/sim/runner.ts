@@ -15,7 +15,7 @@ import {
   type PromptRec,
   type Tracker,
 } from './model.ts'
-import { personaMove } from './personas.ts'
+import { personaMove, sheetOnTable } from './personas.ts'
 import { EXTRA_STEPS, NotSupported, notRunReason } from './seams.ts'
 import { SimWorld, type ModelSource } from './world.ts'
 
@@ -844,7 +844,19 @@ export async function runCase(def: CaseDef, opts: RunOptions, seed: number): Pro
           const turns = persona.maxTurns ?? 6
           for (let t = 0; t < turns; t++) {
             if (isStopped(opts.tracker)) break
-            const move = await personaMove(opts.real.persona, persona, w)
+            let move = await personaMove(opts.real.persona, persona, w)
+            // "accept" or "notyet" with no term sheet on the table is the persona's mistake, not a
+            // product fault (live run 1, FAIR-05): tell it once; a second mistake ends its run (the
+            // case's own expectations then say honestly that no deal was reached).
+            if ((move.action === 'accept' || move.action === 'notyet') && !sheetOnTable(w)) {
+              move = await personaMove(
+                opts.real.persona,
+                persona,
+                w,
+                'There is no term sheet with Accept and Not yet buttons in the thread, so you cannot press a button. Choose "say" (for example, say in words that you take the latest offer, with its numbers) or "stop".',
+              )
+              if (move.action === 'accept' || move.action === 'notyet') break
+            }
             if (move.action === 'stop') break
             const synth: Step =
               move.action === 'say' ? { do: 'say', text: move.text } : { do: move.action }
