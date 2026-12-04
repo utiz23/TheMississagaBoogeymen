@@ -78,6 +78,11 @@ export interface Decision {
   allowedNumbers: number[]
   sullyLine: 'none' | 'final_advice' | 'nudge'
   halLine: boolean
+  /**
+   * Set (true) only when the offer's term differs from Ray's previous offer: the writer must not
+   * say "the offer stands", because the number changed with the term (FIX-F). Absent otherwise.
+   */
+  termChanged?: boolean
 }
 
 /**

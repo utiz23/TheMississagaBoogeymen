@@ -44,6 +44,11 @@ export interface DecideInput {
   verifiedReasons?: readonly ReasonKey[]
   /** The previous turn's ask, to catch the same ask again with no new reason. */
   prevAsk?: { capHit: number; seasons?: number } | null
+  /**
+   * The player's latest earlier ask in this talk (cap hit, and the term it was made at). Used only
+   * when this message names no cap hit: the final offer or a move never passes it (FIX-F).
+   */
+  latestAsk?: { capHit: number; seasons?: number } | null
 }
 
 const BP = 10_000
@@ -60,6 +65,10 @@ function legalSeasons(n: number): boolean {
  * - Ray never raises without a checked reason; a valid reason closes `moveShare` of the gap to C.
  * - Ray never offers above C (except to hold an offer he already made, if good will dropped).
  * - The final offer is C. It comes at round `finalOfferRound`, on request, or at low patience.
+ *   It is never above the player's own ask: when this message (or, if it names no cap hit, his
+ *   latest earlier ask at this term) asks for A, the final stage gives min(C, A). An ask at or
+ *   below C is AGREED at the ask (a term sheet at the ask), not met with C. An ask below Ray's
+ *   standing offer is agreed at that offer (Ray never lowers it). An ask above C hears C.
  * - An ask at or below Ray's offer is answered with the offer. An ask above his offer and at or
  *   below C is agreed only after a checked reason or at the final stage.
  * - The talk ends (`close`) on a walk or on severe abuse.
@@ -147,6 +156,15 @@ export function decide(a: DecideInput): Decision {
     a.round >= FO_LIMITS.finalOfferRound ||
     after <= FO_LIMITS.patienceFinalAt
   const askUp = askCap === null ? null : roundCapUp(Math.max(0, askCap))
+  // The player's latest earlier ask, when this message names no cap hit and the term is the same.
+  const priorUp =
+    askCap === null &&
+    a.latestAsk != null &&
+    Number.isFinite(a.latestAsk.capHit) &&
+    (a.latestAsk.seasons === undefined || a.latestAsk.seasons === term)
+      ? roundCapUp(Math.max(0, a.latestAsk.capHit))
+      : null
+  const termChanged = last !== null && term !== last.seasons
   const gap = top - cur
   const moveTo = (): number =>
     Math.min(
@@ -173,6 +191,7 @@ export function decide(a: DecideInput): Decision {
       // one candid Sully line when the final offer is first posted; derived from that flag only
       sullyLine: stance === 'final' && cur < top ? 'final_advice' : 'none',
       halLine: after <= FO_LIMITS.patienceFinalAt && patience > FO_LIMITS.patienceFinalAt,
+      ...(termChanged ? { termChanged: true } : {}),
     }
   }
 
@@ -190,6 +209,13 @@ export function decide(a: DecideInput): Decision {
     return make('hold', cur)
   }
   // no ask, or an ask above C
+  if (priorUp !== null && priorUp <= top && (finalStage || movable)) {
+    // the player's own earlier ask is inside C: Ray never offers more than it
+    if (priorUp <= cur) return make('agree', cur)
+    if (finalStage) return make('agree', priorUp)
+    const target = moveTo()
+    return priorUp <= target ? make('agree', priorUp) : make('move', target)
+  }
   if (finalStage) return make('final', top)
   if (movable) {
     const target = moveTo()

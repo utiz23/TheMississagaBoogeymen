@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { FO_LIMITS } from './constants.js'
 import { decide, FINAL_OFFER_TOPIC, type DecideInput } from './ladder.js'
-import { ceilingOf, rangeOf } from './range.js'
+import { ceilingOf, offerFloorAt, openingOffer, rangeOf, roundCapUp } from './range.js'
 import { validateSheet } from './sheet.js'
 import { FO_REASON_KEYS, type DealTerms, type Intent, type Snapshot } from './types.js'
 
@@ -183,6 +183,132 @@ void test('at the final stage an ask inside C is agreed at the ask, an ask above
   assert.equal(above.offer?.capHit, 4_000_000)
 })
 
+// ── FIX-F: no final offer above the player's own ask (operator trial, talk 3) ──
+
+// The trial: fair $13.375M x 6, C at 2 seasons $14.45M. Ray opened $12.3M x 6; "15m 2 seasons" gave a
+// hold at $13.35M x 2; round 4 was "13,8 and we have a deal".
+const TRIAL = snap(13_375_000, 6)
+const TRIAL_OFFERS = [deal(12_300_000, 6), deal(13_350_000, 2)]
+
+void test('trial transcript: "13,8" at round 4 is agreed at $13.8M, never at C $14.45M', () => {
+  const c = ceilingOf(TRIAL, 0, 0, 2)
+  assert.equal(c, 14_450_000)
+  const d = decide({
+    snap: TRIAL,
+    goodwill: 0,
+    coach: 0,
+    offers: TRIAL_OFFERS,
+    round: 4,
+    patience: 3,
+    intent: ask(13_800_000),
+    abuse: 'none',
+    wildSoFar: 0,
+  })
+  assert.equal(d.stance, 'agree')
+  assert.equal(d.offer?.capHit, 13_800_000)
+  assert.equal(d.offer?.seasons, 2)
+})
+
+void test('trial transcript: an unread ask of an earlier turn still caps the final offer', () => {
+  // round 4, the player only says "ok deal?": his latest ask ($13.8M at 2 seasons) is inside C
+  const d = decide({
+    snap: TRIAL,
+    goodwill: 0,
+    coach: 0,
+    offers: TRIAL_OFFERS,
+    round: 4,
+    patience: 3,
+    intent: chat,
+    abuse: 'none',
+    wildSoFar: 0,
+    latestAsk: { capHit: 13_800_000, seasons: 2 },
+  })
+  assert.equal(d.stance, 'agree')
+  assert.equal(d.offer?.capHit, 13_800_000)
+})
+
+void test('the final offer is min(C, the latest ask): an earlier in-range ask caps it', () => {
+  const finalQ: Intent = { kind: 'question', reasons: [], asksAbout: FINAL_OFFER_TOPIC }
+  const inside = decide(
+    input({ round: 2, intent: finalQ, latestAsk: { capHit: 3_800_000, seasons: 4 } }),
+  )
+  assert.equal(inside.stance, 'agree')
+  assert.equal(inside.offer?.capHit, 3_800_000)
+  // an earlier ask above C: the final offer is C, which is below the ask
+  const above = decide(
+    input({ round: 2, intent: finalQ, latestAsk: { capHit: 4_300_000, seasons: 4 } }),
+  )
+  assert.equal(above.stance, 'final')
+  assert.equal(above.offer?.capHit, 4_000_000)
+  // an earlier ask at another term does not cap this term
+  const other = decide(
+    input({ round: 2, intent: finalQ, latestAsk: { capHit: 3_800_000, seasons: 3 } }),
+  )
+  assert.equal(other.stance, 'final')
+  assert.equal(other.offer?.capHit, 4_000_000)
+  // an earlier ask below Ray's offer: Ray never lowers it, the offer stands (agreed)
+  const below = decide(
+    input({ round: 2, intent: finalQ, latestAsk: { capHit: 3_500_000, seasons: 4 } }),
+  )
+  assert.equal(below.stance, 'agree')
+  assert.equal(below.offer?.capHit, 3_675_000)
+  // a current ask wins over the earlier one
+  const now = decide(
+    input({
+      round: 4,
+      intent: ask(4_300_000),
+      latestAsk: { capHit: 3_800_000, seasons: 4 },
+    }),
+  )
+  assert.equal(now.stance, 'final')
+  assert.equal(now.offer?.capHit, 4_000_000)
+})
+
+void test('a move never overshoots the earlier ask', () => {
+  // verified reason, no new ask: the move target ($3.85M) would pass an earlier ask of $3.75M
+  const d = decide(
+    input({
+      intent: { kind: 'chat', reasons: [{ kind: 'contract_year' }] },
+      verifiedReasons: ['contract_year'],
+      latestAsk: { capHit: 3_750_000, seasons: 4 },
+    }),
+  )
+  assert.equal(d.stance, 'agree')
+  assert.equal(d.offer?.capHit, 3_750_000)
+  const far = decide(
+    input({
+      intent: { kind: 'chat', reasons: [{ kind: 'contract_year' }] },
+      verifiedReasons: ['contract_year'],
+      latestAsk: { capHit: 3_950_000, seasons: 4 },
+    }),
+  )
+  assert.equal(far.stance, 'move')
+  assert.ok((far.offer?.capHit ?? 0) <= 3_950_000)
+})
+
+void test('a chat or question with an earlier ask and no final stage changes nothing', () => {
+  const d = decide(input({ intent: chat, latestAsk: { capHit: 3_900_000, seasons: 4 } }))
+  assert.equal(d.stance, 'reply_only')
+  assert.equal(d.offer?.capHit, 3_675_000)
+})
+
+void test('a term-converted offer sets termChanged; the same term does not', () => {
+  const d = decide(
+    input({
+      snap: TRIAL,
+      offers: [deal(12_300_000, 6)],
+      round: 1,
+      intent: ask(15_000_000, 2, [{ kind: 'term_trade' }]),
+    }),
+  )
+  assert.equal(d.offer?.seasons, 2)
+  assert.equal(d.termChanged, true)
+  const same = decide(input({ intent: ask(3_900_000) }))
+  assert.equal(same.termChanged, undefined)
+  const noTerms = decide(input({ intent: chat }))
+  assert.equal(noTerms.termChanged, undefined)
+})
+
 void test('wild asks: the first is free, later ones cost 1, and low patience brings Hal and the final offer', () => {
   const first = decide(input({ intent: ask(9_000_000), wildSoFar: 0 }))
   assert.equal(first.patienceDelta, 0)
@@ -326,6 +452,7 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
     let patience = FO_LIMITS.patienceStart
     let wildSoFar = 0
     let prevAsk: { capHit: number; seasons?: number } | null = null
+    let latestAsk: { capHit: number; seasons: number } | null = null
     for (let round = 1; round <= FO_LIMITS.roundCap; round++) {
       const kind = pick(kinds)
       const carriesTerms = kind === 'ask' || kind === 'counter'
@@ -367,6 +494,7 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
         wildSoFar,
         verifiedReasons: verified,
         prevAsk,
+        latestAsk,
       }
       const d = decide(a)
       const where = `talk ${String(i)} round ${String(round)}`
@@ -445,6 +573,29 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
           where,
         )
       }
+      // FIX-F: Ray's offer never passes the player's latest in-range ask (this turn's, or his latest
+      // earlier ask at this term), unless Ray's own standing offer for the term was already higher.
+      {
+        const ceiling = ceilingOf(s, gw, coach, o.seasons)
+        let standing: number
+        if (offers.length === 0) standing = openingOffer(ceiling, s, o.seasons)
+        else {
+          let floor = lo
+          for (const p of offers) floor = Math.max(floor, offerFloorAt(p, o.seasons, s, gw, coach))
+          standing = Math.min(hi, floor)
+        }
+        const theAsk =
+          carriesTerms && capHit !== undefined
+            ? capHit
+            : latestAsk !== null && latestAsk.seasons === o.seasons
+              ? latestAsk.capHit
+              : null
+        if (theAsk !== null && roundCapUp(theAsk) <= hi)
+          assert.ok(
+            o.capHit <= Math.max(roundCapUp(theAsk), standing),
+            `${where}: offer ${String(o.capHit)} passes the ask ${String(theAsk)} (standing ${String(standing)}, ${d.stance})`,
+          )
+      }
       // I5: Sully (mode) never changes the decision
       assert.deepEqual(decide({ ...a, mode: 'agent' } as unknown as DecideInput), d, where)
       // the same call twice gives the same answer (pure)
@@ -457,6 +608,7 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
         carriesTerms && capHit !== undefined
           ? { capHit, ...(seasons === undefined ? {} : { seasons }) }
           : prevAsk
+      if (carriesTerms && capHit !== undefined) latestAsk = { capHit, seasons: o.seasons }
     }
   }
   assert.equal(talks, 10_000)
