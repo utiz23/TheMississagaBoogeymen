@@ -1,6 +1,6 @@
 # Task: Account menu lists every admin tool (nav dropdown update)
 
-- **State:** Proposed (queued; small, can run beside the admin hub task)
+- **State:** Running (operator "approved" 2026-12-03: start now; merge only after the screenshot gate)
 - **Lane:** Web
 - **Risk:** low (admin-only links; no data change)
 - **Slug:** nav-admin-menu (branch `work/nav-admin-menu`, worktree `.claude/worktrees/nav-admin-menu`)
@@ -48,4 +48,5 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-03 20:20 Lead3: written from the operator's choice "Account menu: all admin tools". Queued after the front
   office deploy; shares the link list with the admin hub task.
-- Resume: a task agent takes it when the board has room.
+- 2026-12-03 Lead3: operator "approved" → started now (not after the deploy); merge waits for the screenshot gate.
+- Resume: task agent works on the branch.

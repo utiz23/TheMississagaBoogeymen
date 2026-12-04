@@ -1,6 +1,6 @@
 # Task: Admin hub revamp: "what needs you" dashboard and grouped tools
 
-- **State:** Proposed (queued; starts after the front office deploy)
+- **State:** Running (operator "approved" 2026-12-03: start now; merge only after the screenshot gate)
 - **Lane:** Web (+ Queries for read-only status reads)
 - **Risk:** low (admin-only page; read-only queries)
 - **Slug:** admin-hub (branch `work/admin-hub`, worktree `.claude/worktrees/admin-hub`)
@@ -63,4 +63,5 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Log
 
 - 2026-12-03 20:20 Lead3: written from the operator's choice "Dashboard + groups". Queued after the front office deploy.
-- Resume: a task agent takes it when the board has room.
+- 2026-12-03 Lead3: operator "approved" → started now (not after the deploy); merge waits for the screenshot gate.
+- Resume: task agent works on the branch.
