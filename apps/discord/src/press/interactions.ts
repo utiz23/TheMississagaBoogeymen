@@ -6,6 +6,7 @@ import {
   type ReporterId,
 } from '@eanhl/db/news'
 import type { NewsScrumRow, ScrumPersonDetail } from '@eanhl/db/queries'
+import { withFixedEnd } from './closing-end.ts'
 import { answerButton } from '../bot-rest.ts'
 import { benchForGame, benchGameOf, personColumns, type BenchResult } from './bench.ts'
 import { escapeMarkdown } from '../message.ts'
@@ -797,7 +798,10 @@ export async function onAnswerSubmit(
       asker,
       threadId,
       replyingTo(
-        threadLine(mention, escapeMarkdown(fixed ? poolLine('closing') : verdict.closing)),
+        threadLine(
+          mention,
+          escapeMarkdown(fixed ? poolLine('closing') : withFixedEnd(verdict.closing, 'scrum')),
+        ),
         answerRef,
       ),
     )

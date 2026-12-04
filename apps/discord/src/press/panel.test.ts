@@ -334,7 +334,10 @@ void test('the last answer unusable: the closing line is the acknowledgement (no
   const lines = t.sent.slice(before)
   assert.equal(lines.length, 2)
   assert.equal(lines[0]!.msg.content, '**Skater A:** three')
-  assert.equal(lines[1]!.msg.content, `<@${USER_A}> Fair enough, thanks Skater A.`)
+  assert.equal(
+    lines[1]!.msg.content,
+    `<@${USER_A}> Fair enough, thanks Skater A. That is all from me.`,
+  )
   assert.equal(lines[1]!.reporter, 'vale')
   assert.equal(t.store.people[0]!.status, 'done')
 })

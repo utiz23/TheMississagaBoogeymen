@@ -220,7 +220,7 @@ void test('every reporter line after the first player message replies to their l
   const mid = t.sent.length
   await said('We tired late.', 'typed-2')
   const closing = t.sent.slice(mid).at(-1)!
-  assert.equal(closing.msg.content, `<@${USER_A}> Thanks.`)
+  assert.equal(closing.msg.content, `<@${USER_A}> Thanks. That is all from me.`)
   assert.equal(closing.msg.message_reference?.message_id, 'typed-2')
   assert.equal(t.store.people[0]!.status, 'done')
 })

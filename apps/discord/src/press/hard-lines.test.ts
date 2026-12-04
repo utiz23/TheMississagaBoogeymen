@@ -467,7 +467,9 @@ void test('unusable is still acknowledged briefly, never quoted; the question st
   assert.deepEqual(reply, { kind: 'ack' })
   assert.equal(t.store.answerRows[0]!.usability, 'unusable')
   // Echo, acknowledgement, next question: the player sees the answer arrived.
-  assert.ok(t.sent.some((s) => s.msg.content === `<@${userId}> Noted. Moving on.`))
+  assert.ok(
+    t.sent.some((s) => s.msg.content === `<@${userId}> Noted. Moving on. That is all from me.`),
+  )
 })
 
 void test("the judge's second line: an 'offlimits' verdict takes the echo down, reopens the question, stores nothing, adds no feud points", async () => {

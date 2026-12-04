@@ -8,6 +8,7 @@ import {
 } from '@eanhl/db/news'
 import type { InterviewAnswer, InterviewDetail } from '@eanhl/db/queries'
 import type { BotMessage } from '../bot-rest.ts'
+import { withFixedEnd } from './closing-end.ts'
 import { escapeMarkdown } from '../message.ts'
 import { crudeHit } from '../news/crude.ts'
 import { containsName } from '../news/fact-check.ts'
@@ -1060,7 +1061,9 @@ export async function onInterviewAnswerSubmit(
       return ACK
     }
   }
-  const lastLine = verdict.fixed ? interviewClosing(iv.name) : verdict.closing
+  const lastLine = verdict.fixed
+    ? interviewClosing(iv.name)
+    : withFixedEnd(verdict.closing, 'interview')
   if (verdict.end) {
     await close(deps, st, iv, 'stopped', lastLine, answerRef)
     return ACK

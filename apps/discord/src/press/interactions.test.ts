@@ -432,7 +432,7 @@ void test('onAnswerSubmit: a volunteer is asked by 2 reporters, no follow-up, th
   assert.equal(p.followupsAsked, 0)
   const last = t.sent.at(-1)!
   assert.equal(last.reporter, second)
-  assert.equal(last.msg.content, `<@${USER_B}> Ha. Thanks, Skater B.`)
+  assert.equal(last.msg.content, `<@${USER_B}> Ha. Thanks, Skater B. That is all from me.`)
   assert.equal(last.msg.components, undefined)
   assert.deepEqual(
     t.store.answerRows.map((a) => [a.question, a.usability, a.reporter]),
@@ -453,7 +453,10 @@ void test('onAnswerSubmit: an unusable answer is stored as unusable', async () =
   await submit(t, config('live'), personId, USER_A, 'my boss yelled at me all day')
   assert.equal(t.store.answerRows[0]!.usability, 'unusable')
   assert.equal(t.store.people[0]!.status, 'done')
-  assert.equal(t.sent.at(-1)!.msg.content, `<@${USER_A}> Fair enough. Next game.`)
+  assert.equal(
+    t.sent.at(-1)!.msg.content,
+    `<@${USER_A}> Fair enough. Next game. That is all from me.`,
+  )
 })
 
 void test('onAnswerSubmit: the pop-up answer is echoed right after the submit, before the judgement', async () => {
@@ -507,7 +510,7 @@ void test('onAnswerSubmit: an unusable answer is echoed too (the player sees it)
   assert.equal(t.sent[0]!.msg.content, '**Skater A:** my boss yelled at me all day')
   // The closing is the model's own line, never the answer repeated.
   assert.equal(t.sent.length, 2)
-  assert.equal(t.sent[1]!.msg.content, `<@${USER_A}> Fair enough. Next game.`)
+  assert.equal(t.sent[1]!.msg.content, `<@${USER_A}> Fair enough. Next game. That is all from me.`)
   assert.equal(t.store.answerRows[0]!.usability, 'unusable')
 })
 
@@ -887,7 +890,7 @@ void test('typed answer: the asked player counts like the pop-up (same store, sa
   // The reporter's closing is posted in the thread; the answer is not echoed again.
   assert.equal(typedRun.sent.length, 1)
   assert.equal(typedRun.sent[0]!.channelId, 'thread-1')
-  assert.equal(typedRun.sent[0]!.msg.content, `<@${USER_A}> Thanks, Skater A.`)
+  assert.equal(typedRun.sent[0]!.msg.content, `<@${USER_A}> Thanks, Skater A. That is all from me.`)
   assert.ok(!typedRun.sent.some((s) => s.msg.content.startsWith('**Skater A:**')))
   // The pop-up path did echo.
   assert.equal(popRun.sent.length, 2)
@@ -1008,7 +1011,7 @@ void test('typed answer: an unusable verdict is stored unusable and never echoed
   await typed(t, USER_A, 'my boss yelled at me all day')
   assert.equal(t.store.answerRows[0]!.usability, 'unusable')
   assert.equal(t.sent.length, 1)
-  assert.equal(t.sent[0]!.msg.content, `<@${USER_A}> Fair enough. Next game.`)
+  assert.equal(t.sent[0]!.msg.content, `<@${USER_A}> Fair enough. Next game. That is all from me.`)
 })
 
 void test('a judgement that fails closed is logged with its reason (never the answer)', async () => {

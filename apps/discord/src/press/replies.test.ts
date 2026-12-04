@@ -207,7 +207,7 @@ void test('scrum: after a pop-up answer the closing replies to the echo', async 
   const [echo, closing] = t.sent.slice(before)
   assert.equal(echo!.msg.content, '**Skater A:** We pushed hard.')
   assert.equal(echo!.msg.message_reference, undefined)
-  assert.equal(closing!.msg.content, `<@${USER_A}> Thanks, Skater A.`)
+  assert.equal(closing!.msg.content, `<@${USER_A}> Thanks, Skater A. That is all from me.`)
   // The fake Discord numbers its messages: the echo was sent-N.
   assert.deepEqual(closing!.msg.message_reference, {
     message_id: `sent-${String(before + 1)}`,
