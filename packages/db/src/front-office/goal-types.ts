@@ -1,7 +1,6 @@
 // Goal kinds, specs and evidence types (design 10.1, 10.3). Types, small constant lists and
 // two small pure helpers (the setter of a goal and its words by press level). No clock, no ORM.
 // The store's evidence row is `CountedGame` in ./types.ts: import it, never redefine it.
-import { FO_LIMITS } from './constants.js'
 import type { CountedGame, FoPressLevel, GoalSetter, GoalStatus } from './types.js'
 
 export const FO_GOAL_KINDS = [
@@ -142,10 +141,13 @@ export function goalWordKey(
   }
 }
 
-/** Who sets the goal (design 10.1): Bunk for role goals, Hal for deals of $10M or more, else Ray. */
-export function goalSetterFor(kind: GoalKind, capHit: number): GoalSetter {
-  if ((FO_ROLE_GOAL_KINDS as readonly string[]).includes(kind)) return 'bunk'
-  return capHit >= FO_LIMITS.halDealCapHit ? 'hal' : 'ray'
+/**
+ * Who sets the goal (design 10.1): Bunk for role goals, Ray for every stat goal. Hal sets no goal
+ * (since 2026-12-03); rows already stored with setter 'hal' stay valid and keep their follow-ups.
+ * `_capHit` stays in the signature so the call sites do not change.
+ */
+export function goalSetterFor(kind: GoalKind, _capHit: number): GoalSetter {
+  return (FO_ROLE_GOAL_KINDS as readonly string[]).includes(kind) ? 'bunk' : 'ray'
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>

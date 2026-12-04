@@ -250,11 +250,13 @@ void test('press levels: no goals for "Leave me out"; no scolding key for "Go ea
   assert.equal(goalWordKey('missed', 'full'), 'goal_missed')
 })
 
-void test('setters: Bunk for role goals, Hal from $10M, Ray otherwise', () => {
+void test('setters: Bunk for role goals, Ray for every stat goal, Hal never (any cap hit)', () => {
   assert.equal(goalSetterFor('position', 12_000_000), 'bunk')
   assert.equal(goalSetterFor('pim_max', 1_000_000), 'bunk')
   assert.equal(goalSetterFor('games_played', 1_000_000), 'bunk')
-  assert.equal(goalSetterFor('points_pg', 10_000_000), 'hal')
+  assert.equal(goalSetterFor('points_pg', 10_000_000), 'ray')
+  assert.equal(goalSetterFor('goals_total', 14_000_000), 'ray')
+  assert.equal(goalSetterFor('position', 14_000_000), 'bunk')
   assert.equal(goalSetterFor('points_pg', 9_975_000), 'ray')
   assert.equal(goalSetterFor('save_pct', 2_000_000), 'ray')
 })
