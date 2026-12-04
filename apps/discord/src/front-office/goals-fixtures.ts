@@ -297,6 +297,8 @@ export class FakeOps {
   sent: Sent[] = []
   threads: { bot: FoBotId; channelId: string; messageId: string; name: string; id: string }[] = []
   joins: { bot: FoBotId; threadId: string }[] = []
+  /** FIX-G: every typing indicator asked for. */
+  typings: { bot: FoBotId; channelId: string }[] = []
   /** Calls named here throw. */
   failing = new Set<'send' | 'thread' | 'join'>()
   failSendAfter = Number.POSITIVE_INFINITY
@@ -321,6 +323,9 @@ export class FakeOps {
     join: async (bot, threadId) => {
       if (this.failing.has('join')) throw new Error('join failed')
       this.joins.push({ bot, threadId })
+    },
+    typing: async (bot, channelId) => {
+      this.typings.push({ bot, channelId })
     },
   }
 

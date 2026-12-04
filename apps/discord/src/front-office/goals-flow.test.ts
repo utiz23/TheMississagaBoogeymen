@@ -222,6 +222,16 @@ void test('counter too soft: Ray says no, the goal stays as proposed, at most th
   assert.equal(r.model.count(), 0) // a template line: no model call
 })
 
+void test('counter too soft: Ray shows typing in the goal thread while the line is written (FIX-G)', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const { r, p, flow, msg } = setup()
+  await flow.onMessage(msg('1.0', p.discordId ?? ''))
+  assert.deepEqual(r.fops.typings, [{ bot: 'ray', channelId: THREAD }])
+  // a counter that is taken (no model line) shows none
+  await flow.onMessage(msg('3.5', p.discordId ?? ''))
+  assert.equal(r.fops.typings.length, 1)
+})
+
 void test('counter too hard is accepted as the player named it', async () => {
   const { r, p, goal, flow, msg } = setup()
   await flow.onMessage(msg('3.5', p.discordId ?? '')) // 1.67x of 2.1

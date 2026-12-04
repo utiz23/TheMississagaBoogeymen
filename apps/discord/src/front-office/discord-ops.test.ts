@@ -160,3 +160,33 @@ void test('restParentOf reads parent_id; an HTTP error names the status only, ne
   }) as unknown as typeof fetch)
   await assert.rejects(down(THREAD), (e: Error) => !e.message.includes('SECRET'))
 })
+
+void test('typing: only the configured channel or a thread under it, with the bot own token; a refused target sends nothing and never throws (FIX-G)', async () => {
+  const f = fakeFetch((r) => {
+    if (r.method === 'GET')
+      return json({ parent_id: THREAD === r.url.split('/').at(-1) ? TEST_CH : LIVE_CH })
+    return new Response(null, { status: 204 })
+  })
+  const logs: string[] = []
+  const ops = restFoDiscordOps(cfg('trial'), (m) => logs.push(m), { fetchImpl: f.fetchImpl })
+  assert.ok(ops.typing !== undefined)
+  await ops.typing('ray', THREAD)
+  await ops.typing('sully', TEST_CH)
+  const posts = f.reqs.filter((r) => r.method === 'POST')
+  assert.deepEqual(
+    posts.map((r) => [r.url.split('/api/v10')[1], r.auth]),
+    [
+      [`/channels/${THREAD}/typing`, 'Bot SECRET-TOKEN-ray'],
+      [`/channels/${TEST_CH}/typing`, 'Bot SECRET-TOKEN-sully'],
+    ],
+  )
+  const before = f.reqs.filter((r) => r.method === 'POST').length
+  await ops.typing('ray', LIVE_CH)
+  await ops.typing('ray', OTHER_THREAD)
+  assert.equal(
+    f.reqs.filter((r) => r.method === 'POST').length,
+    before,
+    'nothing sent outside the channel',
+  )
+  assert.ok(!logs.join('\n').includes('SECRET'))
+})

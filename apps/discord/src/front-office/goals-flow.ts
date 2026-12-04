@@ -1,3 +1,4 @@
+import { withTypingVia } from '../typing.ts'
 import type {
   FoPlayer,
   FoStore,
@@ -345,15 +346,23 @@ export function createGoalInteractions(deps: GoalsDeps): GoalInteractions {
             const n = tooSoft.get(found.id) ?? 0
             if (n >= TOO_SOFT_REPLY_MAX) return
             tooSoft.set(found.id, n + 1)
-            const line = await writeGoalLine(deps, {
-              goalId: found.id,
-              speaker: 'ray',
-              key: 'goal_too_soft',
-              player,
-              fact: goalFact(spec),
-              phase: 'running',
-              seed: n,
-            })
+            // FIX-G: "Ray is typing…" while the line is written (the only goal message with a model).
+            const line = await withTypingVia(
+              () =>
+                writeGoalLine(deps, {
+                  goalId: found.id,
+                  speaker: 'ray',
+                  key: 'goal_too_soft',
+                  player,
+                  fact: goalFact(spec),
+                  phase: 'running',
+                  seed: n,
+                }),
+              () =>
+                deps.ops.typing === undefined || found.threadId === null
+                  ? Promise.resolve()
+                  : deps.ops.typing('ray', found.threadId),
+            )
             if (line.text !== null) await postInThread(deps, 'ray', found.threadId ?? '', line.text)
             return
           }

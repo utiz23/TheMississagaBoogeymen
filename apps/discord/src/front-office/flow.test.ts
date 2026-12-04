@@ -793,6 +793,34 @@ void test('an off-limits message gets one neutral line from Ray, never the text,
   assert.ok(!rig.logs.join('\n').includes('something off limits'), 'the text is never logged')
 })
 
+void test('a player message in a talk: Ray shows typing in the thread; "Leave me out" and a stopped turn show none (FIX-G)', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const rig = makeRig()
+  await openTalk(rig)
+  const talk = cur(rig)
+  await say(rig, 'hello there')
+  assert.ok(rig.ops.typings.length >= 1, 'typing was shown')
+  assert.ok(rig.ops.typings.every(([bot, ch]) => bot === 'ray' && ch === talk.threadId))
+  const n = rig.ops.typings.length
+  t.mock.timers.tick(60_000)
+  assert.equal(rig.ops.typings.length, n, 'typing stops when the turn is done')
+
+  const p = rig.st.players.get(PLAYER_ID)
+  assert.ok(p !== undefined)
+  rig.st.players.set(PLAYER_ID, { ...p, pressLevel: 'out' })
+  await say(rig, 'hello?')
+  assert.equal(rig.ops.typings.length, n, 'no typing for a player who left the front office out')
+})
+
+void test('a typing failure never stops the reply (FIX-G)', async () => {
+  const rig = makeRig()
+  await openTalk(rig)
+  rig.ops.typing = () => Promise.reject(new Error('Discord bot HTTP 500'))
+  const posts = rig.ops.posts.length
+  await say(rig, 'hello there')
+  assert.ok(rig.ops.posts.length > posts, 'Ray still answered')
+})
+
 void test('the neutral line: at most one per 2 minutes per talk; the rest are logged only (FIX-G)', async () => {
   const rig = makeRig({ model: { offLimits: () => true } })
   await openTalk(rig)

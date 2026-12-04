@@ -33,6 +33,7 @@ import type { FoConfig, FoBotId } from './config.ts'
 import { INTENT_ESTIMATE_USD, readIntent } from './intent.ts'
 import { FO_SCREEN_SYSTEM } from './screen-context.ts'
 import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } from './prompts.ts'
+import { createTypingGate } from '../typing.ts'
 import { foRecorder, spendGate, type FoCall, type SpendVerdict } from './spend.ts'
 import {
   plainMessage,
@@ -613,6 +614,33 @@ export async function runTurn(
   text: string,
   settings: FoSettings,
 ): Promise<void> {
+  // FIX-G: "Ray is typing…" from the moment the turn will work until it ends. The gate is opened
+  // only after the cheap early exits (not a member, "Leave me out", a closed talk).
+  const gate = createTypingGate(typingTrigger(rt.deps.ops, 'ray', talk0.threadId))
+  try {
+    await runTurnBody(rt, talk0, text, settings, gate)
+  } finally {
+    gate.stop()
+  }
+}
+
+/** The typing call of one bot in one thread; a no-op when there is no thread or the ops cannot type. */
+export function typingTrigger(
+  ops: FoDiscordOps,
+  bot: FoBotId,
+  threadId: string | null,
+): () => Promise<void> {
+  return () =>
+    threadId === null || ops.typing === undefined ? Promise.resolve() : ops.typing(bot, threadId)
+}
+
+async function runTurnBody(
+  rt: Rt,
+  talk0: NegotiationRow,
+  text: string,
+  settings: FoSettings,
+  typing: { start(): void },
+): Promise<void> {
   const { store, log, web } = rt.deps
   const now = rt.deps.now()
   const tag = `[frontoffice] talk ${String(talk0.id)}`
@@ -636,6 +664,7 @@ export async function runTurn(
   const roster = await rt.roster()
   const c = await makeCtx(rt, talk, player, text, round, roster)
   const gate = rt.gateFor(talk.id)
+  typing.start()
 
   if (talk.roundsUsed >= settings.roundCap) return parkTalk(rt, c, talk, hist, 'rounds')
   const money = await gate(SCREEN_ESTIMATE_USD + INTENT_ESTIMATE_USD)

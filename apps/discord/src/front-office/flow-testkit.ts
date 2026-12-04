@@ -152,6 +152,8 @@ export function fakeOps(): FoDiscordOps & {
   posts: Post[]
   threads: string[]
   joins: [FoBotId, string][]
+  /** FIX-G: every typing indicator asked for. */
+  typings: [FoBotId, string][]
   /** Make the next `thread` call fail. */
   failThread: { on: boolean }
   /** Make `send` fail. */
@@ -160,6 +162,7 @@ export function fakeOps(): FoDiscordOps & {
   const posts: Post[] = []
   const threads: string[] = []
   const joins: [FoBotId, string][] = []
+  const typings: [FoBotId, string][] = []
   const failThread = { on: false }
   const failSend = { on: false }
   let n = 1000
@@ -167,6 +170,7 @@ export function fakeOps(): FoDiscordOps & {
     posts,
     threads,
     joins,
+    typings,
     failThread,
     failSend,
     send: async (bot, channel, msg) => {
@@ -181,6 +185,7 @@ export function fakeOps(): FoDiscordOps & {
       return `9${String(++n)}`.padEnd(18, '0')
     },
     join: async (bot, thread) => void joins.push([bot, thread]),
+    typing: async (bot, channel) => void typings.push([bot, channel]),
   }
 }
 

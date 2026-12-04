@@ -1,4 +1,10 @@
-import { editBotMessage, sendBotMessage, startThread, type BotMessage } from '../bot-rest.ts'
+import {
+  editBotMessage,
+  sendBotMessage,
+  startThread,
+  triggerTyping,
+  type BotMessage,
+} from '../bot-rest.ts'
 import { joinThreadWithRetry } from '../press/thread-join.ts'
 import type { FoBotId, FoConfig } from './config.ts'
 
@@ -21,6 +27,11 @@ export interface FoDiscordOps {
   thread(bot: FoBotId, channelId: string, messageId: string, name: string): Promise<string>
   /** The bot joins a thread (a 429 is retried, bounded). */
   join(bot: FoBotId, threadId: string): Promise<void>
+  /**
+   * FIX-G: show "<bot> is typing…" (about 10 s per call). Same channel lock as a post. Never
+   * throws: a refused target or a failed call is a courtesy that is dropped. Absent in a fake.
+   */
+  typing?(bot: FoBotId, channelId: string): Promise<void>
 }
 
 /** Thrown before anything is sent when the target is not the front office channel or a thread in it. */
@@ -113,6 +124,16 @@ export function restFoDiscordOps(
       const id = await startThread(config.tokens[bot], channelId, messageId, name, fetchImpl)
       targets.remember(id)
       return id
+    },
+    typing: async (bot, channelId) => {
+      try {
+        await targets.check(channelId)
+      } catch {
+        return
+      }
+      await triggerTyping(config.tokens[bot], channelId, fetchImpl, (m) =>
+        log(m.replace('[typing]', '[frontoffice] typing')),
+      )
     },
     join: (bot, threadId) =>
       joinThreadWithRetry({
