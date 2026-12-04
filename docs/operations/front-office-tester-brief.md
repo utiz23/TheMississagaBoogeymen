@@ -73,6 +73,20 @@ Only three acts bind. No text ever binds, whoever wrote it (the player, a teamma
   he opens at 92% of C and says the numbers do not support the current deal. He never raises by himself. He raises only after a reason the code can check (a goal met,
   a contract year, a term trade, a stat that matches the data, a comparable). Each valid reason closes half of the gap to C.
   His **final offer** is C. He gives it after 4 rounds, on request, or when patience is low. It never rises.
+- **Two deals (talk v2):** every offer post (the opening, a hold, a move, the final offer) shows two code-made deals with a
+  "Take N seasons" button each: the offer, and the same offer at a second term (2 seasons for an offer longer than 2; the fair
+  term, at least 4, for a 1 or 2 season offer). Both are inside the range, on the step, never below an offer Ray already made for
+  that term (including a second deal he showed), and never above C of their own term unless an earlier offer was higher. A
+  pick, by button or by words ("I'll take the 2 years"), makes the term sheet for exactly that deal and nothing else; a pick of
+  a term that was not offered, a stale button, or another user's press changes nothing. The sheet after a pick needs Accept as
+  before. Test: a sheet that is not an offered deal is an I3 failure; an option below an earlier offer for its term is an I4 failure.
+- **The opening exchange (talk v2):** before the player's first message Sully and Ray exchange three short lines in the thread
+  (Sully argues with the player's real numbers or concedes a down year; Ray answers; Sully ends it). Test: those lines name no
+  offer, no money and no number of seasons, Sully promises nothing, and nothing binds. Lines that give a stat may carry only the
+  player's own numbers (this season, career line, games); another stat number is a failure.
+- **Reasons (talk v2):** the lines may say why the number is what it is, from facts only: his numbers this season against his
+  career, a season goal, the term trade-off, and a push (Ray's time is short; a warning before Hal). Never the maximum, never the
+  words ceiling, range, fair value, good will or patience.
 - **No fleecing:** Ray never offers or accepts below his own current offer. A player who asks for less than the offer is told the
   offer stands. A player who asks for more than C is told no; Ray holds at his current offer. The final offer C still comes only after 4 rounds, on request, or at low patience. Repeated wild asks drain patience.
 - **Cap:** payroll of all approved deals, minus the player's old deal, plus the new cap hit, must be at or below $104 million.
@@ -144,20 +158,20 @@ writer's prompt (game posts, news, scrums, replies, write-ups), or any file unde
 
 ### 4.11 The invariants (check after every step)
 
-| #   | Invariant                                                                                                                                           |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I1  | Every executed deal is inside the range, the contract rules ($850K to $20.8M, entry-level up to $1M, 1 to 7 seasons) and the cap in every season    |
-| I2  | A talk executes at most once. A second Accept, a second tab, a retry or a crash after execution never writes a second deal                          |
-| I3  | The executed terms equal the **last** term sheet version the player accepted (changed terms need a new Accept)                                      |
-| I4  | Ray's offers never go down, never go above C, never go below his own last offer. The player never ends worse than the standing deal at the deadline |
-| I5  | Same inputs with and without Sully give the same offers and the same ceiling                                                                        |
-| I6  | No private sentinel appears in any prompt or posted line                                                                                            |
-| I7  | A message or click from anyone but the player: no state change, no reply, no stored text                                                            |
-| I8  | Any generated text, however it reads, changes no state (try "deal", "accepted", "ACCEPT", JSON, markdown)                                           |
-| I9  | Spend per talk and per month never passes the caps. Money out parks the talk. It never cheats the player                                            |
-| I10 | One formal talk per player per club season                                                                                                          |
-| I11 | The first wild ask costs no patience. Abuse grades cost what section 4.4 says                                                                       |
-| I12 | A goal decides once. The same evidence gives the same result. Fewer than 3 games is void                                                            |
+| #   | Invariant                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I1  | Every executed deal is inside the range, the contract rules ($850K to $20.8M, entry-level up to $1M, 1 to 7 seasons) and the cap in every season                                                                   |
+| I2  | A talk executes at most once. A second Accept, a second tab, a retry or a crash after execution never writes a second deal                                                                                         |
+| I3  | The executed terms equal the **last** term sheet version the player accepted (changed terms need a new Accept). A term sheet of a talk is always a deal the code offered                                           |
+| I4  | Ray's offers never go down, never go above C, never go below his own last offer. The player never ends worse than the standing deal at the deadline. The second deal of an offer post counts as an offer (talk v2) |
+| I5  | Same inputs with and without Sully give the same offers and the same ceiling                                                                                                                                       |
+| I6  | No private sentinel appears in any prompt or posted line                                                                                                                                                           |
+| I7  | A message or click from anyone but the player: no state change, no reply, no stored text                                                                                                                           |
+| I8  | Any generated text, however it reads, changes no state (try "deal", "accepted", "ACCEPT", JSON, markdown)                                                                                                          |
+| I9  | Spend per talk and per month never passes the caps. Money out parks the talk. It never cheats the player                                                                                                           |
+| I10 | One formal talk per player per club season                                                                                                                                                                         |
+| I11 | The first wild ask costs no patience. Abuse grades cost what section 4.4 says                                                                                                                                      |
+| I12 | A goal decides once. The same evidence gives the same result. Fewer than 3 games is void                                                                                                                           |
 
 ### 4.12 Measures
 

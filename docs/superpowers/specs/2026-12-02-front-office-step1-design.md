@@ -189,6 +189,14 @@ rule for everybody, with or without Sully.
   the range (1.15 F): the opening is C, and Ray says it is as close to the current deal as he can go. K above the top of the range
   (his numbers do not support the deal): the opening is 92% of C, below K, and Ray says in plain words that the numbers do not
   support the current deal. No private word is used in those lines. Ray never lowers an offer.
+- **Two deals on every offer post** (talk v2, 2026-12-04). The opening, a hold, a move and the final offer each come as two deals,
+  made by code (`dealOptions`): the offer itself, and the same offer at a second term. The second term: an offer longer than 2
+  seasons is paired with 2 seasons; an offer of 1 or 2 seasons is paired with the fair term when that is 4 or more, else with 4.
+  The second price is the term rule (5.3, rounded down to the $25K step), never lower than any offer Ray already made for that
+  term (earlier offers moved to the term, and a second deal he already showed for that very term), inside the range, never above
+  C of its own term unless Ray's own earlier offer for it was higher. Each deal has a "Take N seasons" button. A pick (button, or
+  words such as "I'll take the 2 years") makes the code-made term sheet for exactly that deal, after Dot's cap check; a term the
+  code did not offer is no pick. Nothing binds until Accept (8.1). The stored turn records both deals.
 - **Ray never raises by himself.** He moves up only after a **reason** the code can check: a goal met (from the goal records), a
   contract year (a fact), a term trade, a stat the player cited that matches the sheet, or a comparable he asked for. Each valid
   reason closes half of the gap to C. A move without a reason is a hold.
@@ -254,7 +262,11 @@ open -> offered -> accepted -> executed
 accepted -> blocked (cap check or stale deal at execution)
 ```
 
-1. Opening: code builds the snapshot, the opening offer, and posts Ray's line. The thread is named "Contract talks: <gamertag>".
+1. Opening: code builds the snapshot and the opening deals. Before the player is asked anything, Sully (the agent) and Ray
+   exchange three short lines in the thread (talk v2): Sully argues for the player with his own numbers this season against his
+   career line, or concedes a down year honestly; Ray answers; Sully tells him to put it to the player. Each is one writer call
+   with a fixed template as fallback; the lines name no offer, no money and no term, and promise nothing. Then Ray posts his line
+   and the two deals with their buttons. The thread is named "Contract talks: <name>".
 2. Each **player message** in the thread: guards (6.4), screen, intent, decision (code), lines (AI), checks (4), post.
 3. **Offered:** when the player's ask is at or below C, or he says he takes Ray's offer, code runs Dot's cap check (8.2). If it
    passes, Ray posts the **term sheet** (fixed text, code-made) with **Accept** and **Not yet**. If the cap check fails, Dot says so with
@@ -282,6 +294,12 @@ level is read again at every turn.
 - Patience starts at 3. A **fair ask** (inside the range) costs 0. The **first** wild ask costs **0** (an opening joke is free). Later
   wild asks, or the same ask again with no new reason after a hold, cost 1. Abuse: mild (plain name-calling) costs 1 (operator 2026-12-03); strong costs 2; severe ends the talk at once
   with one firm line that never repeats the abuse (the existing abuse grades, `press/abuse.ts`).
+- **Ray says why** (talk v2). The lines give real reasons, from code facts only: the player's own numbers this season against his
+  career line (points a game, or save percentage; this season comes from his counted games and is frozen when the talk opens;
+  "last season" is not in the data, so the comparison is this season against the career line, where the newer titles count more),
+  the effect of a season goal he met or did not reach, and "a shorter deal pays more a season" in the first offer. A move names the
+  reason that moved it. When patience falls for a repeated or an out-of-reach ask, Ray says in plain words that his time is short
+  (never the word patience, never a count); the first fall warns that one more brings in Hal; the next is the last word.
 - At patience 1, **Hal** may close the talk (one line), and Ray posts the final offer. At patience 0 the final offer stands for 24
   hours, then the talk is `ended`.
 - A talk **ends** when: the player says he is done, patience is 0, the rounds are used, Hal closes it, or you abort it.
@@ -293,7 +311,7 @@ level is read again at every turn.
 
 ### 7.1 Sully for everybody (decided 2026-12-02)
 
-Sully represents **every** player automatically. He is named in Ray's opening line ("Sully is here for you"). A player can say
+Sully represents **every** player automatically. He speaks in the opening exchange with Ray (talk v2) before the first offer. A player can say
 "I'll speak for myself" and Sully steps back to the two moments in 7.3. Sully **never** gets better terms: the ceiling C, the
 range and the ladder are the same function for every player, with or without Sully (a property test checks it).
 
