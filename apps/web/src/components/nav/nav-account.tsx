@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOutAndReload } from '@/components/auth/sign-out-button'
-import { NavMenu, navMenuItemClass } from './nav-menu'
-import { isActive } from './nav-links'
+import { NAV_MENU_HEADING, NavMenu, navMenuItemClass } from './nav-menu'
+import { activeHref, adminLinksFor, memberLinks, type AccountMenuLink } from './admin-links'
 
 /** What `/api/me` answers (app/api/me/route.ts). */
 type MeBody = {
@@ -44,8 +44,8 @@ function parseMe(body: unknown): SessionState {
  * keeps its size while loading, so nothing shifts.
  *
  * In the bar the picture opens the account menu: your account, your player
- * card, admin tools (admins only) and sign out. In the drawer it stays one
- * YOUR ACCOUNT button — the drawer has no room for a second menu.
+ * card, every admin page (admins only, under an Admin label) and sign out.
+ * In the drawer it stays one YOUR ACCOUNT button — the drawer has no room for a second menu.
  */
 export function NavAccount({
   variant,
@@ -114,38 +114,37 @@ export function NavAccount({
 function AccountMenuItems({ session }: { session: Extract<SessionState, { status: 'in' }> }) {
   const pathname = usePathname()
   const [signingOut, setSigningOut] = useState(false)
-  const links = [
-    { href: '/account', label: 'Your account' },
-    { href: session.playerPath, label: 'Your player card' },
-    ...(session.role === 'admin'
-      ? [
-          { href: '/admin', label: 'Admin tools' },
-          { href: '/admin/press-box', label: 'Press Box' },
-        ]
-      : []),
-  ]
+  const member = memberLinks(session.playerPath)
+  const admin = adminLinksFor(session.role)
+  const active = activeHref(
+    pathname,
+    [...member, ...admin].map((l) => l.href),
+  )
+  const row = ({ href, label }: AccountMenuLink) => (
+    <Link
+      prefetch
+      key={href}
+      href={href}
+      aria-current={href === active ? 'page' : undefined}
+      className={navMenuItemClass(href === active)}
+    >
+      {label}
+    </Link>
+  )
 
   return (
     <>
       <p className="truncate px-4 pb-2 pt-1.5 text-xs text-fg-4">
         Signed in as <span className="text-fg-2">{session.name}</span>
       </p>
-      {links.map(({ href, label }) => {
-        // Under /admin/press-box only Press Box lights up, not Admin tools too.
-        const active =
-          isActive(pathname, href) && !(href === '/admin' && isActive(pathname, '/admin/press-box'))
-        return (
-          <Link
-            prefetch
-            key={href}
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={navMenuItemClass(active)}
-          >
-            {label}
-          </Link>
-        )
-      })}
+      {member.map(row)}
+      {admin.length > 0 && (
+        <>
+          <div aria-hidden className="mx-4 my-1.5 border-t border-border" />
+          <p className={NAV_MENU_HEADING}>Admin</p>
+          {admin.map(row)}
+        </>
+      )}
       <div aria-hidden className="mx-4 my-1.5 border-t border-border" />
       <button
         type="button"
