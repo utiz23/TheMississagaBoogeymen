@@ -1,4 +1,4 @@
-import { ADMIN_LINK_GROUPS } from '@/lib/admin-links'
+import { ADMIN_LINK_GROUPS } from '../../lib/admin-links.ts'
 
 /**
  * The rows of the account menu (nav-account.tsx), as plain data so the rules

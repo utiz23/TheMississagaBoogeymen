@@ -20,7 +20,7 @@ void test('a non-admin session has no /admin href', () => {
   )
 })
 
-void test('an admin session lists every admin page once, in the hub's order (one shared list)', () => {
+void test('an admin session lists every admin page once, in the hub order (one shared list)', () => {
   assert.deepEqual(
     adminLinksFor('admin').map((l) => l.label),
     [
