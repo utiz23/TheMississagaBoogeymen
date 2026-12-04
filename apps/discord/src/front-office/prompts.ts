@@ -39,6 +39,11 @@ export const FO_LINE_KEYS = [
   'parked',
   'ended',
   'frozen',
+  // closing lines: a talk that ends or pauses says so (task clear-endings)
+  'idle',
+  'blocked',
+  'aborted',
+  'reopened',
   // any of the four may answer abuse
   'severe',
   // Dot
@@ -62,6 +67,8 @@ export const FO_LINE_KEYS = [
   'goal_missed_soft',
   'goal_too_soft',
   'goal_reminder',
+  'goal_expired',
+  'goal_void',
   // after the deal is made (the only lines that may say it is)
   'announce',
   'override',
@@ -166,6 +173,34 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     dealSigned: false,
     uses: [],
     guide: 'The operator paused the talks. Nothing moves.',
+  },
+  idle: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: ['labels'],
+    guide: 'No reply for three days. The talk is on hold. He can write here to pick it up again.',
+  },
+  blocked: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide: 'The Accept could not be carried out. Nothing was written. The talks are over.',
+  },
+  aborted: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide: 'The front office closed the talks. His current deal stands. He can open new talks.',
+  },
+  reopened: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide: 'The front office closed this thread so he can open new talks.',
   },
   severe: {
     speakers: ['ray', 'dot', 'bunk', 'sully'],
@@ -303,6 +338,20 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     uses: ['goal'],
     guide: 'The player has not answered the goal. A short reminder.',
   },
+  goal_expired: {
+    speakers: GOAL_SPEAKERS,
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide: 'Nobody answered the goal. It is off the table. No penalty.',
+  },
+  goal_void: {
+    speakers: GOAL_SPEAKERS,
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide: 'Too few games to count. The goal closes with no result and no penalty.',
+  },
   announce: {
     speakers: ['ray'],
     model: true,
@@ -377,6 +426,8 @@ export interface FoFacts {
   goal?: FoGoalFact
   /** Season labels the line may name ("Season 2", "Season 4, NHL 27 or 28"): their numbers are allowed. */
   seasonLabels?: readonly string[]
+  /** The deadline as code writes it ("Jan 12, 5:00 PM Edmonton time"). A fixed line may say it as it is. */
+  deadlineLabel?: string
 }
 
 /** The part of a `Decision` a line may see. A whole `Decision` is accepted; the rest is dropped. */
@@ -463,6 +514,7 @@ function copyFacts(f: FoFacts | undefined): FoFacts {
     }
   }
   if (f.seasonLabels !== undefined) out.seasonLabels = [...f.seasonLabels]
+  if (f.deadlineLabel !== undefined) out.deadlineLabel = f.deadlineLabel
   return out
 }
 
@@ -513,6 +565,9 @@ export function makeBrief(input: FoBriefInput): FoBrief | null {
     ...(uses.includes('labels') && all.seasonLabels !== undefined
       ? { seasonLabels: all.seasonLabels }
       : {}),
+    ...(uses.includes('labels') && all.deadlineLabel !== undefined
+      ? { deadlineLabel: all.deadlineLabel }
+      : {}),
   }
   const offer = uses.includes('offer') ? (input.decision?.offer ?? input.deal ?? null) : null
   const reasonKeys = [...(input.decision?.reasonKeys ?? [])]
@@ -551,7 +606,12 @@ export function briefContext(brief: FoBrief): FoLineContext {
   const goal = brief.facts.goal
   return {
     allowedNumbers: brief.allowedNumbers,
-    allowedNames: [brief.playerName, ...brief.askedNames],
+    // The deadline label is code text (dates, month names): it is masked like a name.
+    allowedNames: [
+      brief.playerName,
+      ...brief.askedNames,
+      ...(brief.facts.deadlineLabel === undefined ? [] : [brief.facts.deadlineLabel]),
+    ],
     rosterNames: brief.rosterNames,
     dealSigned: brief.dealSigned,
     speaker: brief.speaker,

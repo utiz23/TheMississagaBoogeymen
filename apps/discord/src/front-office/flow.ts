@@ -22,6 +22,7 @@ import {
   type FoRoute,
   type MenuAction,
 } from './gateway.ts'
+import { deadlineAt, edmontonStamp } from './deadline.ts'
 import { foThreadName } from './threads.ts'
 import {
   makeCtx,
@@ -74,7 +75,8 @@ export const BLOCKED_CAP_TEXT =
   'The cap check stopped this deal. Dot has posted the numbers. Nothing was written.'
 export const BLOCKED_TEXT = 'This sheet cannot be used. Nothing was written.'
 export const TRIAL_TEXT_PRIVATE = 'Trial: no deal written.'
-export const TRIAL_LINE = 'Trial: the Accept was received. No deal was written.'
+export const TRIAL_LINE =
+  'Trial: the Accept was received. No deal was written. This talk stays open.'
 export const NOT_YET_TEXT = 'No problem. That sheet is closed. Tell Ray what you want.'
 export const DOT_LIMIT_TEXT = 'Dot has answered three questions today. Ask again tomorrow.'
 export const DOT_NOBODY_TEXT = 'Dot has no teammates to compare with right now.'
@@ -105,6 +107,10 @@ const LIVE: readonly NegotiationState[] = [
   'frozen',
   'idle',
 ]
+
+/** What the database writes as `ended_reason` when the operator aborts or reopens a talk (queries/front-office.ts). */
+const ABORT_NOTE = 'aborted by the operator'
+const REOPEN_NOTE = '(reopened by the operator)'
 
 const JOIN_BOTS: readonly FoBotId[] = ['dot', 'bunk', 'hal', 'sully']
 
@@ -476,15 +482,30 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       case 'already_done':
         return { text: DONE_TEXT }
       case 'blocked_stale':
+        await blockedLine(talk)
         return { text: BLOCKED_STALE_TEXT }
       case 'blocked_cap': {
         await dotBlocked(talk, exec)
+        await blockedLine(talk)
         return { text: BLOCKED_CAP_TEXT }
       }
       case 'blocked_range':
+        await blockedLine(talk)
+        return { text: BLOCKED_TEXT }
       case 'not_accepted':
         return { text: BLOCKED_TEXT }
     }
+  }
+
+  /**
+   * The talk is `blocked` (a final state): Ray tells the thread the talks are over. The database
+   * moved the talk accepted -> blocked once; only that call gets here, so the line is said once.
+   */
+  async function blockedLine(talk: TalkPassRow): Promise<void> {
+    const player = await store.getPlayer(talk.playerId)
+    if (player === null || !player.isMember || player.pressLevel === 'out') return
+    const c = await makeCtx(rt, talk, player, null, talk.roundsUsed)
+    await speak(rt, c, { speaker: 'ray', key: 'blocked' })
   }
 
   /** Dot posts the true numbers when the execution transaction found the cap broken. */
@@ -584,6 +605,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       try {
         const exec = await store.executeAgreedDeal(t.id, t.acceptedBy)
         log(`[frontoffice] sweep: talk ${String(t.id)}: ${exec.status}`)
+        if (exec.status.startsWith('blocked')) await blockedLine(t)
       } catch (err: unknown) {
         log(`[frontoffice] sweep: talk ${String(t.id)}: ${reasonText(err)}`)
       }
@@ -609,12 +631,48 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     }
   }
 
+  /**
+   * The operator closes a talk on the admin page: Abort, or Reopen (an undone or overridden talk
+   * freed so the player may open new talks). The web side posts nothing, so the pass says it once in
+   * the thread. The state is the operator's, so the marker lives here, in memory: the first pass of
+   * a process only learns which talks are closed already (a deploy must not wake old threads), and a
+   * talk is announced once per process. A talk closed while the process is down is not announced.
+   */
+  const closedSeen = new Set<number>()
+  let closedLearned = false
+
+  const closedKind = (t: TalkPassRow): 'aborted' | 'reopened' | null => {
+    if (t.origin !== 'talks' || t.state !== 'cancelled' || t.threadId === null) return null
+    const why = t.endedReason ?? ''
+    if (why.endsWith(REOPEN_NOTE)) return 'reopened'
+    return why === ABORT_NOTE ? 'aborted' : null
+  }
+
+  async function closedByOperator(rows: readonly TalkPassRow[]): Promise<void> {
+    for (const t of rows) {
+      const kind = closedKind(t)
+      if (kind === null || closedSeen.has(t.id)) continue
+      closedSeen.add(t.id) // claimed before the post: never twice in this process
+      if (!closedLearned) continue
+      try {
+        const player = await store.getPlayer(t.playerId)
+        if (player === null || !player.isMember || player.pressLevel === 'out') continue
+        const c = await makeCtx(rt, t, player, null, t.roundsUsed)
+        await speak(rt, c, { speaker: 'ray', key: kind })
+      } catch (err: unknown) {
+        log(`[frontoffice] pass: talk ${String(t.id)}: closing line: ${reasonText(err)}`)
+      }
+    }
+    closedLearned = true
+  }
+
   async function pass(_settings: FoSettings): Promise<void> {
     const now = deps.now()
     let actions = 0
     const rows = await store.listTalksForPass()
     await sweepAccepted(rows, now)
     await sweepAbandonedOpenings(rows, now)
+    await closedByOperator(rows)
     for (const t of rows) {
       if (actions >= MAX_ACTIONS_PER_PASS) break
       if (
@@ -633,7 +691,10 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
           await endLine(t)
         } else if (age >= FO_LIMITS.idleHours * HOUR) {
           actions++
+          // The state change is the claim: an idle talk is not looked at again, so the pause line
+          // is said once. It is lost, never doubled, if the post fails.
           await store.updateNegotiation(t.id, { state: 'idle', endedReason: 'silence' })
+          await idleLine(t, now)
         } else if (age >= FO_LIMITS.silenceNudgeHours * HOUR) {
           const turns = await store.listTurns(t.id)
           if (turns.some((x) => x.decision.sullyLine === 'nudge')) continue
@@ -666,6 +727,24 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       },
     })
     await speak(rt, c, { speaker: 'sully', key: 'nudge' })
+  }
+
+  /** Ray parks the talk: it resumes when the player writes, until the season deadline. */
+  async function idleLine(t: TalkPassRow, now: Date): Promise<void> {
+    const player = await store.getPlayer(t.playerId)
+    if (player === null || !player.isMember || player.pressLevel === 'out') return
+    const season = await store.getClubSeason()
+    const deadline = season === null ? null : deadlineAt(season)
+    const label =
+      deadline !== null && deadline.getTime() > now.getTime()
+        ? `${edmontonStamp(deadline)} Edmonton time`
+        : null
+    const c = await makeCtx(rt, t, player, null, t.roundsUsed)
+    await speak(rt, c, {
+      speaker: 'ray',
+      key: 'idle',
+      ...(label === null ? {} : { facts: { deadlineLabel: label } }),
+    })
   }
 
   async function endLine(t: TalkPassRow): Promise<void> {

@@ -212,6 +212,9 @@ void test('an executed talk deal is announced once: Ray in the thread, Barlow in
     ],
   )
   assert.match(r.sent[0]?.content ?? '', /Player A is signed: \$4M a season for 3 seasons/)
+  // the model line ends with the closing sentence, added by code (the Barlow write-up has none)
+  assert.match(r.sent[0]?.content ?? '', /The deal is live and these talks are closed\.$/)
+  assert.doesNotMatch(r.sent[1]?.content ?? '', /talks are closed/)
   assert.match(r.sent[1]?.content ?? '', /Player A: One-way, \$4M a season, 3 seasons/)
   assert.equal(a.pending(), 0)
   assert.equal(r.claims.n, 2)
@@ -313,6 +316,7 @@ void test('an undo is announced by Ray with a fixed line and no model call; it n
     [['ray', THREAD]],
   )
   assert.match(r.sent[0]?.content ?? '', /put Player A's earlier deal back in place/)
+  assert.match(r.sent[0]?.content ?? '', /These talks are closed for this season\.$/)
   assert.equal(r.reqs.length, 0)
 })
 
@@ -328,6 +332,7 @@ void test('an override is announced by Ray with the new terms; the operator reas
   assert.equal(r.sent.length, 1)
   assert.equal(r.sent[0]?.who, 'ray')
   assert.match(r.sent[0]?.content ?? '', /\$5\.5M/)
+  assert.match(r.sent[0]?.content ?? '', /The new deal is live and these talks are closed\.$/)
   const everything = JSON.stringify([r.reqs, r.sent, r.recorded, r.logs])
   assert.ok(!everything.includes('SENTINEL'), 'no private value anywhere')
   // an override line is not Barlow's write-up: the GM edit has no negotiated talk to write up
@@ -538,7 +543,7 @@ void test('a failing writer falls back to templates and the posts still go out',
   )
   assert.equal(
     r.sent[0]?.content,
-    'We have a deal. Player A is signed at $4M a season for 3 seasons.',
+    'We have a deal. Player A is signed at $4M a season for 3 seasons. The deal is live and these talks are closed.',
   )
   assert.equal(
     r.sent[1]?.content,

@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import { lineProblems } from './checks.ts'
 import { allPairs, fxInput } from './line-fixtures.ts'
 import { FO_LINES, briefContext, makeBrief } from './prompts.ts'
-import { FO_TEMPLATES, templateLine, templatePairs, templateVariants } from './templates.ts'
+import {
+  FO_CLOSERS,
+  FO_TEMPLATES,
+  templateLine,
+  templatePairs,
+  templateVariants,
+  withCloser,
+} from './templates.ts'
 
 void test('every speaker and key of the registry has a template', () => {
   assert.deepEqual(templatePairs(), allPairs())
@@ -133,4 +140,118 @@ void test('Go easy: the scolding goal line is never used, and the soft lines nev
       )
     }
   }
+})
+
+// ── closing lines (task clear-endings) ──────────────────────────────────────
+
+const lineOf = (
+  key: Parameters<typeof fxInput>[0],
+  speaker: Parameters<typeof fxInput>[1],
+  over: Parameters<typeof fxInput>[3] = {},
+): string => {
+  const b = makeBrief(fxInput(key, speaker, 'full', over))
+  assert.ok(b !== null, `${key}/${speaker}`)
+  const t = templateLine(b)
+  assert.ok(t !== null, `${key}/${speaker}`)
+  return t
+}
+
+void test('every talk ending says the talks are over and that the current deal stands', () => {
+  for (const [key, speaker] of [
+    ['severe', 'ray'],
+    ['severe', 'dot'],
+    ['severe', 'bunk'],
+    ['severe', 'sully'],
+    ['walk', 'ray'],
+    ['blocked', 'ray'],
+    ['ended', 'ray'],
+    ['aborted', 'ray'],
+  ] as const) {
+    const t = lineOf(key, speaker)
+    assert.match(
+      t,
+      /\b(?:talks|thread)\b[^.]*\b(?:over|closed)\b|closed these talks/i,
+      `${key}/${speaker}: ${t}`,
+    )
+    assert.match(t, /current deal stands/i, `${key}/${speaker}: ${t}`)
+  }
+  assert.match(lineOf('walk', 'ray'), /over for this season/)
+  assert.match(
+    lineOf('severe', 'ray'),
+    /^That is over the line\. These talks are over\. Your current deal stands\.$/,
+  )
+})
+
+void test('an ending line never repeats the player text', () => {
+  for (const [key, speaker] of [
+    ['severe', 'ray'],
+    ['walk', 'ray'],
+    ['blocked', 'ray'],
+    ['goal_expired', 'ray'],
+  ] as const) {
+    const b = makeBrief(
+      fxInput(key, speaker, 'full', { playerText: 'you are a useless idiot clown' }),
+    )
+    assert.ok(b !== null)
+    const t = templateLine(b) ?? ''
+    assert.doesNotMatch(t, /useless|idiot|clown/i)
+    assert.deepEqual(
+      lineProblems(t, briefContext(b)).map((p) => p.code),
+      [],
+    )
+  }
+})
+
+void test('the idle line says how to resume, and by when when the deadline is known', () => {
+  const noDate = lineOf('idle', 'ray')
+  assert.match(noDate, /write here any time/)
+  const label = 'Jan 12, 5:00 PM Edmonton time'
+  const b = makeBrief(fxInput('idle', 'ray', 'full', { facts: { deadlineLabel: label } }))
+  assert.ok(b !== null)
+  const t = templateLine(b) ?? ''
+  assert.ok(t.includes(`before ${label}`), t)
+  assert.deepEqual(
+    lineProblems(t, briefContext(b)).map((p) => p.code),
+    [],
+  )
+  // the easy level gets the same line, and it passes too
+  const e = makeBrief(fxInput('idle', 'ray', 'easy', { facts: { deadlineLabel: label } }))
+  assert.ok(e !== null)
+  assert.deepEqual(
+    lineProblems(templateLine(e) ?? '', briefContext(e)).map((p) => p.code),
+    [],
+  )
+})
+
+void test('a goal that expires or is void says so and says no penalty, in every setter voice', () => {
+  for (const speaker of ['ray', 'hal', 'bunk'] as const) {
+    assert.match(lineOf('goal_expired', speaker), /off the table/)
+    assert.match(lineOf('goal_expired', speaker), /no penalty|costs you nothing/i)
+    assert.match(lineOf('goal_void', speaker), /closed/)
+    assert.match(lineOf('goal_void', speaker), /no penalty/i)
+  }
+})
+
+void test('the closing sentences pass the line checks on top of the deal lines', () => {
+  for (const [key, speaker] of [
+    ['announce', 'ray'],
+    ['override', 'ray'],
+    ['undo', 'ray'],
+  ] as const) {
+    for (const level of ['full', 'easy'] as const) {
+      const b = makeBrief(fxInput(key, speaker, level))
+      assert.ok(b !== null)
+      assert.ok(FO_CLOSERS[key] !== undefined)
+      for (const v of templateVariants(b)) {
+        const line = withCloser(key, v)
+        assert.ok(line.endsWith(FO_CLOSERS[key] ?? '?'))
+        assert.deepEqual(
+          lineProblems(line, briefContext(b)).map((p) => p.code),
+          [],
+          line,
+        )
+      }
+    }
+  }
+  assert.equal(withCloser('hold', 'x'), 'x')
 })

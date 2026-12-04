@@ -52,7 +52,9 @@ const withGoal =
     return g === null ? null : f(b, g)
   }
 
-const SEVERE: Variants = () => ['That is over the line. These talks are over.']
+const SEVERE: Variants = () => [
+  'That is over the line. These talks are over. Your current deal stands.',
+]
 
 type Table = Partial<Record<FoLineKey, Partial<Record<FoSpeaker, Variants>>>>
 
@@ -89,7 +91,9 @@ export const FO_TEMPLATES: Table = {
     ],
   },
   walk: {
-    ray: (b) => [`Understood, ${n(b)}. Your current deal stands as it is.`],
+    ray: (b) => [
+      `Understood, ${n(b)}. These talks are over for this season. Your current deal stands.`,
+    ],
   },
   press_accept: {
     ray: (b) => [
@@ -106,11 +110,42 @@ export const FO_TEMPLATES: Table = {
   frozen: {
     ray: () => ['The front office has paused these talks. Nothing moves until they reopen.'],
   },
+  idle: {
+    ray: (b) => {
+      const when = b.facts.deadlineLabel
+      return [
+        when === undefined
+          ? `I will park this talk, ${n(b)}. You can write here any time and we pick it up again.`
+          : `I will park this talk, ${n(b)}. You can write here any time before ${when} and we pick it up again.`,
+      ]
+    },
+  },
+  blocked: {
+    ray: (b) => [
+      `The term sheet cannot be used, ${n(b)}. These talks are over for this season. Your current deal stands.`,
+    ],
+  },
+  aborted: {
+    ray: (b) => [
+      `The front office has closed these talks, ${n(b)}. Your current deal stands. You can open new talks any time with /deal.`,
+    ],
+  },
+  reopened: {
+    ray: (b) => [
+      `The front office has cleared your talks for this season, ${n(b)}. This thread is closed. You can open new talks any time with /deal.`,
+    ],
+  },
   severe: {
     ray: SEVERE,
-    dot: () => ['That is over the line. I am finished here.'],
-    bunk: () => ['That is over the line. We are finished here.'],
-    sully: (b) => [`That is over the line, ${n(b)}. I will not continue.`],
+    dot: () => [
+      'That is over the line. I am finished here. The talks are over and your current deal stands.',
+    ],
+    bunk: () => [
+      'That is over the line. We are finished here. The talks are over and your current deal stands.',
+    ],
+    sully: (b) => [
+      `That is over the line, ${n(b)}. I will not continue. The talks are over and your current deal stands.`,
+    ],
   },
 
   // ── Dot ────────────────────────────────────────────────────────────────
@@ -216,6 +251,21 @@ export const FO_TEMPLATES: Table = {
     bunk: (b) => [`${n(b)}, the target is waiting. Press Accept, or name your own number.`],
   },
 
+  goal_expired: {
+    ray: (b) => [
+      `I am taking this goal off the table, ${n(b)}. It costs you nothing. I may set another later.`,
+    ],
+    hal: (b) => [`${n(b)}, no answer, so the goal is off the table. There is no penalty.`],
+    bunk: (b) => [`The goal is off the table, ${n(b)}. No penalty. Keep competing.`],
+  },
+  goal_void: {
+    ray: (b) => [
+      `There were too few games to count, ${n(b)}. The goal is closed with no result and no penalty.`,
+    ],
+    hal: (b) => [`Not enough games, ${n(b)}, so the goal is closed. No result and no penalty.`],
+    bunk: (b) => [`Not enough games to count, ${n(b)}. The goal is closed. No penalty.`],
+  },
+
   // ── after the deal ─────────────────────────────────────────────────────
   announce: {
     ray: withOffer((b, o) => [`We have a deal. ${n(b)} is signed at ${o}.`]),
@@ -253,4 +303,21 @@ export function templatePairs(): [FoLineKey, FoSpeaker][] {
   return (Object.keys(FO_LINES) as FoLineKey[]).flatMap((k) =>
     FO_LINES[k].speakers.map((s): [FoLineKey, FoSpeaker] => [k, s]),
   )
+}
+
+/**
+ * The sentence that ends a talk after a deal line (task clear-endings). The announce, override and
+ * undo lines say what was done; this says the talks are over and what the player has now. It is
+ * added by code to the line that was written (a model line or the template), after the checks.
+ */
+export const FO_CLOSERS: Partial<Record<FoLineKey, string>> = {
+  announce: 'The deal is live and these talks are closed.',
+  override: 'The new deal is live and these talks are closed.',
+  undo: 'These talks are closed for this season.',
+}
+
+/** The line with its closing sentence; the line itself when its key has none. */
+export function withCloser(key: FoLineKey, line: string): string {
+  const closer = FO_CLOSERS[key]
+  return closer === undefined ? line : `${line} ${closer}`
 }

@@ -586,14 +586,22 @@ void test('result: a player who turns on "Leave me out" mid-window has his open 
   assert.equal(r.fops.sent.length, 0)
 })
 
-void test('result: too few games is void and says nothing', async () => {
+void test('result: too few games is void: the setter says it closed with no result and no penalty, once, with no model call', async () => {
   const { r, g } = resultRig('full', { goals: 3, assists: 3 }, 2, {
     fromAt: iso(T0 - 22 * DAY),
     proposedAt: iso(T0 - 23 * DAY),
   })
   await goalPass(r.deps, NOW)
   assert.equal(r.fake.goal(g.id).status, 'void')
-  assert.equal(r.fops.sent.length, 0)
+  const posts = r.fops.inThread('thread-goal')
+  assert.equal(posts.length, 1)
+  assert.match(
+    posts[0]?.msg.content ?? '',
+    /too few games to count.*closed with no result and no penalty/,
+  )
+  assert.equal(r.model.count(), 0)
+  await goalPass(r.deps, NOW)
+  assert.equal(r.fops.inThread('thread-goal').length, 1, 'never twice')
 })
 
 void test('result: a window still running stays open and says nothing', async () => {
@@ -667,8 +675,71 @@ void test('reminder: one after 48 hours, then the goal expires 48 hours later wi
   r.clock.now = T0 + GOAL_EXPIRE_AFTER_REMIND_MS
   await goalPass(r.deps, new Date(r.clock.now))
   assert.equal(r.fake.goal(g.id).status, 'expired')
-  assert.equal(r.fops.inThread('th').length, 1) // no post on expiry
+  // one closing line from the setter: the goal is off the table, no penalty
+  const after = r.fops.inThread('th')
+  assert.equal(after.length, 2)
+  assert.equal(after[1]?.bot, 'ray')
+  assert.match(after[1]?.msg.content ?? '', /off the table.*costs you nothing/)
+  assert.equal(r.model.count(), 0)
   assert.equal(goalResultGoodwill('void'), 0) // an expired pitch is not even a closed result: no good will
+  // never twice
+  r.clock.now += 20 * 60_000
+  await goalPass(r.deps, new Date(r.clock.now))
+  assert.equal(r.fops.inThread('th').length, 2)
+})
+
+void test('expiry: Hal and Bunk close in their own voice; "Leave me out" gets no line; a failed post is not repeated', async () => {
+  const hal = rig()
+  hal.fake.add(player(1), 10_000_000, games(6))
+  const g = hal.fake.seed({
+    playerId: 1,
+    setter: 'hal',
+    proposedAt: iso(T0 - 120 * HOUR),
+    threadId: 'th',
+    result: { remindedAt: iso(T0 - GOAL_EXPIRE_AFTER_REMIND_MS - HOUR) },
+  })
+  await goalPass(hal.deps, NOW)
+  assert.equal(hal.fake.goal(g.id).status, 'expired')
+  assert.equal(hal.fops.inThread('th')[0]?.bot, 'hal')
+  assert.match(hal.fops.inThread('th')[0]?.msg.content ?? '', /off the table.*no penalty/i)
+
+  const bunk = rig()
+  bunk.fake.add(player(1), 4_000_000, games(6))
+  bunk.fake.seed({
+    playerId: 1,
+    setter: 'bunk',
+    proposedAt: iso(T0 - 120 * HOUR),
+    threadId: 'th',
+    result: { remindedAt: iso(T0 - GOAL_EXPIRE_AFTER_REMIND_MS - HOUR) },
+  })
+  await goalPass(bunk.deps, NOW)
+  assert.equal(bunk.fops.inThread('th')[0]?.bot, 'bunk')
+
+  const out = rig()
+  out.fake.add(player(1, 'out'), 4_000_000, games(6))
+  out.fake.seed({
+    playerId: 1,
+    proposedAt: iso(T0 - 120 * HOUR),
+    threadId: 'th',
+    result: { remindedAt: iso(T0 - GOAL_EXPIRE_AFTER_REMIND_MS - HOUR) },
+  })
+  await goalPass(out.deps, NOW)
+  assert.equal(out.fops.sent.length, 0)
+
+  const fail = rig()
+  fail.fake.add(player(1), 4_000_000, games(6))
+  const f = fail.fake.seed({
+    playerId: 1,
+    proposedAt: iso(T0 - 120 * HOUR),
+    threadId: 'th',
+    result: { remindedAt: iso(T0 - GOAL_EXPIRE_AFTER_REMIND_MS - HOUR) },
+  })
+  fail.fops.failing.add('send')
+  await goalPass(fail.deps, NOW)
+  assert.equal(fail.fake.goal(f.id).status, 'expired', 'claimed before the post')
+  fail.fops.failing.clear()
+  await goalPass(fail.deps, new Date(fail.clock.now + 20 * 60_000))
+  assert.equal(fail.fops.inThread('th').length, 0)
 })
 
 void test('reminder: nothing before 48 hours; nothing for "Leave me out"; Hal and Bunk remind in their own voice', async () => {
@@ -722,14 +793,16 @@ void test('deadline scoring: an active goal is scored now, with the games so far
   assert.equal(miss.fake.goal(m.id).status, 'missed')
 })
 
-void test('deadline scoring: fewer than 3 games is void and silent; a pitch nobody accepted is left alone', async () => {
+void test('deadline scoring: fewer than 3 games is void and the setter says so; a pitch nobody accepted is left alone', async () => {
   const r = rig()
   r.fake.add(player(1), 4_000_000, games(2, { goals: 2, assists: 2 }))
   const g = activeGoal(r)
   const open = r.fake.seed({ playerId: 1, status: 'proposed', threadId: 'p' })
   await scoreOpenGoalsAt(r.deps, NOW)
   assert.equal(r.fake.goal(g.id).status, 'void')
-  assert.equal(r.fops.sent.length, 0)
+  assert.equal(r.fops.sent.length, 1)
+  assert.match(r.fops.inThread('thread-goal')[0]?.msg.content ?? '', /goal is closed/)
+  assert.equal(r.fops.inThread('p').length, 0)
   assert.equal(r.fake.goal(open.id).status, 'proposed')
 })
 

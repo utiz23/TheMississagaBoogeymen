@@ -14,6 +14,7 @@ import { FoTargetError, type FoDiscordOps } from './discord-ops.ts'
 import type { FoBriefInput } from './prompts.ts'
 import type { FoPassStep, SwitchName } from './service.ts'
 import { foRecorder, spendGate } from './spend.ts'
+import { withCloser } from './templates.ts'
 import { writeFoLine, type FoSpend } from './writer.ts'
 
 /**
@@ -237,9 +238,10 @@ export function createAnnouncer(deps: AnnounceDeps): Announcer {
       const isSigned = d.kind === 'signed'
       const row = d.row
       const terms = isSigned ? termsOf(d.row.deal) : d.kind === 'override' ? d.terms : undefined
+      const key = s.name === 'hal' ? 'toast' : isSigned ? 'announce' : d.kind
       const input: FoBriefInput = {
         speaker: s.name === 'hal' ? 'hal' : 'ray',
-        key: s.name === 'hal' ? 'toast' : isSigned ? 'announce' : d.kind,
+        key,
         present: [s.name === 'hal' ? 'hal' : 'ray'],
         player: { name: row.gamertag, pressLevel: row.pressLevel },
         ...(terms === undefined ? {} : { deal: terms }),
@@ -252,7 +254,8 @@ export function createAnnouncer(deps: AnnounceDeps): Announcer {
         spend: spendFor(),
         seed: row.id,
       })
-      text = out.text
+      // Ray's line ends the talks: code adds the closing sentence (the toast has none).
+      text = out.text === null ? null : withCloser(key, out.text)
     }
     s.line = text
     return text

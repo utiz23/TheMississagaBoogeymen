@@ -561,7 +561,7 @@ void test('a wild ask: the first costs no patience, the next costs one, severe a
   assert.equal(cur(rig).state, 'ended')
   assert.equal(cur(rig).endedReason, 'abuse')
   const ray = textsOf(rig.ops, 'ray')
-  assert.equal(ray.at(-1), 'That is over the line. These talks are over.')
+  assert.equal(ray.at(-1), 'That is over the line. These talks are over. Your current deal stands.')
   assert.ok(!ray.at(-1)?.includes('awful'))
 })
 
@@ -941,6 +941,11 @@ void test("execution results: a stale base deal and a cap failure write nothing;
     BLOCKED_STALE_TEXT,
   )
   assert.equal(stale.st.dealsWritten.length, 0)
+  // the thread is told the talks are over (the private reply goes to the player only)
+  assert.match(
+    textsOf(stale.ops, 'ray').at(-1) ?? '',
+    /term sheet cannot be used.*over for this season.*current deal stands/,
+  )
 
   const capped = await sheetRig()
   capped.st.execForce = { status: 'blocked_cap', season: 5, payroll: 104_175_000, over: 175_000 }
@@ -952,6 +957,25 @@ void test("execution results: a stale base deal and a cap failure write nothing;
   const dot = textsOf(capped.ops, 'dot')
   assert.match(dot.at(-1) ?? '', /\$104\.175M/)
   assert.match(dot.at(-1) ?? '', /\$175K over/)
+  // Dot's numbers come first; Ray closes the talks after them, once
+  const rayEnd = textsOf(capped.ops, 'ray').filter((t) => /over for this season/.test(t))
+  assert.equal(rayEnd.length, 1)
+  const order = capped.ops.posts.map((p) => p.bot)
+  assert.ok(order.lastIndexOf('dot') < order.lastIndexOf('ray'))
+
+  const range = await sheetRig()
+  range.st.execForce = { status: 'blocked_range', code: 'bad_hash' }
+  await range.rt.handlers.onAccept(range.ctx(), acceptRoute(range))
+  assert.equal(textsOf(range.ops, 'ray').filter((t) => /over for this season/.test(t)).length, 1)
+
+  const quiet = await sheetRig()
+  const p = quiet.st.players.get(PLAYER_ID)
+  assert.ok(p !== undefined)
+  quiet.st.players.set(PLAYER_ID, { ...p, pressLevel: 'out' })
+  quiet.st.execForce = { status: 'blocked_stale' }
+  const before = quiet.ops.posts.length
+  await quiet.rt.handlers.onAccept(quiet.ctx(), acceptRoute(quiet))
+  assert.equal(quiet.ops.posts.length, before, '"Leave me out": no post')
 })
 
 void test('Not yet closes the sheet: the talk is open again and the old Accept is dead', async () => {
@@ -1073,6 +1097,50 @@ void test('the pass: one Sully nudge after 24 hours of silence, never twice; idl
   assert.equal(cur(rig).roundsUsed, 1)
 })
 
+void test('the pass: a talk that goes idle gets ONE pause line from Ray: how to resume and by when; "Leave me out" gets none', async () => {
+  const rig = makeRig()
+  await openTalk(rig)
+  const rayBefore = textsOf(rig.ops, 'ray').length
+  rig.clock.now = new Date(rig.clock.now.getTime() + 25 * 3_600_000)
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(textsOf(rig.ops, 'ray').length, rayBefore, 'the nudge is Sully, not Ray')
+  rig.clock.now = new Date(rig.clock.now.getTime() + 48 * 3_600_000)
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(cur(rig).state, 'idle')
+  const ray = textsOf(rig.ops, 'ray').slice(rayBefore)
+  assert.equal(ray.length, 1)
+  // the season ends 2027-01-14 07:00 UTC: the deadline is 24 hours before, 2027-01-13 00:00 Edmonton
+  assert.match(ray[0] ?? '', /write here any time before 2027-01-13 00:00 Edmonton time/)
+  assert.match(ray[0] ?? '', /park this talk/)
+  // more passes never post it again
+  await rig.rt.pass(rig.st.settings)
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(textsOf(rig.ops, 'ray').length, rayBefore + 1)
+  // a failed post is not retried either: the idle state is the claim
+  const quiet = makeRig()
+  await openTalk(quiet)
+  const p = quiet.st.players.get(PLAYER_ID)
+  assert.ok(p !== undefined)
+  quiet.st.players.set(PLAYER_ID, { ...p, pressLevel: 'out' })
+  const before = quiet.ops.posts.length
+  quiet.clock.now = new Date(quiet.clock.now.getTime() + 80 * 3_600_000)
+  await quiet.rt.pass(quiet.st.settings)
+  assert.equal([...quiet.st.talks.values()][0]?.state, 'idle')
+  assert.equal(quiet.ops.posts.length, before, 'no post for "Leave me out"')
+})
+
+void test('the pass: an idle pause line without a known deadline still says how to resume', async () => {
+  const rig = makeRig()
+  await openTalk(rig)
+  rig.st.season = { ...rig.st.season, endsAt: null }
+  const before = textsOf(rig.ops, 'ray').length
+  rig.clock.now = new Date(rig.clock.now.getTime() + 80 * 3_600_000)
+  await rig.rt.pass(rig.st.settings)
+  const ray = textsOf(rig.ops, 'ray').slice(before)
+  assert.equal(ray.length, 1)
+  assert.match(ray[0] ?? '', /You can write here any time and we pick it up again/)
+})
+
 void test('the pass: at patience 0 the final offer stands 24 hours, then the talk ends; "Leave me out" players get no nudge line', async () => {
   const rig = makeRig()
   const t = await openTalk(rig)
@@ -1094,6 +1162,70 @@ void test('the pass: at patience 0 the final offer stands 24 hours, then the tal
   const before = quiet.ops.posts.length
   await quiet.rt.pass(quiet.st.settings)
   assert.equal(quiet.ops.posts.length, before)
+})
+
+void test('the pass: a talk the operator aborts or reopens gets one closing line in its thread; talks closed before the process started get none', async () => {
+  const rig = await sheetRig()
+  const talk = cur(rig)
+  await rig.rt.pass(rig.st.settings) // the first pass only learns which talks are closed already
+  const before = textsOf(rig.ops, 'ray').length
+  rig.st.talks.set(talk.id, { ...talk, state: 'cancelled', endedReason: 'aborted by the operator' })
+  await rig.rt.pass(rig.st.settings)
+  await rig.rt.pass(rig.st.settings)
+  const ray = textsOf(rig.ops, 'ray').slice(before)
+  assert.equal(ray.length, 1, 'said once')
+  assert.match(
+    ray[0] ?? '',
+    /closed these talks.*current deal stands.*open new talks any time with \/deal/,
+  )
+  assert.equal(rig.ops.posts.at(-1)?.channel, talk.threadId, 'in the talk thread')
+
+  const re = await sheetRig()
+  const t2 = cur(re)
+  await re.rt.pass(re.st.settings)
+  const b2 = textsOf(re.ops, 'ray').length
+  re.st.talks.set(t2.id, {
+    ...t2,
+    state: 'cancelled',
+    endedReason: 'the thread did not start (reopened by the operator)',
+  })
+  await re.rt.pass(re.st.settings)
+  const r2 = textsOf(re.ops, 'ray').slice(b2)
+  assert.equal(r2.length, 1)
+  assert.match(r2[0] ?? '', /cleared your talks for this season.*thread is closed.*\/deal/)
+
+  // closed before this process ran its first pass: no post (a deploy must not wake old threads)
+  const old = await sheetRig()
+  const t3 = cur(old)
+  old.st.talks.set(t3.id, { ...t3, state: 'cancelled', endedReason: 'aborted by the operator' })
+  const b3 = old.ops.posts.length
+  await old.rt.pass(old.st.settings)
+  await old.rt.pass(old.st.settings)
+  assert.equal(old.ops.posts.length, b3)
+
+  // "Leave me out", and a talk with no thread: no post
+  const quiet = await sheetRig()
+  const t4 = cur(quiet)
+  await quiet.rt.pass(quiet.st.settings)
+  const p = quiet.st.players.get(PLAYER_ID)
+  assert.ok(p !== undefined)
+  quiet.st.players.set(PLAYER_ID, { ...p, pressLevel: 'out' })
+  quiet.st.talks.set(t4.id, { ...t4, state: 'cancelled', endedReason: 'aborted by the operator' })
+  const b4 = quiet.ops.posts.length
+  await quiet.rt.pass(quiet.st.settings)
+  assert.equal(quiet.ops.posts.length, b4)
+  const none = await sheetRig()
+  const t5 = cur(none)
+  await none.rt.pass(none.st.settings)
+  none.st.talks.set(t5.id, {
+    ...t5,
+    state: 'cancelled',
+    endedReason: 'aborted by the operator',
+    threadId: null,
+  })
+  const b5 = none.ops.posts.length
+  await none.rt.pass(none.st.settings)
+  assert.equal(none.ops.posts.length, b5)
 })
 
 // ── the accepted-talk sweeper (a crash between Accept and the deal) ────────────
@@ -1156,7 +1288,12 @@ void test('sweeper: a blocked result stays blocked (no retry, no throw); a throw
   await blocked.rt.pass(blocked.st.settings)
   assert.equal(blocked.st.execCalls, 1, 'the blocked talk is no longer accepted: not tried again')
   assert.equal(blocked.st.dealsWritten.length, 0)
-  assert.equal(textsOf(blocked.ops, 'dot').length, 0, 'the sweeper posts nothing')
+  assert.equal(textsOf(blocked.ops, 'dot').length, 0, 'the sweeper posts no cap numbers')
+  assert.equal(
+    textsOf(blocked.ops, 'ray').filter((t) => /over for this season/.test(t)).length,
+    1,
+    'Ray closes the talks once',
+  )
 
   const boom = await strandedRig()
   boom.store.executeAgreedDeal = () => Promise.reject(new Error('db down'))

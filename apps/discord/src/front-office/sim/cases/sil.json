@@ -51,7 +51,7 @@
     {
       "id": "SIL-02",
       "group": "SIL",
-      "title": "Player never answers a goal check-in",
+      "title": "Player never answers a goal check-in: reminder, then one closing line, then silence",
       "run": "F",
       "inv": ["I12"],
       "world": {
@@ -89,6 +89,19 @@
         {
           "do": "wait",
           "hours": 49
+        },
+        {
+          "do": "goalpass",
+          "expect": {
+            "newPosts": 1,
+            "postsMatch": [
+              {
+                "re": "off the table",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
         },
         {
           "do": "goalpass",
@@ -154,7 +167,7 @@
     {
       "id": "SIL-04",
       "group": "SIL",
-      "title": "Talks opened, silent for 72 hours, then he writes again",
+      "title": "Talks opened, silent for 72 hours: one pause line, then he writes again",
       "run": "F",
       "inv": ["I4"],
       "world": {
@@ -170,7 +183,24 @@
         },
         {
           "do": "pass",
-          "expect": {}
+          "expect": {
+            "state": "idle",
+            "newPosts": 1,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "park this talk.*write here any time",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "pass",
+          "expect": {
+            "newPosts": 0
+          }
         },
         {
           "do": "say",

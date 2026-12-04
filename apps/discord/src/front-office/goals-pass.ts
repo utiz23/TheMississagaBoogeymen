@@ -37,8 +37,9 @@ import type { FoLineKey } from './prompts.ts'
  *    start, `applyGoalChecks` (F5) closes it ONCE, and only a goal that call just closed gets a line.
  *    A closed goal is never looked at again, so it is never posted twice.
  * 2. Reminders and expiry: a pitch nobody answered gets one reminder after 48 hours and, 48 hours
- *    after that, becomes `expired` quietly (no goal, no penalty). A pitch claimed but never posted
- *    (a crash) expires after ten minutes.
+ *    after that, becomes `expired` (no goal, no penalty) and the setter says so in the thread, once:
+ *    the status change is written first, so a failed post is never repeated. A pitch claimed but
+ *    never posted (a crash) expires after ten minutes, with no thread to say it in.
  * 3. New check-ins: at most one new thread per pass, three a day for the club, three a season and one
  *    every 14 days per player; only members who played 3 or more counted games in the last 14 days;
  *    never "Leave me out". The goal is CLAIMED (a row) before anything is posted.
@@ -268,6 +269,8 @@ const RESULT_KEYS: Readonly<Record<string, FoLineKey>> = {
   goal_partly: 'goal_partly',
   goal_missed: 'goal_missed',
   goal_missed_soft: 'goal_missed_soft',
+  // too few games to count: closed with no result and no penalty (task clear-endings)
+  goal_void: 'goal_void',
 }
 
 /**
@@ -297,7 +300,7 @@ async function checkGoals(deps: GoalsDeps, now: Date, early: boolean): Promise<n
   if (updates.length === 0) return 0
 
   // Everything a line needs is read BEFORE anything is closed: a failed read here leaves every goal open.
-  const posting = updates.filter((u) => u.word !== null && u.word !== 'goal_void')
+  const posting = updates.filter((u) => u.word !== null)
   const players = new Map<number, FoPlayer>()
   let rosterNames: string[] = []
   if (posting.length > 0) {
@@ -347,7 +350,7 @@ async function postResult(
   players: ReadonlyMap<number, FoPlayer>,
   rosterNames: readonly string[],
 ): Promise<void> {
-  if (u.word === null || u.word === 'goal_void' || row === undefined) return
+  if (u.word === null || row === undefined) return
   const key = RESULT_KEYS[u.word]
   const spec = parseGoalSpec(row.spec)
   const player = players.get(row.playerId)
@@ -380,6 +383,33 @@ function remindedAt(g: GoalRow): number | null {
   return Number.isFinite(t) ? t : null
 }
 
+/** The setter says the goal is off the table, with no penalty. Nothing for "Leave me out". Never throws. */
+async function expiredLine(
+  deps: GoalsDeps,
+  g: GoalRow,
+  players: Map<number, FoPlayer | null>,
+): Promise<void> {
+  try {
+    if (!players.has(g.playerId)) players.set(g.playerId, await deps.store.getPlayer(g.playerId))
+    const player = players.get(g.playerId) ?? null
+    const spec = parseGoalSpec(g.spec)
+    if (player === null || spec === null || player.pressLevel === 'out' || g.threadId === null)
+      return
+    const line = await writeGoalLine(deps, {
+      goalId: g.id,
+      speaker: g.setter,
+      key: 'goal_expired',
+      player,
+      fact: goalFact(spec),
+      phase: 'running',
+      seed: g.id,
+    })
+    if (line.text !== null) await postInThread(deps, g.setter, g.threadId, line.text)
+  } catch (err: unknown) {
+    deps.log(`[frontoffice] goal ${String(g.id)}: closing line not posted: ${reason(err)}`)
+  }
+}
+
 async function remindAndExpire(
   deps: GoalsDeps,
   now: Date,
@@ -405,8 +435,10 @@ async function remindAndExpire(
     const reminded = remindedAt(g)
     if (reminded !== null) {
       if (t - reminded >= GOAL_EXPIRE_AFTER_REMIND_MS) {
-        // No goal, no penalty, no post (design 10.2).
+        // No goal, no penalty (design 10.2). The status is the claim: written before the closing
+        // line, so the line is said once and a failed post is never retried.
         await deps.store.updateGoal(g.id, { status: 'expired', decidedAt: nowIso })
+        await expiredLine(deps, g, players)
       }
       continue
     }
