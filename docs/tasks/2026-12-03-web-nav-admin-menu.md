@@ -50,3 +50,18 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   office deploy; shares the link list with the admin hub task.
 - 2026-12-03 Lead3: operator "approved" → started now (not after the deploy); merge waits for the screenshot gate.
 - Resume: task agent works on the branch.
+
+## Report
+
+- 2026-12-03 task agent: built on `work/nav-admin-menu`. New `apps/web/src/components/nav/admin-links.ts`
+  (+ `admin-links.test.ts`, 4 tests); `nav-account.tsx` now renders from it. Flat admin list under a divider and
+  a small "Admin" label, in the task's order (Players omitted until the hub task adds `/admin/players`). Active
+  rule: longest matching href wins. Non-admin test: no `/admin` href.
+- Checks: typecheck, prettier, `git diff --check` green. `test:unit` 1067/1068: the one failure is the guard
+  test in `src/lib/front-office/boundary.test.ts` ("no page, component or route links to ... front office"),
+  which only allows the literal `/admin/front-office` under `app/admin/` and `components/front-office/`. Fixing
+  it needs a path outside "May edit": allow `components/nav/admin-links.ts` (or `components/nav/`) in its
+  `admins` filter. Left for the Lead. eslint on `nav-account.tsx` shows only the repo-wide
+  `@next/next/no-img-element` rule-not-found error that exists on main too.
+- The account menu is desktop only (`nav:` breakpoint, 960 px); at 390 px the drawer shows one YOUR ACCOUNT
+  button, so there is no open menu at phone width. `NavMenu` already caps the panel at 70dvh and scrolls inside.
