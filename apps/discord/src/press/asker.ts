@@ -518,7 +518,7 @@ function judgePrompt(ctx: JudgeContext): string {
       ? []
       : ['', ...ctx.followUpGuide]),
     '',
-    `Task: judge the answer in "usability" and say in "chase" how much it leaves to chase. ${followUpTask(ctx)} Write "closing", one short line that ends your part of the scrum (for an unusable answer: the short acknowledgement of rule 13; for an "offlimits" answer: ""). Each at most ${String(ASK_MAX_CHARS)} characters.`,
+    `Task: judge the answer in "usability" and say in "chase" how much it leaves to chase. ${followUpTask(ctx)} Write "closing", one short line that ends your part of the scrum and says plainly that you are done asking and the talk is over (for an unusable answer: the short acknowledgement of rule 13; for an "offlimits" answer: ""). Each at most ${String(ASK_MAX_CHARS)} characters.`,
   ].join('\n')
 }
 

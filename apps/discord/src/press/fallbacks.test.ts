@@ -94,3 +94,20 @@ void test("safeWhy: the reason is cut and the player's words are taken out", () 
   assert.ok(out.includes('failed after 4 writes'))
   assert.equal(Array.from(safeWhy('x'.repeat(1000), [])).length, 300)
 })
+
+void test('every closing line says plainly that the talk is over, and none reads like a mid-round acknowledgement', () => {
+  for (const id of REPORTER_IDS) {
+    for (const line of fallbackPool('closing', id, 'Skater A')) {
+      assert.match(
+        line,
+        /\b(done|over|finished|wrap|wraps|that is all|the end|off the air)\b/i,
+        `${id}: ${line}`,
+      )
+      assert.doesNotMatch(
+        line,
+        /moving on|next question|next topic|\bnext\.|go on|carry on/i,
+        `${id}: ${line}`,
+      )
+    }
+  }
+})

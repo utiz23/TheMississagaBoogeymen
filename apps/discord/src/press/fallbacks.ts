@@ -91,61 +91,65 @@ const BENCH_QUESTIONS: Record<BenchRole, readonly QuestionLine[]> = {
   ],
 }
 
-/** The line that ends a reporter's part of the round. Neutral: it says nothing about the answer. */
+/**
+ * The line that ends a reporter's part of the round, and the line posted when a player does not
+ * answer in time. Each one says plainly that the talk is over (task clear-endings), in the reporter's
+ * voice. None reads like an acknowledgement in the middle of a round (that is `ACKS`).
+ */
 const CLOSINGS: Record<ReporterId, readonly string[]> = {
   barlow: [
-    'Fair enough. Thanks for your time.',
-    'Understood. Next game.',
-    'Noted, and thank you.',
-    'That will do. Thanks.',
+    'That is all from me. Thanks for your time.',
+    'That wraps it up on my side. Thank you.',
+    'We are done here. Thanks for talking to us.',
+    'That is the end of it. Thanks.',
   ],
   voss: [
-    'Thank you for sharing that.',
-    'I appreciate you talking to us.',
-    'Thanks. That means something.',
-    'Understood. Thank you.',
+    'That is all for now. Thank you for sharing that.',
+    'We are finished here. I appreciate you talking to us.',
+    'This talk is over. Thanks, that means something.',
+    'That is the end of my questions. Thank you.',
   ],
   mercer: [
-    'Fine. We will see next game.',
-    'Noted. I will be watching.',
-    'That will have to do. Thanks.',
-    'Okay. We move on.',
+    'That is all. We will see next game.',
+    'I am done here. I will be watching.',
+    'We are finished. That will have to do.',
+    'That is it. We are done.',
   ],
   halberd: [
-    'Thanks. I will go back to the film.',
-    'Understood. That is useful.',
-    'Noted. Thank you.',
-    'Good enough for now. Thanks.',
+    'That is all I need. Back to the film.',
+    'We are done here. That is useful.',
+    'That wraps it up. Thank you.',
+    'That is the last question from me. We are done.',
   ],
   vale: [
     'And that is a wrap. Thanks!',
-    'Love it. Thanks for stopping by.',
+    'That is all, folks. Thanks for stopping by.',
     'Great stuff. We are done here.',
-    'Back to the studio. Thanks!',
+    'Back to the studio, we are off the air. Thanks!',
   ],
   quill: [
-    'Thanks. Noted for the file.',
-    'Understood. Thank you.',
-    'Logged. Thanks.',
-    'That settles it for now. Thanks.',
+    'That is all for the file. Thanks.',
+    'We are finished here. Thank you.',
+    'Logged, and we are done. Thanks.',
+    'That settles it for now. We are done.',
   ],
   rink: [
-    'The ice has heard you. Thank you.',
-    'So it is written. Thanks.',
-    'Go in peace. Thank you.',
-    'Until the next game. Thanks.',
+    'The ice has heard you, and this talk is over. Thank you.',
+    'So it is written. We are done. Thanks.',
+    'Go in peace. This talk is over.',
+    'The talk is over until the next game. Thanks.',
   ],
   pettibone: [
-    'Fine. Next.',
-    'That will do. Thanks.',
-    'Noted. Do not make me ask twice next time.',
-    'Good enough. Moving on.',
+    'That is all. We are done here.',
+    'That will do. We are finished. Thanks.',
+    'Noted. That is the end of it.',
+    'I am done. Good enough.',
   ],
   bergstrom: [
-    'Fair enough. Thank you.',
-    'Understood. Keep working.',
-    'Noted. Thanks.',
-    'That is all I need. Thanks.',
+    'That is all I need. We are done. Thank you.',
+    'We are finished here. Keep working.',
+    'That is the end of it. Thanks.',
+    'Fair enough. That wraps it up.',
   ],
 }
 

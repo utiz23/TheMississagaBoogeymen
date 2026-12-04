@@ -511,6 +511,62 @@ void test('onAnswerSubmit: an unusable answer is echoed too (the player sees it)
   assert.equal(t.store.answerRows[0]!.usability, 'unusable')
 })
 
+void test('onAnswerSubmit: the player says he is done: no model call, no echo, one closing line from the asking reporter, the round ends', async () => {
+  const m = pressModel({ judgements: [] })
+  const t = setup({ model: m.call })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 1)
+  assert.deepEqual(await submit(t, config('live'), personId, USER_A, "I'm done"), { kind: 'ack' })
+  assert.equal(m.reqs.length, 0)
+  assert.equal(t.store.answerRows[0]!.usability, 'unusable')
+  assert.equal(t.store.people[0]!.status, 'done')
+  assert.equal(t.store.people[0]!.currentQuestion, null)
+  assert.equal(t.sent.length, 1, 'only the closing: the stop words are not echoed')
+  assert.ok(isPoolLine('closing', t.sent[0]!, USER_A), t.sent[0]!.msg.content)
+  assert.match(
+    t.sent[0]!.msg.content,
+    /\b(done|over|finished|wrap|that is all|the end|off the air)\b/i,
+  )
+})
+
+void test('typed answer: "that\'s it" ends the round and the closing replies to it; a long answer with such words is an answer', async () => {
+  const m = pressModel({
+    judgements: [{ usability: 'usable', followUp: '', closing: 'Thanks, Skater A.' }],
+  })
+  const t = setup({ model: m.call })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  await typed(t, USER_A, "that's all, stop")
+  assert.equal(m.reqs.length, 0)
+  assert.equal(t.store.people[0]!.status, 'done')
+  assert.equal(t.sent.length, 1)
+
+  const t2 = setup({ model: m.call })
+  const p2 = await scrumWithPerson(t2)
+  asking(t2, p2, 'Why?', 2)
+  await typed(
+    t2,
+    USER_A,
+    "We did not stop pushing in the third, that's all I can say about the forecheck tonight honestly",
+  )
+  assert.ok(m.reqs.length > 0, 'judged as an ordinary answer')
+})
+
+void test('onAnswerSubmit: a closing line that cannot be posted (a locked thread) is logged, the round stays closed and nothing throws', async () => {
+  const m = pressModel({
+    judgements: [{ usability: 'usable', followUp: '', closing: 'That is all. Thanks.' }],
+  })
+  const t = setup({ model: m.call })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  t.failSendWhen((s) => !s.msg.content.startsWith('**'))
+  assert.deepEqual(await submit(t, config('live'), personId, USER_A, 'We pushed hard.'), {
+    kind: 'ack',
+  })
+  assert.equal(t.store.people[0]!.status, 'done')
+  assert.ok(t.logs.some((l) => l.includes('closing line failed')))
+})
+
 void test('onAnswerSubmit: extras budget spent → stored unusable, fallback closing, no model call', async () => {
   const t = setup()
   t.store.spend = 16

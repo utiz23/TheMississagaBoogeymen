@@ -15,6 +15,7 @@ import { finishBackgroundAnswer } from './background-ask.ts'
 import { backgroundStoreOf } from './background-store.ts'
 import { startAnswerClaims } from './claims-store.ts'
 import { fallbackLine } from './fallbacks.ts'
+import { saysItIsOver } from './interview-rules.ts'
 import { recordMessageSignals, recordRelationship, relationshipLevel } from './relationships.ts'
 import { CODE_ONLY_SCREEN, OFFLIMITS_LOG, screenMessage, screenText } from './hard-lines.ts'
 import { rememberPlayerMessage } from './player-latest.ts'
@@ -598,6 +599,42 @@ export async function onAnswerSubmit(
     sheet === null ||
     onSheet === undefined ||
     sheet.forbiddenNames.some((n) => containsName(answer, n))
+  // The player says the round is over ("I'm done", "that's all"): the same rule as an interview.
+  // No judgement, no echo; the asking reporter closes the round with one line from the pool.
+  if (saysItIsOver(answer)) {
+    await store.insertScrumAnswer({
+      personId,
+      scrumId: scrum.id,
+      playerId: person.playerId,
+      night: scrum.night,
+      question,
+      answer,
+      usability: 'unusable',
+      reporter: asker,
+      isTest: scrum.isTest,
+    })
+    await store.updateScrumPerson(personId, { status: 'done', currentQuestion: null })
+    if (!refused) {
+      try {
+        const line = fallbackLine(deps, {
+          scrumId: scrum.id,
+          kind: 'closing',
+          reporter: asker,
+          name: person.name,
+          seed: personSeed(scrum.id, personId) + person.questionsAsked + person.followupsAsked,
+        })
+        await discord.send(
+          asker,
+          threadId,
+          replyingTo(threadLine(mention, escapeMarkdown(line)), opts.messageId ?? null),
+        )
+      } catch (err: unknown) {
+        // The round is closed: the line is never sent again.
+        log(`[press] answer: person ${String(personId)}: closing line failed (${reason(err)})`)
+      }
+    }
+    return ACK
+  }
   // Echoed right after the submit, before the judgement, so the player sees their own answer
   // at once (operator, 2026-11-13). A typed answer is already there. The desk still never
   // quotes an unusable answer later.
@@ -755,14 +792,19 @@ export async function onAnswerSubmit(
     return askNow(deps, config, personId, answerRef)
   }
   await store.updateScrumPerson(personId, { status: 'done', currentQuestion: null })
-  await discord.send(
-    asker,
-    threadId,
-    replyingTo(
-      threadLine(mention, escapeMarkdown(fixed ? poolLine('closing') : verdict.closing)),
-      answerRef,
-    ),
-  )
+  try {
+    await discord.send(
+      asker,
+      threadId,
+      replyingTo(
+        threadLine(mention, escapeMarkdown(fixed ? poolLine('closing') : verdict.closing)),
+        answerRef,
+      ),
+    )
+  } catch (err: unknown) {
+    // The round is closed (the status is the claim): the closing line is never sent again.
+    log(`[press] answer: person ${String(personId)}: closing line failed (${reason(err)})`)
+  }
   return ACK
 }
 

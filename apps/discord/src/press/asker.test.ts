@@ -266,6 +266,21 @@ void test('judgeAnswer: followUpAllowed false drops a follow-up the model wrote'
   })
 })
 
+void test('judgeAnswer: the closing task asks for a line that says plainly the talk is over (task clear-endings)', async () => {
+  const { call, reqs } = fakeCall([judged('usable', '', 'That is all. We are done.'), REVIEW_OK])
+  await judgeAnswer(
+    call,
+    {
+      ...ctx({ history: [{ question: 'Why?', answer: null }] }),
+      answer: 'We got outworked.',
+      followUpAllowed: false,
+    },
+    recorder().record,
+  )
+  assert.match(reqs[0]!.user, /one short line that ends your part of the scrum and says plainly/)
+  assert.match(reqs[0]!.user, /the talk is over/)
+})
+
 void test('judgeAnswer: a follow-up may use a number from the answer; the review lists the answer', async () => {
   const { call, reqs } = fakeCall([
     judged('usable', 'You said 7 bad changes. Which one hurt most?', 'Noted.'),
