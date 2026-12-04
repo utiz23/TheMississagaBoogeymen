@@ -780,7 +780,13 @@ void test("agent mode and self mode give the same offers for the same inputs (I5
     for (const m of ['give me 4.5M', 'my deal is up, 4M', 'then 2 seasons at 4.2M', 'give me 4.5M'])
       await say(rig, m)
     return {
-      decisions: rig.st.turns.map((t) => ({ ...t.decision, sullyLine: undefined })),
+      // `optionsPosted` is where the deals block is shown, not a decision: Sully's extra lines in
+      // agent mode push the block up sooner, so it is posted again sooner. The deals are the same.
+      decisions: rig.st.turns.map((t) => ({
+        ...t.decision,
+        sullyLine: undefined,
+        optionsPosted: undefined,
+      })),
       sully: textsOf(rig.ops, 'sully').length,
     }
   }

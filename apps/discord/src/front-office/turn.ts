@@ -278,9 +278,12 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     if (Array.isArray(opts) && opts.length > 1 && opts.every(isTerms)) {
       // A block that was not posted again (`optionsPosted: false`) is the block above: same deals.
       if (d.optionsPosted !== false) {
+        // The same deals posted again after a final offer (the block was far up) are still the final.
+        const prev = hist.latestOptions
+        const same = prev?.length === opts.length && opts.every((o, i) => sameTerms(o, prev[i]))
+        hist.finalShown = d.stance === 'final' || (same && hist.finalShown)
         hist.optionPosts++
         hist.latestOptions = opts
-        hist.finalShown = d.stance === 'final'
       }
       for (const o of opts.slice(1)) hist.shown.push(o)
     }
@@ -340,9 +343,9 @@ export interface OptionsDueInput {
 export function optionsDue(a: OptionsDueInput): boolean {
   const { options, shown, known } = a
   if (options === undefined || options.length < 2) return false
-  if (shown === null || shown.length !== options.length) return true
+  if (shown?.length !== options.length) return true
   if (options.some((o, i) => !sameTerms(o, shown[i]))) return true
-  if (known === undefined || known.seq !== a.seq) return true
+  if (known?.seq !== a.seq) return true
   if (known.since + a.ahead > OPTIONS_REPOST_AFTER) return true
   return a.stance === 'final' && !a.finalShown
 }
@@ -1102,8 +1105,7 @@ async function runTurnBody(
   if (term?.kind === 'answer' || term?.kind === 'not_offered') {
     return tableReply(rt, c, hist, {
       intent: intent.kind,
-      line:
-        term.kind === 'answer' ? (where) => termAnswerText(term.deal, where) : notOfferedText,
+      line: term.kind === 'answer' ? (where) => termAnswerText(term.deal, where) : notOfferedText,
       sullyAsked: sullyAnswers(text, talk, hist, abuse),
       now,
     })

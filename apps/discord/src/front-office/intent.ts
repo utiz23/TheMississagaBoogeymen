@@ -202,7 +202,10 @@ export function seasonsMatch(n: number, text: string): boolean {
 }
 
 const TERM_UNIT = String.raw`(?:seasons?|years?|yrs?|y)(?![a-z])`
-const TERM_DIGITS = new RegExp(String.raw`(?<![\d.,$])(\d{1,2})\s*-?\s*(?:more\s+)?${TERM_UNIT}`, 'gi')
+const TERM_DIGITS = new RegExp(
+  String.raw`(?<![\d.,$])(\d{1,2})\s*-?\s*(?:more\s+)?${TERM_UNIT}`,
+  'gi',
+)
 const TERM_WORDS = new RegExp(
   String.raw`\b(${Object.keys(NUMBER_WORDS).join('|')})\s*-?\s*(?:more\s+)?${TERM_UNIT}`,
   'gi',
@@ -211,7 +214,8 @@ const TERM_WORDS = new RegExp(
 /**
  * The number of seasons the text names WITH its unit, read by code and not by the model ("2
  * seasons", "2 yrs", "2y", "2-year", "two years"). Null when it names none, or names more than one
- * different term ("2 or 4 seasons": the code does not guess). A bare "2" is not a term here.
+ * different term ("2 seasons or 3 years", and "2 or 4 seasons", where the bare 2 can be a second
+ * term: the code does not guess). A bare "2" alone is not a term here.
  */
 export function termNamed(text: string): number | null {
   const found = new Set<number>()
@@ -221,7 +225,12 @@ export function termNamed(text: string): number | null {
     if (n !== undefined) found.add(n)
   }
   const [only] = [...found]
-  return found.size === 1 && only !== undefined ? only : null
+  if (found.size !== 1 || only === undefined) return null
+  // Another small whole number that is not money can be a second term ("2 or 4 seasons").
+  const other = writtenNumbers(text).some(
+    (w) => w.mult === null && !w.decimal && !w.dollar && w.value < 100 && w.value !== only,
+  )
+  return other ? null : only
 }
 
 /**
@@ -230,7 +239,9 @@ export function termNamed(text: string): number | null {
  * is not money.
  */
 export function namesMoney(text: string): boolean {
-  return writtenNumbers(text).some((w) => w.mult !== null || w.dollar || w.decimal || w.value >= 1000)
+  return writtenNumbers(text).some(
+    (w) => w.mult !== null || w.dollar || w.decimal || w.value >= 1000,
+  )
 }
 
 /** A stat the player quoted: its digits must occur in the text (any literal, a rate as .900 or 0.9 or 90). */

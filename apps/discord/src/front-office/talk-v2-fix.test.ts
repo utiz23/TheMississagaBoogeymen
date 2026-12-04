@@ -274,7 +274,7 @@ void test('the brief of a line with the deals above says so, and its templates p
       assert.ok(brief !== null)
       const prompt = buildFoUserPrompt(brief)
       assert.match(prompt, /already posted above/)
-      assert.ok(!/Two deals are posted under your line/.test(prompt), prompt)
+      assert.ok(!prompt.includes('Two deals are posted under your line'), prompt)
       const ctx = briefContext(brief)
       const variants = templateVariants(brief)
       assert.ok(variants.length > 0)
@@ -380,17 +380,26 @@ void test('a term question for a term that is not on the table: a hold at that t
   assert.equal(cur(rig).roundsUsed, 1, 'a hold is a round')
   assert.equal(cur(rig).patience, 3)
   assert.equal(rig.st.turns.at(-1)?.intent, 'counter')
-  assert.match(lastRay(rig), /For 5 seasons, my offer is \$[0-9.]+M a season/)
-  assert.match(lastRay(rig), /Your deals:\n1\. one-way, \$[0-9.]+M a season, 5 seasons\n2\. one-way, \$3\.75M a season, 2 seasons$/)
+  assert.match(
+    lastRay(rig),
+    /^(For 5 seasons, my offer is|Over 5 seasons, I can do) \$[0-9.]+M a season\./,
+  )
+  assert.match(
+    lastRay(rig),
+    /Your deals:\n1\. one-way, \$[0-9.]+M a season, 5 seasons\n2\. one-way, \$3\.75M a season, 2 seasons$/,
+  )
   assert.equal(offerPosts(rig).length, 2, 'a deal changed: the block is posted')
   // back to 3 seasons (not on the table now): never below his earlier offer for that term
   await say(rig, 'and 3 seasons again?')
   d = lastDecision(rig)
   assert.equal(d.offer?.seasons, 3)
-  assert.ok((d.offer?.capHit ?? 0) >= 3_675_000, String(d.offer?.capHit))
+  assert.ok(d.offer.capHit >= 3_675_000, String(d.offer.capHit))
   // 2 seasons is on the table again (the second deal): the shown deal, never less
   await say(rig, 'what about 2 years?')
-  assert.match(lastRay(rig), /^For 2 seasons, it's \$3\.75M a season\. Take it with the button (above|below)\./)
+  assert.match(
+    lastRay(rig),
+    /^For 2 seasons, it's \$3\.75M a season\. Take it with the button (above|below)\./,
+  )
 })
 
 void test('"ok take it for 5 seasons" with no 5-season deal: no sheet, Ray says the term is not on the table', async () => {
@@ -447,10 +456,14 @@ void test('termRead: what the code makes of a term with no money', () => {
     kind: 'answer',
     deal: A,
   })
-  assert.deepEqual(termRead(i('question', 2), 'other', 'what about 2?', opts), {
-    kind: 'answer',
-    deal: B,
-  }, 'a term the model reported counts when the code finds none')
+  assert.deepEqual(
+    termRead(i('question', 2), 'other', 'what about 2?', opts),
+    {
+      kind: 'answer',
+      deal: B,
+    },
+    'a term the model reported counts when the code finds none',
+  )
   assert.deepEqual(
     termRead(i('question', undefined, ['term_trade']), 'other', 'can I do 2 years?', opts),
     { kind: 'answer', deal: B },
