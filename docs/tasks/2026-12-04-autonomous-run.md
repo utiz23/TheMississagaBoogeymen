@@ -22,3 +22,4 @@
 
 - 04:28 Lead3: run started; cron check-ins set; [LEAD5] messaged; wave 1 starting.
 - 04:34 Lead3: HANDOFF + journal 2026-12 done. Shared-WSL RAM rule with [LEAD5] (RAM dipped to 2 GB): max 3 agents here, heavy steps only with ≥4000 MB free, `flock /tmp/eanhl-preflight.lock nice -n 10 taskset -c 16-31`. AI fill-in roster card written; its agent waits for RAM. Usage (LEAD5 04:30): session 7%, weekly 62%, Fable 10% used.
+- 09:08 Lead3: usage pacing with [LEAD5] (session 65% at 09:07): cast v2 paused (WIP `1674d660` in its worktree), 30-min check-ins replaced by one post-reset step at 13:57. Reporter portraits DONE on `work/reporter-portraits` (`27fb5aea`, `43c6e50e`; web 1094, discord 1945 pass; 8 portraits 380 KB; avatar route same URL; avatar CLI dry-run only) — waits for the operator's screenshot gate, not merged.
