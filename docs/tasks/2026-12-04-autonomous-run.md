@@ -21,3 +21,4 @@
 ## Log
 
 - 04:28 Lead3: run started; cron check-ins set; [LEAD5] messaged; wave 1 starting.
+- 04:34 Lead3: HANDOFF + journal 2026-12 done. Shared-WSL RAM rule with [LEAD5] (RAM dipped to 2 GB): max 3 agents here, heavy steps only with ≥4000 MB free, `flock /tmp/eanhl-preflight.lock nice -n 10 taskset -c 16-31`. AI fill-in roster card written; its agent waits for RAM. Usage (LEAD5 04:30): session 7%, weekly 62%, Fable 10% used.
