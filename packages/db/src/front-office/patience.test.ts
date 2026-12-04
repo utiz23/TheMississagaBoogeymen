@@ -32,8 +32,16 @@ void test('I11: the same ask again with no new reason costs 1, once (not stacked
   assert.equal(patienceAfter(3, { ...calm, wild: true, wildSoFar: 1, repeatNoReason: true }), 2)
 })
 
-void test('I11: abuse grades: mild 0, strong 2, severe ends the talk', () => {
-  assert.equal(patienceAfter(3, { ...calm, abuse: 'mild' }), 3)
+void test('I11: abuse grades: mild 1 (plain name-calling, operator 2026-12-03), strong 2, severe ends the talk', () => {
+  assert.equal(patienceAfter(3, { ...calm, abuse: 'mild' }), 2)
+  // three plain insults end the talk
+  assert.equal(
+    patienceAfter(
+      patienceAfter(patienceAfter(3, { ...calm, abuse: 'mild' }), { ...calm, abuse: 'mild' }),
+      { ...calm, abuse: 'mild' },
+    ),
+    0,
+  )
   assert.equal(patienceAfter(3, { ...calm, abuse: 'strong' }), 1)
   assert.equal(patienceAfter(3, { ...calm, abuse: 'severe' }), 0)
   // abuse and a repeated wild ask add up

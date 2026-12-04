@@ -20,6 +20,7 @@ const EXPECTED = {
   patienceStart: 3,
   patienceAskCost: 1,
   patienceStrongAbuseCost: 2,
+  patienceMildAbuseCost: 1,
   patienceFinalAt: 1,
   roundCap: 8,
   finalOfferRound: 4,

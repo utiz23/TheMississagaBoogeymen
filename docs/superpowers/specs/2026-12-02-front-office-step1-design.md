@@ -276,7 +276,7 @@ level is read again at every turn.
 ### 6.5 Patience, jokes, stops (R76)
 
 - Patience starts at 3. A **fair ask** (inside the range) costs 0. The **first** wild ask costs **0** (an opening joke is free). Later
-  wild asks, or the same ask again with no new reason after a hold, cost 1. Abuse: mild 0; strong costs 2; severe ends the talk at once
+  wild asks, or the same ask again with no new reason after a hold, cost 1. Abuse: mild (plain name-calling) costs 1 (operator 2026-12-03); strong costs 2; severe ends the talk at once
   with one firm line that never repeats the abuse (the existing abuse grades, `press/abuse.ts`).
 - At patience 1, **Hal** may close the talk (one line), and Ray posts the final offer. At patience 0 the final offer stands for 24
   hours, then the talk is `ended`.

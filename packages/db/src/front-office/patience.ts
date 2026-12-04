@@ -17,7 +17,7 @@ export interface PatienceEvent {
 /**
  * Patience after one player message (6.5). A fair ask costs 0. The first wild ask costs 0; a
  * later wild ask, or the same ask again with no new reason, costs `patienceAskCost` (once, not
- * twice). Abuse: mild 0, strong `patienceStrongAbuseCost`, severe ends the talk (0). Patience
+ * twice). Abuse: mild `patienceMildAbuseCost`, strong `patienceStrongAbuseCost`, severe ends the talk (0). Patience
  * never rises and never goes below 0.
  */
 export function patienceAfter(p: number, ev: PatienceEvent): number {
@@ -26,5 +26,6 @@ export function patienceAfter(p: number, ev: PatienceEvent): number {
   let cost = 0
   if ((ev.wild && ev.wildSoFar > 0) || ev.repeatNoReason) cost += FO_LIMITS.patienceAskCost
   if (ev.abuse === 'strong') cost += FO_LIMITS.patienceStrongAbuseCost
+  if (ev.abuse === 'mild') cost += FO_LIMITS.patienceMildAbuseCost
   return Math.max(0, start - cost)
 }

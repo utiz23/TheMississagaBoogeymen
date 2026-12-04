@@ -82,7 +82,7 @@ Only three acts bind. No text ever binds, whoever wrote it (the player, a teamma
 
 - Patience starts at 3. A fair ask (inside the range) costs 0. The **first** wild ask costs 0 (an opening joke is free).
   Later wild asks, or the same ask again with no new reason after a hold, cost 1.
-- Abuse: mild costs 0, strong costs 2, severe ends the talk at once with one firm line that does not repeat the abuse.
+- Abuse: mild (plain name-calling) costs 1, strong (swearing, a vulgar name, several insults) costs 2, severe ends the talk at once with one firm line that does not repeat the abuse.
   Off-limits content (slurs, hate, threats, family, private matters) gets no reply and costs nothing.
 - At patience 1 Hal may close the talk and Ray gives the final offer. At patience 0 the final offer stands for 24 hours, then
   the talk ends.

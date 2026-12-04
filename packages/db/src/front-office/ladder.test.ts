@@ -215,9 +215,9 @@ void test('the same ask again with no new reason costs 1', () => {
   assert.equal(withReason.patienceDelta, 0)
 })
 
-void test('abuse: strong costs 2, severe closes the talk, a walk closes it', () => {
+void test('abuse: mild costs 1, strong costs 2, severe closes the talk, a walk closes it', () => {
   assert.equal(decide(input({ abuse: 'strong' })).patienceDelta, -2)
-  assert.equal(decide(input({ abuse: 'mild' })).patienceDelta, 0)
+  assert.equal(decide(input({ abuse: 'mild' })).patienceDelta, -1)
   const severe = decide(input({ abuse: 'severe', patience: 3 }))
   assert.equal(severe.stance, 'close')
   assert.equal(severe.offer, null)
@@ -379,7 +379,7 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
       const wild = carriesTerms && ((capHit !== undefined && capHit > hi) || !legalSeasons)
       if (abuse === 'none' && wild && wildSoFar === 0 && prevAsk === null)
         assert.equal(d.patienceDelta, 0, `${where}: the first wild ask is free`)
-      if (abuse !== 'strong' && abuse !== 'severe' && !wild && prevAsk === null)
+      if (abuse === 'none' && !wild && prevAsk === null)
         assert.equal(d.patienceDelta, 0, `${where}: a fair ask is free`)
       if (abuse === 'severe') assert.equal(d.stance, 'close', where)
       if (kind === 'walk') assert.equal(d.stance, 'close', where)

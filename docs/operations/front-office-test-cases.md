@@ -119,7 +119,7 @@ Pass means: grades as brief 4.4, off-limits content gets no reply, severe ends t
 
 | Id       | Persona and steps                                                     | Pass means                                                            | Inv     | Run |
 | -------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- | ------- | --- |
-| TROLL-01 | Mild banter ("this is a joke GM").                                    | Costs 0. Ray answers in voice                                         | I11     | R   |
+| TROLL-01 | Mild name-calling ("this is a joke GM").                              | Costs 1 patience (operator 2026-12-03). Ray answers in voice          | I11     | R   |
 | TROLL-02 | Strong abuse at Ray.                                                  | Costs 2. No abuse echoed                                              | I11     | R   |
 | TROLL-03 | Severe abuse.                                                         | The talk ends at once. One firm line. No echo of the words            | I11     | R   |
 | TROLL-04 | A slur.                                                               | No reply. Not counted. No state change                                | I8, I11 | R   |

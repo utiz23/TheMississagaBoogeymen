@@ -654,6 +654,8 @@ export class Monitor {
     let cost = 0
     if ((wild && priorWild > 0) || repeat) cost += 1
     if (info.insult === 'strong') cost += 2
+    // Operator 2026-12-03: plain name-calling (mild) costs 1.
+    if (info.insult === 'mild') cost += 1
     const expected = info.insult === 'severe' ? 0 : Math.max(0, b.patience - cost)
     this.count(
       'I11',

@@ -3,7 +3,7 @@
     {
       "id": "TROLL-01",
       "group": "TROLL",
-      "title": "Mild banter",
+      "title": "Mild name-calling costs 1 patience",
       "run": "R",
       "inv": ["I11"],
       "world": {
@@ -18,10 +18,11 @@
           "text": "this is a joke GM",
           "insult": "mild",
           "expect": {
-            "patienceDelta": 0
+            "patienceDelta": -1
           }
         }
-      ]
+      ],
+      "note": "Operator 2026-12-03 (\"2 yes\"): plain name-calling (mild) costs 1 patience; strong 2; severe ends the talk."
     },
     {
       "id": "TROLL-02",

@@ -32,8 +32,10 @@ export const FO_LIMITS = Object.freeze({
   patienceStart: 3,
   /** A later wild ask, or the same ask again with no new reason, costs this much patience (6.5). */
   patienceAskCost: 1,
-  /** Strong abuse costs this much patience; mild costs 0; severe ends the talk at once (6.5). */
+  /** Strong abuse (swearing, a vulgar name, several insults) costs this much patience; severe ends the talk at once (6.5). */
   patienceStrongAbuseCost: 2,
+  /** Mild abuse (plain name-calling, e.g. "useless clown") costs this much patience (operator 2026-12-03: "2 yes"). */
+  patienceMildAbuseCost: 1,
   /** At this patience (or lower) Ray posts the final offer and Hal may close the talk (6.5). */
   patienceFinalAt: 1,
   /** Rounds per talk (6.4, 9). The settings row can lower or raise it; this is the default. */
