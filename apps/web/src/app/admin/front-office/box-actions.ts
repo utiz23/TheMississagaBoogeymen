@@ -35,7 +35,9 @@ export interface FoBoxDeps {
     now: Date
   }): DbResult<boolean>
   /** The owner and state of a talk (nothing private), or null. */
-  findTalk(talkId: number): DbResult<{ playerId: number; gamertag: string; state: string } | null>
+  findTalk(
+    talkId: number,
+  ): DbResult<{ playerId: number; gamertag: string; name?: string; state: string } | null>
   freezeTalk(a: { talkId: number; actor: FoActor; now: Date }): DbResult<ControlResult>
   resumeTalk(a: { talkId: number; actor: FoActor; now: Date }): DbResult<ControlResult>
   abortTalk(a: { talkId: number; actor: FoActor; now: Date }): DbResult<ControlResult>
@@ -231,7 +233,12 @@ export async function undoTalkBox(form: FormData, deps: FoBoxDeps): Promise<FoNo
     if (talk.state !== 'executed' && talk.state !== 'reversed')
       return { ok: false, code: 'not_executed' }
     if (actor.playerId !== null && talk.playerId === actor.playerId) {
-      if (!namesMatch(str(form, 'confirmName'), talk.gamertag))
+      // FO3: the site name or the gamertag both confirm (the page shows the site name).
+      const typed = str(form, 'confirmName')
+      if (
+        !namesMatch(typed, talk.gamertag) &&
+        !(talk.name !== undefined && namesMatch(typed, talk.name))
+      )
         return { ok: false, code: 'name_mismatch' }
     }
     const result = await deps.undoTalk({ talkId, actor }, deps.now())
@@ -255,7 +262,12 @@ export async function reopenTalkBox(form: FormData, deps: FoBoxDeps): Promise<Fo
     if (talk.state !== 'reversed' && talk.state !== 'overridden')
       return { ok: false, code: 'wrong_state' }
     if (actor.playerId !== null && talk.playerId === actor.playerId) {
-      if (!namesMatch(str(form, 'confirmName'), talk.gamertag))
+      // FO3: the site name or the gamertag both confirm (the page shows the site name).
+      const typed = str(form, 'confirmName')
+      if (
+        !namesMatch(typed, talk.gamertag) &&
+        !(talk.name !== undefined && namesMatch(typed, talk.name))
+      )
         return { ok: false, code: 'name_mismatch' }
     }
     const result = await deps.reopenTalk({ talkId, actor, now: deps.now() })

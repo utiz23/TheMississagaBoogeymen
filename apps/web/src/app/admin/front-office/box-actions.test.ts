@@ -560,3 +560,24 @@ void test('the page and its parts never read or show the talk snapshot (a privat
     assert.ok(!/snapshot/i.test(src), `${f} mentions the snapshot`)
   }
 })
+
+void test('FO3: the site name confirms too (the gamertag differs)', async () => {
+  const own = {
+    playerId: ADMIN.playerId,
+    gamertag: 'silkyjoker85',
+    name: 'Silky',
+    state: 'executed',
+  }
+  for (const typed of ['Silky', 'silkyjoker85']) {
+    const f = fakes({ talk: own })
+    assert.deepEqual(await undoTalkBox(form({ talkId: '4', confirmName: typed }), f.deps), {
+      ok: true,
+      code: 'undone',
+    })
+  }
+  const f = fakes({ talk: own })
+  assert.deepEqual(await undoTalkBox(form({ talkId: '4', confirmName: 'Silk' }), f.deps), {
+    ok: false,
+    code: 'name_mismatch',
+  })
+})

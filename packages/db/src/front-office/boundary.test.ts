@@ -59,7 +59,9 @@ function mayTouchTables(path: string): boolean {
     path === 'schema/index.ts' ||
     path === 'tools/front-office-render.ts' ||
     // The GM-edit override hook: it WRITES the override reason (never reads it).
-    path === 'queries/gm-override.ts'
+    path === 'queries/gm-override.ts' ||
+    // The admin hub status reads: switch values and talk counts by state, no private column.
+    path === 'queries/admin-hub.ts'
   )
 }
 

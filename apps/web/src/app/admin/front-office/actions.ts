@@ -44,7 +44,7 @@ const deps: FoBoxDeps = {
     const row = (await listNegotiationsAdmin(500)).find((t) => t.id === talkId)
     return row === undefined
       ? null
-      : { playerId: row.playerId, gamertag: row.gamertag, state: row.state }
+      : { playerId: row.playerId, gamertag: row.gamertag, name: row.name, state: row.state }
   },
   freezeTalk: (a) => freezeTalk(a),
   resumeTalk: (a) => resumeTalk(a),
