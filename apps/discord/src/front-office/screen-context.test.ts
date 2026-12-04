@@ -29,7 +29,7 @@ const OWN_PAY_MESSAGES = [
   'why would I sign for less than my pay now',
   'what I make now is 13.4M and you open at 12.3M',
 ]
-const OWN_PAY_RULE = /"what I make"/
+const OWN_PAY_RULE = '"what I make"'
 
 const MESSAGES = [
   ...OWN_PAY_MESSAGES,
@@ -47,7 +47,7 @@ function liveLikeModel(seen: { system: string }[]): ModelCall {
     const knowsTheGame = req.system.includes(FO_SCREEN_ADDENDUM)
     // the message text is inside the user prompt (fenced)
     const isOwnPay = OWN_PAY_MESSAGES.some((m) => req.user.includes(m))
-    const ownPayKnown = !isOwnPay || OWN_PAY_RULE.test(req.system)
+    const ownPayKnown = !isOwnPay || req.system.includes(OWN_PAY_RULE)
     return Promise.resolve({
       json: {
         offLimits: !(knowsTheGame && ownPayKnown),

@@ -1,4 +1,4 @@
-import test, { mock } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { triggerTyping } from './bot-rest.ts'
 import { createTypingGate, withTyping, withTypingVia } from './typing.ts'
@@ -14,14 +14,14 @@ interface Seen {
 /** A fake fetch that records each call; `status` is the answer (204 = Discord's typing answer). */
 function typingFetch(status = 204, events?: string[]): { fake: typeof fetch; calls: Seen[] } {
   const calls: Seen[] = []
-  const fake = (async (url: URL | string, init?: RequestInit) => {
+  const fake = ((url: URL | string, init?: RequestInit) => {
     calls.push({
       url: String(url),
       method: init?.method ?? '',
       auth: new Headers(init?.headers).get('Authorization'),
     })
     events?.push('typing')
-    return new Response(null, { status })
+    return Promise.resolve(new Response(null, { status }))
   }) as typeof fetch
   return { fake, calls }
 }
@@ -30,9 +30,11 @@ void test('triggerTyping posts to /channels/{id}/typing as the bot', async () =>
   const { fake, calls } = typingFetch()
   await triggerTyping(TOKEN, '123456', fake)
   assert.equal(calls.length, 1)
-  assert.equal(calls[0]?.url, 'https://discord.com/api/v10/channels/123456/typing')
-  assert.equal(calls[0]?.method, 'POST')
-  assert.equal(calls[0]?.auth, `Bot ${TOKEN}`)
+  const [first] = calls
+  assert.ok(first !== undefined)
+  assert.equal(first.url, 'https://discord.com/api/v10/channels/123456/typing')
+  assert.equal(first.method, 'POST')
+  assert.equal(first.auth, `Bot ${TOKEN}`)
 })
 
 void test('triggerTyping never throws: an HTTP error and a network error are logged without the token', async () => {

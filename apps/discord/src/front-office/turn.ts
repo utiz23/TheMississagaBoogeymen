@@ -427,7 +427,7 @@ async function neutralLine(rt: Rt, talk: NegotiationRow, now: Date): Promise<voi
     rt,
     talk,
     'ray',
-    NEUTRAL_LINES[(talk.id + n) % NEUTRAL_LINES.length] ?? NEUTRAL_LINES[0]!,
+    NEUTRAL_LINES[(talk.id + n) % NEUTRAL_LINES.length] ?? NEUTRAL_LINES[0] ?? '',
   )
 }
 
