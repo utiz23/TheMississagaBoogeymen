@@ -183,6 +183,16 @@ export function makeWorld(init: Partial<World> = {}): {
       t.state = params[0]
       return [{ id: t.id }]
     }
+    if (has("set state = 'cancelled', ended_reason = left(")) {
+      const t = w.talk
+      if (!t || t.id !== params[3] || !['reversed', 'overridden'].includes(t.state as string))
+        return []
+      t.state = 'cancelled'
+      t.ended_reason =
+        String((t.ended_reason as string | null) ?? '').slice(0, params[0] as number) +
+        String(params[1])
+      return [{ id: t.id }]
+    }
     if (has('set sheet_version = $1')) {
       const t = w.talk
       if (

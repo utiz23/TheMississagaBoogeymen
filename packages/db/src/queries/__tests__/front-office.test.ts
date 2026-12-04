@@ -497,17 +497,17 @@ void test('freeze, resume and abort: allowed states, the resume state comes from
   })
 })
 
-void test('abort: every state but executed and cancelled; it frees the slot and keeps the deal', async () => {
+void test('abort: live and stalled talks only; it frees the slot and keeps the deal', async () => {
   for (const s of [
     'open',
     'offered',
     'accepted',
     'frozen',
     'parked',
+    'idle',
     'ended',
     'blocked',
-    'reversed',
-    'overridden',
+    'blocked_stale',
   ]) {
     const { w, db } = makeWorld({ talk: talkRow({ state: s }) })
     assert.deepEqual(
@@ -517,7 +517,8 @@ void test('abort: every state but executed and cancelled; it frees the slot and 
     )
     assert.equal(w.audits.at(-1)?.kind, 'fo_abort')
   }
-  for (const s of ['executed', 'cancelled']) {
+  // executed (Undo first), cancelled (already free), reversed and overridden (only Reopen frees them)
+  for (const s of ['executed', 'cancelled', 'reversed', 'overridden']) {
     const { w, db } = makeWorld({ talk: talkRow({ state: s }) })
     assert.deepEqual(
       await q.abortTalk({ talkId: 1, actor: ACTOR, now: NOW }, db),
@@ -526,6 +527,76 @@ void test('abort: every state but executed and cancelled; it frees the slot and 
     )
     assert.equal(w.talk?.state, s)
   }
+})
+
+void test('reopen: only reversed or overridden; the talk is cancelled, the reason is kept and tagged, one fo_reopen audit', async () => {
+  for (const s of ['reversed', 'overridden']) {
+    const { w, db } = makeWorld({
+      talk: talkRow({ state: s, ended_reason: 'undone by the operator' }),
+    })
+    assert.deepEqual(
+      await q.reopenTalk({ talkId: 1, actor: ACTOR, now: NOW }, db),
+      { ok: true, state: 'cancelled' },
+      s,
+    )
+    assert.equal(w.talk?.state, 'cancelled')
+    assert.equal(w.talk?.ended_reason, 'undone by the operator (reopened by the operator)')
+    assert.equal(w.audits.length, 1)
+    assert.deepEqual(w.audits[0], {
+      kind: 'fo_reopen',
+      target: 'talk 1',
+      summary: 'Talk 1 reopened',
+    })
+  }
+  for (const s of [
+    'open',
+    'offered',
+    'accepted',
+    'executed',
+    'ended',
+    'parked',
+    'frozen',
+    'cancelled',
+    'blocked',
+    'blocked_stale',
+    'idle',
+  ]) {
+    const { w, db } = makeWorld({ talk: talkRow({ state: s }) })
+    assert.deepEqual(
+      await q.reopenTalk({ talkId: 1, actor: ACTOR, now: NOW }, db),
+      { ok: false, code: 'wrong_state' },
+      s,
+    )
+    assert.equal(w.talk?.state, s)
+    assert.equal(w.audits.length, 0, s)
+  }
+  assert.deepEqual(await q.reopenTalk({ talkId: 9, actor: ACTOR }, makeWorld({ talk: null }).db), {
+    ok: false,
+    code: 'not_found',
+  })
+})
+
+void test('reopen: a second press changes nothing; a long reason is cut so the suffix fits the 300-char CHECK', async () => {
+  const { w, db } = makeWorld({
+    talk: talkRow({ state: 'overridden', ended_reason: 'x'.repeat(300) }),
+  })
+  assert.equal((await q.reopenTalk({ talkId: 1, actor: ACTOR, now: NOW }, db)).ok, true)
+  assert.equal(String(w.talk?.ended_reason).length, 300)
+  assert.ok(String(w.talk?.ended_reason).endsWith(' (reopened by the operator)'))
+  assert.deepEqual(await q.reopenTalk({ talkId: 1, actor: ACTOR, now: NOW }, db), {
+    ok: false,
+    code: 'wrong_state',
+  })
+  assert.equal(w.audits.length, 1)
+})
+
+void test('reopen SQL: guarded by state in the WHERE, keeps the reason inside 300 chars, touches nothing else', () => {
+  const r = render(q.reopenTalkSql(7, NOW))
+  assert.equal(
+    r.text,
+    "update front_office_negotiations as n set state = 'cancelled', ended_reason = left(coalesce(n.ended_reason, ''), $1::int) || $2::text, updated_at = $3::timestamptz where n.id = $4 and n.state in ('reversed', 'overridden') returning n.id",
+  )
+  assert.deepEqual(r.params, [273, ' (reopened by the operator)', NOW.toISOString(), 7])
 })
 
 // ── Announcements ────────────────────────────────────────────────────────────

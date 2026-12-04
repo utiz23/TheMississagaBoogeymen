@@ -1132,7 +1132,7 @@ export function resumeTalk(
 
 /**
  * Abort: `cancelled`, the deal is unchanged, and the slot is free again (the unique index leaves a
- * `cancelled` row out). Any state but `executed` (Undo it first) and `cancelled`.
+ * `cancelled` row out). Refused for `executed` (Undo it first), `cancelled`, `reversed` and `overridden`.
  */
 export function abortTalk(
   a: { talkId: number; actor: FoActor; now?: Date },
@@ -1140,10 +1140,74 @@ export function abortTalk(
 ): Promise<ControlResult> {
   return control(
     { ...a, now: a.now ?? new Date(), kind: 'fo_abort', verb: 'aborted' },
-    (r) => (r.state === 'executed' || r.state === 'cancelled' ? null : 'cancelled'),
+    (r) => (ABORT_REFUSED.includes(r.state) ? null : 'cancelled'),
     'aborted by the operator',
     d,
   )
+}
+
+/**
+ * Abort never touches a finished talk: `executed` (Undo it first), `cancelled` (already free), and
+ * `reversed` / `overridden` (the player's talks for the season ended on purpose; only the explicit
+ * Reopen below frees them).
+ */
+const ABORT_REFUSED: readonly NegotiationState[] = [
+  'executed',
+  'cancelled',
+  'reversed',
+  'overridden',
+]
+
+/** Only a talk the operator ended by Undo or by a GM override can be reopened. */
+const REOPENABLE: readonly NegotiationState[] = ['reversed', 'overridden']
+
+export const REOPEN_SUFFIX = ' (reopened by the operator)'
+/** `ended_reason` has a 300-char CHECK; the suffix must always fit, so the old text is cut, not the suffix. */
+const ENDED_REASON_MAX = 300
+
+/**
+ * One guarded `UPDATE`: state `reversed` or `overridden` only (a second press, or any other state,
+ * changes nothing). The talk becomes `cancelled`, which the unique index leaves out, so the player
+ * may open talks again this season. `ended_reason` is kept, with the suffix added inside the CHECK.
+ */
+export function reopenTalkSql(talkId: number, now: Date): SQL {
+  const keep = ENDED_REASON_MAX - REOPEN_SUFFIX.length
+  return sql`update front_office_negotiations as n
+    set state = 'cancelled',
+      ended_reason = left(coalesce(n.ended_reason, ''), ${keep}::int) || ${REOPEN_SUFFIX}::text,
+      updated_at = ${ts(now)}
+    where n.id = ${talkId} and n.state in ('reversed', 'overridden')
+    returning n.id`
+}
+
+/**
+ * Reopen talks (operator decision 2026-12-03): from `reversed` or `overridden` only; every other
+ * state is `wrong_state`. Writes one `fo_reopen` audit line (talk id only: no names, no notes).
+ */
+export async function reopenTalk(
+  a: { talkId: number; actor: FoActor; now?: Date },
+  d: FoDb = foDb(),
+): Promise<ControlResult> {
+  const now = a.now ?? new Date()
+  return d.transaction(async (tx) => {
+    const raw = (await tx.execute<NegRaw>(negotiationByIdSql(a.talkId, true)))[0]
+    if (raw === undefined) return { ok: false, code: 'not_found' }
+    if (!REOPENABLE.includes(negotiationFromRow(raw).state))
+      return { ok: false, code: 'wrong_state' }
+    const done = await tx.execute(reopenTalkSql(a.talkId, now))
+    if (done.length === 0) return { ok: false, code: 'wrong_state' }
+    await writeFoAudit(
+      tx,
+      a.actor,
+      {
+        kind: 'fo_reopen',
+        target: `talk ${String(a.talkId)}`,
+        summary: `Talk ${String(a.talkId)} reopened`,
+      },
+      now,
+    )
+    return { ok: true, state: 'cancelled' }
+  })
 }
 
 // ── Announcements (design 8.3) ───────────────────────────────────────────────

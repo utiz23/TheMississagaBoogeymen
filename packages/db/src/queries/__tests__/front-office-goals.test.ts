@@ -358,6 +358,35 @@ void test('listDeadlineCandidates: only deals with one season left; the last off
   assert.equal(c1?.player.isMember, true)
 })
 
+void test('listDeadlineCandidates: a reopened (cancelled) talk is a normal candidate again; a reversed one is flagged', async () => {
+  const s = router([
+    ['from club_seasons cs join game_titles gt', CAL],
+    ['from player_contracts c join players p', [candRow(1), candRow(2)]],
+    [
+      'from front_office_negotiations n where n.club_season_id',
+      [
+        talkRow({
+          id: 21,
+          player_id: 1,
+          state: 'cancelled',
+          origin: 'talks',
+          ended_reason: 'undone by the operator (reopened by the operator)',
+        }),
+        talkRow({ id: 22, player_id: 2, state: 'reversed', origin: 'talks' }),
+      ],
+    ],
+    ['from front_office_turns t', []],
+  ])
+  const out = await g.listDeadlineCandidates(NOW, s.db as never)
+  assert.deepEqual(
+    out.map((c) => [c.player.id, c.talk, c.states]),
+    [
+      [1, null, ['cancelled']],
+      [2, null, ['reversed']],
+    ],
+  )
+})
+
 void test('listDeadlineCandidates: nothing before the first season; a deal the calendar cannot place is left out', async () => {
   const early = router([['from club_seasons cs join game_titles gt', CAL]])
   assert.deepEqual(
