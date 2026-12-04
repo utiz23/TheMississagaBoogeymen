@@ -1,6 +1,6 @@
 # Task: Reporter portraits on the site and as the Discord bot avatars
 
-- **State:** Proposed
+- **State:** In progress (WIP commit, checks not finished)
 - **Lane:** Web (`apps/web/`) + Discord (one small CLI in `apps/discord/`)
 - **Risk:** low-medium (public images; no data change; the bot avatar change is a live write)
 - **Slug:** reporter-portraits (branch `work/reporter-portraits`, worktree `.claude/worktrees/reporter-portraits`)
@@ -75,7 +75,13 @@ only the latest Resume line).
 
 - 2026-12-01: task written after the operator picked the final portraits (non-Lead chat). Not on the
   board yet.
-  Resume: the Lead puts it on the board and assigns a task agent.
+- 2026-12-04: task agent, WIP commit (stopped early on the Lead's order, account usage). Written: 8
+  portraits as 256 px palette PNG (380 KB in total, no 64 px files: `next/image` makes the small
+  sizes), `ReporterAvatar` with the portrait, the avatar route with the portrait PNG, the `avatars`
+  CLI (dry run is the default; never run for real). Checked before the last edits: web and discord
+  typecheck, the 2 new test files (11 + 15 tests). NOT checked after the last lint fixes: eslint,
+  both typechecks, the full web and discord test suites, the route over HTTP. No Report yet.
+  Resume: run the checks in "Checks" on the WIP commit, fix what fails, then write the Report.
 
 ## Report (task agent fills when state = Verify)
 
