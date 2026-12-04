@@ -65,3 +65,10 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - 2026-12-03 20:20 Lead3: written from the operator's choice "Dashboard + groups". Queued after the front office deploy.
 - 2026-12-03 Lead3: operator "approved" → started now (not after the deploy); merge waits for the screenshot gate.
 - Resume: task agent works on the branch.
+
+## Report
+
+- Built on `work/admin-hub`. Queries: `packages/db/src/queries/admin-hub.ts` (read only; each panel answers ok, not_ready or error on its own). Web: `components/admin/hub/` (pure `model.ts` + tests, `load.ts`, `hub-sections.tsx`), `lib/admin-links.ts` (grouped link list, reusable by the nav), `/admin` rebuilt, pins and pings on `/admin/players`.
+- Not built: "news items stuck" and "front office announcements parked" (no cheap read). "Sign everyone out" stays on the hub.
+- Tests: db `admin-hub.test.js` 11 pass; web `test:unit` 1082 pass.
+- Choices to confirm: claims count = trust `claim` or `contradicted`, not expired, with a subject, not on "Leave me out". Deadline = end of the running club season; "read the preview" shows from 7 days before. AI spend = `news_ai_usage` UTC month (it already holds press and front office rows). Pin and ping actions kept in `app/admin/actions.ts` with redirects changed to `/admin/players`; boundary test allowlist extended for the hub files.
