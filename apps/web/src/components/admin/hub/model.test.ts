@@ -124,7 +124,7 @@ void test('a table not on the database yet cannot hold anything waiting', () => 
   assert.deepEqual(n.items, [])
 })
 
-void test('the deadline shows in the last 7 days and a day after, and not before', () => {
+void test('the deadline shows from DEADLINE_NOTICE_DAYS (9: from 01-05) before the season end to a day after, and not before', () => {
   const at = (iso: string) => ok({ label: 'Season 2, NHL 27', endsAt: iso })
   const far = buildNeeds(quiet({ deadline: at('2027-01-05T07:00:00Z') }), NOW)
   assert.deepEqual(far.items, [])

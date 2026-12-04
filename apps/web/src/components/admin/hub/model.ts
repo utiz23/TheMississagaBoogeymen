@@ -11,7 +11,7 @@ import type { AdminHubStatus, HubPanel } from '@eanhl/db/queries'
 
 const DAY_MS = 86_400_000
 /** From this many days before the front office deadline, "read the preview" is on the Needs you list. */
-export const DEADLINE_NOTICE_DAYS = 7
+export const DEADLINE_NOTICE_DAYS = 9
 
 export const COULD_NOT_READ = 'Could not be read'
 export const NOT_SET_UP = 'Not set up yet'
