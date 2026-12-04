@@ -1053,8 +1053,9 @@
         }
       ],
       "expect": {
-        "offer": "ceil"
+        "offer": "open+50000"
       },
+      "note": "FIX-F (Lead task, 2026-12-03): the final offer is min(C, the player's latest in-range ask). He asked open+50000, so \"final offer\" is agreed at his ask, not at C. The case still checks that agent mode and self mode give the same number (I5).",
       "author": "codex"
     },
     {

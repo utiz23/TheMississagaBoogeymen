@@ -1,0 +1,124 @@
+{
+  "cases": [
+    {
+      "id": "TRIAL-01",
+      "group": "TRIAL",
+      "title": "Operator trial, talk 3: a term trade, two calls for Sully, then a comma-decimal ask at round 4 is agreed at the ask, never at C",
+      "run": "F",
+      "inv": ["I1", "I3", "I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "4.5m 2 seasons",
+          "intent": {
+            "kind": "ask",
+            "capHit": 4500000,
+            "seasons": 2,
+            "reasons": [{ "kind": "term_trade", "cite": 0 }],
+            "asksAbout": "none"
+          },
+          "expect": {
+            "postsMatch": [{ "bot": "sully", "re": ".", "min": 0, "max": 0 }]
+          }
+        },
+        {
+          "do": "say",
+          "text": "Sully do somthing",
+          "expect": {
+            "postsMatch": [{ "bot": "sully", "re": "^I (am on it|hear you)", "min": 1, "max": 1 }]
+          }
+        },
+        {
+          "do": "say",
+          "text": "@Sully Price",
+          "expect": {
+            "postsMatch": [{ "bot": "sully", "re": "^I (am on it|hear you)", "min": 1, "max": 1 }]
+          }
+        },
+        {
+          "do": "say",
+          "text": "3,9 and we have a deal",
+          "intent": {
+            "kind": "ask",
+            "capHit": 3900000,
+            "seasons": 0,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "expect": {
+            "offer": { "eq": "abs:3900000" },
+            "sheet": { "eq": "abs:3900000" },
+            "state": "offered",
+            "postsMatch": [{ "bot": "sully", "re": ".", "min": 0, "max": 0 }]
+          }
+        },
+        {
+          "do": "say",
+          "text": "ok ill take it",
+          "expect": {
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 1
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealCap": { "eq": "abs:3900000" },
+        "dealSeasons": 2
+      },
+      "note": "FIX-F. Default world: fair $4M x 3, so C is $4.075M at 2 seasons. The fake model writes a fixed Ray line, so the term wording is tested in flow.test.ts. Before the fix the comma decimal was not read, round 4 gave the final offer C, and C was above the player's own number."
+    },
+    {
+      "id": "TRIAL-02",
+      "group": "TRIAL",
+      "title": "He named $3.9M in round 1 and later names no number: the final offer is his $3.9M, not C",
+      "run": "F",
+      "inv": ["I1", "I4"],
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I want $3,900,000"
+        },
+        {
+          "do": "say",
+          "text": "hmm"
+        },
+        {
+          "do": "say",
+          "text": "hmm"
+        },
+        {
+          "do": "say",
+          "text": "so?",
+          "expect": {
+            "offer": { "eq": "abs:3900000" },
+            "sheet": { "eq": "abs:3900000" },
+            "state": "offered",
+            "dealsDelta": 0
+          }
+        }
+      ],
+      "expect": {
+        "deals": 0
+      },
+      "note": "FIX-F: the final stage never offers above the player's latest in-range ask at the same term."
+    }
+  ]
+}

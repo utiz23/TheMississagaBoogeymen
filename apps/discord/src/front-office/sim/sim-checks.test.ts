@@ -284,7 +284,12 @@ void test('every case of the catalogue is a case file, with the same Run column'
     const want = c.group === 'BAD' ? 'F' : c.run
     assert.equal(r.run, want, `${r.id}: the Run column`)
   }
-  assert.equal(cases.filter((c) => !c.id.startsWith('CX-')).length, 167)
+  // the independent tester's cases (CX-) and the regression cases of the operator's trial (TRIAL-)
+  // are case files with no catalogue row
+  assert.equal(
+    cases.filter((c) => !c.id.startsWith('CX-') && !c.id.startsWith('TRIAL-')).length,
+    167,
+  )
 })
 
 void test('every U case points at test files that exist (F14 adds boundary.test.ts)', () => {

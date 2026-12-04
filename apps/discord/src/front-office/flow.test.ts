@@ -1472,7 +1472,7 @@ void test('trial transcript: a term trade, two Sully calls, then "3,9 and we hav
   const d = lastDecision(rig)
   assert.equal(d.stance, 'agree')
   assert.equal(d.offer?.capHit, 3_900_000)
-  assert.equal(d.offer?.seasons, 2)
+  assert.equal(d.offer.seasons, 2)
   assert.deepEqual(d.ask, { capHit: 3_900_000 })
   assert.equal(cur(rig).state, 'offered')
   assert.equal(cur(rig).sheet?.terms.capHit, 3_900_000)

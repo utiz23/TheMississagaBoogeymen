@@ -206,7 +206,7 @@ void test('trial transcript: "13,8" at round 4 is agreed at $13.8M, never at C $
   })
   assert.equal(d.stance, 'agree')
   assert.equal(d.offer?.capHit, 13_800_000)
-  assert.equal(d.offer?.seasons, 2)
+  assert.equal(d.offer.seasons, 2)
 })
 
 void test('trial transcript: an unread ask of an earlier turn still caps the final offer', () => {
