@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-04 02:28 CST** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-12-04 03:08 CST** (Lead3). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-04 · send-down threat: "words only, bunk, public". Safety: "safety guidelines are causing more issues than not" → additive approach (fix after a problem appears); content-policing rules trimmed (rumours free, fewer topic bans); kept: press levels, numbers from data, no binding text, private talk state. Proposal: slim the front office off-limits screen to threats and slurs only (needs "slim the screen").
 - 2026-12-04 · front office opening offer: "open at current" → Ray opens at the player's current cap hit (or 92% of his maximum, whichever is higher) when the current deal is within what he can pay; a player paid above that (underperforming) opens below his current deal and Ray says why. Typing indicator and no silent drops requested ("is the system stalled").
 - 2026-12-03 · "approve the admin pages" → admin hub + account menu merged (shipped in this deploy). "front office approved" → front office deployed in trial mode, all switches OFF; 0093 on live.
 - 2026-12-03 · front office: "DaQuarius McBum yes, LTIR" → pinned to the roster on live (player 13), so the deadline treats him as a member; "approved" → a Reopen talks button for undone or overridden talks; "approved" FO4 → up to $25 for live-model test runs; bot test channel 1570986048333545492.

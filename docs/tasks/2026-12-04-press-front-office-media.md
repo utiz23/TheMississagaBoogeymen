@@ -1,6 +1,6 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Proposed (operator idea 2026-12-04; open questions below)
+- **State:** Ready (starts after talk v2; Lead defaults for 2-4, operator may change)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)
 - **Slug:** press-fo-media (branch `work/press-fo-media`)
@@ -42,3 +42,4 @@ Reporters put questions to the front office in public, and the front office answ
 
 - 2026-12-04 03:04 Lead3: written from the operator's idea; waits for answers. Relates to the plan's "Front office step 2" list
   (press reacts to the front office, R70).
+- 2026-12-04 03:08 Lead3: operator safety stance: "safety guidelines are causing more issues than not ... we will take an additive rule approach where we fix issues after they (and if) happen". So: rumours are free (model judgement; labelled as a rumour, never presented as a fact or a quote); no extra topic bans; KEEP press levels (players' own choice), numbers from data, no private negotiation state. Lead defaults for the open questions: one front office scene per game night plus one after a contract event; any reporter may ask (Dot never answers); a short scene thread in #chel like the scrums.

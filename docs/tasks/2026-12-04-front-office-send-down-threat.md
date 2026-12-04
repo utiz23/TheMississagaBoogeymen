@@ -1,11 +1,10 @@
 # Task: Send-down threat: Bunk or Ray warns a slumping good player about the Oregon Outlaws
 
-- **State:** Proposed (operator idea 2026-12-04; open questions below)
+- **State:** Ready (operator answers 2026-12-04; starts after talk v2)
 - **Lane:** Discord (front office) + Queries (read-only form check)
 - **Risk:** medium (public lines about real teammates' form)
 - **Slug:** fo-send-down (branch `work/fo-send-down`)
-- **Operator approval:** pending (idea given 2026-12-04: "add the threat of being sent down to the oregon outlaws as
-  something the coach or gm (if a typically good player is playing bad) can do")
+- **Operator approval:** 2026-12-04 ("words only, bunk, public")
 - **Operator gate before merge:** yes (sample lines)
 - **Needs a deploy:** `frontoffice` (operator's OK)
 
@@ -34,3 +33,4 @@ used for "call-ups"). One short line in voice, in #chel or in his goal thread, a
 ## Log
 
 - 2026-12-04 03:04 Lead3: written from the operator's idea; waits for answers.
+- 2026-12-04 03:08 Lead3: operator answers: words only (no roster or deal effect), Bunk only, public in #chel. Safety stance (operator): fewer content rules, fix problems additively; keep press levels and data-only numbers.
