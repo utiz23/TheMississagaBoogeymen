@@ -27,7 +27,7 @@ Ray, Dot, Bunk, Brennan, Sully), `docs/planning/2026-12-01-chatgpt-pack-review.m
   it up. Ray posts a short line.
 - **You can step in.** On the new admin page `/admin/front-office` you can freeze a talk, undo a deal, or set a deal
   yourself. Ray announces your override ("After a long talk with ownership...").
-- **Goals through the season.** Ray (or Hal for the big deals) sets a target with each player: "1.8 points a game over the
+- **Goals through the season.** Ray sets a stat target with each player: "1.8 points a game over the
   next 8 games". Bunk sets a role: "play defence", "stay under 10 penalty minutes". If a player meets his goals, the front
   office thinks better of him at the table, **inside the fair range only**. If he misses, a little worse. Code checks the goals
   against game data. A player who does not answer is simply not given a goal.
@@ -118,7 +118,7 @@ Two earlier open questions of the task file are now answered: "approval" (automa
 | **Ray Dufresne**    | General Manager. Offers, answers counters, posts term sheets, announces. Sets production goals.                                                | Every talk, every goal talk                                | Invents a number, insults, binds a deal by words                                            |
 | **Dot Vasquez**     | Cap facts: payroll, cap, space, years left, term. Answers "why does he make more than me" with **cap hit and term only**. Runs no negotiation. | A number matters, a cap check fails, "Ask Dot"             | Dollars per point, opinions, any number not from the sheet                                  |
 | **Bunk McAllister** | The only coach. Sets role goals. One "coach's word" line per talk from game form.                                                              | A role goal, once per talk                                 | Talks dollars ("That's Ray's department"), invents plays or practices                       |
-| **Hal Brennan**     | Rare. Ends a talk that goes in circles. Sets the production goal of a deal of $10M or more. One toast on a $10M+ deal.                         | At most once per talk, once per big player per goal window | Overrides you. Binds anything                                                               |
+| **Hal Brennan**     | Rare. Ends a talk that goes in circles. Sets no goals (changed 2026-12-03: Ray sets every stat goal). One toast on a $10M+ deal.               | At most once per talk, once per big player per goal window | Overrides you. Binds anything                                                               |
 | **Sully Price**     | The agent of **every** player. Section 7.                                                                                                      | See section 7                                              | Gets better terms, accepts for the player (except the deadline default), reveals Ray's room |
 | **Wade Barlow**     | Writes up each signed deal (existing reporter, not a new character). Section 8.5.                                                              | After a deal is executed                                   | Says why a deal was made, uses a number not on the deal row                                 |
 
@@ -412,26 +412,26 @@ editable on the admin page. **A missing column or a failed read means OFF**, as 
 
 Table `front_office_goals`:
 
-| Field                                                  | Meaning                                                                                                                                      |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `player_id`, `club_season_id`                          | whose goal, which club season                                                                                                                |
-| `setter`                                               | `ray`, `hal` (deals of $10M or more), `bunk` (role goals)                                                                                    |
-| `kind` and `spec`                                      | one of the kinds below, with `target` and the **window** (8 counted games or 21 days, whichever first), and the numbers the target came from |
-| `status`                                               | `proposed`, `active`, `met`, `partly`, `missed`, `void`, `declined`, `expired`                                                               |
-| `from_at`                                              | the window starts at this time (counted games from then on)                                                                                  |
-| `result`                                               | the evidence (games, totals) the check used                                                                                                  |
-| `thread_id`, `proposed_at`, `decided_at`, `checked_at` | audit                                                                                                                                        |
+| Field                                                  | Meaning                                                                                                                                            |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `player_id`, `club_season_id`                          | whose goal, which club season                                                                                                                      |
+| `setter`                                               | `ray` (every stat goal), `bunk` (role goals), `hal` (old rows only: Hal set the goals of deals of $10M or more until 2026-12-03; he sets none now) |
+| `kind` and `spec`                                      | one of the kinds below, with `target` and the **window** (8 counted games or 21 days, whichever first), and the numbers the target came from       |
+| `status`                                               | `proposed`, `active`, `met`, `partly`, `missed`, `void`, `declined`, `expired`                                                                     |
+| `from_at`                                              | the window starts at this time (counted games from then on)                                                                                        |
+| `result`                                               | the evidence (games, totals) the check used                                                                                                        |
+| `thread_id`, `proposed_at`, `decided_at`, `checked_at` | audit                                                                                                                                              |
 
 Goal kinds (all checkable from `player_match_stats`, counted games only: `m.result <> 'DNF'`, active title):
 
-| Kind                                           | Example                                    | Setter  | Check                                       |
-| ---------------------------------------------- | ------------------------------------------ | ------- | ------------------------------------------- |
-| `points_pg`                                    | "1.8 points a game over 8 games"           | Ray/Hal | total points / games >= target              |
-| `goals_total`, `assists_total`, `points_total` | "6 goals in 8 games"                       | Ray/Hal | total >= target                             |
-| `save_pct`                                     | goalie: ".900 over 8 games"                | Ray/Hal | saves / shots against >= target             |
-| `position`                                     | "play defence in 6 of 8 games"             | Bunk    | share of games at the named group (F, D, G) |
-| `games_played`                                 | "play 6 of the next 8 club games"          | Bunk    | counted games he played >= target           |
-| `pim_max`                                      | "stay under 10 penalty minutes in 8 games" | Bunk    | total PIM <= target                         |
+| Kind                                           | Example                                    | Setter | Check                                       |
+| ---------------------------------------------- | ------------------------------------------ | ------ | ------------------------------------------- |
+| `points_pg`                                    | "1.8 points a game over 8 games"           | Ray    | total points / games >= target              |
+| `goals_total`, `assists_total`, `points_total` | "6 goals in 8 games"                       | Ray    | total >= target                             |
+| `save_pct`                                     | goalie: ".900 over 8 games"                | Ray    | saves / shots against >= target             |
+| `position`                                     | "play defence in 6 of 8 games"             | Bunk   | share of games at the named group (F, D, G) |
+| `games_played`                                 | "play 6 of the next 8 club games"          | Bunk   | counted games he played >= target           |
+| `pim_max`                                      | "stay under 10 penalty minutes in 8 games" | Bunk   | total PIM <= target                         |
 
 Plus-minus is never a goal (it is not allowed on sheets).
 

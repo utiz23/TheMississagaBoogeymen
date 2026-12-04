@@ -90,6 +90,7 @@ Only three acts bind. No text ever binds, whoever wrote it (the player, a teamma
 
 ### 4.5 Goals and good will
 
+- Ray sets every stat goal (points a game, goals, assists, points, save percentage). Bunk sets the role goals (position, games played, penalty minutes). Hal sets no goal, whatever the deal size. A line names a player by his site name (the name on the website), never by his gamertag, unless he typed the gamertag himself.
 - A goal has a kind, a target and a window (8 counted games or 21 days, whichever comes first). Kinds: points a game, goals,
   assists, points, save percentage, position share, games played, penalty minutes at most. Plus-minus is never a goal.
 - A goal is decided **once**: met (+1 good will), partly (90% of the target or better; 0), missed (-1), void (0). Fewer than 3
