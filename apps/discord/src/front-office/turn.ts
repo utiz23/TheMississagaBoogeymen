@@ -154,6 +154,8 @@ export type StoredDecision = Decision & {
   wild?: boolean
   /** The ask of this turn (cap hit and seasons), for the "same ask again" patience rule. */
   ask?: { capHit: number; seasons?: number } | null
+  /** Sully answered because the player named him (FIX-F); the next turns read it to keep him from repeating. */
+  sullyReply?: boolean
 }
 
 export interface TalkHistory {
@@ -164,6 +166,12 @@ export interface TalkHistory {
   /** Reasons that already moved Ray in this talk (each counts once). */
   usedReasons: Set<ReasonKey>
   nudged: boolean
+  /** The player's latest ask that named a cap hit, with the term it was made at (FIX-F). */
+  latestAsk: { capHit: number; seasons?: number } | null
+  /** The player's turns so far (the Sully nudge is not one). */
+  turnCount: number
+  /** The index of the latest turn in which Sully spoke (answered him, or gave his final advice); null: none. */
+  lastSullyTurn: number | null
 }
 
 const isTerms = (v: unknown): v is DealTerms =>
@@ -179,6 +187,9 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     prevAsk: null,
     usedReasons: new Set(),
     nudged: false,
+    latestAsk: null,
+    turnCount: 0,
+    lastSullyTurn: null,
   }
   for (const t of turns) {
     const d = t.decision as StoredDecision
@@ -186,6 +197,16 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
       hist.nudged = true
       continue
     }
+    const index = hist.turnCount++
+    // An ask with no term was made at the term of Ray's offer that turn.
+    const askTerm = d.ask?.seasons ?? (isTerms(d.offer) ? d.offer.seasons : undefined)
+    if (d.ask != null) {
+      hist.latestAsk = {
+        capHit: d.ask.capHit,
+        ...(askTerm === undefined ? {} : { seasons: askTerm }),
+      }
+    }
+    if (d.sullyReply === true || d.sullyLine === 'final_advice') hist.lastSullyTurn = index
     if (isTerms(d.offer)) hist.offers.push(d.offer)
     if (d.wild === true) hist.wildSoFar++
     hist.prevAsk = d.ask ?? null
@@ -441,6 +462,34 @@ export function isWildAsk(intent: Intent, snap: Snapshot): boolean {
 }
 
 /**
+ * Does the message call Sully? `direct`: his name ("Sully", "@Sully Price"). `indirect`: "my agent".
+ * Anything else, including "free agent", is null.
+ */
+export function addressesSully(text: string): 'direct' | 'indirect' | null {
+  if (/\bsully\b/i.test(text)) return 'direct'
+  if (/\bmy\s+agent\b/i.test(text)) return 'indirect'
+  return null
+}
+
+/**
+ * Sully answers a player who calls him (FIX-F): one fixed line, no model. A direct call always
+ * gets one (once per message). "My agent" gets one only when he did not speak in the turn before.
+ * Not in agent mode (he speaks every round there), not on abuse, and not when this turn gives his
+ * final-offer advice.
+ */
+export function sullyAnswers(
+  text: string,
+  talk: Pick<NegotiationRow, 'mode'>,
+  hist: Pick<TalkHistory, 'turnCount' | 'lastSullyTurn'>,
+  abuse: Abuse,
+): boolean {
+  const how = addressesSully(text)
+  if (how === null || talk.mode === 'agent' || abuse !== 'none') return false
+  if (how === 'direct') return true
+  return hist.lastSullyTurn === null || hist.turnCount - hist.lastSullyTurn >= 2
+}
+
+/**
  * Parks a talk: money for it is spent, or the rounds are used. The last offer stands: if a term
  * sheet at that offer is not on the table, one is made (cap check first), so the player can still
  * press Accept. Money never traps or cheats the player.
@@ -599,14 +648,16 @@ export async function runTurn(
 
   // 4. typed "accept" with a sheet on the table: words bind nothing
   if (intent.kind === 'accept_attempt' && sheetOpen) {
+    const sullyAsked = sullyAnswers(text, talk, hist, abuse)
     await store.appendTurn({
       negotiationId: talk.id,
       round: talk.roundsUsed,
       intent: intent.kind,
-      decision: modeDecision(),
+      decision: { ...modeDecision(), ...(sullyAsked ? { sullyReply: true } : {}) },
     })
     await store.updateNegotiation(talk.id, { lastPlayerAt: now.toISOString() })
     await speak(rt, c, { speaker: 'ray', key: 'press_accept' })
+    if (sullyAsked) await speak(rt, c, { speaker: 'sully', key: 'addressed' })
     return
   }
 
@@ -631,11 +682,18 @@ export async function runTurn(
     wildSoFar: hist.wildSoFar,
     verifiedReasons: verified,
     prevAsk: hist.prevAsk,
+    latestAsk: hist.latestAsk,
   })
+  // Sully answers a player who names him, unless he already speaks this turn (final-offer advice).
+  const sullyReply =
+    decision.stance !== 'close' &&
+    decision.sullyLine !== 'final_advice' &&
+    sullyAnswers(text, talk, hist, abuse)
   const stored: StoredDecision = {
     ...decision,
     wild: isWildAsk(intent, talk.snapshot),
     ask: askOf(intent),
+    ...(sullyReply ? { sullyReply: true } : {}),
   }
   const patience = Math.max(0, talk.patience + decision.patienceDelta)
   const base = { roundsUsed: talk.roundsUsed + 1, patience, lastPlayerAt: now.toISOString() }
@@ -785,6 +843,7 @@ export async function runTurn(
   if (decision.sullyLine === 'final_advice') {
     await speak(rt, c, { speaker: 'sully', key: 'final_advice' })
   }
+  if (sullyReply) await speak(rt, c, { speaker: 'sully', key: 'addressed' })
   if (sheetPost !== null && talk.threadId !== null) {
     await rt.deps.ops.send('ray', talk.threadId, sheetMessage(sheetPost.sheet, sheetPost.hash))
   }

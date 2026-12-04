@@ -67,10 +67,25 @@ export const FO_TEMPLATES: Table = {
     ]),
   },
   hold: {
-    ray: withOffer((b, o) => [
-      `That's a number, not an argument. My offer stands at ${o}.`,
-      `Walk me through it, ${n(b)}. The offer stays at ${o}.`,
-    ]),
+    ray: (b) => {
+      if (b.offer === null) return null
+      // The term changed: the number moved with it, so the offer does not "stand" (FIX-F).
+      if (b.termChanged) {
+        const cap = formatUsdShort(b.offer.capHit)
+        const term = seasons(b.offer.seasons)
+        return [
+          `For ${term}, my offer is ${cap} a season. Walk me through it.`,
+          `Over ${term}, I can do ${cap} a season. Give me a reason, ${n(b)}.`,
+        ]
+      }
+      const o = offerPhrase(b)
+      return o === null
+        ? null
+        : [
+            `That's a number, not an argument. My offer stands at ${o}.`,
+            `Walk me through it, ${n(b)}. The offer stays at ${o}.`,
+          ]
+    },
   },
   move: {
     ray: withOffer((b, o) => [
@@ -200,6 +215,12 @@ export const FO_TEMPLATES: Table = {
     sully: withOffer((_b, o) => [
       `Ray, I hear ${o}. My client is a generational talent. Let me put the case differently.`,
     ]),
+  },
+  addressed: {
+    sully: (b) => [
+      `I am on it, ${n(b)}. Ray moves for reasons he can check: a goal you met, your contract year, your numbers, or a shorter deal. Tell him one and I will push.`,
+      `I hear you, ${n(b)}. Give Ray something he can check: a goal you met, your contract year, your numbers, or a different term. I will back you.`,
+    ],
   },
   step_back: {
     sully: (b) => [`Understood, ${n(b)}. You speak for yourself. I will be here when it matters.`],

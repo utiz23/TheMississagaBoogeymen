@@ -19,7 +19,7 @@ import {
   STALE_TEXT,
   TOO_LATE_TEXT,
   TRIAL_LINE,
-  TRIAL_TEXT_PRIVATE,
+  TRIAL_ACK_TEXT,
   UNAVAILABLE_TEXT,
 } from './flow.ts'
 import {
@@ -35,6 +35,7 @@ import {
 } from './flow-testkit.ts'
 import {
   CAP_UNAVAILABLE_TEXT,
+  addressesSully,
   foldTurns,
   makeRt,
   namedTeammates,
@@ -927,11 +928,14 @@ void test('Accept: a wrong user, a wrong hash and a frozen talk each get one fix
 void test('TRIAL: everything runs up to Accept, then a clear "no deal written" line and no execution', async () => {
   const rig = await sheetRig({ mode: 'trial' })
   const r = await rig.rt.handlers.onAccept(rig.ctx(), acceptRoute(rig))
-  assert.equal(r.text, TRIAL_TEXT_PRIVATE)
+  // one "no deal written" line, in the thread; the private reply only answers the button
+  assert.equal(r.text, TRIAL_ACK_TEXT)
+  assert.doesNotMatch(r.text, /no deal/i)
   assert.equal(rig.st.execCalls, 0)
   assert.equal(rig.st.dealsWritten.length, 0)
   assert.equal(cur(rig).state, 'offered', 'not even accepted')
   assert.equal(textsOf(rig.ops, 'ray').at(-1), TRIAL_LINE)
+  assert.equal(textsOf(rig.ops, 'ray').filter((t) => t === TRIAL_LINE).length, 1)
   assert.ok(rig.st.audits.some((a) => a.kind === 'fo_trial_accept'))
 })
 
@@ -1423,4 +1427,159 @@ void test('a crash between Accept and execution: the same button again executes 
   assert.equal((await rig.rt.handlers.onAccept(rig.ctx(), route)).text, DONE_TEXT)
   assert.equal((await rig.rt.handlers.onAccept(rig.ctx(), route)).text, DONE_TEXT)
   assert.equal(rig.st.dealsWritten.length, 1)
+})
+
+// ── FIX-F: the operator trial, talk 3, replayed at the default fair deal ───────────────────────
+// (fair $4M x 3: C $4M at 3 seasons, $4.08M at 2; opening $3.675M)
+
+const sullyLines = (rig: Rig): string[] => textsOf(rig.ops, 'sully')
+/** The "he is addressed" lines only (not his final-offer advice). */
+const addressedCount = (rig: Rig): number =>
+  sullyLines(rig).filter((t) => /^(I am on it|I hear you), /.test(t)).length
+
+void test('trial transcript: a term trade, two Sully calls, then "3,9 and we have a deal" at round 4', async () => {
+  const rig = makeRig()
+  await openTalk(rig)
+  rig.model.intent = intentOf({
+    '4.5m 2 seasons': ask(4_500_000, { seasons: 2, reasons: [{ kind: 'term_trade', cite: 0 }] }),
+    '3,9 and we have a deal': ask(3_900_000),
+    'ok ill take it': {
+      kind: 'accept_attempt',
+      capHit: 0,
+      seasons: 0,
+      reasons: [],
+      asksAbout: 'none',
+    },
+  })
+  // round 1: the term changes, so the number changes: not "the offer stands"
+  await say(rig, '4.5m 2 seasons')
+  assert.equal(lastDecision(rig).stance, 'hold')
+  assert.equal(lastDecision(rig).offer?.seasons, 2)
+  assert.equal(lastDecision(rig).termChanged, true)
+  const line1 = rayLines(rig).at(-1) ?? ''
+  assert.match(line1, /^(For|Over) 2 seasons, .*\$3\.75M a season/)
+  assert.doesNotMatch(line1, /stand|stays|remain/i)
+  assert.equal(sullyLines(rig).length, 0, 'not addressed: Sully is silent')
+  // rounds 2 and 3: he calls for Sully; Ray answers the business, Sully answers him
+  await say(rig, 'Sully do somthing')
+  await say(rig, '@Sully Price')
+  assert.equal(sullyLines(rig).length, 2)
+  assert.match(sullyLines(rig)[0] ?? '', /^I am on it, /)
+  // a chat that carries no ask: Ray holds the same term, the line may say the offer stands again
+  assert.equal(lastDecision(rig).termChanged, undefined)
+  // round 4: "3,9" is $3.9M: agreed at the ask, never at C ($4.08M)
+  await say(rig, '3,9 and we have a deal')
+  const d = lastDecision(rig)
+  assert.equal(d.stance, 'agree')
+  assert.equal(d.offer?.capHit, 3_900_000)
+  assert.equal(d.offer?.seasons, 2)
+  assert.deepEqual(d.ask, { capHit: 3_900_000 })
+  assert.equal(cur(rig).state, 'offered')
+  assert.equal(cur(rig).sheet?.terms.capHit, 3_900_000)
+  assert.match(sheetPosts(rig).at(-1)?.msg.content ?? '', /Cap hit: \$3,900,000 a season/)
+  assert.equal(sullyLines(rig).length, 2, 'no extra Sully line on a message that does not name him')
+  // "ok ill take it": the sheet is on the table, words bind nothing
+  await say(rig, 'ok ill take it')
+  assert.equal(rig.st.dealsWritten.length, 0)
+})
+
+void test("the final offer never passes the player's own earlier ask, even when this message names no number", async () => {
+  const rig = makeRig()
+  await openTalk(rig)
+  rig.model.intent = intentOf({ 'how about 3.9M': ask(3_900_000) })
+  await say(rig, 'how about 3.9M')
+  assert.equal(lastDecision(rig).stance, 'hold')
+  await say(rig, 'hmm')
+  await say(rig, 'hmm')
+  assert.equal(lastDecision(rig).stance, 'reply_only')
+  // round 4, no number in the message: the final stage agrees at his $3.9M, not at C $4M
+  await say(rig, 'so?')
+  const d = lastDecision(rig)
+  assert.equal(d.stance, 'agree')
+  assert.equal(d.offer?.capHit, 3_900_000)
+  assert.equal(cur(rig).sheet?.terms.capHit, 3_900_000)
+})
+
+void test('Sully answers when he is named: once per message, never in agent mode, never on abuse', async () => {
+  const rig = makeRig({
+    model: {
+      insult: (t) => (t === 'sully is a crook, you idiot' ? 'strong' : 'none'),
+    },
+  })
+  await openTalk(rig)
+  await say(rig, 'hey sully, help me out')
+  assert.equal(addressedCount(rig), 1)
+  assert.equal(lastDecision(rig).sullyReply, true)
+  // named again at once: asked directly again, he answers again (one line per message)
+  await say(rig, 'SULLY!')
+  assert.equal(addressedCount(rig), 2)
+  // "my agent" is only an indirect call: he spoke in the turn before, so he stays out of it
+  await say(rig, 'where is my agent')
+  assert.equal(addressedCount(rig), 2)
+  assert.equal(lastDecision(rig).sullyReply, undefined)
+  // abuse that names him: no Sully line
+  await say(rig, 'sully is a crook, you idiot')
+  assert.equal(addressedCount(rig), 2)
+  // a message that does not name him: nothing
+  await say(rig, 'ok')
+  assert.equal(addressedCount(rig), 2)
+  // two turns after he spoke, "my agent" brings him in again
+  await say(rig, 'talk to my agent')
+  assert.equal(addressedCount(rig), 3)
+})
+
+void test('Sully in agent mode speaks his round line only: the call does not double him', async () => {
+  const rig = makeRig()
+  await openTalk(rig, 'agent')
+  const before = sullyLines(rig).length
+  await say(rig, 'sully, push him')
+  assert.equal(sullyLines(rig).length - before, 1)
+})
+
+void test('addressesSully: his name or a handle is direct; "my agent" is indirect; "free agent" is neither', () => {
+  for (const t of ['sully', 'Sully do somthing', '@Sully Price', 'hey Sully, help', 'SULLY!!']) {
+    assert.equal(addressesSully(t), 'direct', t)
+  }
+  for (const t of ['where is my agent', 'ask My Agent to do it']) {
+    assert.equal(addressesSully(t), 'indirect', t)
+  }
+  for (const t of ['I will be a free agent', 'give me 4M', 'Sullivan thinks so', '']) {
+    assert.equal(addressesSully(t), null, t)
+  }
+})
+
+void test('foldTurns: the latest ask with its term, and when Sully last spoke', () => {
+  const d = (over: Partial<StoredDecision>): StoredDecision => ({
+    stance: 'hold',
+    offer: null,
+    reasonKeys: [],
+    patienceDelta: 0,
+    allowedNumbers: [],
+    sullyLine: 'none',
+    halLine: false,
+    ...over,
+  })
+  const o = (capHit: number, seasons: number) => ({
+    contractType: 'one-way' as const,
+    capHit,
+    seasons,
+  })
+  const turns = [
+    d({ offer: o(1, 3), ask: { capHit: 9, seasons: 2 } }),
+    d({ offer: o(2, 3), ask: { capHit: 8 }, sullyReply: true }),
+    d({ sullyLine: 'nudge' }),
+    d({ offer: o(3, 3), ask: null }),
+    d({ stance: 'final', offer: o(4, 3), sullyLine: 'final_advice' }),
+  ].map((decision, i) => ({
+    negotiationId: 1,
+    round: i,
+    intent: 'ask' as const,
+    decision,
+    createdAt: '',
+  }))
+  const h = foldTurns(turns)
+  // the ask without a term takes the term of Ray's offer that turn; the turn without an ask keeps it
+  assert.deepEqual(h.latestAsk, { capHit: 8, seasons: 3 })
+  assert.equal(h.turnCount, 4, 'the nudge is not a player turn')
+  assert.equal(h.lastSullyTurn, 3)
 })

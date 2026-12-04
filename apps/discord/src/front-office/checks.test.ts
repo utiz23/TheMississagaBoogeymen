@@ -360,6 +360,28 @@ void test('Dot states cap numbers and term only: no stats, no opinion', () => {
   assert.ok(codes('That is a fair number.', ctx).includes('dot_scope'))
 })
 
+// ── a term-converted offer is never "the offer stands" (FIX-F) ─────────────
+
+void test('termChanged: a line may not say the offer stands, stays or remains; a new offer line is fine', () => {
+  const ctx = { allowedNumbers: [13_350_000, 2], termChanged: true }
+  for (const t of [
+    'The offer stands at $13.35M a season for 2 seasons.',
+    'My offer stays at $13.35M for 2 seasons.',
+    'The number still stands: $13.35M a season, 2 seasons.',
+    'The offer remains $13.35M a season for 2 seasons.',
+  ]) {
+    assert.ok(codes(t, ctx).includes('offer_stands'), t)
+    assert.ok(!codes(t, { ...ctx, termChanged: false }).includes('offer_stands'), t)
+  }
+  for (const t of [
+    'For 2 seasons, my offer is $13.35M a season.',
+    'At 2 seasons I can do $13.35M a season. Walk me through why.',
+    'That is as far as I go: $13.35M a season for 2 seasons. It stays there.',
+  ]) {
+    assert.deepEqual(codes(t, ctx), [], t)
+  }
+})
+
 // ── press levels ───────────────────────────────────────────────────────────
 
 void test('"Go easy" gets no scolding wording; "Leave me out" gets nothing', () => {

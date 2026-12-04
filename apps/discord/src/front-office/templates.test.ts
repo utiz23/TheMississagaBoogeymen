@@ -255,3 +255,58 @@ void test('the closing sentences pass the line checks on top of the deal lines',
   }
   assert.equal(withCloser('hold', 'x'), 'x')
 })
+
+// ── FIX-F: a term-converted offer, and Sully answering when he is addressed ──
+
+void test('hold: a term-converted offer is stated as a new offer, never as "the offer stands"', () => {
+  const converted = {
+    stance: 'hold' as const,
+    offer: { contractType: 'one-way' as const, capHit: 13_350_000, seasons: 2 },
+    reasonKeys: [],
+    allowedNumbers: [13_350_000, 2],
+    termChanged: true,
+  }
+  const brief = makeBrief(fxInput('hold', 'ray', 'full', { decision: converted }))
+  assert.ok(brief !== null)
+  assert.equal(brief.termChanged, true)
+  const variants = templateVariants(brief)
+  assert.ok(variants.length > 0)
+  assert.ok(variants.includes('For 2 seasons, my offer is $13.35M a season. Walk me through it.'))
+  for (const text of variants) {
+    assert.doesNotMatch(text, /stand|stays|remain/i, text)
+    assert.deepEqual(lineProblems(text, briefContext(brief)), [], text)
+  }
+  // the same term: the usual words
+  const same = makeBrief(
+    fxInput('hold', 'ray', 'full', {
+      decision: {
+        stance: 'hold',
+        offer: converted.offer,
+        reasonKeys: [],
+        allowedNumbers: converted.allowedNumbers,
+      },
+    }),
+  )
+  assert.ok(same !== null)
+  assert.equal(same.termChanged, false)
+  assert.ok(templateVariants(same).some((t) => /stand|stays/.test(t)))
+})
+
+void test('Sully, addressed: one in-voice line with no number, no promise, no deal', () => {
+  const brief = makeBrief(fxInput('addressed', 'sully'))
+  assert.ok(brief !== null)
+  const variants = templateVariants(brief)
+  assert.ok(variants.length >= 2)
+  assert.ok(
+    variants.some((t) =>
+      t.startsWith(
+        'I am on it, Player A. Ray moves for reasons he can check: a goal you met, your contract year, your numbers, or a shorter deal. Tell him one and I will push.',
+      ),
+    ),
+  )
+  for (const t of variants) {
+    assert.doesNotMatch(t, /\d/, t)
+    assert.deepEqual(lineProblems(t, briefContext(brief)), [], t)
+  }
+  assert.equal(FO_LINES.addressed.model, false)
+})

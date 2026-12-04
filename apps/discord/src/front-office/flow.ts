@@ -74,7 +74,11 @@ export const BLOCKED_STALE_TEXT =
 export const BLOCKED_CAP_TEXT =
   'The cap check stopped this deal. Dot has posted the numbers. Nothing was written.'
 export const BLOCKED_TEXT = 'This sheet cannot be used. Nothing was written.'
-export const TRIAL_TEXT_PRIVATE = 'Trial: no deal written.'
+/**
+ * The private reply to an Accept in trial. The thread line (`TRIAL_LINE`) says everything; this only
+ * answers the button, so the player does not read the same sentence twice (FIX-F).
+ */
+export const TRIAL_ACK_TEXT = 'Received.'
 export const TRIAL_LINE =
   'Trial: the Accept was received. No deal was written. This talk stays open.'
 export const NOT_YET_TEXT = 'No problem. That sheet is closed. Tell Ray what you want.'
@@ -466,7 +470,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
         summary: `Talk ${String(talk.id)} trial Accept on sheet ${String(talk.sheetVersion)}: no deal written`,
       })
       await say(rt, talk, 'ray', TRIAL_LINE)
-      return { text: TRIAL_TEXT_PRIVATE }
+      return { text: TRIAL_ACK_TEXT }
     }
     // B1: the Accept itself (locks the row; the wrong user, an old sheet or a closed talk change nothing).
     const acc = await store.acceptSheet({

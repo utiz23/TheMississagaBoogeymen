@@ -58,6 +58,7 @@ export const FO_LINE_KEYS = [
   'nudge',
   'agent_round',
   'step_back',
+  'addressed',
   'deadline',
   // goals (the setter speaks: Ray, Hal or Bunk)
   'goal_pitch',
@@ -280,6 +281,14 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     uses: [],
     guide: 'The player will speak for himself. You step back.',
   },
+  addressed: {
+    speakers: ['sully'],
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide:
+      'The player named Sully or his agent. Sully answers in one short line: he is on it, and he names what moves Ray (a goal met, the contract year, the numbers, a shorter deal). No number.',
+  },
   deadline: {
     speakers: ['sully'],
     model: false,
@@ -431,7 +440,10 @@ export interface FoFacts {
 }
 
 /** The part of a `Decision` a line may see. A whole `Decision` is accepted; the rest is dropped. */
-export type FoDecisionView = Pick<Decision, 'stance' | 'offer' | 'reasonKeys' | 'allowedNumbers'>
+export type FoDecisionView = Pick<
+  Decision,
+  'stance' | 'offer' | 'reasonKeys' | 'allowedNumbers' | 'termChanged'
+>
 
 export interface FoBriefInput {
   speaker: FoSpeaker
@@ -470,6 +482,8 @@ export interface FoBrief {
   readonly stance: Stance | null
   readonly offer: DealTerms | null
   readonly reasonKeys: readonly ReasonKey[]
+  /** The offer is for another term than Ray's previous offer: the number moved with the term. */
+  readonly termChanged: boolean
   readonly facts: FoFacts
   readonly playerText: string | null
   readonly askedNames: readonly string[]
@@ -610,6 +624,7 @@ export function makeBrief(input: FoBriefInput): FoBrief | null {
     stance: input.decision?.stance ?? null,
     offer: offer === null ? null : copyTerms(offer),
     reasonKeys,
+    termChanged: uses.includes('offer') && input.decision?.termChanged === true,
     facts,
     playerText: input.playerText ?? null,
     askedNames: [...new Set([...(input.askedNames ?? []), ...namedDeals])],
@@ -625,6 +640,7 @@ export function briefContext(brief: FoBrief): FoLineContext {
   const goal = brief.facts.goal
   return {
     allowedNumbers: brief.allowedNumbers,
+    ...(brief.termChanged ? { termChanged: true } : {}),
     // The deadline label is code text (dates, month names): it is masked like a name.
     allowedNames: [
       brief.playerName,
@@ -725,6 +741,11 @@ function factLines(b: FoBrief): string[] {
     )
   }
   if (b.stance !== null) out.push(STANCE_WORDS[b.stance])
+  if (b.termChanged) {
+    out.push(
+      'The term is not the one of the previous offer, so the number changed with the term. Never say the offer stands, stays or remains. Say what the offer is for this term, using the term and amount from the facts.',
+    )
+  }
   if (b.reasonKeys.length > 0) {
     out.push(
       `Reasons the player gave that the code checked: ${b.reasonKeys.map((k) => REASON_WORDS[k]).join('; ')}.`,

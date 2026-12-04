@@ -46,6 +46,7 @@ export const FO_CHECK_CODES = [
   'bunk_money',
   'dot_scope',
   'scold_easy',
+  'offer_stands',
   'press_out',
 ] as const
 export type FoProblemCode = (typeof FO_CHECK_CODES)[number]
@@ -80,6 +81,8 @@ export interface FoLineContext {
   speaker?: FoSpeaker
   /** `easy`: no scolding. `out`: no line at all. */
   pressLevel?: FoPressLevel
+  /** The offer is for another term than the previous one: "the offer stands" would be false. */
+  termChanged?: boolean
 }
 
 const MESSAGES: Readonly<Record<FoProblemCode, string>> = {
@@ -114,6 +117,8 @@ const MESSAGES: Readonly<Record<FoProblemCode, string>> = {
   dot_scope:
     'Dot states only cap numbers and term. No opinions, no stats, no talk of who deserves what.',
   scold_easy: 'This player asked to be treated gently. No scolding, no criticism.',
+  offer_stands:
+    'The offer is for a new term, so its number changed. Do not say the offer stands, stays or remains. Say what the offer is for this term.',
   press_out: 'This player asked to be left out. Write nothing about him.',
 }
 
@@ -557,6 +562,10 @@ const sentencesOf = (text: string): string[] =>
  * All problems of one line, in a stable order, one entry per code. An empty list means the line may
  * be posted (the second model review is a separate, extra layer in the writer).
  */
+/** "the offer stands", "my number stays", "still stands", "remains": false when the term changed. */
+const OFFER_STANDS =
+  /\b(?:offer|number|deal|price)\s+(?:still\s+|now\s+)?(?:stands?|stays?|remains?)\b|\bstill\s+stands?\b|\bstands\s+at\b/i
+
 export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   if (ctx.pressLevel === 'out') return [problem('press_out')]
   const found = new Set<FoProblemCode>()
@@ -606,6 +615,7 @@ export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   }
   if (ctx.speaker === 'dot' && DOT_SCOPE.test(masked)) found.add('dot_scope')
   if (ctx.pressLevel === 'easy' && SCOLD.test(masked)) found.add('scold_easy')
+  if (ctx.termChanged === true && OFFER_STANDS.test(masked)) found.add('offer_stands')
 
   return FO_CHECK_CODES.filter((c) => found.has(c)).map(problem)
 }
