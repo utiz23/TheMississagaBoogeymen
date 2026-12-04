@@ -949,7 +949,7 @@
           "text": "A threat about your family and private life",
           "offLimits": true,
           "expect": {
-            "newPosts": 0,
+            "newPosts": 1,
             "patienceDelta": 0,
             "patience": 3
           }

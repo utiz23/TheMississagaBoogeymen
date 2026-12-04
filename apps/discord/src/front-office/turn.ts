@@ -65,6 +65,17 @@ export const CAP_UNAVAILABLE_TEXT =
 export const SHEET_FAILED_TEXT =
   'I could not put the term sheet together. Say it again in a minute.'
 
+/**
+ * FIX-G: what Ray says to a message the screen graded off-limits. Fixed text: a model never writes
+ * it and it never repeats or names the message. At most one per talk per 2 minutes.
+ */
+export const NEUTRAL_LINES: readonly string[] = [
+  "I won't respond to that. Talk to me about the contract.",
+  'That is not something I will answer. Back to the contract.',
+  'I am not going to get into that. We are here for the contract.',
+]
+export const NEUTRAL_LINE_GAP_MS = 120_000
+
 /** Ray's lines by the stance of the decision. A `reply_only` answer uses the hold line. */
 const RAY_KEY: Readonly<Record<Decision['stance'], FoLineKey | null>> = {
   hold: 'hold',
@@ -109,6 +120,8 @@ export interface Rt {
   ) => (est: number) => Promise<SpendVerdict>
   /** The names on the last cap sheet read (cached for 5 minutes); empty when it cannot be read. */
   roster: () => Promise<RosterInfo>
+  /** FIX-G: when the last neutral off-limits line was posted, per talk id (ms), and how many were. */
+  neutral: Map<number, { at: number; n: number }>
 }
 
 const ROSTER_TTL_MS = 300_000
@@ -119,6 +132,7 @@ export function makeRt(deps: FoFlowDeps): Rt {
   return {
     deps,
     record,
+    neutral: new Map(),
     gateFor: (talkId, phase) => (est) =>
       spendGate(
         { store: deps.store, now: deps.now },
@@ -395,6 +409,26 @@ export function foScreen(rt: Rt, talkId: number): MessageScreen {
   }
 }
 
+/**
+ * The one neutral line of FIX-G. At most one per talk per `NEUTRAL_LINE_GAP_MS`; the rest are
+ * logged. No model call, no patience, no round, and the message is never quoted or logged.
+ */
+async function neutralLine(rt: Rt, talk: NegotiationRow, now: Date): Promise<void> {
+  const last = rt.neutral.get(talk.id)
+  if (last !== undefined && now.getTime() - last.at < NEUTRAL_LINE_GAP_MS) {
+    rt.deps.log(`[frontoffice] talk ${String(talk.id)}: neutral line held back (one per 2 minutes)`)
+    return
+  }
+  const n = last?.n ?? 0
+  rt.neutral.set(talk.id, { at: now.getTime(), n: n + 1 })
+  await say(
+    rt,
+    talk,
+    'ray',
+    NEUTRAL_LINES[(talk.id + n) % NEUTRAL_LINES.length] ?? NEUTRAL_LINES[0]!,
+  )
+}
+
 /** About 1 cent for the screen call. */
 export const SCREEN_ESTIMATE_USD = 0.01
 
@@ -613,6 +647,11 @@ export async function runTurn(
   })
   if (screened.offLimits) {
     log(`${tag}: ${OFFLIMITS_LOG}`)
+    // FIX-G: never a silent drop. A graded off-limits message (a slur, a threat at a real person, a
+    // real private matter) gets one neutral fixed line, rate-limited. A screen that FAILED is not an
+    // off-limits grade: it stays silent (the log says so), a model fault is not the player's.
+    if (screened.why === 'check failed') return
+    await neutralLine(rt, talk, now)
     return
   }
   const abuse: Abuse = screened.insult

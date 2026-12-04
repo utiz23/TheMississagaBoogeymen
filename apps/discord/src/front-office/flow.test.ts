@@ -35,6 +35,7 @@ import {
 } from './flow-testkit.ts'
 import {
   CAP_UNAVAILABLE_TEXT,
+  NEUTRAL_LINES,
   addressesSully,
   foldTurns,
   makeRt,
@@ -770,16 +771,68 @@ void test('"Leave me out" turned on during a talk: no reply, no money, no state 
   assert.equal(cur(rig).roundsUsed, 0)
 })
 
-void test('an off-limits message gets no reply and is not counted', async () => {
+void test('an off-limits message gets one neutral line from Ray, never the text, and is not counted (FIX-G)', async () => {
   const rig = makeRig({ model: { offLimits: () => true } })
   await openTalk(rig)
   const posts = rig.ops.posts.length
+  const calls = rig.model.requests.length
+  const turns = rig.st.turns.length
+  const patience = cur(rig).patience
   await say(rig, 'something off limits')
-  assert.equal(rig.ops.posts.length, posts)
+  assert.equal(rig.ops.posts.length, posts + 1, 'one neutral line')
+  const post = rig.ops.posts.at(-1)
+  assert.ok(post !== undefined)
+  assert.equal(post.bot, 'ray')
+  assert.ok(NEUTRAL_LINES.includes(post.msg.content), post.msg.content)
+  assert.ok(!post.msg.content.includes('off limits'), 'the message is never repeated')
+  assert.equal(rig.model.requests.length, calls + 1, 'only the screen call, no line model')
   assert.equal(cur(rig).roundsUsed, 0)
-  assert.equal(rig.st.turns.length, 1, 'only the opening turn')
+  assert.equal(cur(rig).patience, patience)
+  assert.equal(rig.st.turns.length, turns, 'no turn row')
   assert.ok(rig.logs.some((l) => l.includes('off-limits, not acknowledged')))
   assert.ok(!rig.logs.join('\n').includes('something off limits'), 'the text is never logged')
+})
+
+void test('the neutral line: at most one per 2 minutes per talk; the rest are logged only (FIX-G)', async () => {
+  const rig = makeRig({ model: { offLimits: () => true } })
+  await openTalk(rig)
+  const posts = rig.ops.posts.length
+  await say(rig, 'off one')
+  await say(rig, 'off two')
+  rig.clock.now = new Date(rig.clock.now.getTime() + 119_000)
+  await say(rig, 'off three')
+  assert.equal(rig.ops.posts.length, posts + 1, 'still one line inside two minutes')
+  assert.ok(rig.logs.filter((l) => l.includes('off-limits, not acknowledged')).length >= 3)
+  assert.ok(rig.logs.some((l) => l.includes('neutral line held back')))
+  rig.clock.now = new Date(rig.clock.now.getTime() + 2_000)
+  await say(rig, 'off four')
+  assert.equal(rig.ops.posts.length, posts + 2, 'a new line after two minutes')
+  assert.equal(cur(rig).roundsUsed, 0)
+})
+
+void test('the neutral line varies, and a screen check that failed gets no off-limits line (FIX-G)', async () => {
+  const rig = makeRig({ model: { offLimits: () => true } })
+  await openTalk(rig)
+  const seen = new Set<string>()
+  for (let i = 0; i < 6; i++) {
+    await say(rig, `off ${String(i)}`)
+    rig.clock.now = new Date(rig.clock.now.getTime() + 121_000)
+  }
+  for (const p of rig.ops.posts.filter((x) => NEUTRAL_LINES.includes(x.msg.content)))
+    seen.add(p.msg.content)
+  assert.ok(seen.size >= 2, 'more than one variant is used')
+})
+
+void test('a failed screen check (not a graded off-limits) posts no neutral line (FIX-G)', async () => {
+  const rig = makeRig()
+  await openTalk(rig)
+  const posts = rig.ops.posts.length
+  const orig = rig.deps.fastCall
+  rig.deps.fastCall = () => Promise.reject(new Error('model down'))
+  void orig
+  await say(rig, 'hello there')
+  assert.equal(rig.ops.posts.length, posts, 'nothing said when the check itself failed')
+  assert.ok(rig.logs.some((l) => l.includes('off-limits, not acknowledged')))
 })
 
 void test("the player's text is never stored or logged: no turn, spend, usage, audit or log line holds it", async () => {
