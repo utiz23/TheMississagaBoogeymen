@@ -36,3 +36,9 @@ used for "call-ups"). One short line in voice, in #chel or in his goal thread, a
 - 2026-12-04 03:08 Lead3: operator answers: words only (no roster or deal effect), Bunk only, public in #chel. Safety stance (operator): fewer content rules, fix problems additively; keep press levels and data-only numbers.
 
 - 2026-12-04 Lead3: guide for tone and situations: `docs/research/2026-12-04-media-blowups-guide.md` (real NHL blowups as patterns; real names never in prompts).
+- 2026-12-04 task agent (branch `work/fo-send-down`): built. `apps/discord/src/front-office/send-down.ts` (pass step
+  `send_down` under `goals_on`, four fixed lines by Bunk, no model call); `coachFormOf` and `listFoAuditSince` in the
+  queries (no schema change: the last warning is a `fo_send_down` audit row). Trigger: member, press level "full",
+  coach's word -1 (last 10 games 20% or more under his own norm), norm at or above the roster's median, played in the
+  last 24 hours; one per player per 21 days, one player a night; trial: the GM's player only. A `slump` memory event
+  is written after the post. Not pushed, not merged, not deployed.

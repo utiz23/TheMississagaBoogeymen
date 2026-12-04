@@ -30,6 +30,7 @@ import {
   readyStep,
   type ReadyRuntime,
 } from './front-office/ready-wire.ts'
+import { createSendDownStep, type SendDownDeps } from './front-office/send-down.ts'
 import { runFoService } from './front-office/service.ts'
 import { isTalkStore } from './front-office/store.ts'
 
@@ -48,6 +49,8 @@ process.on('unhandledRejection', (err: unknown) => {
 
 // Set once the Discord side has started (startDiscord); the goal pass does nothing before that.
 let goals: GoalsRuntime | null = null
+// Set once the Discord side has started: Bunk's send-down warning (task fo-send-down).
+let sendDown: SendDownDeps | null = null
 // Set once the Discord side has started: the talk flow's poll pass (silence nudge, idle, end).
 let talks: { pass: (settings: FoSettings) => Promise<void> } | null = null
 // Set once the Discord side has started: the announcement pass (Ray, Hal, Barlow; plan task F12).
@@ -63,6 +66,7 @@ runFoService({
   sleep,
   steps: [
     createGoalPassStep(() => goals?.deps ?? null),
+    createSendDownStep(() => sendDown),
     createDeadlineStep(() => deadline),
     {
       name: 'talks',
@@ -89,6 +93,8 @@ runFoService({
     const { wireGoals } = await import('./front-office/goals-wire.ts')
     const wired = await wireGoals({ config, store, ops: deps.ops, log })
     goals = wired
+    const { wireSendDown } = await import('./front-office/send-down.ts')
+    sendDown = await wireSendDown(wired.deps)
     // The talk flow (F9): the real store has the talk methods (loadFoDbStore returns them).
     if (!isTalkStore(store)) throw new Error('the front office store has no talk methods')
     const { default: Anthropic } = await import('@anthropic-ai/sdk')
