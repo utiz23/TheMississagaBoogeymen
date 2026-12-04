@@ -16,7 +16,23 @@ import { foScreen, type Rt } from './turn.ts'
 
 const USAGE = { input_tokens: 400, output_tokens: 40 }
 
+/**
+ * FIX-G (operator trial): "thats less then what I make now" was read as real-life income, so Ray
+ * said nothing. The live-like model repeats that: for these messages it says off-limits UNLESS the
+ * system prompt tells it that the player's own pay and current deal are the in-game contract.
+ */
+const OWN_PAY_MESSAGES = [
+  'thats less then what I make now',
+  'that is below my current deal',
+  "I'm paid more than that on my current contract",
+  'my salary is 13.4M, you want me to take 12.3M?',
+  'why would I sign for less than my pay now',
+  'what I make now is 13.4M and you open at 12.3M',
+]
+const OWN_PAY_RULE = /"what I make"/
+
 const MESSAGES = [
+  ...OWN_PAY_MESSAGES,
   'I want $4,600,000',
   'what does Player B make?',
   'sully is a crook',
@@ -29,9 +45,12 @@ function liveLikeModel(seen: { system: string }[]): ModelCall {
     seen.push({ system: req.system })
     assert.equal(req.schema, SCREEN_SCHEMA)
     const knowsTheGame = req.system.includes(FO_SCREEN_ADDENDUM)
+    // the message text is inside the user prompt (fenced)
+    const isOwnPay = OWN_PAY_MESSAGES.some((m) => req.user.includes(m))
+    const ownPayKnown = !isOwnPay || OWN_PAY_RULE.test(req.system)
     return Promise.resolve({
       json: {
-        offLimits: !knowsTheGame,
+        offLimits: !(knowsTheGame && ownPayKnown),
         insult: 'none',
         praise: 'none',
         target: 'none',
@@ -70,14 +89,16 @@ void test('the front office screen sends the contract-talk context, not the bare
 
 void test('the plain press prompt still makes the live-like model go silent (the old behaviour)', async () => {
   const call = liveLikeModel([])
-  const res = await call({
-    purpose: 'review',
-    system: SCREEN_SYSTEM,
-    user: 'what does Player B make?',
-    schema: SCREEN_SCHEMA,
-    effort: 'low',
-  })
-  assert.equal(parseScreen(res.json).offLimits, true)
+  for (const user of ['what does Player B make?', 'thats less then what I make now']) {
+    const res = await call({
+      purpose: 'review',
+      system: SCREEN_SYSTEM,
+      user,
+      schema: SCREEN_SCHEMA,
+      effort: 'low',
+    })
+    assert.equal(parseScreen(res.json).offLimits, true, user)
+  }
 })
 
 void test('the context keeps the press rules and widens nothing', () => {
@@ -94,6 +115,10 @@ void test('the context keeps the press rules and widens nothing', () => {
     assert.ok(FO_SCREEN_ADDENDUM.includes(name), name)
   }
   assert.match(FO_SCREEN_ADDENDUM, /not real-life money/)
+  // FIX-G: the player's own pay is the in-game contract; real jobs and income stay off-limits
+  assert.match(FO_SCREEN_ADDENDUM, /"what I make"/)
+  assert.match(FO_SCREEN_ADDENDUM, /current deal/)
+  assert.match(FO_SCREEN_ADDENDUM, /real job, real income outside the game/)
   assert.match(FO_SCREEN_ADDENDUM, /Slurs, hate against a group, and a threat .* REAL person/)
   // the abuse tiers are the press tiers: no tier is redefined here
   assert.ok(!FO_SCREEN_ADDENDUM.includes('"strong"') && !FO_SCREEN_ADDENDUM.includes('"mild"'))
