@@ -5,6 +5,7 @@
 // The AI writes words from the decision and may not add a number. There is NO input for Sully
 // (the player's mode): the same inputs give the same decision for every player (I5).
 import { FO_LIMITS } from './constants.js'
+import { dealOptions } from './options.js'
 import { patienceAfter, type Abuse } from './patience.js'
 import {
   basisPoints,
@@ -49,6 +50,11 @@ export interface DecideInput {
    * when this message names no cap hit: the final offer or a move never passes it (FIX-F).
    */
   latestAsk?: { capHit: number; seasons?: number } | null
+  /**
+   * The second options Ray showed in earlier offer posts (talk v2). Each is an offer he made, so each
+   * counts as a floor at its own term: he never lowers an option he showed.
+   */
+  shown?: readonly DealTerms[]
 }
 
 const BP = 10_000
@@ -147,6 +153,9 @@ export function decide(a: DecideInput): Decision {
     let floor = lo
     for (const o of a.offers)
       floor = Math.max(floor, offerFloorAt(o, term, snap, a.goodwill, a.coach))
+    // A second option Ray showed is a floor at ITS OWN term only: converted to another term it could
+    // carry a range-floor lift back into the offer it came from (a raise with no reason).
+    for (const o of a.shown ?? []) if (o.seasons === term) floor = Math.max(floor, o.capHit)
     cur = Math.min(hi, floor)
   }
   // Ray never lowers an offer: if good will fell since, his own last offer still stands.
@@ -182,6 +191,23 @@ export function decide(a: DecideInput): Decision {
     const numbers = new Set<number>([offer.capHit, offer.seasons])
     if (askCap !== null) numbers.add(askCap)
     if (askedSeasons !== undefined && seasonsOk) numbers.add(askedSeasons)
+    // Talk v2: a hold, a move and a final offer come as two options (the offer and the same offer
+    // at a second term). An agreement has a term sheet instead.
+    const options =
+      stance === 'hold' || stance === 'move' || stance === 'final'
+        ? dealOptions({
+            snap,
+            goodwill: a.goodwill,
+            coach: a.coach,
+            offer,
+            offers: a.offers,
+            shown: a.shown ?? [],
+          })
+        : null
+    for (const o of options ?? []) {
+      numbers.add(o.capHit)
+      numbers.add(o.seasons)
+    }
     return {
       stance,
       offer,
@@ -192,6 +218,10 @@ export function decide(a: DecideInput): Decision {
       sullyLine: stance === 'final' && cur < top ? 'final_advice' : 'none',
       halLine: after <= FO_LIMITS.patienceFinalAt && patience > FO_LIMITS.patienceFinalAt,
       ...(termChanged ? { termChanged: true } : {}),
+      ...(options === null ? {} : { options }),
+      ...(patienceDelta < 0 && a.abuse === 'none'
+        ? { patienceWhy: repeatNoReason ? ('repeat' as const) : ('wild' as const) }
+        : {}),
     }
   }
 

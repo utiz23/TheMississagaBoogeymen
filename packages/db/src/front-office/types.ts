@@ -83,6 +83,17 @@ export interface Decision {
    * say "the offer stands", because the number changed with the term (FIX-F). Absent otherwise.
    */
   termChanged?: boolean
+  /**
+   * Talk v2: the two deals Ray puts on the table with this offer, the offer itself first and the same
+   * offer at a second term next (`dealOptions`). Set on a hold, a move and a final offer, never on an
+   * agreement (that one has a term sheet). Every entry is inside the range and on the step.
+   */
+  options?: DealTerms[]
+  /**
+   * Talk v2: why patience fell this turn (a repeated ask with no new reason, or a later ask above
+   * the range), so Ray can say so in plain words. Absent when patience did not fall for that reason.
+   */
+  patienceWhy?: 'repeat' | 'wild'
 }
 
 /**

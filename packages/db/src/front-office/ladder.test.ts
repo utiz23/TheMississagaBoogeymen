@@ -69,8 +69,9 @@ void test('opening: no offer yet, Ray posts 92% of C and holds', () => {
   assert.equal(d.sullyLine, 'none')
   assert.deepEqual(
     [...d.allowedNumbers].sort((x, y) => x - y),
-    [4, 3_675_000],
+    [2, 4, 3_675_000, 3_825_000], // the offer, and the second option (2 seasons)
   )
+  assert.deepEqual(d.options, [deal(3_675_000), deal(3_825_000, 2)])
 })
 
 void test('opening: "I take it" before any offer is on the table posts the opening, it does not agree', () => {
@@ -449,6 +450,7 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
     const coach = (Math.floor(next() * 3) - 1) as -1 | 0 | 1
     const { lo, hi } = rangeOf(s.fair)
     const offers: DealTerms[] = []
+    const shown: DealTerms[] = []
     let patience = FO_LIMITS.patienceStart
     let wildSoFar = 0
     let prevAsk: { capHit: number; seasons?: number } | null = null
@@ -495,6 +497,7 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
         verifiedReasons: verified,
         prevAsk,
         latestAsk,
+        shown: [...shown],
       }
       const d = decide(a)
       const where = `talk ${String(i)} round ${String(round)}`
@@ -531,9 +534,48 @@ void test('properties I1, I3, I4, I5, I11 over 10,000 seeded talks', () => {
         o.capHit <= ceilingOf(s, gw, coach, o.seasons),
         `${where}: above C ${JSON.stringify({ o, offers, fair, fairSeasons, gw, coach, intent, d, c: ceilingOf(s, gw, coach, o.seasons) })}`,
       )
-      // I4: never below an earlier offer for the same term
-      for (const p of offers)
+      // I4: never below an earlier offer for the same term, nor below a second option shown for it
+      for (const p of [...offers, ...shown])
         if (p.seasons === o.seasons) assert.ok(o.capHit >= p.capHit, `${where}: offer went down`)
+      // talk v2: the options of a hold, a move and a final offer; none on any other stance
+      if (d.stance === 'hold' || d.stance === 'move' || d.stance === 'final') {
+        const opts = d.options
+        assert.ok(
+          opts !== undefined && opts.length >= 1 && opts.length <= 2,
+          `${where}: no options`,
+        )
+        assert.deepEqual(opts[0], o, `${where}: the first option is the offer`)
+        const second = opts[1]
+        if (second !== undefined) {
+          assert.deepEqual(validateSheet(second, s), { ok: true }, `${where}: second option`)
+          assert.notEqual(second.seasons, o.seasons, where)
+          assert.ok(second.capHit >= lo && second.capHit <= hi, where)
+          for (const p of [...offers, o])
+            assert.ok(
+              second.capHit >= Math.min(hi, offerFloorAt(p, second.seasons, s, gw, coach)),
+              `${where}: the second option is below an earlier offer`,
+            )
+          for (const p of shown)
+            if (p.seasons === second.seasons)
+              assert.ok(second.capHit >= p.capHit, `${where}: below a second option shown`)
+          const top = Math.max(
+            ceilingOf(s, gw, coach, second.seasons),
+            ...[...offers, o].map((p) => offerFloorAt(p, second.seasons, s, gw, coach)),
+            ...shown.filter((p) => p.seasons === second.seasons).map((p) => p.capHit),
+          )
+          assert.ok(second.capHit <= Math.min(hi, top), `${where}: the second option is above C`)
+          assert.ok(
+            d.allowedNumbers.includes(second.capHit) && d.allowedNumbers.includes(second.seasons),
+            where,
+          )
+          shown.push(second)
+        }
+      } else {
+        assert.equal(d.options, undefined, `${where}: ${d.stance} has options`)
+      }
+      if (d.patienceDelta < 0 && abuse === 'none')
+        assert.ok(d.patienceWhy === 'wild' || d.patienceWhy === 'repeat', `${where}: why`)
+      else assert.equal(d.patienceWhy, undefined, where)
       // no raise without a checked reason while the term stays the same
       if (offers.length > 0 && offers.every((p) => p.seasons === o.seasons)) {
         const last = offers.at(-1)
@@ -625,5 +667,10 @@ void test('ladder.ts is pure: no clock, no random, no mode, only the rule module
   assert.doesNotMatch(code, /\bmode\b/i)
   const froms = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1])
   for (const f of froms)
-    assert.ok(['./constants.js', './types.js', './range.js', './patience.js'].includes(f ?? ''), f)
+    assert.ok(
+      ['./constants.js', './types.js', './range.js', './patience.js', './options.js'].includes(
+        f ?? '',
+      ),
+      f,
+    )
 })
