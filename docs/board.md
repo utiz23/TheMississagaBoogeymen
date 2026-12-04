@@ -47,6 +47,7 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Season 2 wrap: preview, look back, reporter awards](tasks/2026-12-01-press-season2-wrap.md)                                  | Discord                    | medium      | Proposed (no awards: operator 12-02; awards are annual, Jan 11)               | must run before 2027-01-14; awards name players: operator decides                                      |
 | [Admin hub revamp: "Needs you" dashboard + grouped tools](tasks/2026-12-03-web-admin-hub-dashboard.md)                        | Web + Queries              | low         | Running (12-03)                                                               | after the front office deploy; screenshot gate                                                         |
 | [Account menu lists every admin tool](tasks/2026-12-03-web-nav-admin-menu.md)                                                 | Web                        | low         | Running (12-03)                                                               | beside the admin hub task; screenshot gate                                                             |
+| [Every bot conversation ends with a clear closing line](tasks/2026-12-03-discord-clear-endings.md)                            | Discord                    | medium      | Running (12-03)                                                               | operator reads the endings table before merge; deploy with the front office                            |
 
 ## Branches and worktrees from before v2
 
