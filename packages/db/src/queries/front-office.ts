@@ -1158,6 +1158,42 @@ const ABORT_REFUSED: readonly NegotiationState[] = [
   'overridden',
 ]
 
+/**
+ * The service drops a talk whose thread never started (F9: "a failed thread start leaves no
+ * talk"). One guarded `UPDATE`: only a brand-new `talks` row still `open` with no thread, no round
+ * and no sheet, so a talk that has begun is never touched. `cancelled` frees the slot.
+ */
+export function cancelUnstartedTalkSql(talkId: number, reason: string, now: Date): SQL {
+  return sql`update front_office_negotiations as n
+    set state = 'cancelled', ended_reason = ${reason.slice(0, 300)}, updated_at = ${ts(now)}
+    where n.id = ${talkId} and n.state = 'open' and n.thread_id is null and n.rounds_used = 0
+      and n.sheet_version = 0 and n.accepted_at is null
+    returning n.id`
+}
+
+/** True when the talk was cancelled. One `fo_open_cancelled` audit line (talk id only) in the same transaction. */
+export async function cancelUnstartedTalk(
+  a: { talkId: number; reason: string },
+  now: Date = new Date(),
+  d: FoDb = foDb(),
+): Promise<boolean> {
+  return d.transaction(async (tx) => {
+    const done = await tx.execute(cancelUnstartedTalkSql(a.talkId, a.reason, now))
+    if (done.length === 0) return false
+    await writeFoAudit(
+      tx,
+      FO_SYSTEM_ACTOR,
+      {
+        kind: 'fo_open_cancelled',
+        target: `talk ${String(a.talkId)}`,
+        summary: `Talk ${String(a.talkId)} cancelled: the thread did not start`,
+      },
+      now,
+    )
+    return true
+  })
+}
+
 /** Only a talk the operator ended by Undo or by a GM override can be reopened. */
 const REOPENABLE: readonly NegotiationState[] = ['reversed', 'overridden']
 

@@ -198,15 +198,9 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       return { text: OPEN_FAILED_TEXT }
     }
 
-    // The thread: Ray posts a root message in the channel and starts the thread on it.
-    const channel = config.channelId
-    const mention = player.discordId
-    const rootId = await ops.send('ray', channel, {
-      content: `${mention === null ? player.gamertag : `<@${mention}>`} opened contract talks.`,
-      allowed_mentions: mention === null ? { parse: [] } : { parse: [], users: [mention] },
-    })
-    const threadId = await ops.thread('ray', channel, rootId, foThreadName(player.gamertag))
-
+    // The slot first, then the thread: a lost race (`exists`) must not leave an empty thread in the
+    // channel, and a failed post must not burn the player's one talk of the season. The row starts
+    // with no thread; the thread id is written after Ray's post.
     const opened = await store.openNegotiation({
       playerId: player.id,
       clubSeasonId: season.id,
@@ -214,14 +208,39 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       mode,
       baseContractId: contract.id,
       snapshot: snap,
-      threadId,
+      threadId: null,
       patience: FO_LIMITS.patienceStart,
     })
     if (!opened.ok) {
       log(`[frontoffice] open talks: player ${String(player.id)}: a talk already exists`)
       return { text: HAD_TALKS_TEXT }
     }
-    const talk = opened.row
+
+    // The thread: Ray posts a root message in the channel and starts the thread on it.
+    const channel = config.channelId
+    const mention = player.discordId
+    let threadId: string
+    let talk: NegotiationRow
+    try {
+      const rootId = await ops.send('ray', channel, {
+        content: `${mention === null ? player.gamertag : `<@${mention}>`} opened contract talks.`,
+        allowed_mentions: mention === null ? { parse: [] } : { parse: [], users: [mention] },
+      })
+      threadId = await ops.thread('ray', channel, rootId, foThreadName(player.gamertag))
+      talk = await store.updateNegotiation(opened.row.id, { threadId })
+    } catch (err: unknown) {
+      // F9: "a failed thread start leaves no talk". `cancelled` frees the slot. If even this fails
+      // the abandoned-opening sweep in the poll pass cancels the row later.
+      log(`[frontoffice] open talks: talk ${String(opened.row.id)}: ${reasonText(err)}`)
+      try {
+        await store.cancelUnstartedTalk(opened.row.id, 'the thread did not start')
+      } catch (cancelErr: unknown) {
+        log(
+          `[frontoffice] open talks: talk ${String(opened.row.id)}: not cancelled (${reasonText(cancelErr)})`,
+        )
+      }
+      throw err
+    }
     const stored: StoredDecision = {
       stance: 'hold',
       offer,
@@ -546,6 +565,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
   /** A talk accepted this long ago with no deal is a crash's leftover, not an Accept in progress. */
   const SWEEP_AFTER_MS = 60_000
+  const ABANDONED_OPENING_MS = 10 * 60_000
 
   /**
    * The accepted-talk sweeper (live mode only, never in trial). The Accept handler writes the accept
@@ -570,11 +590,31 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     }
   }
 
+  /**
+   * A talk row with no thread, no round and no sheet that is older than a few minutes is an opening
+   * the service never finished (it crashed between the insert and the thread). It is cancelled so
+   * the player's slot is free again. A fresh one (an opening in progress) is left alone.
+   */
+  async function sweepAbandonedOpenings(rows: readonly TalkPassRow[], now: Date): Promise<void> {
+    for (const t of rows) {
+      if (t.origin !== 'talks' || t.state !== 'open' || t.threadId !== null) continue
+      if (t.roundsUsed !== 0 || t.sheetVersion !== 0) continue
+      if (now.getTime() - new Date(t.openedAt).getTime() < ABANDONED_OPENING_MS) continue
+      try {
+        const done = await store.cancelUnstartedTalk(t.id, 'the thread did not start')
+        if (done) log(`[frontoffice] sweep: talk ${String(t.id)}: abandoned opening cancelled`)
+      } catch (err: unknown) {
+        log(`[frontoffice] sweep: talk ${String(t.id)}: ${reasonText(err)}`)
+      }
+    }
+  }
+
   async function pass(_settings: FoSettings): Promise<void> {
     const now = deps.now()
     let actions = 0
     const rows = await store.listTalksForPass()
     await sweepAccepted(rows, now)
+    await sweepAbandonedOpenings(rows, now)
     for (const t of rows) {
       if (actions >= MAX_ACTIONS_PER_PASS) break
       if (

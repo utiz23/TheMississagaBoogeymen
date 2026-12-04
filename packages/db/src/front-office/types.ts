@@ -428,6 +428,11 @@ export interface FoStore {
    */
   updateNegotiation(id: number, patch: NegotiationPatch): Promise<NegotiationRow>
   /**
+   * Cancels a talk whose thread never started: only a new `open` talk with no thread, no round and
+   * no sheet. True when it was cancelled (the slot is free again). Audited by the database.
+   */
+  cancelUnstartedTalk(talkId: number, reason: string): Promise<boolean>
+  /**
    * Stores sheet version N (it must be higher than the stored one) and moves the talk to
    * `offered`. Refuses a sheet whose hash is not the hash of its terms or whose terms fail
    * `validateSheet`.

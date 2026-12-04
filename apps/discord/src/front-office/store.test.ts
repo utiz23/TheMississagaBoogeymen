@@ -25,6 +25,7 @@ function fakeQ(over: Partial<FoQueryFns> = {}): { q: FoQueryFns; calls: [string,
     findLiveNegotiation: rec('findLiveNegotiation', null),
     openTalk: rec('openTalk', { ok: false, code: 'exists' } as const),
     updateNegotiation: rec('updateNegotiation', {} as NegotiationRow),
+    cancelUnstartedTalk: rec('cancelUnstartedTalk', true),
     setSheet: rec('setSheet', { ok: true } as const),
     acceptSheet: rec('acceptSheet', { ok: true, already: false } as const),
     recordTurn: rec('recordTurn', undefined),
@@ -98,6 +99,7 @@ void test('the thread lookup and the talk methods go to the F5 functions, with t
     patience: 3,
   })
   await s.updateNegotiation(5, { patience: 2 })
+  await s.cancelUnstartedTalk(5, 'x')
   await s.executeAgreedDeal(5, 'player')
   await s.getClubSeason()
   await s.audit('fo_test', { target: 'talk 5', summary: 'x' })
@@ -105,6 +107,7 @@ void test('the thread lookup and the talk methods go to the F5 functions, with t
   assert.deepEqual(byName['getNegotiationByThread'], ['T-9'])
   assert.equal(byName['openTalk']?.[1], NOW)
   assert.equal(byName['updateNegotiation']?.[2], NOW)
+  assert.deepEqual(byName['cancelUnstartedTalk'], [{ talkId: 5, reason: 'x' }, NOW])
   assert.deepEqual(byName['executeAgreedDeal'], [{ talkId: 5, acceptedBy: 'player' }, NOW])
   assert.equal(byName['getClubSeason']?.[0], NOW)
   assert.deepEqual(byName['auditFo'], [{ kind: 'fo_test', target: 'talk 5', summary: 'x' }, NOW])

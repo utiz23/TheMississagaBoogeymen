@@ -71,6 +71,7 @@ export type FoTalkStore = FoServiceStore &
     | 'getNegotiation'
     | 'findLiveNegotiation'
     | 'updateNegotiation'
+    | 'cancelUnstartedTalk'
     | 'openNegotiation'
     | 'setSheet'
     | 'acceptSheet'
@@ -124,6 +125,7 @@ export interface FoQueryFns {
   ): Promise<NegotiationRow | null>
   openTalk(n: NewNegotiation, now: Date): Promise<OpenResult>
   updateNegotiation(id: number, patch: NegotiationPatch, now: Date): Promise<NegotiationRow>
+  cancelUnstartedTalk(a: { talkId: number; reason: string }, now: Date): Promise<boolean>
   setSheet(
     a: { talkId: number; version: number; sheet: Sheet; hash: string },
     now: Date,
@@ -187,6 +189,7 @@ export function createFoServiceStore(deps: FoServiceStoreDeps): FoTalkStore {
       q.findLiveNegotiation(playerId, clubSeasonId, origin),
     openNegotiation: (n) => q.openTalk(n, now()),
     updateNegotiation: (id, patch) => q.updateNegotiation(id, patch, now()),
+    cancelUnstartedTalk: (talkId, reason) => q.cancelUnstartedTalk({ talkId, reason }, now()),
     setSheet: (a) => q.setSheet(a, now()),
     acceptSheet: (a) => q.acceptSheet(a, now()),
     appendTurn: (t) => q.recordTurn(t, now()),
@@ -245,6 +248,7 @@ export async function loadFoDbStore(args: {
     findLiveNegotiation: (p, s, o) => m.findLiveNegotiation(p, s, o, db),
     openTalk: (n, now) => m.openTalk(n, now, db),
     updateNegotiation: (id, patch, now) => m.updateNegotiation(id, patch, now, db),
+    cancelUnstartedTalk: (a, now) => m.cancelUnstartedTalk(a, now, db),
     setSheet: (a, now) => m.setSheet(a, now, db),
     acceptSheet: (a, now) => m.acceptSheet(a, now, db),
     recordTurn: (t, now) => m.recordTurn(t, now, db),

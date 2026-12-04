@@ -183,6 +183,22 @@ export function makeWorld(init: Partial<World> = {}): {
       t.state = params[0]
       return [{ id: t.id }]
     }
+    if (has("set state = 'cancelled', ended_reason = $1, updated_at")) {
+      const t = w.talk
+      if (
+        !t ||
+        t.id !== params[2] ||
+        t.state !== 'open' ||
+        t.thread_id !== null ||
+        t.rounds_used !== 0 ||
+        t.sheet_version !== 0 ||
+        t.accepted_at !== null
+      )
+        return []
+      t.state = 'cancelled'
+      t.ended_reason = params[0]
+      return [{ id: t.id }]
+    }
     if (has("set state = 'cancelled', ended_reason = left(")) {
       const t = w.talk
       if (!t || t.id !== params[3] || !['reversed', 'overridden'].includes(t.state as string))

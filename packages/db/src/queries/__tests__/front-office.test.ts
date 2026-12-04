@@ -599,6 +599,39 @@ void test('reopen SQL: guarded by state in the WHERE, keeps the reason inside 30
   assert.deepEqual(r.params, [273, ' (reopened by the operator)', NOW.toISOString(), 7])
 })
 
+void test('cancelUnstartedTalk: only a new open talk with no thread, round or sheet; it frees the slot and audits once', async () => {
+  const fresh = {
+    state: 'open',
+    thread_id: null,
+    rounds_used: 0,
+    sheet_version: 0,
+    accepted_at: null,
+  }
+  const { w, db } = makeWorld({ talk: talkRow(fresh) })
+  assert.equal(await q.cancelUnstartedTalk({ talkId: 1, reason: 'thread failed' }, NOW, db), true)
+  assert.equal(w.talk?.state, 'cancelled')
+  assert.equal(w.talk?.ended_reason, 'thread failed')
+  assert.deepEqual(w.audits, [
+    {
+      kind: 'fo_open_cancelled',
+      target: 'talk 1',
+      summary: 'Talk 1 cancelled: the thread did not start',
+    },
+  ])
+  for (const over of [
+    { thread_id: 'T1' },
+    { rounds_used: 1 },
+    { sheet_version: 1 },
+    { state: 'offered' },
+    { state: 'executed' },
+  ]) {
+    const x = makeWorld({ talk: talkRow({ ...fresh, ...over }) })
+    assert.equal(await q.cancelUnstartedTalk({ talkId: 1, reason: 'r' }, NOW, x.db), false)
+    assert.equal(x.w.talk?.state, over.state ?? 'open')
+    assert.equal(x.w.audits.length, 0)
+  }
+})
+
 // ── Announcements ────────────────────────────────────────────────────────────
 
 void test('the announcement claim is ONE statement: executed, not yet announced, oldest first, skip locked, no snapshot', () => {

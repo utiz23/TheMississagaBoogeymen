@@ -279,13 +279,96 @@ void test('open talks: one talk per player per season; a live talk is pointed to
   assert.equal(rig.ops.threads.length, 1)
 })
 
-void test('open talks: a failed thread leaves no talk (the one talk of the season is not burned)', async () => {
+void test('open talks: a failed thread leaves no live talk (the one talk of the season is not burned)', async () => {
   const rig = makeRig()
   rig.ops.failThread.on = true
   await assert.rejects(rig.rt.handlers.onMenu(rig.ctx(), 'open'))
-  assert.equal(rig.st.talks.size, 0)
+  assert.deepEqual(
+    [...rig.st.talks.values()].map((t) => [t.state, t.threadId]),
+    [['cancelled', null]],
+  )
+  assert.ok(rig.st.audits.some((a) => a.kind === 'fo_open_cancelled'))
   rig.ops.failThread.on = false
   assert.match((await rig.rt.handlers.onMenu(rig.ctx(), 'open')).text, /Your talks are open/)
+  assert.deepEqual(
+    [...rig.st.talks.values()].map((t) => t.state),
+    ['cancelled', 'open'],
+  )
+})
+
+void test('open talks: a failed root post leaves no live talk and no thread', async () => {
+  const rig = makeRig()
+  rig.ops.failSend.on = true
+  await assert.rejects(rig.rt.handlers.onMenu(rig.ctx(), 'open'))
+  assert.deepEqual(
+    [...rig.st.talks.values()].map((t) => t.state),
+    ['cancelled'],
+  )
+  assert.equal(rig.ops.threads.length, 0)
+  rig.ops.failSend.on = false
+  assert.match((await rig.rt.handlers.onMenu(rig.ctx(), 'open')).text, /Your talks are open/)
+})
+
+void test('open talks: a lost race (the insert says exists) posts nothing and starts no thread', async () => {
+  const rig = makeRig()
+  rig.store.openNegotiation = () => Promise.resolve({ ok: false, code: 'exists' })
+  assert.equal((await rig.rt.handlers.onMenu(rig.ctx(), 'open')).text, HAD_TALKS_TEXT)
+  assert.equal(rig.ops.posts.length, 0)
+  assert.equal(rig.ops.threads.length, 0)
+  assert.equal(rig.st.talks.size, 0)
+})
+
+void test('open talks: the talk row is written before the post and gets its thread id after it', async () => {
+  const rig = makeRig()
+  const order: string[] = []
+  const open = rig.store.openNegotiation.bind(rig.store)
+  rig.store.openNegotiation = async (n) => {
+    order.push(`insert:${String(n.threadId)}`)
+    return open(n)
+  }
+  const send = rig.ops.send.bind(rig.ops)
+  rig.ops.send = async (...a) => {
+    order.push('post')
+    return send(...a)
+  }
+  const t = await openTalk(rig)
+  assert.deepEqual(order.slice(0, 2), ['insert:null', 'post'])
+  assert.notEqual(t.threadId, null)
+})
+
+void test('poll pass: an abandoned opening (no thread, older than 10 minutes) is cancelled; a fresh one is left', async () => {
+  const rig = makeRig()
+  const base = {
+    id: 0,
+    playerId: 1,
+    clubSeasonId: 2,
+    origin: 'talks',
+    state: 'open',
+    mode: 'self',
+    baseContractId: 1,
+    snapshot: SNAPSHOT,
+    patience: 3,
+    roundsUsed: 0,
+    threadId: null,
+    openedAt: rig.clock.now.toISOString(),
+    lastPlayerAt: null,
+    sheetVersion: 0,
+    sheet: null,
+    sheetHash: null,
+    acceptedAt: null,
+    acceptedBy: null,
+    executedContractId: null,
+    executedAt: null,
+    announcedAt: null,
+    endedReason: null,
+  } as unknown as NegotiationRow
+  rig.st.talks.set(1, { ...base, id: 1 })
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.talks.get(1)?.state, 'open', 'fresh: an opening in progress')
+  rig.clock.now = new Date(rig.clock.now.getTime() + 11 * 60_000)
+  await rig.rt.pass(rig.st.settings)
+  assert.equal(rig.st.talks.get(1)?.state, 'cancelled')
+  assert.ok(rig.st.audits.some((a) => a.kind === 'fo_open_cancelled'))
 })
 
 void test('Talk to my agent: opens in agent mode and Sully speaks; on a live talk it only switches the mode', async () => {

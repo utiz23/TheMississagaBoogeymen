@@ -154,18 +154,23 @@ export function fakeOps(): FoDiscordOps & {
   joins: [FoBotId, string][]
   /** Make the next `thread` call fail. */
   failThread: { on: boolean }
+  /** Make `send` fail. */
+  failSend: { on: boolean }
 } {
   const posts: Post[] = []
   const threads: string[] = []
   const joins: [FoBotId, string][] = []
   const failThread = { on: false }
+  const failSend = { on: false }
   let n = 1000
   return {
     posts,
     threads,
     joins,
     failThread,
+    failSend,
     send: async (bot, channel, msg) => {
+      if (failSend.on) throw new Error('Discord bot HTTP 500')
       posts.push({ bot, channel, msg })
       return String(++n)
     },
@@ -439,6 +444,23 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
       if (patch.state !== undefined && FORBIDDEN_TARGET.has(patch.state))
         throw new RangeError(`updateNegotiation may not set state ${patch.state}`)
       return put({ ...cur, ...patch })
+    },
+    cancelUnstartedTalk: async (id, reason) => {
+      const cur = st.talks.get(id)
+      const fresh =
+        cur?.state === 'open' &&
+        cur.threadId === null &&
+        cur.roundsUsed === 0 &&
+        cur.sheetVersion === 0 &&
+        cur.acceptedAt === null
+      if (!fresh) return false
+      put({ ...cur, state: 'cancelled', endedReason: reason })
+      st.audits.push({
+        kind: 'fo_open_cancelled',
+        target: `talk ${String(id)}`,
+        summary: `Talk ${String(id)} cancelled: the thread did not start`,
+      })
+      return true
     },
     setSheet: async ({ talkId, version, sheet, hash }) => {
       const cur = st.talks.get(talkId)
