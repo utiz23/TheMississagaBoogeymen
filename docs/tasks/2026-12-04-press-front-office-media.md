@@ -45,3 +45,5 @@ Reporters put questions to the front office in public, and the front office answ
 - 2026-12-04 03:08 Lead3: operator safety stance: "safety guidelines are causing more issues than not ... we will take an additive rule approach where we fix issues after they (and if) happen". So: rumours are free (model judgement; labelled as a rumour, never presented as a fact or a quote); no extra topic bans; KEEP press levels (players' own choice), numbers from data, no private negotiation state. Lead defaults for the open questions: one front office scene per game night plus one after a contract event; any reporter may ask (Dot never answers); a short scene thread in #chel like the scrums.
 
 - 2026-12-04 Lead3: guide for tone and situations: `docs/research/2026-12-04-media-blowups-guide.md` (real NHL blowups as patterns; real names never in prompts).
+
+- 2026-12-04 Lead3: operator: the media-blowup patterns also guide how bots answer PLAYERS (call out curt answers, snap back, refuse one player, walk out, ending a talk). See the "Bots responding to players" table in `docs/research/2026-12-04-media-blowups-guide.md`.

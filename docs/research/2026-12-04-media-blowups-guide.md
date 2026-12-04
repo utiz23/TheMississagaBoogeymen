@@ -49,6 +49,25 @@ real person (house rule). The bots use the _patterns_, played by our cast and ou
 | Disgusted rant and walkout    | After a bad loss Bunk is "disgusted", says three sentences, walks out; reporters write about the walkout.                                                          | media scenes                               |
 | Feud that heals               | A long reporter–player feud can soften after a big moment (a win, an apology); warm words years later.                                                             | relationships, memory                      |
 
+## Bots responding to players (operator, 2026-12-04: "This is for bot interaction but potential responses to players as well")
+
+The same patterns apply when a **player** is the one in the scrum, interview, reply thread or contract talk. The bots
+may answer a player the way the people in these clips did:
+
+| Player does                         | A bot may respond like                               | Example (our cast)                                                            |
+| ----------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| One-word or dismissive answers      | the veteran writer: call it out                      | Gord: "That's three words for a two-goal night. Why so short tonight?"        |
+| Pushes back hard on a fair question | the writer who holds his ground                      | Mercer: "It was a fair question. I'll ask it again."                          |
+| Insults a reporter                  | shock, a cold refusal, sarcasm, ending the scrum     | Vale: "Okay. We're done here." (then the conduct ladder)                      |
+| Keeps attacking one reporter        | the reporter stops asking him; writes about the snub | Quill: "He didn't want my questions tonight, so here's what the numbers say." |
+| Trolls a rumour                     | the columnist doubles down or laughs it off          | Pettibone: "Deny it all you want. My source stands."                          |
+| Rude or circular in a contract talk | the GM or coach snaps, then ends it                  | Bunk: "I've heard enough." / Ray: "This conversation is over for today."      |
+| Apologises (even half)              | the feud softens, slowly                             | Bergstrom: "Noted. We'll see if it holds."                                    |
+
+Limits that still apply: the front office cast never swears; a bot never repeats a slur or a threat; "Go easy" players
+get the calm version; "Leave me out" players are never written about. Everything else follows the additive stance:
+fix a bad line after it happens.
+
 ## Rules that make these work (from the operator's stance 2026-12-04)
 
 - No silent filtering: ugly or curt messages get a realistic reaction, not silence.

@@ -57,3 +57,5 @@ Trial talk 4 (2026-12-04): the operator ended below his current pay with no expl
 ## Log
 
 - 2026-12-04 02:35 Lead3: written from operator feedback on trial talk 4. Waits for FIX-G (same files).
+
+- 2026-12-04 Lead3: operator: the media-blowup patterns also guide how bots answer PLAYERS (call out curt answers, snap back, refuse one player, walk out, ending a talk). See the "Bots responding to players" table in `docs/research/2026-12-04-media-blowups-guide.md`.

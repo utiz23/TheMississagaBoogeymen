@@ -94,3 +94,5 @@ easy" player (never a rebuttal).
 - Resume: a task agent takes it (P2).
 - 2026-12-01 Lead3: input from character bible v2 (`docs/specs/character-bible-v2.md`, relayed by a side chat): when a player proves a fact wrong, the reporter accepts it and keeps only the opinion that is still true (a factual concession is mandatory). No circular questioning or looping arguments.
 - 2026-12-01 Lead3: scope added from the ChatGPT pack review: R42 concession dry run, R43 conceded stays conceded, R46 ending style (Gord, Mercer), R5 one-clause rule for all 8 reporters in wire and addressed replies (in scope here; the Lead may split it out later).
+
+- 2026-12-04 Lead3: operator: the media-blowup patterns also guide how bots answer PLAYERS (call out curt answers, snap back, refuse one player, walk out, ending a talk). See the "Bots responding to players" table in `docs/research/2026-12-04-media-blowups-guide.md`.
