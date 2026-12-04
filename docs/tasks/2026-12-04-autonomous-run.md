@@ -1,0 +1,23 @@
+# Autonomous run 2026-12-04 (until 15:00 CST)
+
+- **Operator directive (2026-12-04 ~04:20):** "From now until 3pm today try to use as much of the remaining fable and
+  overall usage as possible. Every 30 minutes check back and revaluate. Coordinate with the website lead so it
+  revaluates and contributes to this every 30 min as well. You have the freedom and liberty to plan your own cards and
+  improvements that fit the projects final vision. Take initiative. For these types of works I will evaluate them when I
+  come back."
+- **Limits kept:** no deploys, no live-database writes, no public Discord or news posts; merges ff-only with green
+  checks, pushed; every card has a task file; the operator evaluates on return.
+- **Check-ins:** every 30 min (:13 and :43) via a session cron job; coordination with session [LEAD5].
+
+## Plan
+
+- Wave 1: front office talk v2 three fixes (deals list only when changed; "what about 2 seasons?" answered with that
+  deal; tighter GM–agent opening) → merge; press cast v2 (new voices, Halberd retired); reporter portraits (site + avatar
+  CLI, dry-run only).
+- Wave 2: conduct ladder + front office media scenes (migration 0094 written, not applied); send-down threat; goalie
+  save-percentage stat-cite bug; same-position compare; argument mode.
+- Lead: HANDOFF.md and journal catch-up; evaluation summary at the end.
+
+## Log
+
+- 04:28 Lead3: run started; cron check-ins set; [LEAD5] messaged; wave 1 starting.
