@@ -6,6 +6,7 @@ import {
   NOT_SET_UP,
   agoText,
   buildDeadline,
+  DEADLINE_LEAD_HOURS,
   buildLastGame,
   buildNeeds,
   buildSpend,
@@ -124,24 +125,38 @@ void test('a table not on the database yet cannot hold anything waiting', () => 
   assert.deepEqual(n.items, [])
 })
 
-void test('the deadline shows from DEADLINE_NOTICE_DAYS (9: from 01-05) before the season end to a day after, and not before', () => {
+void test('the deadline (season end minus 24 h) shows on Needs you from 7 days before to a day after', () => {
   const at = (iso: string) => ok({ label: 'Season 2, NHL 27', endsAt: iso })
   const far = buildNeeds(quiet({ deadline: at('2027-01-05T07:00:00Z') }), NOW)
   assert.deepEqual(far.items, [])
-  const near = buildNeeds(quiet({ deadline: at('2026-12-26T18:00:00Z') }), NOW)
+  const near = buildNeeds(quiet({ deadline: at('2026-12-27T18:00:00Z') }), NOW)
   assert.equal(near.items[0]?.title, 'The front office deadline is in 6 days')
   assert.equal(near.items[0].href, '/admin/front-office')
   assert.match(near.items[0].detail ?? '', /Read the deadline preview/)
-  const day = buildNeeds(quiet({ deadline: at('2026-12-21T10:00:00Z') }), NOW)
+  const day = buildNeeds(quiet({ deadline: at('2026-12-22T10:00:00Z') }), NOW)
   assert.equal(day.items[0]?.title, 'The front office deadline is less than a day away')
-  const gone = buildNeeds(quiet({ deadline: at('2026-12-20T10:00:00Z') }), NOW)
-  assert.equal(gone.items[0]?.title, 'The front office deadline has just passed')
-  const old = buildNeeds(quiet({ deadline: at('2026-12-18T18:00:00Z') }), NOW)
+  const gone = buildNeeds(quiet({ deadline: at('2026-12-21T10:00:00Z') }), NOW)
+  assert.equal(gone.items[0]?.title, 'The front office deadline run has started')
+  const old = buildNeeds(quiet({ deadline: at('2026-12-19T18:00:00Z') }), NOW)
   assert.deepEqual(old.items, [])
   const none = buildNeeds(quiet({ deadline: ok(null) }), NOW)
   assert.deepEqual(none.items, [])
   const noEnd = buildNeeds(quiet({ deadline: ok({ label: 'S', endsAt: null }) }), NOW)
   assert.deepEqual(noEnd.items, [])
+})
+
+void test('the real season 2: deadline Jan 12, 5:00 PM Edmonton; the reminder starts Jan 5, 5:00 PM', () => {
+  assert.equal(DEADLINE_LEAD_HOURS, 24)
+  const season = ok({ label: 'Season 2, NHL 27', endsAt: '2027-01-14T00:00:00.000Z' })
+  assert.match(buildDeadline(season, NOW).text, /^Jan 12, 2027, 5:00 PM/)
+  assert.deepEqual(
+    buildNeeds(quiet({ deadline: season }), new Date('2027-01-05T23:59:00Z')).items,
+    [],
+  )
+  assert.equal(
+    buildNeeds(quiet({ deadline: season }), new Date('2027-01-06T00:01:00Z')).items[0]?.title,
+    'The front office deadline is in 7 days',
+  )
 })
 
 // ── Status strip ─────────────────────────────────────────────────────────────
@@ -226,7 +241,7 @@ void test('the last game shows its end time in Edmonton and how long ago', () =>
 
 void test('the deadline line counts days, and says so when it cannot be read', () => {
   assert.deepEqual(buildDeadline(ok({ label: 'S', endsAt: '2027-01-05T07:00:00.000Z' }), NOW), {
-    text: 'Jan 5, 2027, 12:00 AM (in 16 days)',
+    text: 'Jan 4, 2027, 12:00 AM (in 15 days)',
     known: true,
   })
   assert.equal(buildDeadline(ok(null), NOW).text, 'No season is running')

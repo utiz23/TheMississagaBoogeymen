@@ -11,7 +11,7 @@ import type { AdminHubStatus, HubPanel } from '@eanhl/db/queries'
 
 const DAY_MS = 86_400_000
 /** From this many days before the front office deadline, "read the preview" is on the Needs you list. */
-export const DEADLINE_NOTICE_DAYS = 9
+export const DEADLINE_NOTICE_DAYS = 7
 
 export const COULD_NOT_READ = 'Could not be read'
 export const NOT_SET_UP = 'Not set up yet'
@@ -157,6 +157,19 @@ export function buildNeeds(s: AdminHubStatus, now: Date): NeedsView {
   return { items, allClear: items.length === 0 }
 }
 
+/**
+ * The front office deadline: the season's end minus 24 hours. Same rule as `FO_LIMITS.deadlineLeadHours`
+ * in packages/db/src/front-office/constants.ts (the deadline run starts then; a test pins the 24).
+ */
+export const DEADLINE_LEAD_HOURS = 24
+
+/** The deadline time (ISO) for a season end, or null when the end is not a valid time. */
+export function deadlineIso(endsAtIso: string): string | null {
+  const t = new Date(endsAtIso).getTime()
+  if (Number.isNaN(t)) return null
+  return new Date(t - DEADLINE_LEAD_HOURS * 60 * 60 * 1000).toISOString()
+}
+
 /** Whole days from `now` to `endsAt`, rounded up; negative once it has passed. */
 export function daysUntil(endsAtIso: string, now: Date): number | null {
   const t = new Date(endsAtIso).getTime()
@@ -165,8 +178,10 @@ export function daysUntil(endsAtIso: string, now: Date): number | null {
 }
 
 function deadlineItem(p: AdminHubStatus['deadline'], now: Date): NeedsItem | null {
-  const endsAt = p.state === 'ok' ? p.value?.endsAt : undefined
-  if (endsAt === undefined || endsAt === null) return null
+  const seasonEnd = p.state === 'ok' ? p.value?.endsAt : undefined
+  if (seasonEnd === undefined || seasonEnd === null) return null
+  const endsAt = deadlineIso(seasonEnd)
+  if (endsAt === null) return null
   const end = new Date(endsAt).getTime()
   if (Number.isNaN(end)) return null
   const left = end - now.getTime()
@@ -178,20 +193,20 @@ function deadlineItem(p: AdminHubStatus['deadline'], now: Date): NeedsItem | nul
     return {
       ...base,
       title: `The front office deadline is in ${String(days)} days`,
-      detail: `Read the deadline preview before it runs${when === null ? '' : ` (ends ${when})`}.`,
+      detail: `Read the deadline preview before it runs${when === null ? '' : ` (${when})`}.`,
     }
   }
   if (left > 0) {
     return {
       ...base,
       title: 'The front office deadline is less than a day away',
-      detail: `The run window is open. Read the deadline preview now${when === null ? '' : ` (ends ${when})`}.`,
+      detail: `Read the deadline preview now${when === null ? '' : ` (the run starts ${when})`}.`,
     }
   }
   if (left > -DAY_MS) {
     return {
       ...base,
-      title: 'The front office deadline has just passed',
+      title: 'The front office deadline run has started',
       detail: 'Check what the deadline run did on the front office page.',
     }
   }
@@ -325,8 +340,10 @@ export function buildDeadline(p: AdminHubStatus['deadline'], now: Date): Deadlin
     return { text: p.state === 'not_ready' ? NOT_SET_UP : COULD_NOT_READ, known: false }
   if (p.value === null) return { text: 'No season is running', known: true }
   if (p.value.endsAt === null) return { text: `${p.value.label}: no end date`, known: true }
-  const when = formatEdmontonTime(p.value.endsAt, now)
-  const days = daysUntil(p.value.endsAt, now)
+  const at = deadlineIso(p.value.endsAt)
+  if (at === null) return { text: COULD_NOT_READ, known: false }
+  const when = formatEdmontonTime(at, now)
+  const days = daysUntil(at, now)
   if (when === null || days === null) return { text: COULD_NOT_READ, known: false }
   const rel =
     days > 1 ? `in ${String(days)} days` : days === 1 ? 'in 1 day' : days === 0 ? 'today' : 'passed'
