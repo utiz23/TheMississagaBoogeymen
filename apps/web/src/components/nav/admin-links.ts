@@ -1,11 +1,12 @@
+import { ADMIN_LINK_GROUPS } from '@/lib/admin-links'
+
 /**
  * The rows of the account menu (nav-account.tsx), as plain data so the rules
  * can be tested with no React.
  *
- * The admin rows are a flat list, in the order the operator chose: the hub
- * first, then the front office and contracts, the Press Box, the news desk,
- * then members, cards, trophies and titles. A flat list (not the hub's
- * groups) because a dropdown row is 44px tall and group labels would add four
+ * The admin rows: the hub first, then every page of the hub's groups
+ * (`lib/admin-links.ts`, the one list), flattened in hub order. Flat (no group
+ * labels) because a dropdown row is 44px tall and four labels would add four
  * more rows to a menu that already scrolls.
  */
 export interface AccountMenuLink {
@@ -15,15 +16,8 @@ export interface AccountMenuLink {
 
 export const ADMIN_LINKS: readonly AccountMenuLink[] = [
   { href: '/admin', label: 'Admin tools' },
-  { href: '/admin/front-office', label: 'Front office' },
-  { href: '/admin/contracts', label: 'Contracts' },
-  { href: '/admin/press-box', label: 'Press Box' },
-  { href: '/admin/press-box/memory', label: 'Memory' },
-  { href: '/admin/news', label: 'News desk' },
-  { href: '/admin/accounts', label: 'Member accounts' },
-  { href: '/admin/cards', label: 'Mythic cards' },
-  { href: '/admin/awards', label: 'Trophy case' },
-  { href: '/admin/titles', label: 'Game titles' },
+  // One list of admin pages for the hub and the menu: the hub's groups, flattened, in hub order.
+  ...ADMIN_LINK_GROUPS.flatMap((g) => g.links.map(({ href, label }) => ({ href, label }))),
 ]
 
 /** The two rows every signed-in member sees, above the admin rows. */
