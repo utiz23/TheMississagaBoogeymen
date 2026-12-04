@@ -1,6 +1,6 @@
 # Task: Reporter portraits on the site and as the Discord bot avatars
 
-- **State:** In progress (WIP commit, checks not finished)
+- **State:** Verify
 - **Lane:** Web (`apps/web/`) + Discord (one small CLI in `apps/discord/`)
 - **Risk:** low-medium (public images; no data change; the bot avatar change is a live write)
 - **Slug:** reporter-portraits (branch `work/reporter-portraits`, worktree `.claude/worktrees/reporter-portraits`)
@@ -75,21 +75,70 @@ only the latest Resume line).
 
 - 2026-12-01: task written after the operator picked the final portraits (non-Lead chat). Not on the
   board yet.
-- 2026-12-04: task agent, WIP commit (stopped early on the Lead's order, account usage). Written: 8
-  portraits as 256 px palette PNG (380 KB in total, no 64 px files: `next/image` makes the small
-  sizes), `ReporterAvatar` with the portrait, the avatar route with the portrait PNG, the `avatars`
-  CLI (dry run is the default; never run for real). Checked before the last edits: web and discord
-  typecheck, the 2 new test files (11 + 15 tests). NOT checked after the last lint fixes: eslint,
-  both typechecks, the full web and discord test suites, the route over HTTP. No Report yet.
-  Resume: run the checks in "Checks" on the WIP commit, fix what fails, then write the Report.
+- 2026-12-04: task agent, WIP commit `27fb5aea` (stopped early on the Lead's order, account usage):
+  8 portraits, `ReporterAvatar`, the avatar route, the `avatars` CLI.
+- 2026-12-04: task agent resumed on the Lead's order. All checks green on `27fb5aea` (see Report).
+  The Lead accepted: no 64 px files, no front office portraits, the Fable co-author line.
+  Resume: the Lead takes the screenshots, the operator looks at them, then merge and deploy `web`.
 
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
+  - The 8 active reporters show their portrait where the initials badge was: the News Desk wire,
+    the lead story, "More stories", a story page, a reporter page, and the Press Box reporters list
+    and reporter page. All of them use `ReporterAvatar`, and no other file changed. June Halberd
+    keeps her initials badge.
+  - Files: `apps/web/public/assets/news/reporters/<id>-256.png`, 8 files, 256x256 palette PNG, 35 to
+    56 KB each, 380,095 bytes in total. No original and no 64 px file is committed: `next/image`
+    makes the small sizes (32 to 128 px WebP) from the 256 px file and browsers keep them 7 days.
+    Measured: 1.6 KB at 64 px, 5.0 KB at 128 px.
+  - The avatar route `/news/avatar/<id>` (same URL) returns the portrait PNG for the 8 reporters and
+    the initials PNG for Halberd. A missing or bad file falls back to the initials.
+  - `alt` is the reporter's name, as the task says.
+  - New CLI `avatars` in `apps/discord/src/press/avatars-cli.ts`:
+    `pnpm --filter @eanhl/discord build`, then `pnpm --filter @eanhl/discord avatars`. Dry run is
+    the default (`--dry-run` is also accepted): it lists the 8 bots, each file and if a token is
+    set, and sends nothing. `--apply` sends one `PATCH /users/@me` per bot with its
+    `PRESS_TOKEN_<ID>`, with no second try (a rate limit is reported, then `--only <id>` later).
+    `--only barlow,voss` limits the bots. `--dir <folder>` names another portrait folder. Halberd is
+    never changed. No token is printed. The CLI was never run with `--apply`.
+- **How it was checked (commands, numbers):** all on `27fb5aea`, 2026-12-04.
+  - `pnpm exec eslint <the 7 changed source files>`: 0 problems. `prettier --check` on the changed
+    files: clean. `git diff --check 548afd64 HEAD`: clean.
+  - `pnpm --filter web typecheck` and `pnpm --filter @eanhl/discord typecheck`: no errors.
+  - `pnpm --filter web test:unit`: 1094 pass, 0 fail (11 new in `portraits.test.ts`).
+  - `pnpm --filter @eanhl/discord test`: 1945 pass, 0 fail (15 new in `avatars-cli.test.ts`; Discord
+    is a fake in every test).
+  - The route over HTTP (`next dev` in this worktree, placeholder database, port 3947, stopped
+    after): `pettibone` 200 `image/png` 52,754 bytes, the same bytes as the committed file;
+    `bergstrom` 200 `image/png` 54,651 bytes; `halberd` 200 `image/png` 2,284 bytes (initials);
+    `nobody` 404; `cache-control: public, max-age=86400` as before. The optimizer returned
+    `image/webp` for the portrait at 64 and 128 px.
+  - CLI dry run with an empty environment (from source, `node src/press/avatars-cli.ts --dry-run`):
+    8 bots listed, 8 files usable, 0 with a token, exit 0. `--apply --dry-run` together: refused,
+    exit 2.
+- **Tried, no gain:** full-colour PNG (about 138 KB a file, 1.1 MB in total) looks the same as the
+  palette PNG (about 48 KB a file) at this size (compared by eye on one portrait). WebP at 256 px is
+  smaller (about 18 KB), but PNG is the safe format for a Discord bot avatar and the route returned
+  PNG before. From memory the Discord API lists JPEG, PNG and GIF for an avatar upload; that was
+  not looked up again. So the 256 px file stays PNG.
 - **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+  - No screenshots (the Lead takes them). The pages were not opened in a browser by the task agent.
+  - No front office portraits: this task file excludes them and the admin page is outside "May edit".
+  - `pnpm --filter web build` was not run (rule). `pnpm --filter @eanhl/discord build` was not run:
+    the CLI ran from source only, so `node dist/press/avatars-cli.js` is not tried.
+  - No Discord call. The `--apply` path is tested only against a fake.
+- **Not sure:**
+  - `alt` = the name: a screen reader reads the name twice, because the name is printed next to the
+    picture. `alt=""` would stop that. The task asks for the name, so the name stays.
+  - The discord container has no web files, so on Hotel-Echo the CLI needs a repo checkout with
+    Node, or `--dir` with the 8 files.
+  - To replace a portrait later, use a new file name (the 7-day image cache goes by URL). The note
+    is in `apps/web/src/lib/news/portraits.ts`.
+- **Git state:** branch `work/reporter-portraits`, commits `27fb5aea` (all code and images, one WIP
+  commit made on the Lead's stop order, not rewritten) and this report commit. Based on `main` at
+  `548afd64`; `main` is 3 docs-only commits ahead with no file overlap. Not rebased, not pushed.
+  Checks pass.
 
 ## Verifier result (Verifier fills)
 
