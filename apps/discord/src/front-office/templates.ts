@@ -60,13 +60,17 @@ const TERM_SENTENCE = 'A shorter deal pays more a season.'
 const termSentence = (b: FoBrief): string | null =>
   b.facts.termTrade === true ? TERM_SENTENCE : null
 
+/** Where the two deals are when they are not posted under the line (talk v2 fix). */
+export const DEALS_ABOVE_SENTENCE = 'Both deals are still above.'
+const aboveSentence = (b: FoBrief): string | null => (b.dealsAbove ? DEALS_ABOVE_SENTENCE : null)
+
 /** The push: one sentence of the patience cue (never the word, never a count). */
 function patienceSentence(b: FoBrief): string | null {
   const p = b.facts.patience
   if (p === undefined) return null
   if (p.level === 'warn') {
     return p.why === 'repeat'
-      ? 'Same number, no new reason: give me one or take a deal below, or I bring in Hal.'
+      ? `Same number, no new reason: give me one or take a deal ${b.dealsAbove ? 'above' : 'below'}, or I bring in Hal.`
       : 'That number is out of reach, and one more like it brings in Hal.'
   }
   return p.why === 'repeat'
@@ -296,12 +300,20 @@ export const FO_TEMPLATES: Table = {
         ]
       }
       const o = offerPhrase(b)
-      return o === null
-        ? null
-        : [
-            lineOf(`That's a number, not an argument.`, `My offer stands at ${o}.`, extra),
-            lineOf(`Walk me through it, ${n(b)}.`, `The offer stays at ${o}.`, extra),
-          ]
+      if (o === null) return null
+      // The deals did not change and are not posted again: the last sentence points up to them.
+      // With a reason or a push to say, the opener gives way (three sentences at most).
+      const above = aboveSentence(b)
+      if (above !== null && extra !== null) {
+        return [
+          lineOf(`My offer stands at ${o}.`, extra, above),
+          lineOf(`The offer stays at ${o}.`, extra, above),
+        ]
+      }
+      return [
+        lineOf(`That's a number, not an argument.`, `My offer stands at ${o}.`, extra ?? above),
+        lineOf(`Walk me through it, ${n(b)}.`, `The offer stays at ${o}.`, extra ?? above),
+      ]
     },
   },
   move: {
@@ -311,10 +323,20 @@ export const FO_TEMPLATES: Table = {
     ]),
   },
   final: {
-    ray: withOffer((b, o) => [
-      lineOf(`That is as far as I go: ${o}.`, 'It will not move.', patienceSentence(b)),
-      lineOf(`My best and last number is ${o}.`, 'It stays there.', patienceSentence(b)),
-    ]),
+    ray: withOffer((b, o) => {
+      const above = aboveSentence(b)
+      const push = patienceSentence(b)
+      if (above !== null) {
+        return [
+          lineOf(`That is as far as I go: ${o}.`, push ?? 'It will not move.', above),
+          lineOf(`My best and last number is ${o}.`, push ?? 'It stays there.', above),
+        ]
+      }
+      return [
+        lineOf(`That is as far as I go: ${o}.`, 'It will not move.', push),
+        lineOf(`My best and last number is ${o}.`, 'It stays there.', push),
+      ]
+    }),
   },
   agree: {
     ray: () => [

@@ -34,6 +34,7 @@ import {
   foldTurns,
   makeCtx,
   makeRt,
+  post,
   rosterOf,
   runTurn,
   say,
@@ -691,7 +692,8 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     })
     await store.updateNegotiation(talk.id, { lastPlayerAt: deps.now().toISOString() })
     await speak(rt, c, { speaker: 'ray', key: 'agree', decision: view })
-    if (talk.threadId !== null) await ops.send('ray', talk.threadId, sheetMessage(sheet, hash))
+    if (talk.threadId !== null)
+      await post(rt, talk.id, 'ray', talk.threadId, sheetMessage(sheet, hash))
     return { text: PICK_SHEET_TEXT }
   }
 

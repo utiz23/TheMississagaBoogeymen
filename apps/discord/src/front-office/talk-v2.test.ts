@@ -154,15 +154,17 @@ void test('too few games this season: no stat line, no number in the exchange', 
   )
 })
 
-void test('every offer post carries two deals, the buttons of the old post go stale, and the turn stores both', async () => {
+void test('a new block (a deal changed) carries two deals, the buttons of the old post go stale, and the turn stores both', async () => {
   const rig = makeRig()
   await openTalk(rig)
-  rig.model.intent = intentOf({ 'give me 4.2M': ask(4_200_000) })
-  await say(rig, 'give me 4.2M')
+  // a term that is not on the table: the offer is priced for it, so the deals change
+  rig.model.intent = intentOf({ '5 seasons then': ask(0, { seasons: 5 }) })
+  await say(rig, '5 seasons then')
   assert.equal(lastDecision(rig).stance, 'hold')
+  assert.equal(lastDecision(rig).offer?.seasons, 5)
   assert.equal(lastDecision(rig).options?.length, 2)
   assert.equal(offerPosts(rig).length, 2, 'the opening post and this one')
-  assert.equal(pickRoute(rig, 3, -1).seq, 2)
+  assert.equal(pickRoute(rig, 5, -1).seq, 2)
   // the button of the opening post is stale now
   const r = await rig.rt.handlers.onPick(rig.ctx(), pickRoute(rig, 2, 0))
   assert.equal(r.text, STALE_TEXT)
@@ -278,7 +280,7 @@ void test('typed pick: "I\'ll take the 2 years" makes the sheet for the 2-season
   assert.equal(rig.st.dealsWritten.length, 0, 'words bind nothing')
 })
 
-void test('typed pick of a term Ray did not offer is no pick: the sheet is the offer on the table', async () => {
+void test('typed pick of a term Ray did not offer is no pick and makes no sheet (fix round)', async () => {
   const rig = makeRig()
   await openTalk(rig)
   rig.model.intent = intentOf({
@@ -291,8 +293,10 @@ void test('typed pick of a term Ray did not offer is no pick: the sheet is the o
     },
   })
   await say(rig, 'take it for 5 seasons')
-  assert.equal(cur(rig).sheet?.terms.seasons, 3)
-  assert.equal(cur(rig).sheet?.terms.capHit, 3_675_000)
+  assert.equal(cur(rig).sheet, null)
+  assert.equal(cur(rig).state, 'open')
+  const line = rig.ops.posts.filter((p) => p.bot === 'ray').at(-1)?.msg.content ?? ''
+  assert.match(line, /That term isn't on the table\./)
 })
 
 void test('pickedOption: only a listed term, and only on an accept or a plain take-word without money', () => {
@@ -319,8 +323,9 @@ void test('pickedOption: only a listed term, and only on an accept or a plain ta
 void test('a second option Ray showed is a floor: asking for that term later never gets less', async () => {
   const rig = makeRig()
   await openTalk(rig)
-  rig.model.intent = intentOf({ '2 seasons?': ask(0, { seasons: 2 }) })
-  await say(rig, '2 seasons?')
+  // an ask with money goes to the ladder at the asked term (a term alone is answered with the deal)
+  rig.model.intent = intentOf({ '2 seasons at 3.7m': ask(3_700_000, { seasons: 2 }) })
+  await say(rig, '2 seasons at 3.7m')
   const d = lastDecision(rig)
   assert.ok(d.offer !== null)
   assert.equal(d.offer.seasons, 2)

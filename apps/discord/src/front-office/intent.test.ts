@@ -9,9 +9,11 @@ import {
   buildIntentPrompt,
   citeMatches,
   moneyMatches,
+  namesMoney,
   numericLiterals,
   readIntent,
   seasonsMatch,
+  termNamed,
   validateIntent,
 } from './intent.ts'
 
@@ -112,6 +114,51 @@ void test('shorthand terms: "2 seasons", "2 yrs", "2y", "two years"; a money num
   assert.equal(seasonsMatch(13, '13,8'), false)
   assert.equal(seasonsMatch(4, '4M for 3 seasons'), false)
   assert.equal(seasonsMatch(3, '4M for 3 seasons'), true)
+})
+
+// Talk v2 fix: the code reads a term with its unit itself (the real model read "what about 2
+// seasons?" as a general question and reported no term).
+void test('termNamed: one term with its unit, read by code; a bare number or two terms is no term', () => {
+  const two = [
+    'what about 2 seasons?',
+    '2 seasons',
+    '2 yrs',
+    '2y',
+    '2 years',
+    'a 2-year deal',
+    'two years',
+    'Two seasons then?',
+    '2 more seasons',
+    '15m 2 seasons',
+  ]
+  for (const text of two) assert.equal(termNamed(text), 2, text)
+  assert.equal(termNamed('ok take it for 5 seasons'), 5)
+  assert.equal(termNamed('seven years'), 7)
+  assert.equal(termNamed('10 seasons'), 10, 'an illegal term is still the term he named')
+  for (const text of [
+    'make it 2',
+    'what about 2?',
+    '2 or 4 seasons?',
+    '2 seasons or 3 years',
+    '13.8m',
+    '1.5 years',
+    'this season',
+    'last year was better',
+    'you said 2 yesterday',
+    '',
+  ]) {
+    assert.equal(termNamed(text), null, text)
+  }
+  assert.equal(termNamed('2 seasons, I said 2 seasons'), 2, 'the same term twice is one term')
+})
+
+void test('namesMoney: a size word, a dollar sign, a decimal or a big number; not a small whole number', () => {
+  for (const text of ['4.5M', '850k', '$4', '13,8', '13.8', '4,250,000', '2 seasons at 4m']) {
+    assert.equal(namesMoney(text), true, text)
+  }
+  for (const text of ['what about 2 seasons?', 'two years', 'take it for 5 seasons', 'hello']) {
+    assert.equal(namesMoney(text), false, text)
+  }
 })
 
 void test('trial transcript: "15m 2 seasons" and "13,8 and we have a deal" read as asks', () => {

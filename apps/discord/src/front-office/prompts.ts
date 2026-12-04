@@ -165,7 +165,7 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     dealSigned: false,
     uses: ['offer', 'options', 'why'],
     guide:
-      'The offer in the facts stands. The player asked for more and gave no new reason, or asked why. Say the offer stands and ask him for a reason; when the facts carry a reason for the number (his own numbers, a season goal, the term), give it in one short sentence. When the facts say the player pushed again, say in plain words that your time for this is running short. The two deals are posted under your line with buttons. Do not move and do not hint that you will.',
+      'The offer in the facts stands. The player asked for more and gave no new reason, or asked why. Say the offer stands and ask him for a reason; when the facts carry a reason for the number (his own numbers, a season goal, the term), give it in one short sentence. When the facts say the player pushed again, say in plain words that your time for this is running short. The facts say where the two deals are (under your line, or already above it). Do not move and do not hint that you will.',
   },
   move: {
     speakers: ['ray'],
@@ -181,7 +181,7 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     dealSigned: false,
     uses: ['offer', 'options', 'why'],
     guide:
-      'This is the final offer in the facts. Say it is your best and last number and that it will not move. The two deals are posted under your line with buttons. Do not say it is a deal.',
+      'This is the final offer in the facts. Say it is your best and last number and that it will not move. The facts say where the two deals are (under your line, or already above it). Do not say it is a deal.',
   },
   agree: {
     speakers: ['ray'],
@@ -543,6 +543,11 @@ export interface FoBriefInput {
   askedNames?: readonly string[]
   /** Every name the line must not use unless asked. */
   rosterNames?: readonly string[]
+  /**
+   * Talk v2 fix: the two deals of `decision.options` did not change and are NOT posted under this
+   * line (the block is still close above in the thread). The line says they are still above.
+   */
+  dealsAbove?: boolean
 }
 
 declare const BRIEF: unique symbol
@@ -565,6 +570,8 @@ export interface FoBrief {
   readonly facts: FoFacts
   /** The two deals posted under an offer line (the offer first); empty when the line has none. */
   readonly options: readonly DealTerms[]
+  /** The deals of `options` are in an earlier post, above this line: nothing is posted under it. */
+  readonly dealsAbove: boolean
   readonly playerText: string | null
   readonly askedNames: readonly string[]
   readonly rosterNames: readonly string[]
@@ -748,6 +755,7 @@ export function makeBrief(input: FoBriefInput): FoBrief | null {
     termChanged: uses.includes('offer') && input.decision?.termChanged === true,
     facts,
     options,
+    dealsAbove: input.dealsAbove === true && options.length > 1,
     playerText: input.playerText ?? null,
     askedNames: [...new Set([...(input.askedNames ?? []), ...namedDeals])],
     rosterNames: [...(input.rosterNames ?? [])],
@@ -763,6 +771,7 @@ export function briefContext(brief: FoBrief): FoLineContext {
   return {
     allowedNumbers: brief.allowedNumbers,
     ...(brief.termChanged ? { termChanged: true } : {}),
+    ...(brief.dealsAbove ? { dealsAbove: true } : {}),
     // The deadline label is code text (dates, month names): it is masked like a name.
     allowedNames: [
       brief.playerName,
@@ -894,7 +903,11 @@ function factLines(b: FoBrief): string[] {
       `Reasons the player gave that the code checked: ${b.reasonKeys.map((k) => REASON_WORDS[k]).join('; ')}.`,
     )
   }
-  if (b.options.length > 1) {
+  if (b.options.length > 1 && b.dealsAbove) {
+    out.push(
+      `The two deals did not change and are already posted above in the thread, with a button for each: ${b.options.map(termsWords).join(' / ')}. Nothing is posted under your line this time. Say in a few words that both deals are still above. Do not list them again and never say they are below. The code makes the deals: never change them.`,
+    )
+  } else if (b.options.length > 1) {
     out.push(
       `Two deals are posted under your line, with a button for each: ${b.options.map(termsWords).join(' / ')}. You may name the first one. The code makes the deals: never change them.`,
     )

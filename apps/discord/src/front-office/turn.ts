@@ -29,12 +29,15 @@ import {
   screenText,
 } from '../press/hard-lines.ts'
 import type { MessageScreen } from '../press/hard-lines.ts'
+import type { BotMessage } from '../bot-rest.ts'
 import type { FoDiscordOps } from './discord-ops.ts'
 import { FO_BOT_NAMES, type FoConfig, type FoBotId } from './config.ts'
 import { botUserIdOfToken } from '../press/addressed.ts'
-import { INTENT_ESTIMATE_USD, readIntent } from './intent.ts'
+import { INTENT_ESTIMATE_USD, namesMoney, readIntent, termNamed, type AsksAbout } from './intent.ts'
+import { formatUsdShort } from './checks.ts'
 import { FO_SCREEN_SYSTEM } from './screen-context.ts'
 import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } from './prompts.ts'
+import { DEALS_ABOVE_SENTENCE } from './templates.ts'
 import { createTypingGate } from '../typing.ts'
 import { foRecorder, spendGate, type FoCall, type SpendVerdict } from './spend.ts'
 import {
@@ -79,6 +82,15 @@ export const NEUTRAL_LINES: readonly string[] = [
   'I am not going to get into that. We are here for the contract.',
 ]
 export const NEUTRAL_LINE_GAP_MS = 120_000
+
+/**
+ * Talk v2 fix: the deals block is not posted after every message. It is posted again when a deal
+ * changed, when the last block is more than this many thread messages up, or on the final offer.
+ * Otherwise Ray's line says both deals are still above (`DEALS_ABOVE_TEXT`).
+ */
+export const OPTIONS_REPOST_AFTER = 4
+/** Added by code to a model line that does not say where the deals are. */
+export const DEALS_ABOVE_TEXT = DEALS_ABOVE_SENTENCE
 
 /** Ray's lines by the stance of the decision. A `reply_only` answer uses the hold line. */
 const RAY_KEY: Readonly<Record<Decision['stance'], FoLineKey | null>> = {
@@ -126,6 +138,12 @@ export interface Rt {
   roster: () => Promise<RosterInfo>
   /** FIX-G: when the last neutral off-limits line was posted, per talk id (ms), and how many were. */
   neutral: Map<number, { at: number; n: number }>
+  /**
+   * Talk v2 fix: per talk id, the number of the latest options post THIS process sent (`seq`) and
+   * the thread messages after it (`since`: the bots' posts and the player's messages the turn
+   * handler saw). In memory only: after a restart the next offer line posts the deals again.
+   */
+  blocks: Map<number, { seq: number; since: number }>
 }
 
 const ROSTER_TTL_MS = 300_000
@@ -137,6 +155,7 @@ export function makeRt(deps: FoFlowDeps): Rt {
     deps,
     record,
     neutral: new Map(),
+    blocks: new Map(),
     gateFor: (talkId, phase) => (est) =>
       spendGate(
         { store: deps.store, now: deps.now },
@@ -175,6 +194,11 @@ export type StoredDecision = Decision & {
   /** Sully answered because the player named him (FIX-F); the next turns read it to keep him from repeating. */
   sullyReply?: boolean
   /**
+   * Talk v2 fix: `false` when the two deals of `options` were NOT posted under this turn's line
+   * (they did not change and the block is still close above). Absent: the block was posted.
+   */
+  optionsPosted?: false
+  /**
    * Talk v2, on the opening turn only: the reasons the later lines may give (his own numbers this
    * season against his career, and the effect of a season goal). Frozen with the talk.
    */
@@ -212,10 +236,15 @@ export interface TalkHistory {
   lastSullyTurn: number | null
   /** Talk v2: the second options Ray showed so far (each is a floor at its own term). */
   shown: DealTerms[]
-  /** How many offer posts carried options so far; the latest one is the live one (its buttons work). */
+  /** How many posts carried the options block so far; the latest one is the live one (its buttons work). */
   optionPosts: number
-  /** The options of the latest offer post, the offer first; null before the first. */
+  /**
+   * The two deals on the table: the options of the latest block that was posted, the offer first;
+   * null before the first. A turn that did not post its block had the same deals (see `optionsDue`).
+   */
   latestOptions: DealTerms[] | null
+  /** The latest block was posted with a final offer (the same final again does not post it again). */
+  finalShown: boolean
   /** The player's own record, from the opening turn. */
   why: StoredWhy | null
 }
@@ -239,6 +268,7 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     shown: [],
     optionPosts: 0,
     latestOptions: null,
+    finalShown: false,
     why: null,
   }
   for (const t of turns) {
@@ -246,8 +276,12 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     if (d.why !== undefined && hist.why === null) hist.why = d.why
     const opts = d.options
     if (Array.isArray(opts) && opts.length > 1 && opts.every(isTerms)) {
-      hist.optionPosts++
-      hist.latestOptions = opts
+      // A block that was not posted again (`optionsPosted: false`) is the block above: same deals.
+      if (d.optionsPosted !== false) {
+        hist.optionPosts++
+        hist.latestOptions = opts
+        hist.finalShown = d.stance === 'final'
+      }
       for (const o of opts.slice(1)) hist.shown.push(o)
     }
     if (d.sullyLine === 'nudge') {
@@ -277,6 +311,63 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
 function sameTerms(a: DealTerms | null | undefined, b: DealTerms | null | undefined): boolean {
   if (!a || !b) return false
   return a.contractType === b.contractType && a.capHit === b.capHit && a.seasons === b.seasons
+}
+
+// ── the deals block: when it is posted again ───────────────────────────────
+
+export interface OptionsDueInput {
+  /** The two deals of this turn's decision (the offer first); none: nothing to post. */
+  options: readonly DealTerms[] | undefined
+  /** The deals of the latest block that was posted; null: none yet. */
+  shown: readonly DealTerms[] | null
+  /** How many blocks the stored turns say were posted (`TalkHistory.optionPosts`). */
+  seq: number
+  /** What this process knows of the latest block it sent; undefined after a restart. */
+  known: { seq: number; since: number } | undefined
+  /** Thread messages of this turn that come before Ray's line (Sully in agent mode, Hal). */
+  ahead: number
+  stance: Decision['stance']
+  /** The latest block was posted with a final offer. */
+  finalShown: boolean
+}
+
+/**
+ * True when the two deals must be posted under Ray's line: a deal changed since the last block, the
+ * last block is more than `OPTIONS_REPOST_AFTER` thread messages up (or this process does not know
+ * where it is), or this is the final offer and its block is not up yet. False: the block above is
+ * still right and close, so Ray says "both deals are still above" and its buttons keep working.
+ */
+export function optionsDue(a: OptionsDueInput): boolean {
+  const { options, shown, known } = a
+  if (options === undefined || options.length < 2) return false
+  if (shown === null || shown.length !== options.length) return true
+  if (options.some((o, i) => !sameTerms(o, shown[i]))) return true
+  if (known === undefined || known.seq !== a.seq) return true
+  if (known.since + a.ahead > OPTIONS_REPOST_AFTER) return true
+  return a.stance === 'final' && !a.finalShown
+}
+
+/** One more message in the talk thread (the player's, or a bot's post that is not the block). */
+export function noteMessage(rt: Rt, talkId: number): void {
+  const b = rt.blocks.get(talkId)
+  if (b !== undefined) b.since++
+}
+
+/**
+ * One bot post in a talk thread, counted for the "is the block still close" rule. `blockSeq`: the
+ * post carries the options block with this number, so the count starts again.
+ */
+export async function post(
+  rt: Rt,
+  talkId: number,
+  bot: FoBotId,
+  threadId: string,
+  msg: BotMessage,
+  blockSeq?: number,
+): Promise<void> {
+  await rt.deps.ops.send(bot, threadId, msg)
+  if (blockSeq === undefined) noteMessage(rt, talkId)
+  else rt.blocks.set(talkId, { seq: blockSeq, since: 0 })
 }
 
 // ── checked reasons ────────────────────────────────────────────────────────
@@ -393,11 +484,17 @@ export interface SpeakArgs {
    * `seq` is the number of this options post in the talk (the first is 1).
    */
   options?: { terms: readonly DealTerms[]; seq: number }
+  /**
+   * Talk v2 fix: the two deals of the decision are NOT posted under this line (they did not change
+   * and the block is close above). The line says they are still above; code adds that sentence when
+   * a model line leaves it out.
+   */
+  dealsAbove?: boolean
 }
 
 /** One line: the writer (model, checks, template fallback) and the post. Returns what was posted, or null. */
 export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | null> {
-  const { ops, call } = rt.deps
+  const { call } = rt.deps
   const input: FoBriefInput = {
     speaker: a.speaker,
     key: a.key,
@@ -406,6 +503,7 @@ export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | 
     ...(a.decision === undefined ? {} : { decision: a.decision }),
     ...(a.deal === undefined ? {} : { deal: a.deal }),
     ...(a.facts === undefined ? {} : { facts: a.facts }),
+    ...(a.dealsAbove === true ? { dealsAbove: true } : {}),
     playerText: c.text,
     askedNames: c.askedNames,
     rosterNames: c.rosterNames,
@@ -418,20 +516,26 @@ export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | 
     seed: c.round,
   })
   if (r.text === null || c.talk.threadId === null) return null
-  await ops.send(
+  // The pointer to the deals is code's, not the model's: a line that leaves it out gets it.
+  const text =
+    a.dealsAbove === true && !/\babove\b/i.test(r.text) ? `${r.text} ${DEALS_ABOVE_TEXT}` : r.text
+  await post(
+    rt,
+    c.talk.id,
     a.speaker,
     c.talk.threadId,
     a.options === undefined
-      ? plainMessage(r.text)
-      : optionsMessage(r.text, a.options.terms, c.talk.id, a.options.seq),
+      ? plainMessage(text)
+      : optionsMessage(text, a.options.terms, c.talk.id, a.options.seq),
+    a.options?.seq,
   )
-  return r.text
+  return text
 }
 
 /** A fixed line that is not written by a model and is not checked as a model line. */
 export async function say(rt: Rt, talk: NegotiationRow, bot: FoBotId, text: string): Promise<void> {
   if (talk.threadId === null) return
-  await rt.deps.ops.send(bot, talk.threadId, plainMessage(text))
+  await post(rt, talk.id, bot, talk.threadId, plainMessage(text))
 }
 
 // ── the screen ─────────────────────────────────────────────────────────────
@@ -565,7 +669,8 @@ export function pickedOption(
   options: readonly DealTerms[] | null,
 ): DealTerms | null {
   if (options === null || options.length === 0) return null
-  const seasons = intent.terms?.seasons
+  // The code's own reading of the term first ("the 2 years"), then the term the model reported.
+  const seasons = termNamed(text) ?? intent.terms?.seasons
   if (seasons === undefined) return null
   const match = options.find((o) => o.seasons === seasons)
   if (match === undefined) return null
@@ -574,6 +679,134 @@ export function pickedOption(
   if (asks && intent.terms?.capHit === undefined && PICK_WORDS.test(text) && !text.includes('?'))
     return match
   return null
+}
+
+// ── a term with no money (talk v2 fix) ─────────────────────────────────────
+
+/** Words that say "I take it" plainly (stronger than "ok" or "fine"). */
+const TAKE_WORDS =
+  /\b(?:take|taking|takes|accept|accepting|sign|signing|go\s+with|going\s+with|choose|pick|i'?ll\s+(?:do|have))\b/i
+/** A question about the reason for the number: the why-line answers it, not the term rule. */
+const WHY_WORDS = /\b(?:why|how\s+come|how\s+did|how\s+do\s+you|explain)\b/i
+
+const legalTerm = (n: number): boolean =>
+  Number.isInteger(n) && n >= FO_LIMITS.minSeasons && n <= FO_LIMITS.maxSeasons
+
+/**
+ * What the code makes of a message that names a term and no money (the real model read "what about
+ * 2 seasons?" as a general question and Ray repeated his 3-season offer):
+ * - `answer`: the term is one of the two deals on the table and he asks about it. Ray answers with
+ *   that deal. No round, no patience, and the offer on the table does not change.
+ * - `price`: he asks about a legal term that is not on the table and the model read a question. The
+ *   turn goes to the ladder as a counter at that term: a hold at the term rule's price (never below
+ *   an earlier offer for that term). A round like any hold.
+ * - `not_offered`: he says he takes a term that is not on the table. No sheet: Ray says the term is
+ *   not on the table. No round, no patience.
+ * Null: the normal path (a pick, money in the text, another topic, a why-question, a checked reason,
+ * small talk, an illegal term).
+ */
+export type TermRead =
+  | { kind: 'answer'; deal: DealTerms }
+  | { kind: 'price'; seasons: number }
+  | { kind: 'not_offered'; seasons: number }
+
+export function termRead(
+  intent: Intent,
+  asksAbout: AsksAbout,
+  text: string,
+  options: readonly DealTerms[] | null,
+): TermRead | null {
+  if (options === null || options.length === 0) return null
+  if (intent.terms?.capHit !== undefined || namesMoney(text)) return null
+  const n = termNamed(text) ?? intent.terms?.seasons
+  if (n === undefined) return null
+  const deal = options.find((o) => o.seasons === n)
+  const asks = intent.kind === 'ask' || intent.kind === 'counter'
+  const plain = !text.includes('?')
+  // About the term and nothing else: not the cap, a teammate, a goal or the final offer; not "why".
+  const termOnly =
+    (asksAbout === 'none' || asksAbout === 'other') &&
+    !WHY_WORDS.test(text) &&
+    intent.reasons.every((r) => r.kind === 'term_trade')
+  if (deal === undefined) {
+    if (!legalTerm(n)) return null
+    if (intent.kind === 'accept_attempt' || (asks && plain && TAKE_WORDS.test(text)))
+      return { kind: 'not_offered', seasons: n }
+    return intent.kind === 'question' && termOnly ? { kind: 'price', seasons: n } : null
+  }
+  // A pick of that deal is not a question: the pick path makes the term sheet.
+  if (intent.kind === 'accept_attempt') return null
+  if (asks && plain && PICK_WORDS.test(text)) return null
+  if (intent.kind !== 'question' && !asks) return null
+  return termOnly ? { kind: 'answer', deal } : null
+}
+
+const seasonsWords = (n: number): string => `${String(n)} ${n === 1 ? 'season' : 'seasons'}`
+
+/** Ray's fixed answer to a question about a deal on the table. Code text: the numbers are the deal's. */
+export function termAnswerText(deal: DealTerms, where: 'above' | 'below'): string {
+  return `For ${seasonsWords(deal.seasons)}, it's ${formatUsdShort(deal.capHit)} a season. Take it with the button ${where}.`
+}
+
+/** Ray's fixed answer to "I take it for N seasons" when no deal for N seasons is on the table. */
+export function notOfferedText(where: 'above' | 'below'): string {
+  return `That term isn't on the table. The deals are ${where}.`
+}
+
+/**
+ * A fixed reply about the deals on the table (a term question, an accept of a term that is not
+ * offered). No model, no round, no patience, and no offer changes. The block is posted with the
+ * line only when it is far up (`optionsDue`); else the line points to the block above.
+ */
+async function tableReply(
+  rt: Rt,
+  c: TurnCtx,
+  hist: TalkHistory,
+  a: {
+    intent: Intent['kind']
+    line: (where: 'above' | 'below') => string
+    sullyAsked: boolean
+    now: Date
+  },
+): Promise<void> {
+  const { store } = rt.deps
+  const { talk } = c
+  if (talk.threadId === null) return
+  const options = hist.latestOptions ?? []
+  const seq = hist.optionPosts
+  const due = optionsDue({
+    options,
+    shown: hist.latestOptions,
+    seq,
+    known: rt.blocks.get(talk.id),
+    ahead: 0,
+    stance: 'reply_only',
+    finalShown: true,
+  })
+  await store.appendTurn({
+    negotiationId: talk.id,
+    round: talk.roundsUsed,
+    intent: a.intent,
+    decision: {
+      ...modeDecision(),
+      // A block posted again is a new options post: the turn records it, so its buttons are the live ones.
+      ...(due
+        ? { options: [...options], allowedNumbers: options.flatMap((o) => [o.capHit, o.seasons]) }
+        : {}),
+      ...(a.sullyAsked ? { sullyReply: true } : {}),
+    },
+  })
+  await store.updateNegotiation(talk.id, { lastPlayerAt: a.now.toISOString() })
+  const text = a.line(due ? 'below' : 'above')
+  await post(
+    rt,
+    talk.id,
+    'ray',
+    talk.threadId,
+    due ? optionsMessage(text, options, talk.id, seq + 1) : plainMessage(text),
+    due ? seq + 1 : undefined,
+  )
+  if (a.sullyAsked) await speak(rt, c, { speaker: 'sully', key: 'addressed' })
 }
 
 /** The decision of a pick: agree to exactly that option. The sheet follows (cap check first). */
@@ -700,7 +933,7 @@ export async function parkTalk(
   }
   await speak(rt, c, { speaker: 'ray', key: 'parked' })
   if (posted !== null && talk.threadId !== null) {
-    await rt.deps.ops.send('ray', talk.threadId, sheetMessage(posted.sheet, posted.hash))
+    await post(rt, talk.id, 'ray', talk.threadId, sheetMessage(posted.sheet, posted.hash))
     await store.audit('fo_parked', {
       target: `talk ${String(talk.id)}`,
       summary: `Talk ${String(talk.id)} parked (${why})`,
@@ -785,6 +1018,8 @@ async function runTurnBody(
   const now = rt.deps.now()
   const tag = `[frontoffice] talk ${String(talk0.id)}`
   if (talk0.threadId === null) return
+  // The player's message is one more message between the deals block and the next line.
+  noteMessage(rt, talk0.id)
 
   const player = await store.getPlayer(talk0.playerId)
   // "Leave me out" is read again at every turn: no reply, no points, no money.
@@ -840,7 +1075,8 @@ async function runTurnBody(
     log(`${tag}: the intent could not be recorded; no reply`)
     return
   }
-  const { intent, asksAbout } = read
+  const { asksAbout } = read
+  let intent = read.intent
 
   // 3. who speaks for the player: a change of mode only
   if (intent.kind === 'agent_on' || intent.kind === 'agent_off') {
@@ -857,6 +1093,24 @@ async function runTurnBody(
   // 3b. talk v2: a pick of one of the two deals of Ray's latest offer post ("I'll take the 2 years")
   const pick = pickedOption(intent, text, hist.latestOptions)
   const pickIsOpenSheet = pick !== null && sameTerms(talk.sheet?.terms, pick)
+
+  // 3c. talk v2 fix: a term and no money, read by code. A deal on the table is answered with that
+  // deal; "I take it for N seasons" with no such deal makes no sheet. Neither costs a round or
+  // patience. A question about a term that is not on the table goes to the ladder as a counter at
+  // that term (a hold at the term rule's price). Abuse goes the normal way (it costs patience).
+  const term = abuse === 'none' ? termRead(intent, asksAbout, text, hist.latestOptions) : null
+  if (term?.kind === 'answer' || term?.kind === 'not_offered') {
+    return tableReply(rt, c, hist, {
+      intent: intent.kind,
+      line:
+        term.kind === 'answer' ? (where) => termAnswerText(term.deal, where) : notOfferedText,
+      sullyAsked: sullyAnswers(text, talk, hist, abuse),
+      now,
+    })
+  }
+  if (term?.kind === 'price') {
+    intent = { ...intent, kind: 'counter', terms: { seasons: term.seasons } }
+  }
 
   // 4. typed "accept" with a sheet on the table: words bind nothing. (A pick of the OTHER deal is not
   // this: it makes a new term sheet below.)
@@ -971,6 +1225,20 @@ async function runTurnBody(
   }
 
   // 8. persist
+  // Talk v2 fix: the two deals are posted under Ray's line only when they changed, when the last
+  // block is far up, or on the final offer. The turn records a block that was NOT posted.
+  const sullyAgent = talk.mode === 'agent' && decision.sullyLine !== 'final_advice'
+  const blockDue = optionsDue({
+    options: decision.options,
+    shown: hist.latestOptions,
+    seq: hist.optionPosts,
+    known: rt.blocks.get(talk.id),
+    ahead: (sullyAgent ? 1 : 0) + (decision.halLine ? 1 : 0),
+    stance: decision.stance,
+    finalShown: hist.finalShown,
+  })
+  const dealsAbove = !blockDue && (decision.options?.length ?? 0) > 1
+  if (dealsAbove) finalStored = { ...finalStored, optionsPosted: false }
   await store.appendTurn({
     negotiationId: talk.id,
     round,
@@ -988,7 +1256,6 @@ async function runTurnBody(
 
   // 9. the voices
   const view: FoDecisionView = decision
-  const sullyAgent = talk.mode === 'agent' && decision.sullyLine !== 'final_advice'
   if (sullyAgent) await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: view })
   if (decision.halLine) await speak(rt, c, { speaker: 'hal', key: 'close_talk' })
 
@@ -1070,9 +1337,10 @@ async function runTurnBody(
       key: rayKey,
       decision: view,
       ...(Object.keys(facts).length === 0 ? {} : { facts }),
-      ...(terms === undefined || terms.length < 2
+      ...(terms === undefined || terms.length < 2 || !blockDue
         ? {}
         : { options: { terms, seq: hist.optionPosts + 1 } }),
+      ...(dealsAbove ? { dealsAbove: true } : {}),
     })
   }
   if (decision.sullyLine === 'final_advice') {
@@ -1080,7 +1348,7 @@ async function runTurnBody(
   }
   if (sullyReply) await speak(rt, c, { speaker: 'sully', key: 'addressed' })
   if (sheetPost !== null && talk.threadId !== null) {
-    await rt.deps.ops.send('ray', talk.threadId, sheetMessage(sheetPost.sheet, sheetPost.hash))
+    await post(rt, talk.id, 'ray', talk.threadId, sheetMessage(sheetPost.sheet, sheetPost.hash))
   }
 }
 

@@ -201,6 +201,38 @@ export function seasonsMatch(n: number, text: string): boolean {
   return words.some((w) => NUMBER_WORDS[w] === n)
 }
 
+const TERM_UNIT = String.raw`(?:seasons?|years?|yrs?|y)(?![a-z])`
+const TERM_DIGITS = new RegExp(String.raw`(?<![\d.,$])(\d{1,2})\s*-?\s*(?:more\s+)?${TERM_UNIT}`, 'gi')
+const TERM_WORDS = new RegExp(
+  String.raw`\b(${Object.keys(NUMBER_WORDS).join('|')})\s*-?\s*(?:more\s+)?${TERM_UNIT}`,
+  'gi',
+)
+
+/**
+ * The number of seasons the text names WITH its unit, read by code and not by the model ("2
+ * seasons", "2 yrs", "2y", "2-year", "two years"). Null when it names none, or names more than one
+ * different term ("2 or 4 seasons": the code does not guess). A bare "2" is not a term here.
+ */
+export function termNamed(text: string): number | null {
+  const found = new Set<number>()
+  for (const m of text.matchAll(TERM_DIGITS)) found.add(Number(m[1]))
+  for (const m of text.matchAll(TERM_WORDS)) {
+    const n = NUMBER_WORDS[(m[1] ?? '').toLowerCase()]
+    if (n !== undefined) found.add(n)
+  }
+  const [only] = [...found]
+  return found.size === 1 && only !== undefined ? only : null
+}
+
+/**
+ * True when the text names an amount that can be money: a size word ("4.5M", "850k"), a dollar sign,
+ * a decimal ("13.8", "13,8") or a number of 1000 or more. A plain small whole number ("2 seasons")
+ * is not money.
+ */
+export function namesMoney(text: string): boolean {
+  return writtenNumbers(text).some((w) => w.mult !== null || w.dollar || w.decimal || w.value >= 1000)
+}
+
 /** A stat the player quoted: its digits must occur in the text (any literal, a rate as .900 or 0.9 or 90). */
 export function citeMatches(value: number, text: string): boolean {
   if (!Number.isFinite(value) || value <= 0) return false
