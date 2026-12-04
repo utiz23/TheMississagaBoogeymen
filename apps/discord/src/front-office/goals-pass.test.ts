@@ -692,6 +692,22 @@ void test('reminder: one after 48 hours, then the goal expires 48 hours later wi
   assert.equal(r.fops.inThread('th').length, 2)
 })
 
+void test('expiry: Ray closes a pitch that went unanswered, in the site name; old rows set by Hal still close', async () => {
+  const r = rig()
+  r.fake.add(player(1), 4_000_000, games(6))
+  const g = r.fake.seed({
+    playerId: 1,
+    setter: 'ray',
+    proposedAt: iso(T0 - 120 * HOUR),
+    threadId: 'th',
+    result: { remindedAt: iso(T0 - GOAL_EXPIRE_AFTER_REMIND_MS - HOUR) },
+  })
+  await goalPass(r.deps, NOW)
+  assert.equal(r.fake.goal(g.id).status, 'expired')
+  assert.equal(r.fops.inThread('th')[0]?.bot, 'ray')
+  assert.ok(!JSON.stringify(r.fops.sent).includes(player(1).gamertag))
+})
+
 void test('expiry: Hal and Bunk close in their own voice; "Leave me out" gets no line; a failed post is not repeated', async () => {
   const hal = rig()
   hal.fake.add(player(1), 10_000_000, games(6))

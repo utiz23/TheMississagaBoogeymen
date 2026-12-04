@@ -1117,6 +1117,8 @@ void test('the pass: a talk that goes idle gets ONE pause line from Ray: how to 
   // the season ends 2027-01-14 07:00 UTC: the deadline is 24 hours before, 2027-01-13 00:00 Edmonton
   assert.match(ray[0] ?? '', /write here any time before Jan 13 at 12:00 AM Edmonton time/)
   assert.match(ray[0] ?? '', /park this talk/)
+  // the closing line says the site name, never the gamertag
+  assert.ok(!(ray[0] ?? '').includes('gt_player_a'))
   // more passes never post it again
   await rig.rt.pass(rig.st.settings)
   await rig.rt.pass(rig.st.settings)
@@ -1183,6 +1185,7 @@ void test('the pass: a talk the operator aborts or reopens gets one closing line
     ray[0] ?? '',
     /closed these talks.*current deal stands.*open new talks any time with \/deal/,
   )
+  assert.ok(!(ray[0] ?? '').includes('gt_player_a'), 'the site name, not the gamertag')
   assert.equal(rig.ops.posts.at(-1)?.channel, talk.threadId, 'in the talk thread')
 
   const re = await sheetRig()
