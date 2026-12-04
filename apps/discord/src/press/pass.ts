@@ -215,6 +215,17 @@ export interface PressDiscordOps {
   remove(reporter: ReporterId, channelId: string, messageId: string): Promise<void>
   thread(reporter: ReporterId, channelId: string, messageId: string, name: string): Promise<string>
   dm(userId: string, content: string): Promise<void>
+  /** FIX-G: show "<reporter> is typing…" (about 10 s per call). Never throws. Absent in a fake. */
+  typing?(reporter: ReporterId, channelId: string): Promise<void>
+}
+
+/** The typing call of one reporter in one channel; a no-op when the ops cannot type. */
+export function typingTrigger(
+  discord: PressDiscordOps,
+  reporter: ReporterId,
+  channelId: string,
+): () => Promise<void> {
+  return () => discord.typing?.(reporter, channelId) ?? Promise.resolve()
 }
 
 export interface PressDeps {

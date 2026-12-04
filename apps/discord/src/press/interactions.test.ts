@@ -1174,3 +1174,57 @@ void test('claims from a scrum answer: the next message is sent before a slow cl
   await claimWorkIdle()
   assert.equal(slow.rig!.inserted.length, 1)
 })
+
+// ── Typing indicator (FIX-G) ───────────────────────────────────────────────
+
+void test('onAnswerSubmit: the asking reporter shows typing in the thread; a typing failure never stops the reply', async () => {
+  const judgement = { usability: 'usable', followUp: '', closing: 'Thanks, Skater A.' }
+  const t = setup({ model: pressModel({ judgements: [judgement] }).call })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  await submit(t, config('live'), personId, USER_A, 'We pressed hard.')
+  assert.deepEqual(t.typings, [{ reporter: t.store.scrums[0]!.reporter, channelId: 'thread-1' }])
+
+  const bad = setup({ model: pressModel({ judgements: [judgement] }).call })
+  const id2 = await scrumWithPerson(bad)
+  asking(bad, id2, 'Why?', 2)
+  bad.deps.discord.typing = () => Promise.reject(new Error('Discord bot HTTP 500'))
+  assert.deepEqual(await submit(bad, config('live'), id2, USER_A, 'We pressed hard.'), {
+    kind: 'ack',
+  })
+  assert.ok(bad.sent.length >= 2, 'the echo and the closing line still went out')
+})
+
+void test('onAnswerSubmit: typing starts before the model call (order)', async () => {
+  const order: string[] = []
+  let t: ReturnType<typeof setup> | null = null
+  const m = pressModel({
+    judgements: [{ usability: 'usable', followUp: '', closing: 'Thanks, Skater A.' }],
+  })
+  const model: ModelCall = (req) => {
+    order.push(`model:${String(t!.typings.length)}`)
+    return m.call(req)
+  }
+  t = setup({ model })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  await submit(t, config('live'), personId, USER_A, 'We pressed hard.')
+  assert.ok(order.length > 0)
+  assert.ok(
+    order.every((o) => o === 'model:1'),
+    order.join(','),
+  )
+})
+
+void test('onAnswerSubmit: an off-limits answer (no reply) shows no typing', async () => {
+  const t = setup({
+    screen: () => Promise.resolve({ offLimits: true, why: 'model' } as never),
+  })
+  const personId = await scrumWithPerson(t)
+  asking(t, personId, 'Why?', 2)
+  assert.deepEqual(await submit(t, config('live'), personId, USER_A, 'something off'), {
+    kind: 'ack',
+    offLimits: true,
+  })
+  assert.equal(t.typings.length, 0)
+})

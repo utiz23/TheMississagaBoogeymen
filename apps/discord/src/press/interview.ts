@@ -1,3 +1,4 @@
+import { createTypingScope } from '../typing.ts'
 import {
   REPORTERS,
   REPORTER_IDS,
@@ -62,7 +63,7 @@ import {
   isBackgroundTopic,
 } from './background-rules.ts'
 import { ANSWER_MAX_CHARS, TEXT, type Reply } from './interactions.ts'
-import { SCRUM_SOURCE_WINDOW_MS, type PressDeps, type PressStore } from './pass.ts'
+import { SCRUM_SOURCE_WINDOW_MS, typingTrigger, type PressDeps, type PressStore } from './pass.ts'
 import { latestPlayerMessage, rememberPlayerMessage } from './player-latest.ts'
 import { alreadyGiven, pairKey, readPressMemory } from './memory.ts'
 import { answerComponents, pressRecorder, safeWhy, threadLine } from './question.ts'
@@ -892,6 +893,25 @@ export async function onInterviewAnswerSubmit(
   /** `messageId`: the typed answer's own message (T4: the reporter's lines reply to it). */
   opts: { typed?: boolean; messageId?: string } = {},
 ): Promise<Reply> {
+  // FIX-G: "<reporter> is typing…" while the judge and the next question are worked out.
+  const typing = createTypingScope()
+  try {
+    return await interviewAnswerSubmit(deps, config, id, userId, text, seen, opts, typing)
+  } finally {
+    typing.end()
+  }
+}
+
+async function interviewAnswerSubmit(
+  deps: PressDeps,
+  config: PressConfig,
+  id: number,
+  userId: string,
+  text: string,
+  seen: { questionsAsked: number; followupsAsked: number },
+  opts: { typed?: boolean; messageId?: string },
+  typing: { begin(trigger: () => Promise<void>): void },
+): Promise<Reply> {
   const st = interviewStore(deps)
   if (st === null) return say(INTERVIEW_TEXT.off)
   const iv = await st.getInterview(id)
@@ -922,6 +942,7 @@ export async function onInterviewAnswerSubmit(
   }
   if (!(await st.claimInterviewAnswer({ id, ...seen, at: now }))) return say(TEXT.answered)
   const target = lineTarget(iv)
+  typing.begin(typingTrigger(deps.discord, iv.reporter, target))
   const mention = iv.discordUserId
 
   const store = async (usability: Usability): Promise<number> => {

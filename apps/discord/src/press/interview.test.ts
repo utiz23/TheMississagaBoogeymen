@@ -733,3 +733,18 @@ void test('claims from an interview answer: the next message is sent before a sl
   await claimWorkIdle()
   assert.equal(slow.rig!.inserted.length, 1)
 })
+
+void test('interview answer: the interviewer shows typing in the thread while the answer is judged (FIX-G)', async () => {
+  const m = interviewModel({
+    questions: ['How did the night go for you?', 'What went wrong?'],
+    judgements: [usable(), usable()],
+  })
+  const t = interviewSetup({ model: m.call })
+  const cfg = config('live')
+  await gmOffer(t, cfg)
+  await onInterviewAccept(t.deps, cfg, 1, USER_A)
+  assert.equal(t.typings.length, 0, 'asking a question alone is not a reply to a player message')
+  const thread = t.store.interviews[0]!.threadId
+  await answer(t, cfg, 1, USER_A, 'We got outshot badly but I kept skating hard all night.')
+  assert.deepEqual(t.typings, [{ reporter: 'barlow', channelId: thread }])
+})

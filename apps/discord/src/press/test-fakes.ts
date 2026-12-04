@@ -904,6 +904,8 @@ export function setup(
   const modelCalls: unknown[] = []
   /** Every message the fake screen saw: the text and the reporter it was sent to. */
   const screened: { text: string; asker: ReporterId }[] = []
+  /** FIX-G: every typing indicator asked for. */
+  const typings: { reporter: ReporterId; channelId: string }[] = []
   let failSend: ((s: Sent) => boolean) | null = null
   let threadError: Error | null = null
   let n = 0
@@ -931,6 +933,10 @@ export function setup(
       },
       dm: (userId, content) => {
         dms.push({ userId, content })
+        return Promise.resolve()
+      },
+      typing: (reporter, channelId) => {
+        typings.push({ reporter, channelId })
         return Promise.resolve()
       },
     },
@@ -961,6 +967,7 @@ export function setup(
     logs,
     modelCalls,
     screened,
+    typings,
     failSendWhen: (f: (s: Sent) => boolean) => {
       failSend = f
     },

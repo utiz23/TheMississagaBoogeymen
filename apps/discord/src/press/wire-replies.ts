@@ -1,3 +1,4 @@
+import { withTypingVia } from '../typing.ts'
 import {
   REPORTERS,
   mulberry32,
@@ -39,7 +40,7 @@ import { recordMessageSignals, relationshipLevel } from './relationships.ts'
 import { abuseTier, gradeInsult, maybeCondemnationWire } from './abuse.ts'
 import { startAnswerClaims } from './claims-store.ts'
 import { OFFLIMITS_LOG, screenMessage } from './hard-lines.ts'
-import type { PressDeps } from './pass.ts'
+import { typingTrigger, type PressDeps } from './pass.ts'
 import { pressRecorder } from './question.ts'
 import { REACTION_MAX_AGE_MS } from './reactions.ts'
 import { replyingTo } from './reply-ref.ts'
@@ -536,26 +537,31 @@ async function handleWireReply(
     playerId: member.playerId,
     tag,
   })
-  const text = await writeWireReply(
-    deps.call,
-    {
-      facts: res.facts,
-      forbiddenNames: res.forbiddenNames,
-      reporter: item.reporter,
-      post: reactionItemText(item),
-      member: { name: member.name, pressLevel },
-      reply: input.text,
-      relationship: await relationshipLevel(
-        deps,
-        member.playerId,
-        item.reporter,
-        member.pressLevel,
+  // FIX-G: "<reporter> is typing…" while the reply is written.
+  const text = await withTypingVia(
+    async () =>
+      writeWireReply(
+        deps.call,
+        {
+          facts: res.facts,
+          forbiddenNames: res.forbiddenNames,
+          reporter: item.reporter,
+          post: reactionItemText(item),
+          member: { name: member.name, pressLevel },
+          reply: input.text,
+          relationship: await relationshipLevel(
+            deps,
+            member.playerId,
+            item.reporter,
+            member.pressLevel,
+          ),
+          ...(abuse === undefined ? {} : { abuse }),
+          ...(memory === null ? {} : { memory }),
+        },
+        pressRecorder(st),
+        (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),
       ),
-      ...(abuse === undefined ? {} : { abuse }),
-      ...(memory === null ? {} : { memory }),
-    },
-    pressRecorder(st),
-    (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),
+    typingTrigger(deps.discord, item.reporter, config.channelId),
   )
   if (text === null) {
     await st.finishWireReply(claimId, { status: 'failed' })

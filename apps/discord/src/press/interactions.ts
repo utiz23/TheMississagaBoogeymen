@@ -1,3 +1,4 @@
+import { createTypingScope } from '../typing.ts'
 import {
   REPORTERS,
   mulberry32,
@@ -24,7 +25,7 @@ import { replyingTo } from './reply-ref.ts'
 import { subjectOf } from './subject.ts'
 import { isTestScrum } from './test-scrum-rules.ts'
 import type { PressConfig } from './config.ts'
-import { SCRUM_SOURCE_WINDOW_MS, type PressDeps } from './pass.ts'
+import { SCRUM_SOURCE_WINDOW_MS, typingTrigger, type PressDeps } from './pass.ts'
 import {
   answerComponents,
   panelOf,
@@ -561,6 +562,25 @@ export async function onAnswerSubmit(
   /** `messageId`: the typed answer's own message (T4: the reporter's lines reply to it). */
   opts: { typed?: boolean; messageId?: string } = {},
 ): Promise<Reply> {
+  // FIX-G: "<reporter> is typing…" while the judge and the next question are worked out.
+  const typing = createTypingScope()
+  try {
+    return await answerSubmit(deps, config, personId, userId, text, seen, opts, typing)
+  } finally {
+    typing.end()
+  }
+}
+
+async function answerSubmit(
+  deps: PressDeps,
+  config: PressConfig,
+  personId: number,
+  userId: string,
+  text: string,
+  seen: { questionsAsked: number; followupsAsked: number },
+  opts: { typed?: boolean; messageId?: string },
+  typing: { begin(trigger: () => Promise<void>): void },
+): Promise<Reply> {
   const { store, discord, log } = deps
   const person = await store.getScrumPerson(personId)
   if (person === null) return say(TEXT.tooLate)
@@ -584,6 +604,7 @@ export async function onAnswerSubmit(
     log(`[press] answer: person ${String(personId)}: ${OFFLIMITS_LOG} (${screened.why})`)
     return { kind: 'ack', offLimits: true }
   }
+  typing.begin(typingTrigger(discord, asker, personThreadId(person) ?? person.scrum.messageId))
 
   const claimed = await store.claimScrumAnswer({ personId, ...seen, at: now })
   if (!claimed) return say(TEXT.answered)

@@ -836,3 +836,19 @@ void test('addressed: an unmapped role tag does nothing (and so does a mapped on
   await say(shared, 'what do you all think about that?', { mentionRoleIds: [ROLE] })
   assert.equal(shared.t.sent[0]!.reporter, 'vale')
 })
+
+void test('addressed: the addressed reporter shows typing in the channel while the reply is written (FIX-G)', async () => {
+  const w = world()
+  post(w, 'mercer')
+  await say(w, `<@${BOT_ID.mercer}> what was that third period`, {
+    mentionUserIds: [BOT_ID.mercer],
+  })
+  assert.equal(w.t.sent[0]!.reporter, 'mercer')
+  assert.deepEqual(w.t.typings, [{ reporter: 'mercer', channelId: 'chel' }])
+})
+
+void test('addressed: a message that gets no answer shows no typing (FIX-G)', async () => {
+  const w = world()
+  await say(w, 'gg')
+  assert.equal(w.t.typings.length, 0)
+})

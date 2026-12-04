@@ -540,3 +540,31 @@ void test('claims from a wire reply: the answer is posted before a slow claim ca
   await claimWorkIdle()
   assert.equal(slow.rig!.inserted.length, 1)
 })
+
+void test('wire reply: the replying reporter shows typing in the channel before the model works; a typing failure never stops the answer; a skipped reply shows none (FIX-G)', async () => {
+  const seen: number[] = []
+  const m = wireModel()
+  let w: ReturnType<typeof world> | null = null
+  w = world({
+    model: (req) => {
+      seen.push(w!.t.typings.length)
+      return m.call(req)
+    },
+  })
+  const id = postFor(USER_A)
+  await reply(w, post(w.t, id))
+  assert.deepEqual(w.t.typings, [{ reporter: 'mercer', channelId: 'chel' }])
+  assert.ok(seen.length > 0 && seen.every((n) => n === 1), 'typing came before each model call')
+  assert.equal(w.t.sent.length, 1)
+
+  const bad = world()
+  bad.t.deps.discord.typing = () => Promise.reject(new Error('Discord bot HTTP 500'))
+  const id2 = postFor(USER_A)
+  await reply(bad, post(bad.t, id2))
+  assert.equal(bad.t.sent.length, 1, 'the answer still went out')
+
+  const quiet = world()
+  const skipped = postFor(USER_A, false)
+  await reply(quiet, post(quiet.t, skipped))
+  assert.equal(quiet.t.typings.length, 0)
+})

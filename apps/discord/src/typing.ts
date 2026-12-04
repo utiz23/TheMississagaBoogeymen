@@ -86,3 +86,26 @@ export function withTyping<T>(fn: () => Promise<T>, opts: WithTypingOptions): Pr
     opts.everyMs ?? TYPING_EVERY_MS,
   )
 }
+
+/**
+ * A typing scope for a handler that learns only midway which bot and channel will speak: `begin`
+ * opens typing (once), `end` stops it for good. `end` is meant for a `finally` block.
+ */
+export function createTypingScope(everyMs: number = TYPING_EVERY_MS): {
+  begin(trigger: () => Promise<void>): void
+  end(): void
+} {
+  let gate: { start(): void; stop(): void } | null = null
+  let ended = false
+  return {
+    begin(trigger) {
+      if (gate !== null || ended) return
+      gate = createTypingGate(trigger, everyMs)
+      gate.start()
+    },
+    end() {
+      ended = true
+      gate?.stop()
+    },
+  }
+}

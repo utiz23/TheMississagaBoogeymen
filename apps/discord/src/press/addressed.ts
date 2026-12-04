@@ -1,3 +1,4 @@
+import { withTypingVia } from '../typing.ts'
 import { REPORTERS, REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import type { ReactionItem } from '@eanhl/db/queries'
 import { containsName } from '../news/fact-check.ts'
@@ -6,7 +7,7 @@ import { escapeMarkdown } from '../message.ts'
 import type { PressConfig } from './config.ts'
 import { abuseTier, gradeInsult, maybeCondemnationWire } from './abuse.ts'
 import { OFFLIMITS_LOG, screenMessage } from './hard-lines.ts'
-import type { PressDeps } from './pass.ts'
+import { typingTrigger, type PressDeps } from './pass.ts'
 import { pressRecorder } from './question.ts'
 import { recordMessageSignals, relationshipLevel } from './relationships.ts'
 import { replyingTo } from './reply-ref.ts'
@@ -587,22 +588,27 @@ async function handleAddressed(
     playerId: member.playerId,
     tag,
   })
-  const text = await writeWireReply(
-    deps.call,
-    {
-      facts: res.facts,
-      forbiddenNames: res.forbiddenNames,
-      reporter,
-      post: reactionItemText(item),
-      member: { name: member.name, pressLevel },
-      reply: c.text,
-      kind: 'addressed',
-      relationship: await relationshipLevel(deps, member.playerId, reporter, member.pressLevel),
-      ...(abuse === undefined ? {} : { abuse }),
-      ...(memory === null ? {} : { memory }),
-    },
-    pressRecorder(st),
-    (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),
+  // FIX-G: "<reporter> is typing…" while the reply is written.
+  const text = await withTypingVia(
+    async () =>
+      writeWireReply(
+        deps.call,
+        {
+          facts: res.facts,
+          forbiddenNames: res.forbiddenNames,
+          reporter,
+          post: reactionItemText(item),
+          member: { name: member.name, pressLevel },
+          reply: c.text,
+          kind: 'addressed',
+          relationship: await relationshipLevel(deps, member.playerId, reporter, member.pressLevel),
+          ...(abuse === undefined ? {} : { abuse }),
+          ...(memory === null ? {} : { memory }),
+        },
+        pressRecorder(st),
+        (why) => deps.log(`${tag}: write failed (${why.slice(0, 200)})`),
+      ),
+    typingTrigger(deps.discord, reporter, config.channelId),
   )
   // The reporter passed (nothing to react to) or the write failed: no claim, so the member's one
   // answer on this post is still free.

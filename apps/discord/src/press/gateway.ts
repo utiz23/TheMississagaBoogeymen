@@ -15,6 +15,7 @@ import {
   deleteBotMessage,
   editBotMessage,
   sendBotMessage,
+  triggerTyping,
   sendDirectMessage,
   startThread,
 } from '../bot-rest.ts'
@@ -1001,6 +1002,7 @@ export function restDiscordOps(
       remove: (r, channelId, messageId) => deleteBotMessage(tokens[r], channelId, messageId),
       thread: (r, channelId, messageId, name) => startThread(tokens[r], channelId, messageId, name),
       dm: (userId, content) => sendDirectMessage(tokens.barlow, userId, content),
+      typing: (r, channelId) => triggerTyping(tokens[r], channelId, undefined, log),
     },
     (threadId) => joinThread(tokens.barlow, threadId),
     log,
