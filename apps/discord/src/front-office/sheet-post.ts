@@ -1,6 +1,7 @@
 import { capCheck, type DealTerms, type Sheet } from '@eanhl/db/front-office'
 import type { BotMessage } from '../bot-rest.ts'
-import { acceptId, notYetId } from './gateway.ts'
+import { formatUsdShort } from './checks.ts'
+import { acceptId, notYetId, pickId } from './gateway.ts'
 import type { CapSheetView } from './web.ts'
 
 /**
@@ -49,6 +50,51 @@ export function sheetMessage(sheet: Sheet, hash: string): BotMessage {
             custom_id: notYetId(sheet.talkId, sheet.version),
           },
         ],
+      },
+    ],
+  }
+}
+
+const PRIMARY = 1
+
+const seasonsText = (n: number): string => `${String(n)} ${n === 1 ? 'season' : 'seasons'}`
+
+/**
+ * The code-made options block of an offer post (talk v2): the two deals, one per line, in code
+ * words. No model writes it, so every amount and term in it is exactly the code's.
+ */
+export function optionsText(options: readonly DealTerms[]): string {
+  return [
+    'Your deals:',
+    ...options.map(
+      (o, i) =>
+        `${String(i + 1)}. ${o.contractType}, ${formatUsdShort(o.capHit)} a season, ${seasonsText(o.seasons)}`,
+    ),
+  ].join('\n')
+}
+
+/**
+ * An offer post: Ray's line, the options block and one "Take N seasons" button per option. `seq` is
+ * which options post of the talk this is (the first is 1); a button of an older post is stale.
+ */
+export function optionsMessage(
+  line: string,
+  options: readonly DealTerms[],
+  talkId: number,
+  seq: number,
+): BotMessage {
+  return {
+    content: `${lineText(line)}\n\n${optionsText(options)}`,
+    allowed_mentions: { parse: [] },
+    components: [
+      {
+        type: ROW,
+        components: options.map((o, i) => ({
+          type: BUTTON,
+          style: i === 0 ? PRIMARY : SECONDARY,
+          label: `Take ${seasonsText(o.seasons)}`,
+          custom_id: pickId(talkId, seq, o.seasons),
+        })),
       },
     ],
   }

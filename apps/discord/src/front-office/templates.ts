@@ -1,5 +1,13 @@
 import { formatUsdShort } from './checks.ts'
-import { FO_LINES, goalWords, type FoBrief, type FoDealFact, type FoLineKey } from './prompts.ts'
+import {
+  FO_LINES,
+  goalWords,
+  ppgWords,
+  rateWords,
+  type FoBrief,
+  type FoDealFact,
+  type FoLineKey,
+} from './prompts.ts'
 import type { FoSpeaker } from './voices.ts'
 
 /**
@@ -15,6 +23,78 @@ import type { FoSpeaker } from './voices.ts'
  */
 
 type Variants = (b: FoBrief) => readonly string[] | null
+
+// ── the "why" sentences (talk v2): the player's own numbers, a goal, the term, the push ─────────
+
+const statNum = (b: FoBrief, x: number): string =>
+  b.facts.stats?.kind === 'savePct' ? rateWords(x) : ppgWords(x)
+
+/** The player's own numbers this season against his career, as Ray says it; null when there are none. */
+function statsSentence(b: FoBrief): string | null {
+  const st = b.facts.stats
+  if (st === undefined) return null
+  const now = statNum(b, st.now)
+  const usual = statNum(b, st.usual)
+  const what = st.kind === 'ppg' ? 'points a game' : 'save percentage'
+  if (st.direction === 'level') {
+    return st.kind === 'ppg'
+      ? `You are level with your career pace, ${now} ${what}.`
+      : `Your save percentage is level with your career, ${now}.`
+  }
+  const word = st.direction === 'down' ? 'lower' : 'higher'
+  return st.kind === 'ppg'
+    ? `Your points a game are ${word} this season, ${now} against ${usual} for your career, and that is in my number.`
+    : `Your save percentage is ${word} this season, ${now} against ${usual} for your career, and that is in my number.`
+}
+
+function goalSentence(b: FoBrief): string | null {
+  if (b.facts.goalEffect === 'up') return 'The goal you met this season counts for you.'
+  if (b.facts.goalEffect === 'down') return 'The goal you did not reach this season counts too.'
+  return null
+}
+
+/** The first reason Ray can give for the number: his own numbers, else a season goal. */
+const whySentence = (b: FoBrief): string | null => statsSentence(b) ?? goalSentence(b)
+
+const TERM_SENTENCE = 'A shorter deal pays more a season.'
+const termSentence = (b: FoBrief): string | null =>
+  b.facts.termTrade === true ? TERM_SENTENCE : null
+
+/** The push: one sentence of the patience cue (never the word, never a count). */
+function patienceSentence(b: FoBrief): string | null {
+  const p = b.facts.patience
+  if (p === undefined) return null
+  if (p.level === 'warn') {
+    return p.why === 'repeat'
+      ? 'Same number, no new reason: give me one or take a deal below, or I bring in Hal.'
+      : 'That number is out of reach, and one more like it brings in Hal.'
+  }
+  return p.why === 'repeat'
+    ? "I've told you why: give me a reason or take one of the two deals."
+    : 'That number is not on the table, so take one of the two deals or give me a real reason.'
+}
+
+const REASON_SENTENCES: Readonly<Record<string, string>> = {
+  goal_met: 'The goal you met counts for you.',
+  contract_year: 'It is your contract year, and that counts.',
+  stat_cited: 'Your numbers back you up.',
+  comparable_asked: 'Your comparison holds.',
+  term_trade: 'The term you offered changes the price.',
+}
+
+/** Why Ray moved: the reason the code checked, in one sentence. */
+function reasonSentence(b: FoBrief): string | null {
+  if (b.reasonKeys.length === 0) return null
+  if (b.reasonKeys.length > 1) return 'Those reasons check out.'
+  return REASON_SENTENCES[b.reasonKeys[0] ?? ''] ?? null
+}
+
+/** Sentences joined into one line of at most three. */
+const lineOf = (...parts: (string | null)[]): string =>
+  parts
+    .filter((x): x is string => x !== null)
+    .slice(0, 3)
+    .join(' ')
 
 const n = (b: FoBrief): string => b.playerName
 
@@ -61,55 +141,179 @@ type Table = Partial<Record<FoLineKey, Partial<Record<FoSpeaker, Variants>>>>
 export const FO_TEMPLATES: Table = {
   // ── Ray, in a talk ─────────────────────────────────────────────────────
   opening: {
-    ray: withOffer((b, o) => [
-      `I want you here, ${n(b)}. At the right number: ${o}. Sully is here for you.`,
-      `${n(b)}, I want you here. My offer is ${o}. Sully Price is in the room for you.`,
-    ]),
+    ray: (b) =>
+      b.offer === null
+        ? null
+        : [
+            lineOf(
+              `${n(b)}, I want you here.`,
+              whySentence(b) ?? 'Here is what I can do.',
+              termSentence(b) ?? 'Pick the deal that suits you.',
+            ),
+            lineOf(
+              `I want you here, ${n(b)}.`,
+              whySentence(b) ?? 'These are my numbers for you.',
+              termSentence(b) ?? 'Pick the deal that suits you.',
+            ),
+          ],
   },
   // FIX-G: Ray opens at the current deal when he can pay it; these two say why he cannot quite.
   opening_max: {
-    ray: withOffer((b, o) => [
-      `I want you here, ${n(b)}. ${o} is as close to your current deal as I can go. Sully is here for you.`,
-      `${n(b)}, I want you here. I can go as far as ${o}, as close to your current deal as I can get. Sully Price is in the room for you.`,
-    ]),
+    ray: (b) =>
+      b.offer === null
+        ? null
+        : [
+            lineOf(
+              `${n(b)}, I want you here.`,
+              'The first deal below is as close to your current deal as I can go.',
+              whySentence(b) ?? termSentence(b),
+            ),
+            lineOf(
+              `I want you here, ${n(b)}.`,
+              'I can go as far as the first deal below, as close to your current deal as I can get.',
+              whySentence(b) ?? termSentence(b),
+            ),
+          ],
   },
   opening_above: {
-    ray: withOffer((b, o) => [
-      `Your numbers don't support your current deal, ${n(b)}. What they support: ${o}. Sully is here for you.`,
-      `${n(b)}, your numbers don't support your current deal. What they support: ${o}. Sully Price is in the room for you.`,
-    ]),
+    ray: (b) =>
+      b.offer === null
+        ? null
+        : [
+            lineOf(
+              `Your numbers don't support your current deal, ${n(b)}.`,
+              whySentence(b) ?? 'What they support is below.',
+              termSentence(b) ?? 'What they support is below.',
+            ),
+            lineOf(
+              `${n(b)}, your numbers don't support your current deal.`,
+              'What they support is below.',
+              whySentence(b) ?? termSentence(b),
+            ),
+          ],
+  },
+  // talk v2: the exchange before the opening offer
+  gm_sully: {
+    sully: (b) => {
+      const st = b.facts.stats
+      if (st === undefined) {
+        return [
+          `Ray, ${n(b)} wants to stay and has earned a serious look. Put a serious offer in front of him.`,
+          `Ray, my client wants to stay. Give ${n(b)} an offer that shows you want him.`,
+        ]
+      }
+      const now = statNum(b, st.now)
+      const usual = statNum(b, st.usual)
+      const what = st.kind === 'ppg' ? 'points a game' : 'save percentage'
+      if (st.direction === 'down') {
+        return [
+          `Ray, I will be straight with you: ${n(b)} is at ${now} ${what} this season against ${usual} for his career. A down year. The career is what speaks for him.`,
+          `Ray, this season is lower for ${n(b)}, ${now} ${what} against ${usual} over his career. I will not hide it. I will ask you to weigh the whole career.`,
+        ]
+      }
+      if (st.direction === 'up') {
+        return [
+          `Ray, look at ${n(b)}: ${now} ${what} this season against ${usual} for his career. He is having a strong year. Put that in front of him.`,
+          `Ray, ${n(b)} is up on his career, ${now} ${what} against ${usual}. That should show in your offer.`,
+        ]
+      }
+      return [
+        `Ray, ${n(b)} is right on his career line, ${now} ${what} against ${usual}. He is steady. Give him the credit.`,
+        `Ray, steady and reliable: ${n(b)} sits at ${now} ${what}, level with his career. Put a serious offer in front of him.`,
+      ]
+    },
+  },
+  gm_ray: {
+    ray: (b) => {
+      const st = b.facts.stats
+      const goal = goalSentence(b)
+      if (st === undefined) {
+        return [
+          lineOf(
+            'I hear you, Sully.',
+            goal ?? 'I will put a number in front of him.',
+            'He will see my numbers in a moment.',
+          ),
+          lineOf(
+            'Understood, Sully.',
+            goal ?? 'I weigh his record and the season.',
+            'The offer is coming.',
+          ),
+        ]
+      }
+      if (st.direction === 'down') {
+        return [
+          lineOf(
+            'I see it, Sully.',
+            'The down year is in my number, and so is the career.',
+            goal ?? 'He will see the offer in a moment.',
+          ),
+          lineOf(
+            'I will not argue with the numbers, Sully.',
+            'This season weighs on the offer, and the career weighs with it.',
+            goal,
+          ),
+        ]
+      }
+      if (st.direction === 'up') {
+        return [
+          lineOf(
+            'I see it, Sully.',
+            'A strong season counts, and it is in my number.',
+            goal ?? 'He will see the offer in a moment.',
+          ),
+          lineOf('Good year, Sully.', 'It is in my number.', goal),
+        ]
+      }
+      return [
+        lineOf(
+          'I see it, Sully.',
+          'Steady is worth something to me.',
+          goal ?? 'He will see the offer in a moment.',
+        ),
+        lineOf('Understood, Sully.', 'He is on his career line, and I weigh that.', goal),
+      ]
+    },
+  },
+  gm_sully_close: {
+    sully: () => [
+      'Then put it in front of him, Ray. We will read it carefully.',
+      'Fine, Ray. Put the offer in front of him and we will see what it says.',
+    ],
   },
   hold: {
     ray: (b) => {
       if (b.offer === null) return null
+      // The third sentence: the push (Ray says his time is short), else the reason for the number.
+      const extra = patienceSentence(b) ?? whySentence(b)
       // The term changed: the number moved with it, so the offer does not "stand" (FIX-F).
       if (b.termChanged) {
         const cap = formatUsdShort(b.offer.capHit)
         const term = seasons(b.offer.seasons)
         return [
-          `For ${term}, my offer is ${cap} a season. Walk me through it.`,
-          `Over ${term}, I can do ${cap} a season. Give me a reason, ${n(b)}.`,
+          lineOf(`For ${term}, my offer is ${cap} a season.`, 'Walk me through it.', extra),
+          lineOf(`Over ${term}, I can do ${cap} a season.`, `Give me a reason, ${n(b)}.`, extra),
         ]
       }
       const o = offerPhrase(b)
       return o === null
         ? null
         : [
-            `That's a number, not an argument. My offer stands at ${o}.`,
-            `Walk me through it, ${n(b)}. The offer stays at ${o}.`,
+            lineOf(`That's a number, not an argument.`, `My offer stands at ${o}.`, extra),
+            lineOf(`Walk me through it, ${n(b)}.`, `The offer stays at ${o}.`, extra),
           ]
     },
   },
   move: {
     ray: withOffer((b, o) => [
-      `You made a case, ${n(b)}. I can come up to ${o}.`,
-      `That is a fair point. I can move to ${o}.`,
+      lineOf(`You made a case, ${n(b)}.`, `I can come up to ${o}.`, reasonSentence(b)),
+      lineOf('That is a fair point.', `I can move to ${o}.`, reasonSentence(b)),
     ]),
   },
   final: {
-    ray: withOffer((_b, o) => [
-      `That is as far as I go: ${o}. It will not move.`,
-      `My best and last number is ${o}. It stays there.`,
+    ray: withOffer((b, o) => [
+      lineOf(`That is as far as I go: ${o}.`, 'It will not move.', patienceSentence(b)),
+      lineOf(`My best and last number is ${o}.`, 'It stays there.', patienceSentence(b)),
     ]),
   },
   agree: {

@@ -386,11 +386,11 @@ void test('the system prompts are pinned, one per speaker', () => {
   const pins: Record<string, string> = {}
   for (const s of FO_BOT_IDS) pins[s] = sha(foSystemPrompt(s, [...FO_BOT_IDS]))
   assert.deepEqual(pins, {
-    ray: '20c42629f0048682718bd6ec0bf00f14e32541935455f625283f3ed3ef4f633a',
-    dot: '966fe1ee5274af9ddd2eadf0f31ff88bdb4891e2f801f4cbdedfd93e0ee6c575',
-    bunk: '211b32beaa8e5f0d9e1ca38cfc3e68af2b66d39a7ef80a16b2e25a206409dc8f',
-    hal: '114d934b7d1e8d58d7dcf4043e6ed949bfe378654bd77af7bac4da6dbd92328e',
-    sully: 'ce59b63f1f7c16fcd1c78f2b10119a9985cf51cdd415b9e27f4d465dd33a603a',
+    ray: '66e9c9688badcf49f9c53f44fede47fcef6424e4959b649e52ab246f9fc07b44',
+    dot: 'f19b62ce5e4468d5ff8011d2d9a2084e70cd9e101596878caf8c8e8388aec402',
+    bunk: '4e72ddae7e0cee3c4e9f4186640039ecead5263acf53315dbcbf13e5efc5a269',
+    hal: '6b2bdfbad6aa24a69ef3197dcb374c0d33e6d949885a2599c5cb51de21612188',
+    sully: 'f9690b5c9254a2bcbca8044c4620514f7a5260ae57d73eaea5e830c48a40c2c8',
   })
 })
 
@@ -412,14 +412,14 @@ void test('the user and review prompts are pinned for a fixed brief of each spea
     review_opening: sha(buildFoReviewPrompt(sample('opening', 'ray'), 'I want you here.')),
   }
   assert.deepEqual(got, {
-    opening: 'f93c4892b072fae685097aaf51de6d512eb4621ebbbff5c50a69a5e273d50602',
-    move: 'b59849db31088c573115ac2c03857564a2ff28b340b1727fc22c30fd85766681',
+    opening: '3933f56d9c2be23e9bf315a80cb1082dc13315f504a3efd43cfa5b72b9b8a611',
+    move: '8cb0400be864c3d29e32f26c3e72c26d91c8f647bfa62244575f5fbe5bfb4b1e',
     cap_blocked: 'f8c4fb8207dc754f94913aeeec5c3f07dfe8e0d7e1038b8c5d28c527ab0898a6',
     compare: '72fe4873114394ae33953c04f5a3cf6371260e9ba2ec349b10fc64c260c37cce',
     goal_pitch_bunk: '10289afc534778c17f2746c992de73cd7b7f0a9af61b0657788b7a7101c35592',
     toast: '6d3dbe399426c39355573ceaba9fde5bb5a1517140817b9212b86649f9fdb166',
     final_advice: '6108c2fb27ecfe453a614035b5b49892c1f426f76b51e5672c320d74aa67ca96',
     review_system: '25577ce78e93f8e5e45e99a95bad4b1b078c54a3a1d45487e6491231705d06fc',
-    review_opening: 'a4d2f006a8081b7798746fc33c0c9390b10a4522def3e3127b98aeaf9efa9219',
+    review_opening: '23e7e12d049c41edbf5df841609750895bbda31bb77e76089bca9bbcaf9398b0',
   })
 })

@@ -53,16 +53,19 @@ export type FoRoute =
   | { kind: 'menu'; action: MenuAction }
   | { kind: 'accept'; talkId: number; version: number; hash8: string }
   | { kind: 'notyet'; talkId: number; version: number }
+  | { kind: 'pick'; talkId: number; seq: number; seasons: number }
   | { kind: 'goal'; goalId: number }
   | { kind: 'dot'; playerId: number }
 
 const ID_RE = /^[1-9][0-9]{0,14}$/
 const VERSION_RE = /^[1-9][0-9]{0,5}$/
 const HASH8_RE = /^[0-9a-f]{8}$/
+const SEASONS_RE = /^[1-7]$/
 
 /**
  * `fo:menu:<open|dot|check|agent>`, `fo:accept:<talk>:<version>:<hash8>` or
- * `fo:notyet:<talk>:<version>`, `fo:goal:<goal id>` (a goal's Accept) or `fo:dot:<player>` (a
+ * `fo:notyet:<talk>:<version>`, `fo:pick:<talk>:<options post number>:<seasons>` (one of the two deals
+ * of an offer post), `fo:goal:<goal id>` (a goal's Accept) or `fo:dot:<player>` (a
  * teammate button of "Ask Dot"); anything else is null (never a guess).
  */
 export function routeFoCustomId(customId: string): FoRoute | null {
@@ -89,6 +92,12 @@ export function routeFoCustomId(customId: string): FoRoute | null {
     if (rest.length !== 2 || !ID_RE.test(talk) || !VERSION_RE.test(version)) return null
     return { kind, talkId: Number(talk), version: Number(version) }
   }
+  if (kind === 'pick') {
+    const [talk = '', seq = '', seasons = ''] = rest
+    if (rest.length !== 3 || !ID_RE.test(talk) || !VERSION_RE.test(seq)) return null
+    if (!SEASONS_RE.test(seasons)) return null
+    return { kind, talkId: Number(talk), seq: Number(seq), seasons: Number(seasons) }
+  }
   if (kind === 'goal') {
     const [goal = ''] = rest
     if (rest.length !== 1 || !ID_RE.test(goal)) return null
@@ -103,6 +112,9 @@ export const acceptId = (talkId: number, version: number, hash8: string): string
 export const notYetId = (talkId: number, version: number): string =>
   `fo:notyet:${String(talkId)}:${String(version)}`
 export const dotId = (playerId: number): string => `fo:dot:${String(playerId)}`
+/** The "Take N seasons" button of an offer post: the talk, which options post it is, the term. */
+export const pickId = (talkId: number, seq: number, seasons: number): string =>
+  `fo:pick:${String(talkId)}:${String(seq)}:${String(seasons)}`
 
 /** The Accept button of a season goal pitch (F10). */
 export const goalAcceptId = (goalId: number): string => `fo:goal:${String(goalId)}`
@@ -188,6 +200,8 @@ export interface FoHandlers {
   onMenu(ctx: FoCtx, action: MenuAction): Promise<FoReply>
   onAccept(ctx: FoCtx, route: Extract<FoRoute, { kind: 'accept' }>): Promise<FoReply>
   onNotYet(ctx: FoCtx, route: Extract<FoRoute, { kind: 'notyet' }>): Promise<FoReply>
+  /** Talk v2: the "Take N seasons" button of an offer post. Absent: "not open yet". */
+  onPick?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'pick' }>): Promise<FoReply>
   /** F10: the Accept button of a season goal. Absent: "not open yet". Gated by `goals_on`, not `talks_on`. */
   onGoalAccept?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'goal' }>): Promise<FoReply>
   /** A teammate button of "Ask Dot" (F9). */
@@ -264,6 +278,12 @@ export function createFoRouter(args: {
         return { kind: 'accept', run: (ctx) => h.onAccept(ctx, r) }
       case 'notyet':
         return { kind: 'notyet', run: (ctx) => h.onNotYet(ctx, r) }
+      case 'pick':
+        return {
+          kind: 'pick',
+          run: (ctx) =>
+            h.onPick === undefined ? Promise.resolve({ text: NOT_OPEN_TEXT }) : h.onPick(ctx, r),
+        }
       case 'goal':
         return {
           kind: 'goal',

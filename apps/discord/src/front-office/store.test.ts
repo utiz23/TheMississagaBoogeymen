@@ -36,6 +36,7 @@ function fakeQ(over: Partial<FoQueryFns> = {}): { q: FoQueryFns; calls: [string,
     getFoApprovedContract: rec('getFoApprovedContract', null),
     getCoachWord: rec('getCoachWord', 0 as const),
     listGoalsFor: rec('listGoalsFor', []),
+    listCountedGames: rec('listCountedGames', []),
     recordSpend: rec('recordSpend', undefined),
     recordSpendAndUsage: rec('recordSpendAndUsage', undefined),
     recordFoNewsUsage: rec('recordFoNewsUsage', undefined),
@@ -170,4 +171,12 @@ void test('isTalkStore: the real store has the talk methods; a skeleton store do
   assert.equal(isTalkStore(createFoServiceStore(deps(fakeQ().q))), true)
   const skeleton = { getSettings: async () => SETTINGS_ALL_OFF } as never
   assert.equal(isTalkStore(skeleton), false)
+})
+
+void test('listCountedGames passes the player and the season start through (talk v2: his own numbers)', async () => {
+  const { q, calls } = fakeQ()
+  const store = createFoServiceStore(deps(q))
+  const games = await store.listCountedGames(42, '2026-11-19T07:00:00.000Z')
+  assert.deepEqual(games, [])
+  assert.deepEqual(calls.at(-1), ['listCountedGames', [42, '2026-11-19T07:00:00.000Z']])
 })

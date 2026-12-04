@@ -88,12 +88,21 @@ const cur = (rig: Rig): NegotiationRow => {
   return t
 }
 
+const firstButton = (p: { msg: { components?: unknown[] } }): string =>
+  (p.msg.components?.[0] as { components?: { custom_id?: string }[] } | undefined)?.components?.[0]
+    ?.custom_id ?? ''
+
+/** Ray's lines: the written line only (talk v2: an offer post also carries the options block). */
 const rayLines = (rig: Rig): string[] =>
   rig.ops.posts
-    .filter((p) => p.bot === 'ray' && p.msg.components === undefined)
-    .map((p) => p.msg.content)
+    .filter((p) => p.bot === 'ray' && !firstButton(p).startsWith('fo:accept'))
+    .map((p) => p.msg.content.split('\n\nYour deals:')[0] ?? '')
 
-const sheetPosts = (rig: Rig) => rig.ops.posts.filter((p) => p.msg.components !== undefined)
+/** The term sheets (Accept and Not yet buttons). */
+const sheetPosts = (rig: Rig) => rig.ops.posts.filter((p) => firstButton(p).startsWith('fo:accept'))
+
+/** The offer posts (the two deals and their Take buttons). */
+const offerPosts = (rig: Rig) => rig.ops.posts.filter((p) => firstButton(p).startsWith('fo:pick'))
 
 function acceptRoute(rig: Rig, which = -1): Extract<FoRoute, { kind: 'accept' }> {
   const p = sheetPosts(rig).at(which)
@@ -110,6 +119,11 @@ function notYetRoute(rig: Rig): Extract<FoRoute, { kind: 'notyet' }> {
   assert.ok(route?.kind === 'notyet')
   return route
 }
+
+/** Sully speaks twice in the opening exchange (talk v2); the lines after it are the ones tests count. */
+const OPENING_SULLY_LINES = 2
+const sullyAfterOpening = (rig: Rig): string[] =>
+  textsOf(rig.ops, 'sully').slice(OPENING_SULLY_LINES)
 
 const lastDecision = (rig: Rig): StoredDecision => {
   const t = rig.st.turns.at(-1)
@@ -246,8 +260,10 @@ void test('open at the current deal: K above the top of the range opens at the 9
   assert.equal(lastDecision(rig).offer?.capHit, OPENING)
   const line = textsOf(rig.ops, 'ray').at(-1) ?? ''
   assert.match(line, /numbers don't support your current deal/)
-  assert.match(line, /\$3\.675M a season for 3 seasons/)
-  assert.ok(!/ceiling|range|fair value|\$5M/i.test(line), line)
+  // talk v2: the deals are code-made, under the line, with a button each
+  const offer = offerPosts(rig).at(-1)?.msg.content ?? ''
+  assert.match(offer, /1\. one-way, \$3\.675M a season, 3 seasons/)
+  assert.ok(!/ceiling|range|fair value|\$5M/i.test(line + offer), line)
 })
 
 void test("open talks: a thread, a stored snapshot, the opening offer, Ray's first line, every bot joins", async () => {
@@ -624,7 +640,7 @@ void test('the fourth round gives the final offer, once, and Sully gives his can
   assert.equal(d.stance, 'final')
   assert.equal(d.offer?.capHit, 4_000_000)
   assert.equal(d.sullyLine, 'final_advice')
-  assert.equal(textsOf(rig.ops, 'sully').length, 1)
+  assert.equal(sullyAfterOpening(rig).length, 1)
 })
 
 void test("Dot's cap failure posts Dot with the true numbers and no sheet; Ray's recorded offer does not change", async () => {
@@ -1215,17 +1231,17 @@ void test('the pass: one Sully nudge after 24 hours of silence, never twice; idl
   const rig = makeRig()
   await openTalk(rig)
   await rig.rt.pass(rig.st.settings)
-  assert.equal(textsOf(rig.ops, 'sully').length, 0, 'nothing before 24 hours')
+  assert.equal(sullyAfterOpening(rig).length, 0, 'nothing before 24 hours')
   rig.clock.now = new Date(rig.clock.now.getTime() + 25 * 3_600_000)
   await rig.rt.pass(rig.st.settings)
   await rig.rt.pass(rig.st.settings)
-  assert.equal(textsOf(rig.ops, 'sully').length, 1)
-  assert.match(textsOf(rig.ops, 'sully')[0] ?? '', /thinking/)
+  assert.equal(sullyAfterOpening(rig).length, 1)
+  assert.match(sullyAfterOpening(rig)[0] ?? '', /thinking/)
   assert.equal(cur(rig).state, 'open')
   rig.clock.now = new Date(rig.clock.now.getTime() + 48 * 3_600_000)
   await rig.rt.pass(rig.st.settings)
   assert.equal(cur(rig).state, 'idle')
-  assert.equal(textsOf(rig.ops, 'sully').length, 1, 'no second nudge')
+  assert.equal(sullyAfterOpening(rig).length, 1, 'no second nudge')
   // he writes again: the talk resumes
   rig.model.intent = intentOf({ 'back, 4M': ask(4_000_000) })
   await say(rig, 'back, 4M')
@@ -1559,7 +1575,7 @@ void test('a crash between Accept and execution: the same button again executes 
 // ── FIX-F: the operator trial, talk 3, replayed at the default fair deal ───────────────────────
 // (fair $4M x 3: C $4M at 3 seasons, $4.08M at 2; opening $3.675M)
 
-const sullyLines = (rig: Rig): string[] => textsOf(rig.ops, 'sully')
+const sullyLines = (rig: Rig): string[] => sullyAfterOpening(rig)
 /** The "he is addressed" lines only (not his final-offer advice). */
 const addressedCount = (rig: Rig): number =>
   sullyLines(rig).filter((t) => /^(I am on it|I hear you), /.test(t)).length

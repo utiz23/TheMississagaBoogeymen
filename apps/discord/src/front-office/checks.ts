@@ -75,6 +75,13 @@ export interface FoLineContext {
   maxChars?: number
   /** `own`: stat numbers are the player's own goal numbers (a goal line). Default `none`. */
   statNumbers?: 'none' | 'own'
+  /**
+   * With `statNumbers: 'own'`: the only stat numbers the line may carry (the player's own numbers
+   * of this season and his career line, and the games behind them). A stat number that is not in
+   * the list is `stat_number` even when it is on the allowed list for another reason. Absent: any
+   * allowed number may be a stat (a goal line).
+   */
+  ownStats?: readonly number[]
   /** The player's text: a line may not repeat four of his words in a row. */
   playerText?: string
   /** Speaker rules (Bunk, Dot). */
@@ -597,6 +604,12 @@ export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   for (const m of mentionsOf(masked)) {
     const stat = !m.money && (m.bare === true || STAT_AFTER.test(masked.slice(m.end, m.end + 40)))
     if (stat && !statsOwn) found.add('stat_number')
+    else if (
+      stat &&
+      ctx.ownStats !== undefined &&
+      !ctx.ownStats.some((a) => sameNumber(a, m.value))
+    )
+      found.add('stat_number')
     if (!allowed.some((a) => sameNumber(a, m.value))) {
       found.add(m.money ? 'money_not_allowed' : 'number_not_allowed')
     }

@@ -3,6 +3,7 @@ import {
   sheetHash,
   validateSheet,
   type AcceptedBy,
+  type CountedGame,
   type ExecResult,
   type FoClubSeason,
   type FoContract,
@@ -295,6 +296,8 @@ export interface FakeStoreState {
   contract: FoContract | null
   coach: -1 | 0 | 1
   goals: GoalRow[]
+  /** Counted games of the case player this season (his own numbers for the "why" lines). */
+  games: CountedGame[]
   talks: Map<number, NegotiationRow>
   turns: TurnRow[]
   spend: { kind: string; refId: number | null; usd: number; at: string }[]
@@ -359,6 +362,7 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
     },
     coach: 0,
     goals: [],
+    games: [],
     talks: new Map(),
     turns: [],
     spend: [],
@@ -529,6 +533,7 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
     getApprovedContract: async () => st.contract,
     getCoachWord: async () => st.coach,
     listGoalsFor: async () => st.goals,
+    listCountedGames: async () => st.games,
     audit: async (kind, detail) => {
       const d = detail as { target: string; summary: string }
       st.audits.push({ kind, target: d.target, summary: d.summary })

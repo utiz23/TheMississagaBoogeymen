@@ -13,6 +13,7 @@ import {
   type FoSettings,
   type Intent,
   type NegotiationRow,
+  type OwnStats,
   type ReasonKey,
   type Sheet,
   type Snapshot,
@@ -37,6 +38,7 @@ import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } fro
 import { createTypingGate } from '../typing.ts'
 import { foRecorder, spendGate, type FoCall, type SpendVerdict } from './spend.ts'
 import {
+  optionsMessage,
   plainMessage,
   runCapCheck,
   sheetLabels,
@@ -172,6 +174,26 @@ export type StoredDecision = Decision & {
   ask?: { capHit: number; seasons?: number } | null
   /** Sully answered because the player named him (FIX-F); the next turns read it to keep him from repeating. */
   sullyReply?: boolean
+  /**
+   * Talk v2, on the opening turn only: the reasons the later lines may give (his own numbers this
+   * season against his career, and the effect of a season goal). Frozen with the talk.
+   */
+  why?: StoredWhy
+}
+
+/** The player's own record behind Ray's number, frozen when the talk opens. Public to the player. */
+export interface StoredWhy {
+  stats?: OwnStats
+  goalEffect?: 'up' | 'down'
+}
+
+/** The `why` facts a line may carry: his own numbers and the goal effect. Nothing private. */
+export function whyFacts(why: StoredWhy | null | undefined): FoFacts {
+  if (why === null || why === undefined) return {}
+  return {
+    ...(why.stats === undefined ? {} : { stats: why.stats }),
+    ...(why.goalEffect === undefined ? {} : { goalEffect: why.goalEffect }),
+  }
 }
 
 export interface TalkHistory {
@@ -188,6 +210,14 @@ export interface TalkHistory {
   turnCount: number
   /** The index of the latest turn in which Sully spoke (answered him, or gave his final advice); null: none. */
   lastSullyTurn: number | null
+  /** Talk v2: the second options Ray showed so far (each is a floor at its own term). */
+  shown: DealTerms[]
+  /** How many offer posts carried options so far; the latest one is the live one (its buttons work). */
+  optionPosts: number
+  /** The options of the latest offer post, the offer first; null before the first. */
+  latestOptions: DealTerms[] | null
+  /** The player's own record, from the opening turn. */
+  why: StoredWhy | null
 }
 
 const isTerms = (v: unknown): v is DealTerms =>
@@ -206,9 +236,20 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     latestAsk: null,
     turnCount: 0,
     lastSullyTurn: null,
+    shown: [],
+    optionPosts: 0,
+    latestOptions: null,
+    why: null,
   }
   for (const t of turns) {
     const d = t.decision as StoredDecision
+    if (d.why !== undefined && hist.why === null) hist.why = d.why
+    const opts = d.options
+    if (Array.isArray(opts) && opts.length > 1 && opts.every(isTerms)) {
+      hist.optionPosts++
+      hist.latestOptions = opts
+      for (const o of opts.slice(1)) hist.shown.push(o)
+    }
     if (d.sullyLine === 'nudge') {
       hist.nudged = true
       continue
@@ -347,6 +388,11 @@ export interface SpeakArgs {
   decision?: FoDecisionView
   facts?: FoFacts
   deal?: DealTerms
+  /**
+   * Talk v2: post the line together with the code-made options block and one button per option.
+   * `seq` is the number of this options post in the talk (the first is 1).
+   */
+  options?: { terms: readonly DealTerms[]; seq: number }
 }
 
 /** One line: the writer (model, checks, template fallback) and the post. Returns what was posted, or null. */
@@ -372,7 +418,13 @@ export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | 
     seed: c.round,
   })
   if (r.text === null || c.talk.threadId === null) return null
-  await ops.send(a.speaker, c.talk.threadId, plainMessage(r.text))
+  await ops.send(
+    a.speaker,
+    c.talk.threadId,
+    a.options === undefined
+      ? plainMessage(r.text)
+      : optionsMessage(r.text, a.options.terms, c.talk.id, a.options.seq),
+  )
   return r.text
 }
 
@@ -495,6 +547,67 @@ export function isWildAsk(intent: Intent, snap: Snapshot): boolean {
     seasons !== undefined &&
     (!Number.isInteger(seasons) || seasons < FO_LIMITS.minSeasons || seasons > FO_LIMITS.maxSeasons)
   return (cap !== undefined && cap > hi) || badSeasons
+}
+
+/** Words that make "the 2 years" a pick of one deal and not a question or a counter. */
+const PICK_WORDS =
+  /\b(?:take|taking|takes|accept|go\s+with|going\s+with|choose|pick|deal|fine|ok(?:ay)?|sold|let'?s\s+(?:do|go)|i'?ll\s+(?:do|go|have|sign))\b/i
+
+/**
+ * The deal a player picked by his words, from the two options of Ray's latest offer post: "I'll take
+ * the 2 years". The intent reader marks it `accept_attempt` with the number of seasons; a plain "2
+ * seasons" with a take-word and no money and no question counts too. Anything else is no pick: the
+ * code never reads a pick it did not offer (a term that is not one of the two options is no pick).
+ */
+export function pickedOption(
+  intent: Intent,
+  text: string,
+  options: readonly DealTerms[] | null,
+): DealTerms | null {
+  if (options === null || options.length === 0) return null
+  const seasons = intent.terms?.seasons
+  if (seasons === undefined) return null
+  const match = options.find((o) => o.seasons === seasons)
+  if (match === undefined) return null
+  if (intent.kind === 'accept_attempt') return match
+  const asks = intent.kind === 'ask' || intent.kind === 'counter'
+  if (asks && intent.terms?.capHit === undefined && PICK_WORDS.test(text) && !text.includes('?'))
+    return match
+  return null
+}
+
+/** The decision of a pick: agree to exactly that option. The sheet follows (cap check first). */
+function pickDecision(pick: DealTerms): StoredDecision {
+  return {
+    stance: 'agree',
+    offer: pick,
+    reasonKeys: [],
+    patienceDelta: 0,
+    allowedNumbers: [pick.capHit, pick.seasons],
+    sullyLine: 'none',
+    halLine: false,
+    wild: false,
+    ask: null,
+  }
+}
+
+/**
+ * Ray's push, in plain words, when patience fell this turn for a repeated or an out-of-reach ask:
+ * `warn` when one more would bring in Hal, `last` when Hal is in or the offer is final. Null when
+ * patience did not fall for that reason, or it is still high.
+ */
+export function patienceCue(
+  decision: Pick<Decision, 'patienceDelta' | 'patienceWhy'>,
+  patienceAfter: number,
+  abuse: Abuse,
+): { level: 'warn' | 'last'; why: 'repeat' | 'wild' } | null {
+  if (abuse !== 'none' || decision.patienceDelta >= 0 || decision.patienceWhy === undefined)
+    return null
+  if (patienceAfter <= FO_LIMITS.patienceFinalAt)
+    return { level: 'last', why: decision.patienceWhy }
+  if (patienceAfter === FO_LIMITS.patienceFinalAt + 1)
+    return { level: 'warn', why: decision.patienceWhy }
+  return null
 }
 
 /**
@@ -716,7 +829,7 @@ async function runTurnBody(
   const sheetOpen = talk.state === 'offered' && talk.sheet !== null
   const read = await readIntent({
     text,
-    ctx: { offer: hist.offers.at(-1) ?? null, sheetOpen },
+    ctx: { offer: hist.offers.at(-1) ?? null, sheetOpen, options: hist.latestOptions },
     call: rt.deps.fastCall,
     record: rt.record,
     gate,
@@ -741,8 +854,13 @@ async function runTurnBody(
     return switchMode(rt, c, to, hist)
   }
 
-  // 4. typed "accept" with a sheet on the table: words bind nothing
-  if (intent.kind === 'accept_attempt' && sheetOpen) {
+  // 3b. talk v2: a pick of one of the two deals of Ray's latest offer post ("I'll take the 2 years")
+  const pick = pickedOption(intent, text, hist.latestOptions)
+  const pickIsOpenSheet = pick !== null && sameTerms(talk.sheet?.terms, pick)
+
+  // 4. typed "accept" with a sheet on the table: words bind nothing. (A pick of the OTHER deal is not
+  // this: it makes a new term sheet below.)
+  if (intent.kind === 'accept_attempt' && sheetOpen && (pick === null || pickIsOpenSheet)) {
     const sullyAsked = sullyAnswers(text, talk, hist, abuse)
     await store.appendTurn({
       negotiationId: talk.id,
@@ -765,20 +883,24 @@ async function runTurnBody(
   const goals = await store.listGoalsFor(talk.playerId, talk.clubSeasonId)
   const coach = await store.getCoachWord(talk.playerId)
   const verified = await verifyReasons(rt, talk, season.index, intent, text, hist.usedReasons)
-  const decision = decide({
-    snap: talk.snapshot,
-    goodwill: goodwillOf(goals),
-    coach,
-    offers: hist.offers,
-    round,
-    patience: talk.patience,
-    intent,
-    abuse,
-    wildSoFar: hist.wildSoFar,
-    verifiedReasons: verified,
-    prevAsk: hist.prevAsk,
-    latestAsk: hist.latestAsk,
-  })
+  const decision: Decision =
+    pick !== null
+      ? pickDecision(pick)
+      : decide({
+          snap: talk.snapshot,
+          goodwill: goodwillOf(goals),
+          coach,
+          offers: hist.offers,
+          round,
+          patience: talk.patience,
+          intent,
+          abuse,
+          wildSoFar: hist.wildSoFar,
+          verifiedReasons: verified,
+          prevAsk: hist.prevAsk,
+          latestAsk: hist.latestAsk,
+          shown: hist.shown,
+        })
   // Sully answers a player who names him, unless he already speaks this turn (final-offer advice).
   const sullyReply =
     decision.stance !== 'close' &&
@@ -933,7 +1055,25 @@ async function runTurnBody(
   const rayKey = RAY_KEY[decision.stance]
   const dotWasTheAnswer = dotSpoke && decision.stance === 'reply_only'
   if (rayKey !== null && capBlocked === null && !dotWasTheAnswer) {
-    await speak(rt, c, { speaker: 'ray', key: rayKey, decision: view })
+    // Talk v2: the reasons Ray may give (his own numbers when asked why; the push when patience fell),
+    // and the two deals under the line with their buttons.
+    const cue = patienceCue(decision, patience, abuse)
+    const asksWhy =
+      (decision.stance === 'hold' || decision.stance === 'reply_only') && intent.kind === 'question'
+    const facts: FoFacts = {
+      ...(asksWhy ? whyFacts(hist.why) : {}),
+      ...(cue === null ? {} : { patience: cue }),
+    }
+    const terms = decision.options
+    await speak(rt, c, {
+      speaker: 'ray',
+      key: rayKey,
+      decision: view,
+      ...(Object.keys(facts).length === 0 ? {} : { facts }),
+      ...(terms === undefined || terms.length < 2
+        ? {}
+        : { options: { terms, seq: hist.optionPosts + 1 } }),
+    })
   }
   if (decision.sullyLine === 'final_advice') {
     await speak(rt, c, { speaker: 'sully', key: 'final_advice' })

@@ -3,6 +3,7 @@ import type { settingsFromRow } from '@eanhl/db/queries'
 import type {
   AcceptedBy,
   AcceptResult,
+  CountedGame,
   ExecResult,
   FoClubSeason,
   FoContract,
@@ -83,6 +84,7 @@ export type FoTalkStore = FoServiceStore &
     | 'getApprovedContract'
     | 'getCoachWord'
     | 'listGoalsFor'
+    | 'listCountedGames'
     | 'audit'
   > & {
     /** Recent talks for the poll pass (silence nudge, idle, end at patience 0). */
@@ -142,6 +144,8 @@ export interface FoQueryFns {
   getFoApprovedContract(playerId: number): Promise<FoContract | null>
   getCoachWord(playerId: number): Promise<-1 | 0 | 1>
   listGoalsFor(playerId: number, clubSeasonId: number): Promise<GoalRow[]>
+  /** Counted games of a player in the active title from an instant on (talk v2: his own numbers this season). */
+  listCountedGames(playerId: number, fromIso: string): Promise<CountedGame[]>
   recordSpend(a: { kind: SpendKind; refId: number | null; usd: number }, now: Date): Promise<void>
   recordSpendAndUsage(
     a: { kind: SpendKind; refId: number | null; usage: FoUsageRow },
@@ -200,6 +204,7 @@ export function createFoServiceStore(deps: FoServiceStoreDeps): FoTalkStore {
     getApprovedContract: (id) => q.getFoApprovedContract(id),
     getCoachWord: (id) => q.getCoachWord(id),
     listGoalsFor: (playerId, clubSeasonId) => q.listGoalsFor(playerId, clubSeasonId),
+    listCountedGames: (playerId, fromIso) => q.listCountedGames(playerId, fromIso),
     audit: (kind, detail) => {
       const d = detail as { target?: unknown; summary?: unknown }
       return q.auditFo(
@@ -259,6 +264,7 @@ export async function loadFoDbStore(args: {
     getFoApprovedContract: (id) => m.getFoApprovedContract(id, db),
     getCoachWord: (id) => m.getCoachWord(id, db),
     listGoalsFor: (p, s) => m.listGoalsFor(p, s, db),
+    listCountedGames: (p, iso) => m.listCountedGames(p, iso, db),
     recordSpend: (a, now) => m.recordSpend(a, now, db),
     recordSpendAndUsage: (a, now) => m.recordSpendAndUsage(a, now, db),
     recordFoNewsUsage: (row, now) => m.recordFoNewsUsage(row, now, db),

@@ -1,9 +1,13 @@
 import {
   FO_LIMITS,
   ceilingOf,
+  dealOptions,
   goodwillOf,
   currentDealAt,
   openingPlan,
+  ownStatsOf,
+  sheetHash,
+  sheetOf,
   validateSheet,
   type DealTerms,
   type FoSettings,
@@ -26,16 +30,21 @@ import {
 import { deadlineAt, edmontonFriendly } from './deadline.ts'
 import { foThreadName } from './threads.ts'
 import {
+  SHEET_FAILED_TEXT,
+  foldTurns,
   makeCtx,
   makeRt,
   rosterOf,
   runTurn,
   say,
   speak,
+  whyFacts,
   type FoFlowDeps,
   type Rt,
   type StoredDecision,
+  type StoredWhy,
 } from './turn.ts'
+import { runCapCheck, sheetLabels, sheetMessage } from './sheet-post.ts'
 import { writeFoLine } from './writer.ts'
 import type { TalkPassRow } from './store.ts'
 import type { CapSheetView } from './web.ts'
@@ -82,6 +91,9 @@ export const BLOCKED_TEXT = 'This sheet cannot be used. Nothing was written.'
 export const TRIAL_ACK_TEXT = 'Received.'
 export const TRIAL_LINE =
   'Trial: the Accept was received. No deal was written. This talk stays open.'
+export const PICK_SHEET_TEXT = 'Your term sheet is in the thread. Read it, then press Accept.'
+export const PICK_SAME_TEXT = 'That term sheet is already on the table.'
+export const PICK_CAP_TEXT = 'The cap check stopped that deal. Dot has posted the numbers.'
 export const NOT_YET_TEXT = 'No problem. That sheet is closed. Tell Ray what you want.'
 export const DOT_LIMIT_TEXT = 'Dot has answered three questions today. Ask again tomorrow.'
 export const DOT_NOBODY_TEXT = 'Dot has no teammates to compare with right now.'
@@ -94,7 +106,7 @@ export const DOT_PER_DAY = 3
 // ── the runtime ────────────────────────────────────────────────────────────
 
 export interface FoRuntime {
-  handlers: FoHandlers & Required<Pick<FoHandlers, 'onDotPick'>>
+  handlers: FoHandlers & Required<Pick<FoHandlers, 'onDotPick' | 'onPick'>>
   message: FoMessageHandler
   /** The one fixed note of a frozen talk (the gateway calls it when a guard answers `frozen`). */
   frozenNote: (talk: NegotiationRow) => Promise<void>
@@ -135,6 +147,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
   const rt: Rt = makeRt(deps)
   const { store, ops, web, config, log } = deps
   const opening = new Set<number>()
+  const picking = new Set<number>()
   const dotUse = new Map<number, { day: string; n: number }>()
   const frozenNoted = new Set<number>()
 
@@ -197,6 +210,20 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     const goals = await store.listGoalsFor(player.id, season.id)
     const coach = await store.getCoachWord(player.id)
     const gw = goodwillOf(goals)
+    // Talk v2: the player's own record, frozen with the talk (his numbers this season against his
+    // career line). A failed read is "no line": Ray and Sully then say nothing about numbers.
+    const why: StoredWhy = {}
+    try {
+      const games = await store.listCountedGames(player.id, season.startsAt)
+      const stats = ownStatsOf(snap.inputs, games)
+      if (stats !== null) why.stats = stats
+    } catch (err: unknown) {
+      log(
+        `[frontoffice] open talks: player ${String(player.id)}: no season numbers (${reasonText(err)})`,
+      )
+    }
+    if (gw > 0) why.goalEffect = 'up'
+    else if (gw < 0) why.goalEffect = 'down'
     const ceiling = ceilingOf(snap, gw, coach, snap.fair.seasons)
     // Open at the current deal (operator 2026-12-04): K, the base deal's cap hit on the opening term.
     const currentCap = currentDealAt(contract, snap.fair.seasons, snap, gw, coach)
@@ -256,16 +283,22 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       }
       throw err
     }
+    // Talk v2: the opening comes as two deals (the offer, and the same offer at a second term).
+    const options = dealOptions({ snap, goodwill: gw, coach, offer, offers: [] })
     const stored: StoredDecision = {
       stance: 'hold',
       offer,
       reasonKeys: [],
       patienceDelta: 0,
-      allowedNumbers: [offer.capHit, offer.seasons],
+      allowedNumbers: [
+        ...new Set([offer.capHit, offer.seasons, ...options.flatMap((o) => [o.capHit, o.seasons])]),
+      ],
       sullyLine: 'none',
       halLine: false,
       wild: false,
       ask: null,
+      options,
+      why,
     }
     await store.appendTurn({ negotiationId: talk.id, round: 0, intent: 'chat', decision: stored })
 
@@ -280,7 +313,20 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     const c = await makeCtx(rt, talk, player, null, 0)
     const openingKey =
       plan.kind === 'above' ? 'opening_above' : plan.kind === 'max' ? 'opening_max' : 'opening'
-    await speak(rt, c, { speaker: 'ray', key: openingKey, decision: stored })
+    // Talk v2: before the player is asked anything, his agent and Ray speak in the thread. Sully
+    // argues with the player's own numbers (or concedes a down year), Ray answers, Sully ends it.
+    // Nothing here names a deal, and nothing binds. Then Ray posts the opening deals.
+    const exchange = whyFacts(why)
+    await speak(rt, c, { speaker: 'sully', key: 'gm_sully', facts: exchange })
+    await speak(rt, c, { speaker: 'ray', key: 'gm_ray', facts: exchange })
+    await speak(rt, c, { speaker: 'sully', key: 'gm_sully_close' })
+    await speak(rt, c, {
+      speaker: 'ray',
+      key: openingKey,
+      decision: stored,
+      facts: { ...exchange, termTrade: options.length > 1 },
+      ...(options.length > 1 ? { options: { terms: options, seq: 1 } } : {}),
+    })
     if (mode === 'agent') {
       await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: stored })
     }
@@ -437,6 +483,8 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     talkId: number,
     /** Accept only: a talk already `accepted` or `executed` still answers (a second click, a retry after a crash). */
     again = false,
+    /** Pick only: a talk with no sheet yet (`open`) may be pressed too. */
+    allowOpen = false,
   ): Promise<{ talk: NegotiationRow } | { reply: FoReply }> {
     const talk = await store.getNegotiation(talkId)
     const sender = await store.playerIdOfDiscordUser(ctx.userId)
@@ -446,7 +494,8 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       verdict === 'wrong_state' &&
       talk !== null &&
       (talk.state === 'accepted' || talk.state === 'executed')
-    if ((verdict === 'ok' || repeat) && talk !== null) {
+    const openPick = allowOpen && verdict === 'wrong_state' && talk?.state === 'open'
+    if ((verdict === 'ok' || repeat || openPick) && talk !== null) {
       if (talk.origin !== 'talks') return { reply: { text: STALE_TEXT } }
       return { talk }
     }
@@ -547,6 +596,105 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     })
   }
 
+  // ── Take N seasons (talk v2) ────────────────────────────────────────────
+
+  /**
+   * One of the two deals of Ray's latest offer post. The same path as a typed "I'll take the 2
+   * years": the deal must be one the code offered (the latest options post, same player), the cap
+   * check runs first, then the code-made term sheet. Nothing binds until Accept.
+   */
+  async function onPick(ctx: FoCtx, route: Extract<FoRoute, { kind: 'pick' }>): Promise<FoReply> {
+    const g = await pressGuard(ctx, route.talkId, false, true)
+    if ('reply' in g) return g.reply
+    const { talk } = g
+    if (talk.state !== 'open' && talk.state !== 'offered') return { text: STALE_TEXT }
+    // One pick at a time per talk: a second press while one runs is dropped.
+    if (picking.has(talk.id)) return { text: STALE_TEXT }
+    picking.add(talk.id)
+    try {
+      return await pickFor(talk, route)
+    } finally {
+      picking.delete(talk.id)
+    }
+  }
+
+  async function pickFor(
+    talk: NegotiationRow,
+    route: Extract<FoRoute, { kind: 'pick' }>,
+  ): Promise<FoReply> {
+    const player = await store.getPlayer(talk.playerId)
+    if (player === null || !player.isMember || player.pressLevel === 'out')
+      return { text: STALE_TEXT }
+    const hist = foldTurns(await store.listTurns(talk.id))
+    // Only the buttons of the latest offer post work, and only for a deal that post showed.
+    if (hist.optionPosts !== route.seq || hist.latestOptions === null) return { text: STALE_TEXT }
+    const picked = hist.latestOptions.find((o) => o.seasons === route.seasons)
+    if (picked === undefined || !validateSheet(picked, talk.snapshot).ok)
+      return { text: STALE_TEXT }
+    if (talk.state === 'offered' && talk.sheet !== null && sameTermsOf(talk.sheet.terms, picked))
+      return { text: PICK_SAME_TEXT }
+    const season = await store.getClubSeason()
+    if (season === null) return { text: STALE_TEXT }
+    const cs = await web.capSheet()
+    if (cs.status !== 'ok') return { text: UNAVAILABLE_TEXT }
+    const out = runCapCheck(cs.sheet, talk.playerId, picked)
+    if (out === null) return { text: SHEET_FAILED_TEXT }
+    const c = await makeCtx(rt, talk, player, null, talk.roundsUsed)
+    const view = {
+      stance: 'agree' as const,
+      offer: picked,
+      reasonKeys: [],
+      allowedNumbers: [picked.capHit, picked.seasons],
+    }
+    if (!out.ok) {
+      await speak(rt, c, {
+        speaker: 'dot',
+        key: 'cap_blocked',
+        decision: { ...view, stance: 'hold' },
+        facts: {
+          cap: {
+            payroll: out.payroll,
+            cap: out.cap,
+            overBy: out.over,
+            ...(out.seasonLabel === null ? {} : { seasonLabel: out.seasonLabel }),
+          },
+        },
+      })
+      return { text: PICK_CAP_TEXT }
+    }
+    const version = talk.sheetVersion + 1
+    const labels = sheetLabels(cs.sheet, picked.seasons, season.label)
+    const sheet = sheetOf(talk.id, version, picked, labels.start, labels.end)
+    const hash = sheetHash(talk.id, version, picked, talk.clubSeasonId)
+    const set = await store.setSheet({ talkId: talk.id, version, sheet, hash })
+    if (!set.ok) {
+      log(`[frontoffice] talk ${String(talk.id)}: the term sheet was refused (${set.code})`)
+      return { text: STALE_TEXT }
+    }
+    // The pick is a decision of the player like a typed "I take it": a turn row, no round, no patience.
+    const storedPick: StoredDecision = {
+      stance: 'agree',
+      offer: picked,
+      reasonKeys: [],
+      patienceDelta: 0,
+      allowedNumbers: view.allowedNumbers,
+      sullyLine: 'none',
+      halLine: false,
+      wild: false,
+      ask: null,
+    }
+    await store.appendTurn({
+      negotiationId: talk.id,
+      round: talk.roundsUsed,
+      intent: 'accept_attempt',
+      decision: storedPick,
+    })
+    await store.updateNegotiation(talk.id, { lastPlayerAt: deps.now().toISOString() })
+    await speak(rt, c, { speaker: 'ray', key: 'agree', decision: view })
+    if (talk.threadId !== null) await ops.send('ray', talk.threadId, sheetMessage(sheet, hash))
+    return { text: PICK_SHEET_TEXT }
+  }
+
   async function onNotYet(
     ctx: FoCtx,
     route: Extract<FoRoute, { kind: 'notyet' }>,
@@ -578,6 +726,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     onDotPick: (ctx, route) => askDotPick(ctx, route.playerId),
     onAccept,
     onNotYet,
+    onPick,
   }
 
   const message: FoMessageHandler = async (_deps, _config, msg) => {
@@ -766,4 +915,8 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
   }
 
   return { handlers, message, frozenNote, pass }
+}
+
+function sameTermsOf(a: DealTerms, b: DealTerms): boolean {
+  return a.contractType === b.contractType && a.capHit === b.capHit && a.seasons === b.seasons
 }
