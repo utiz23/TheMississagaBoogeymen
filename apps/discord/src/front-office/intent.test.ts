@@ -49,6 +49,82 @@ void test('seasons: digits or a word from one to seven, nothing else', () => {
   assert.equal(seasonsMatch(2.5, '2.5'), false)
 })
 
+// ── FIX-F: shorthand money and terms (operator trial, talk 3: "13,8" was not read) ──
+
+void test('shorthand money: comma decimal, point decimal, k, m, mil, dollar sign, thousands commas', () => {
+  for (const text of [
+    '13,8 and we have a deal',
+    '13.8',
+    '13.8m',
+    '13.8 mil',
+    '$13.8M',
+    '13.8 million',
+    '13,800,000',
+    '$13,800,000 a year',
+  ]) {
+    assert.equal(moneyMatches(13_800_000, text), true, text)
+  }
+  assert.equal(moneyMatches(15_000_000, '15m 2 seasons'), true)
+  assert.equal(moneyMatches(900_000, '900k'), true)
+  assert.equal(moneyMatches(13_850_000, '13,85'), true)
+  assert.equal(moneyMatches(1_500_000, '1,5m'), true)
+})
+
+void test('a comma before exactly three digits is a thousands separator, never a decimal', () => {
+  assert.deepEqual(numericLiterals('13,800'), [13_800])
+  assert.equal(moneyMatches(13_800, '13,800'), true)
+  assert.equal(moneyMatches(13_800_000, '13,800'), true) // 13,800 thousand, as before
+  assert.equal(moneyMatches(13_800_000, '13,8'), true)
+  // the comma decimal is never read as 138
+  assert.deepEqual(numericLiterals('13,8'), [13.8])
+  assert.equal(moneyMatches(138_000, '13,8'), false)
+  assert.equal(moneyMatches(138_000_000, '13,8'), false)
+})
+
+void test('ambiguous text gives no number', () => {
+  // three digits before a one digit tail, a stack of commas, two points: no reading is safe
+  for (const text of ['138,5', '13,8,5', '1,2,3', '13.800.000', '13,,8']) {
+    assert.deepEqual(numericLiterals(text), [], text)
+  }
+  assert.equal(moneyMatches(13_800_000, '13,8,5'), false)
+  assert.equal(moneyMatches(1_385_000, '138,5'), false)
+})
+
+void test('a money suffix fixes the size: "15m" is 15 million only, "900k" is 900 thousand only', () => {
+  assert.equal(moneyMatches(15_000_000, '15m'), true)
+  assert.equal(moneyMatches(15_000, '15m'), false)
+  assert.equal(moneyMatches(15, '15m'), false)
+  assert.equal(moneyMatches(900_000, '900k'), true)
+  assert.equal(moneyMatches(900_000_000, '900k'), false)
+  assert.equal(moneyMatches(900, '900k'), false)
+  // a letter that only starts a word is not a suffix
+  assert.equal(moneyMatches(3_000_000, '3 more seasons'), true) // bare 3 (as before)
+  assert.equal(moneyMatches(3_000_000_000, '3 more seasons'), false)
+})
+
+void test('shorthand terms: "2 seasons", "2 yrs", "2y", "two years"; a money number is not a term', () => {
+  for (const text of ['2 seasons', '2 yrs', '2y', '2 years', 'two years', 'make it 2']) {
+    assert.equal(seasonsMatch(2, text), true, text)
+  }
+  assert.equal(seasonsMatch(2, '15m 2 seasons'), true)
+  assert.equal(seasonsMatch(15, '15m 2 seasons'), false)
+  assert.equal(seasonsMatch(13, '13.8m'), false)
+  assert.equal(seasonsMatch(13, '13,8'), false)
+  assert.equal(seasonsMatch(4, '4M for 3 seasons'), false)
+  assert.equal(seasonsMatch(3, '4M for 3 seasons'), true)
+})
+
+void test('trial transcript: "15m 2 seasons" and "13,8 and we have a deal" read as asks', () => {
+  const first = validateIntent(raw({ capHit: 15_000_000, seasons: 2 }), '15m 2 seasons')
+  assert.deepEqual(first.intent.terms, { capHit: 15_000_000, seasons: 2 })
+  const fourth = validateIntent(raw({ capHit: 13_800_000 }), '13,8 and we have a deal')
+  assert.equal(fourth.intent.kind, 'ask')
+  assert.deepEqual(fourth.intent.terms, { capHit: 13_800_000 })
+  // the model's own wrong reading of the comma is still dropped
+  const wrong = validateIntent(raw({ capHit: 138_000 }), '13,8 and we have a deal')
+  assert.equal(wrong.intent.terms, undefined)
+})
+
 void test('a cited stat must have its digits in the text (a rate may be .9, 0.9 or 90)', () => {
   assert.equal(citeMatches(1.8, 'I average 1.8 a game'), true)
   assert.equal(citeMatches(0.9, 'my save percentage is 90'), true)
