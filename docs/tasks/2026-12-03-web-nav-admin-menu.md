@@ -1,6 +1,6 @@
 # Task: Account menu lists every admin tool (nav dropdown update)
 
-- **State:** Running (operator "approved" 2026-12-03: start now; merge only after the screenshot gate)
+- **State:** Merged 2026-12-03 (not deployed; ships with the front office deploy)
 - **Lane:** Web
 - **Risk:** low (admin-only links; no data change)
 - **Slug:** nav-admin-menu (branch `work/nav-admin-menu`, worktree `.claude/worktrees/nav-admin-menu`)
@@ -65,3 +65,4 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   `@next/next/no-img-element` rule-not-found error that exists on main too.
 - The account menu is desktop only (`nav:` breakpoint, 960 px); at 390 px the drawer shows one YOUR ACCOUNT
   button, so there is no open menu at phone width. `NavMenu` already caps the panel at 70dvh and scrolls inside.
+- 2026-12-03 Lead3: operator "approve the admin pages" after the live preview (hub at 1280 and 390 px; Lead fix: deadline = season end minus 24 h, Jan 12 5:00 PM; the menu reads the hub's one shared link list). Merged; web 1087 pass.

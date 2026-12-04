@@ -1,6 +1,6 @@
 # Task: Admin hub revamp: "what needs you" dashboard and grouped tools
 
-- **State:** Running (operator "approved" 2026-12-03: start now; merge only after the screenshot gate)
+- **State:** Merged 2026-12-03 (not deployed; ships with the front office deploy)
 - **Lane:** Web (+ Queries for read-only status reads)
 - **Risk:** low (admin-only page; read-only queries)
 - **Slug:** admin-hub (branch `work/admin-hub`, worktree `.claude/worktrees/admin-hub`)
@@ -72,3 +72,4 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - Not built: "news items stuck" and "front office announcements parked" (no cheap read). "Sign everyone out" stays on the hub.
 - Tests: db `admin-hub.test.js` 11 pass; web `test:unit` 1082 pass.
 - Choices to confirm: claims count = trust `claim` or `contradicted`, not expired, with a subject, not on "Leave me out". Deadline = end of the running club season; "read the preview" shows from 7 days before. AI spend = `news_ai_usage` UTC month (it already holds press and front office rows). Pin and ping actions kept in `app/admin/actions.ts` with redirects changed to `/admin/players`; boundary test allowlist extended for the hub files.
+- 2026-12-03 Lead3: operator "approve the admin pages" after the live preview (hub at 1280 and 390 px; Lead fix: deadline = season end minus 24 h, Jan 12 5:00 PM; the menu reads the hub's one shared link list). Merged; web 1087 pass.
