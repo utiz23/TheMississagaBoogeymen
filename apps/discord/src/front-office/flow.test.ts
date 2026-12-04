@@ -37,6 +37,7 @@ import {
   CAP_UNAVAILABLE_TEXT,
   NEUTRAL_LINES,
   addressesSully,
+  castMentions,
   foldTurns,
   makeRt,
   namedTeammates,
@@ -1627,6 +1628,41 @@ void test('addressesSully: his name or a handle is direct; "my agent" is indirec
   for (const t of ['I will be a free agent', 'give me 4M', 'Sullivan thinks so', '']) {
     assert.equal(addressesSully(t), null, t)
   }
+})
+
+const SULLY_ID = '555555555555555501'
+const DOT_ID = '555555555555555502'
+const idToken = (id: string): string => `${Buffer.from(id).toString('base64')}.x.y`
+
+void test('addressesSully: the raw Discord mention <@id> (also <@!id>) of his bot is direct (FIX-G)', () => {
+  for (const t of [`<@${SULLY_ID}>`, `<@!${SULLY_ID}> help`, `hey <@${SULLY_ID}>, what now`]) {
+    assert.equal(addressesSully(t, SULLY_ID), 'direct', t)
+  }
+  assert.equal(addressesSully(`<@${DOT_ID}> hi`, SULLY_ID), null, 'another mention is not Sully')
+  assert.equal(addressesSully('<@999999999999999999> hi', SULLY_ID), null)
+  assert.equal(addressesSully(`<@${SULLY_ID}>`, null), null, 'no known id: no guess')
+})
+
+void test('castMentions: a mention of a cast bot becomes the name; another mention stays (FIX-G)', () => {
+  const ids = { sully: SULLY_ID, dot: DOT_ID }
+  assert.equal(
+    castMentions(`<@${SULLY_ID}> and <@!${DOT_ID}> and <@999999999999999999>`, ids),
+    'Sully and Dot and <@999999999999999999>',
+  )
+  assert.equal(castMentions('no mention', ids), 'no mention')
+})
+
+void test("a raw <@Sully id> mention in a talk gets Sully's answer, and the models never see the id (FIX-G)", async () => {
+  const rig = makeRig()
+  ;(rig.deps.config.tokens as Record<string, string>)['sully'] = idToken(SULLY_ID)
+  await openTalk(rig)
+  const before = sullyLines(rig).length
+  await say(rig, `<@${SULLY_ID}> is that a fair number?`)
+  assert.equal(sullyLines(rig).length - before, 1, 'Sully answered the mention')
+  assert.ok(
+    !JSON.stringify(rig.model.requests).includes(SULLY_ID),
+    'the raw id never reaches a model',
+  )
 })
 
 void test('foldTurns: the latest ask with its term, and when Sully last spoke', () => {

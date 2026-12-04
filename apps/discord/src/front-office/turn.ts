@@ -29,7 +29,8 @@ import {
 } from '../press/hard-lines.ts'
 import type { MessageScreen } from '../press/hard-lines.ts'
 import type { FoDiscordOps } from './discord-ops.ts'
-import type { FoConfig, FoBotId } from './config.ts'
+import { FO_BOT_NAMES, type FoConfig, type FoBotId } from './config.ts'
+import { botUserIdOfToken } from '../press/addressed.ts'
 import { INTENT_ESTIMATE_USD, readIntent } from './intent.ts'
 import { FO_SCREEN_SYSTEM } from './screen-context.ts'
 import type { FoBriefInput, FoDecisionView, FoFacts, FoLineKey, FoDealFact } from './prompts.ts'
@@ -500,10 +501,35 @@ export function isWildAsk(intent: Intent, snap: Snapshot): boolean {
  * Does the message call Sully? `direct`: his name ("Sully", "@Sully Price"). `indirect`: "my agent".
  * Anything else, including "free agent", is null.
  */
-export function addressesSully(text: string): 'direct' | 'indirect' | null {
+export function addressesSully(
+  text: string,
+  /** The user id of Sully's bot (from his token): a Discord mention arrives as `<@id>`, not as his name. */
+  sullyId: string | null = null,
+): 'direct' | 'indirect' | null {
   if (/\bsully\b/i.test(text)) return 'direct'
+  if (sullyId !== null && new RegExp(`<@!?${sullyId}>`).test(text)) return 'direct'
   if (/\bmy\s+agent\b/i.test(text)) return 'indirect'
   return null
+}
+
+/**
+ * FIX-G: Discord sends a mention as `<@USERID>` (or `<@!USERID>`) in the message content, never as
+ * the name. A mention of one of the five bots becomes its first name, so the screen and the intent
+ * read "Sully", not an unknown id (a stranger's id could be read as a private person), and
+ * `addressesSully` finds it. Another user's mention is left as it is.
+ */
+export function castMentions(text: string, ids: Partial<Record<FoBotId, string | null>>): string {
+  return text.replace(/<@!?(\d{17,20})>/g, (whole, id: string) => {
+    for (const bot of ALL_SPEAKERS) if (ids[bot] === id) return FO_BOT_NAMES[bot]
+    return whole
+  })
+}
+
+/** The user ids of the five bots, read from their tokens (null when a token has no id). */
+export function castIds(config: Pick<FoConfig, 'tokens'>): Record<FoBotId, string | null> {
+  return Object.fromEntries(
+    ALL_SPEAKERS.map((b) => [b, botUserIdOfToken(config.tokens[b])]),
+  ) as Record<FoBotId, string | null>
 }
 
 /**
@@ -618,7 +644,8 @@ export async function runTurn(
   // only after the cheap early exits (not a member, "Leave me out", a closed talk).
   const gate = createTypingGate(typingTrigger(rt.deps.ops, 'ray', talk0.threadId))
   try {
-    await runTurnBody(rt, talk0, text, settings, gate)
+    // FIX-G: a mention of a bot is read as its name (see `castMentions`).
+    await runTurnBody(rt, talk0, castMentions(text, castIds(rt.deps.config)), settings, gate)
   } finally {
     gate.stop()
   }
