@@ -158,6 +158,24 @@ export async function auditFo(
   await writeFoAudit(d, FO_SYSTEM_ACTOR, entry, now)
 }
 
+/** The audit lines of one `fo_*` kind from an instant on, newest first: when, and the target. */
+export function auditSinceSql(kind: string, sinceIso: string): SQL {
+  if (!AUDIT_KIND_RE.test(kind)) throw new RangeError(`audit kind ${kind} is not fo_*`)
+  return sql`select a.at, a.target from news_press_box_audit a
+    where a.kind = ${kind} and a.at >= ${sinceIso}::timestamptz
+    order by a.at desc, a.id desc`
+}
+
+/** Read back what the service wrote with `auditFo` (e.g. the last send-down warning of a player). */
+export async function listFoAuditSince(
+  kind: string,
+  sinceIso: string,
+  d: FoDb = foDb(),
+): Promise<{ at: string; target: string }[]> {
+  const rows = await d.execute<{ at: Date | string; target: string }>(auditSinceSql(kind, sinceIso))
+  return rows.map((r) => ({ at: new Date(r.at).toISOString(), target: r.target }))
+}
+
 // ── Settings and switches ────────────────────────────────────────────────────
 
 export const FO_SWITCHES = ['talks_on', 'goals_on', 'deadline_on'] as const

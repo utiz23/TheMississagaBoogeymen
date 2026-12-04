@@ -446,6 +446,17 @@ void test('the audit line takes only fo_* kinds and never the private values it 
   )
 })
 
+void test('the audit read-back takes only fo_* kinds and returns when and the target, newest first', async () => {
+  assert.throws(() => q.auditSinceSql('memory_switch', NOW.toISOString()), RangeError)
+  const t = text(q.auditSinceSql('fo_send_down', NOW.toISOString()))
+  assert.match(t, /^select a\.at, a\.target from news_press_box_audit a where a\.kind = /)
+  assert.match(t, /and a\.at >= \S+::timestamptz order by a\.at desc, a\.id desc$/)
+  const s = stub([{ at: new Date('2026-12-01T05:00:00Z'), target: 'player:7' }])
+  assert.deepEqual(await q.listFoAuditSince('fo_send_down', NOW.toISOString(), s.db as never), [
+    { at: '2026-12-01T05:00:00.000Z', target: 'player:7' },
+  ])
+})
+
 // ── The operator's controls ──────────────────────────────────────────────────
 
 void test('freeze, resume and abort: allowed states, the resume state comes from the row, each audits', async () => {

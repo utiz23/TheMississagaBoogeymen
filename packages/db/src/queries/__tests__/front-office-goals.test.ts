@@ -268,6 +268,27 @@ void test('coachWordOf: +1 at 10% above the season norm, -1 at 20% below, else 0
   )
 })
 
+void test('coachFormOf: the numbers behind the word (last 10 games against the norm of all games)', () => {
+  const cold = [
+    ...Array.from({ length: 10 }, () => game({ goals: 2, assists: 0 })),
+    ...Array.from({ length: 10 }, () => game({ goals: 1, assists: 0 })),
+  ]
+  assert.deepEqual(g.coachFormOf(cold), {
+    word: -1,
+    goalie: false,
+    games: 20,
+    recentGames: 10,
+    recentPoints: 10,
+    norm: 1.5,
+    recent: 1,
+  })
+  // under 6 games: no word, the numbers are still there
+  const few = g.coachFormOf(cold.slice(0, 5))
+  assert.equal(few.word, 0)
+  assert.equal(few.recentGames, 5)
+  assert.equal(g.coachFormOf([]).norm, null)
+})
+
 void test('coachWordOf: a goalie is measured by save percentage', () => {
   const gk = (saves: number) =>
     game({ position: 'G', goals: 0, assists: 0, saves, shotsAgainst: 30 })

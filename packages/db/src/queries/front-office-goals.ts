@@ -506,30 +506,61 @@ const COACH_MIN_GAMES = 6
 const COACH_UP = 0.1
 const COACH_DOWN = 0.2
 
+/** The numbers behind the coach's word: the last 10 counted games against the norm of all games given. */
+export interface CoachForm {
+  word: -1 | 0 | 1
+  /** True when most of the games are goalie games (the measure is then save percentage). */
+  goalie: boolean
+  /** All counted games given. */
+  games: number
+  /** The games in the recent window (10 at most). */
+  recentGames: number
+  /** Points (goals plus assists) in the recent window. */
+  recentPoints: number
+  /** The measure over all games: points a game for a skater, save percentage for a goalie. */
+  norm: number | null
+  /** The same measure over the recent window. */
+  recent: number | null
+}
+
 /**
- * Bunk's word, pure: +1 when the last 10 counted games run 10% or more above the player's own
- * norm over all the games given (at least 6 recent games); -1 when 20% or more below; else 0.
+ * Bunk's word with its numbers, pure: +1 when the last 10 counted games run 10% or more above the
+ * player's own norm over all the games given (at least 6 games); -1 when 20% or more below; else 0.
  * The measure is points a game for a skater and save percentage for a goalie (a goalie's word
  * is nearly always 0: a save percentage rarely moves 10%). `games` are oldest first. Fewer than 6
  * games, or a norm of 0, give 0.
  */
-export function coachWordOf(games: readonly CountedGame[]): -1 | 0 | 1 {
-  if (games.length < COACH_MIN_GAMES) return 0
-  const recent = games.slice(-COACH_WINDOW)
-  const goalieGames = games.filter((g) => g.position === 'G').length
+export function coachFormOf(games: readonly CountedGame[]): CoachForm {
+  const recentList = games.slice(-COACH_WINDOW)
+  const goalie = games.filter((g) => g.position === 'G').length * 2 > games.length
   const measure = (list: readonly CountedGame[]): number | null => {
-    if (goalieGames * 2 > games.length) {
+    if (goalie) {
       const shots = list.reduce((n, g) => n + g.shotsAgainst, 0)
       return shots > 0 ? list.reduce((n, g) => n + g.saves, 0) / shots : null
     }
     return list.length > 0 ? list.reduce((n, g) => n + g.goals + g.assists, 0) / list.length : null
   }
   const norm = measure(games)
-  const now = measure(recent)
-  if (norm === null || now === null || !(norm > 0)) return 0
-  if (now >= norm * (1 + COACH_UP) - 1e-9) return 1
-  if (now <= norm * (1 - COACH_DOWN) + 1e-9) return -1
-  return 0
+  const recent = measure(recentList)
+  let word: -1 | 0 | 1 = 0
+  if (games.length >= COACH_MIN_GAMES && norm !== null && recent !== null && norm > 0) {
+    if (recent >= norm * (1 + COACH_UP) - 1e-9) word = 1
+    else if (recent <= norm * (1 - COACH_DOWN) + 1e-9) word = -1
+  }
+  return {
+    word,
+    goalie,
+    games: games.length,
+    recentGames: recentList.length,
+    recentPoints: recentList.reduce((n, g) => n + g.goals + g.assists, 0),
+    norm,
+    recent,
+  }
+}
+
+/** Bunk's word alone (design 5.4): see `coachFormOf`. */
+export function coachWordOf(games: readonly CountedGame[]): -1 | 0 | 1 {
+  return coachFormOf(games).word
 }
 
 /** The coach's word for a player: his counted games of the active title through `coachWordOf`. */
