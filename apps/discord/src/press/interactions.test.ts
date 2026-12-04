@@ -549,7 +549,7 @@ void test('typed answer: "that\'s it" ends the round and the closing replies to 
     USER_A,
     "We did not stop pushing in the third, that's all I can say about the forecheck tonight honestly",
   )
-  assert.ok(m.reqs.length > 0, 'judged as an ordinary answer')
+  assert.ok((m.reqs as unknown[]).length > 0, 'judged as an ordinary answer')
 })
 
 void test('onAnswerSubmit: a closing line that cannot be posted (a locked thread) is logged, the round stays closed and nothing throws', async () => {

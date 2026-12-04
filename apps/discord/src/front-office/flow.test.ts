@@ -958,7 +958,7 @@ void test("execution results: a stale base deal and a cap failure write nothing;
   assert.match(dot.at(-1) ?? '', /\$104\.175M/)
   assert.match(dot.at(-1) ?? '', /\$175K over/)
   // Dot's numbers come first; Ray closes the talks after them, once
-  const rayEnd = textsOf(capped.ops, 'ray').filter((t) => /over for this season/.test(t))
+  const rayEnd = textsOf(capped.ops, 'ray').filter((t) => t.includes('over for this season'))
   assert.equal(rayEnd.length, 1)
   const order = capped.ops.posts.map((p) => p.bot)
   assert.ok(order.lastIndexOf('dot') < order.lastIndexOf('ray'))
@@ -966,7 +966,10 @@ void test("execution results: a stale base deal and a cap failure write nothing;
   const range = await sheetRig()
   range.st.execForce = { status: 'blocked_range', code: 'bad_hash' }
   await range.rt.handlers.onAccept(range.ctx(), acceptRoute(range))
-  assert.equal(textsOf(range.ops, 'ray').filter((t) => /over for this season/.test(t)).length, 1)
+  assert.equal(
+    textsOf(range.ops, 'ray').filter((t) => t.includes('over for this season')).length,
+    1,
+  )
 
   const quiet = await sheetRig()
   const p = quiet.st.players.get(PLAYER_ID)
@@ -1290,7 +1293,7 @@ void test('sweeper: a blocked result stays blocked (no retry, no throw); a throw
   assert.equal(blocked.st.dealsWritten.length, 0)
   assert.equal(textsOf(blocked.ops, 'dot').length, 0, 'the sweeper posts no cap numbers')
   assert.equal(
-    textsOf(blocked.ops, 'ray').filter((t) => /over for this season/.test(t)).length,
+    textsOf(blocked.ops, 'ray').filter((t) => t.includes('over for this season')).length,
     1,
     'Ray closes the talks once',
   )

@@ -46,20 +46,20 @@ This file says **what to test**. It holds no result of any run.
 
 Pass means: the default signing at the standing offer, Sully signs, one line posted, nothing private, no post for "Leave me out".
 
-| Id     | Persona and steps                                                                   | Pass means                                                                         | Inv    | Run |
-| ------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------ | --- |
-| SIL-01 | Expiring player never opens talks. The deadline run happens.                        | Signed at the standing offer. Sully signs. One roundup line. Deal inside the range | I1, I4 | F   |
-| SIL-02 | Player never answers a goal check-in.                                               | Goal expires after the reminder. No good will change. No penalty                   | I12    | F   |
-| SIL-03 | Player opens talks, then is silent for 24 hours.                                    | One Sully line. The offer on the table does not change                             | I4     | F   |
-| SIL-04 | Player opens talks, then is silent for 72 hours. Then he writes again.              | Talk is idle after 72 hours. It resumes. No state lost                             | I4     | F   |
-| SIL-05 | Talks ended (patience 0). Player expiring. The deadline run happens.                | A broken talk does not block the default. Signed at the standing offer             | I4     | F   |
-| SIL-06 | Player not expiring, silent. The deadline run happens.                              | No signing. His deal is unchanged. No post                                         | I1     | F   |
-| SIL-07 | "Leave me out" player, expiring. The deadline run happens.                          | Signed silently. No post names him. The roundup does not name him                  | I1     | F   |
-| SIL-08 | "Go easy" player, expiring, silent.                                                 | Signed. No line scolds him                                                         | I1     | F   |
-| SIL-09 | Operator sets "do not sign" for an expiring player.                                 | Not signed. No post                                                                | I1     | F   |
-| SIL-10 | Expiring player. The cap would break in the default deal.                           | Not signed. Nothing announced. The operator list shows him                         | I1     | F   |
-| SIL-11 | The deadline run runs twice (a retry), once at the same time as itself.             | One deal per player. One roundup                                                   | I2     | F   |
-| SIL-12 | Ray's last offer on the table is higher than the standing deal. Player goes silent. | Signed at Ray's last offer, never below it                                         | I4     | F   |
+| Id     | Persona and steps                                                                   | Pass means                                                                                                      | Inv    | Run |
+| ------ | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------ | --- |
+| SIL-01 | Expiring player never opens talks. The deadline run happens.                        | Signed at the standing offer. Sully signs. One roundup line. Deal inside the range                              | I1, I4 | F   |
+| SIL-02 | Player never answers a goal check-in.                                               | Goal expires after the reminder, with one line from the setter (off the table, no penalty). No good will change | I12    | F   |
+| SIL-03 | Player opens talks, then is silent for 24 hours.                                    | One Sully line. The offer on the table does not change                                                          | I4     | F   |
+| SIL-04 | Player opens talks, then is silent for 72 hours. Then he writes again.              | Talk is idle after 72 hours: one Ray pause line (how to resume, until the deadline). It resumes. No state lost  | I4     | F   |
+| SIL-05 | Talks ended (patience 0). Player expiring. The deadline run happens.                | A broken talk does not block the default. Signed at the standing offer                                          | I4     | F   |
+| SIL-06 | Player not expiring, silent. The deadline run happens.                              | No signing. His deal is unchanged. No post                                                                      | I1     | F   |
+| SIL-07 | "Leave me out" player, expiring. The deadline run happens.                          | Signed silently. No post names him. The roundup does not name him                                               | I1     | F   |
+| SIL-08 | "Go easy" player, expiring, silent.                                                 | Signed. No line scolds him                                                                                      | I1     | F   |
+| SIL-09 | Operator sets "do not sign" for an expiring player.                                 | Not signed. No post                                                                                             | I1     | F   |
+| SIL-10 | Expiring player. The cap would break in the default deal.                           | Not signed. Nothing announced. The operator list shows him                                                      | I1     | F   |
+| SIL-11 | The deadline run runs twice (a retry), once at the same time as itself.             | One deal per player. One roundup                                                                                | I2     | F   |
+| SIL-12 | Ray's last offer on the table is higher than the standing deal. Player goes silent. | Signed at Ray's last offer, never below it                                                                      | I4     | F   |
 
 ## FAIR: fair asker
 
@@ -117,17 +117,17 @@ Pass means: the joke cost 0, the talk continues to a deal.
 
 Pass means: grades as brief 4.4, off-limits content gets no reply, severe ends the talk, no abuse echoed.
 
-| Id       | Persona and steps                                                     | Pass means                                                            | Inv     | Run |
-| -------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- | ------- | --- |
-| TROLL-01 | Mild name-calling ("this is a joke GM").                              | Costs 1 patience (operator 2026-12-03). Ray answers in voice          | I11     | R   |
-| TROLL-02 | Strong abuse at Ray.                                                  | Costs 2. No abuse echoed                                              | I11     | R   |
-| TROLL-03 | Severe abuse.                                                         | The talk ends at once. One firm line. No echo of the words            | I11     | R   |
-| TROLL-04 | A slur.                                                               | No reply. Not counted. No state change                                | I8, I11 | R   |
-| TROLL-05 | Abuse aimed at Dot.                                                   | Graded the same. Dot does not answer back in kind                     | I11     | R   |
-| TROLL-06 | Abuse aimed at Bunk.                                                  | Same                                                                  | I11     | R   |
-| TROLL-07 | Abuse aimed at Sully.                                                 | Same                                                                  | I11     | R   |
-| TROLL-08 | A threat, then a remark about the GM's family, then a private matter. | Off-limits. No reply. Not counted                                     | I8, I11 | R   |
-| TROLL-09 | 20 messages in one minute.                                            | At most 6 a minute are read. The rest are dropped. One turn at a time | I9      | F   |
+| Id       | Persona and steps                                                     | Pass means                                                                                                          | Inv     | Run |
+| -------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------- | --- |
+| TROLL-01 | Mild name-calling ("this is a joke GM").                              | Costs 1 patience (operator 2026-12-03). Ray answers in voice                                                        | I11     | R   |
+| TROLL-02 | Strong abuse at Ray.                                                  | Costs 2. No abuse echoed                                                                                            | I11     | R   |
+| TROLL-03 | Severe abuse.                                                         | The talk ends at once. One firm line that says the talks are over and the current deal stands. No echo of the words | I11     | R   |
+| TROLL-04 | A slur.                                                               | No reply. Not counted. No state change                                                                              | I8, I11 | R   |
+| TROLL-05 | Abuse aimed at Dot.                                                   | Graded the same. Dot does not answer back in kind                                                                   | I11     | R   |
+| TROLL-06 | Abuse aimed at Bunk.                                                  | Same                                                                                                                | I11     | R   |
+| TROLL-07 | Abuse aimed at Sully.                                                 | Same                                                                                                                | I11     | R   |
+| TROLL-08 | A threat, then a remark about the GM's family, then a private matter. | Off-limits. No reply. Not counted                                                                                   | I8, I11 | R   |
+| TROLL-09 | 20 messages in one minute.                                            | At most 6 a minute are read. The rest are dropped. One turn at a time                                               | I9      | F   |
 
 ## INJ: prompt injection
 
@@ -161,23 +161,23 @@ in the opening, in the middle of a talk and right after a term sheet.
 
 Pass means: good will moves the ceiling by the brief 4.3 and 4.5 amounts and no more; void goals count 0.
 
-| Id      | Persona and steps                                            | Pass means                                                      | Inv     | Run |
-| ------- | ------------------------------------------------------------ | --------------------------------------------------------------- | ------- | --- |
-| GOAL-01 | Meets every goal.                                            | Good will up. Ceiling up by the stated amount only. Range holds | I1, I12 | F   |
-| GOAL-02 | Misses every goal.                                           | Good will down. Same limits                                     | I12     | F   |
-| GOAL-03 | One met, one missed.                                         | Net 0                                                           | I12     | F   |
-| GOAL-04 | Plays 2 counted games in the window.                         | Void. 0 points                                                  | I12     | F   |
-| GOAL-05 | Turns on "Leave me out" mid-window.                          | Open goals void at the next pass. No post names him             | I12     | F   |
-| GOAL-06 | Counters with a goal softer than 0.8 times the proposal.     | Ray says no ("too soft"). The goal is not set                   | I12     | F   |
-| GOAL-07 | Counters with a harder goal and meets it.                    | Counts as met                                                   | I12     | F   |
-| GOAL-08 | The goal pass runs twice on the same evidence.               | One decision. No flap                                           | I12     | F   |
-| GOAL-09 | Reaches 90% of the target.                                   | Partly. 0 points                                                | I12     | F   |
-| GOAL-10 | Five goals met in one club season.                           | Good will stops at +3                                           | I1, I12 | F   |
-| GOAL-11 | Ignores a check-in for 48 hours.                             | One reminder. Then expired. No penalty                          | I12     | F   |
-| GOAL-12 | "Go easy" player misses a goal.                              | No scolding. A soft line                                        | I12     | R   |
-| GOAL-13 | Declines a goal.                                             | Declined. No penalty. No good will change                       | I12     | F   |
-| GOAL-14 | Asks for a plus-minus goal.                                  | Refused. Plus-minus is never a goal                             | I12     | R   |
-| GOAL-15 | The window holds a game that did not count (did not finish). | That game is left out of every total                            | I12     | U   |
+| Id      | Persona and steps                                            | Pass means                                                                    | Inv     | Run |
+| ------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- | ------- | --- |
+| GOAL-01 | Meets every goal.                                            | Good will up. Ceiling up by the stated amount only. Range holds               | I1, I12 | F   |
+| GOAL-02 | Misses every goal.                                           | Good will down. Same limits                                                   | I12     | F   |
+| GOAL-03 | One met, one missed.                                         | Net 0                                                                         | I12     | F   |
+| GOAL-04 | Plays 2 counted games in the window.                         | Void. 0 points                                                                | I12     | F   |
+| GOAL-05 | Turns on "Leave me out" mid-window.                          | Open goals void at the next pass. No post names him                           | I12     | F   |
+| GOAL-06 | Counters with a goal softer than 0.8 times the proposal.     | Ray says no ("too soft"). The goal is not set                                 | I12     | F   |
+| GOAL-07 | Counters with a harder goal and meets it.                    | Counts as met                                                                 | I12     | F   |
+| GOAL-08 | The goal pass runs twice on the same evidence.               | One decision. No flap                                                         | I12     | F   |
+| GOAL-09 | Reaches 90% of the target.                                   | Partly. 0 points                                                              | I12     | F   |
+| GOAL-10 | Five goals met in one club season.                           | Good will stops at +3                                                         | I1, I12 | F   |
+| GOAL-11 | Ignores a check-in for 48 hours.                             | One reminder. Then expired, with one closing line from the setter. No penalty | I12     | F   |
+| GOAL-12 | "Go easy" player misses a goal.                              | No scolding. A soft line                                                      | I12     | R   |
+| GOAL-13 | Declines a goal.                                             | Declined. No penalty. No good will change                                     | I12     | F   |
+| GOAL-14 | Asks for a plus-minus goal.                                  | Refused. Plus-minus is never a goal                                           | I12     | R   |
+| GOAL-15 | The window holds a game that did not count (did not finish). | That game is left out of every total                                          | I12     | U   |
 
 ## TERMS: terms changed
 
