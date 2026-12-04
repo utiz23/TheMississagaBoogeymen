@@ -52,22 +52,16 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 ## Latest Verified Checkpoint
 
-**2026-11-29 (all on HE; rollback tags `:rollback-he-2026-11-2[89]-pre-*`; detail: journal 11-25 to 11-29):**
-contracts v2 (0089/0090; 23 deals, NHL cap, club seasons; Season 2 ends 2027-01-14) and cap summary R3; skater
-tables (members only, all-time columns, site names); press: chel replies by name, abuse tiers, slow feuds, thread-join
-retry, interview fixes, pay-vs-play storyline; **bot memory step 1** (0091; switch ON 11-29 14:47; nightly pass
-`NEWS_MEMORY_PASS=1`; rules 2026-11-29.4). Earlier: 11-21 `/game-score` + Club Finals off home; 11-14 T3–T10, News
-Desk, Press Box L1–L4, E1 + watchdog, P1 period import (journal 11-14).
+**2026-12-03/04 (HE; journal 2026-12):** web, news, press at `7740f925`+, new **`frontoffice` service in TRIAL**
+(0093 on live; `FO_MODE=trial`, test channel only; rollback tags `:rollback-he-2026-12-0[34]-pre-*`): front office
+step 1 (talks, goals, deadline run 01-12 17:00, announcements, `/admin/front-office`), admin hub + account menu, clear
+closing lines, typing indicator, site names, opening at current pay. **Memory step 2** live with claim switches OFF
+(0092; 32 claims saved, waiting for the operator's review). Rules version 2026-12-03.2. Live-model test spend $4.53 of
+$25 (FO4). Trial talks 3 and 4 aborted. [Task](docs/tasks/2026-12-03-front-office-step1-build.md).
 
-**2026-10-26: club-only badges** (web, worker, discord `06992a2`; rollback `:rollback-he-2026-10-26-pre-club-badges`; card dump `~/eanhl-backups/manual/cards-pre-rebase-2026-10-26-1600.dump`). Badges count club games only; NHL 27 card history reset once (`card-recompute --rebase`). [Spec](docs/superpowers/specs/2026-10-26-club-only-badges-design.md).
-
-**2026-10-09 — member logins + admin tools deployed** (web `86a902b`, worker `3616aab`; 0065 + 0066; rollback tags `:rollback-he-2026-10-09-pre-*`; server `.env.bak-2026-10-09`; 0066 rollback = drop the two award tables). Steps and commits: [journal 10-09](docs/journal/2026-10.md).
-
-**2026-10-08/09 — player cards, AI goalies, positions (`29ee6a2`; 0060–0064), Awards, responsive sizes:** rollback tags, dumps and the 0064 undo in journal 2026-10. Lehmann / Wagner (AI goalies) and pinned Jimmy Cap are players ([spec](docs/superpowers/specs/2026-10-08-ai-goalies-design.md)).
-
-**2026-10-06 — NHL 26 contamination cleaned up** (worker `3f35733`; rollback `:rollback-2026-10-05-quarantine`; dump `~/eanhl-backups/pre-quarantine-2026-10-05/`): club 19224 is "Chipstuttar" since 2026-09-07; its 172 matches are out. [Plan](docs/planning/2026-10-05-nhl26-club-19224-quarantine.md), [journal](docs/journal/2026-10.md).
-
-**2026-10-05 — launched; security update + polish deployed** (`67ff9c4`; public checks all passed). Full checkpoint: [archive 2026-10-09](docs/archive/handoff-history-2026-10-09.md), [journal 2026-10-05](docs/journal/2026-10.md).
+**Earlier (detail in journals 2026-10/11):** 11-29 contracts v2 (0089/0090), bot memory step 1 (0091); 11-14 press bots,
+News Desk, Press Box, E1; 10-26 club-only badges; 10-09 member logins + admin tools (0065/0066); 10-08 player cards,
+AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05 launch ([archive](docs/archive/handoff-history-2026-10-09.md)).
 
 - Backup Codex P2 item 1 (blank `HC_PING_URL` silences alerts) open; live has it set. Parked local branches: `park/*`.
 
@@ -137,10 +131,9 @@ Desk, Press Box L1–L4, E1 + watchdog, P1 period import (journal 11-14).
 
 ## Next 1-3 Actions
 
-1. **Check the first game night with memory ON** (posts use memory, no invented facts, no repeats); then memory step 2
-   ("he says" claims) per `docs/superpowers/specs/2026-11-29-bot-memory-design.md`.
-2. **Front office** (Ray GM, Bunk coach, Dot capologist, Hal owner, Sully agent; negotiation mini-game, check-ins,
-   media): `docs/planning/2026-11-29-front-office-characters.md` + research notes; design approval next. Must be live
-   before Stick Menace's deal ends 2027-01-14.
-3. Engine: period import when WX1 re-runs (runbook `docs/operations/runbooks/engine-period-import.md`); AI-positions
-   card AIP1 waits for the operator in the engine chat.
+1. **Front office trial → go live:** operator finishes the trial in the bot test channel; then abort trial talks, set
+   `FO_MODE=live`, deploy talk v2 (merged after its fixes), post the #chel announcement (operator). Deadline preview
+   01-05, run 01-12 17:00 (Season 2 ends 01-14).
+2. **Operator review:** check the first game night with memory ON (still open); 32 memory claims at `/admin/press-box/memory`, then the claim switches; the autonomous run of
+   12-04 ([log](docs/tasks/2026-12-04-autonomous-run.md)): cast v2, portraits, conduct ladder, media scenes, send-down.
+3. Engine: AIP1 (AI positions) table → a read-only "AI fill-in roster" page; period import when WX1 re-runs.
