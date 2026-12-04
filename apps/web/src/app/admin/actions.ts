@@ -30,7 +30,7 @@ export async function pinPlayerAction(formData: FormData): Promise<void> {
     await setPlayerPinned(id, true)
     revalidatePath('/', 'layout')
   }
-  redirect('/admin#roster-pins')
+  redirect('/admin/players#roster-pins')
 }
 
 export async function unpinPlayerAction(formData: FormData): Promise<void> {
@@ -40,7 +40,7 @@ export async function unpinPlayerAction(formData: FormData): Promise<void> {
     await setPlayerPinned(id, false)
     revalidatePath('/', 'layout')
   }
-  redirect('/admin#roster-pins')
+  redirect('/admin/players#roster-pins')
 }
 
 /** End every session but the caller's own. Needs the confirm box ticked. */
@@ -57,7 +57,7 @@ export async function signOutEveryoneAction(formData: FormData): Promise<void> {
 export async function saveDiscordIdAction(formData: FormData): Promise<void> {
   await requireAdmin()
   const parsed = parseDiscordIdForm(formData)
-  if ('error' in parsed) redirect('/admin?discord=invalid#discord-pings')
+  if ('error' in parsed) redirect('/admin/players?discord=invalid#discord-pings')
   await setPlayerDiscordUserId(parsed.playerId, parsed.id)
-  redirect('/admin?discord=saved#discord-pings')
+  redirect('/admin/players?discord=saved#discord-pings')
 }

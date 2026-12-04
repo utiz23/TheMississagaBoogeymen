@@ -222,7 +222,11 @@ void test('no page, component or route links to or calls an internal front offic
   assert.deepEqual(callers, [])
   // nor is the admin front office page linked from a public page: only the admin menu names it
   const admins = files
-    .filter((f) => !inside(f.path, 'app/admin/', 'components/front-office/'))
+    .filter(
+      (f) =>
+        !inside(f.path, 'app/admin/', 'components/front-office/', 'components/admin/hub/') &&
+        f.path !== 'lib/admin-links.ts',
+    )
     .filter((f) => stripComments(f.text).includes('/admin/front-office'))
     .map((f) => f.path)
   assert.deepEqual(admins, [])
