@@ -68,7 +68,9 @@ Only three acts bind. No text ever binds, whoever wrote it (the player, a teamma
   2% of F. Same for everybody.
 - **Ceiling C** (private): the most Ray can accept. It moves with good will (2% of F per point, points from -3 to +3) and the
   coach's word (-1, 0, +1; 2% of F each), inside the range.
-- **Offers:** Ray opens at 92% of C. He never raises by himself. He raises only after a reason the code can check (a goal met,
+- **Offers:** Ray opens at the player's current deal when he can pay it (K at or below C: the larger of 92% of C and K). K above
+  C but inside the range: he opens at C and says it is as close to the current deal as he can go. K above the top of the range:
+  he opens at 92% of C and says the numbers do not support the current deal. He never raises by himself. He raises only after a reason the code can check (a goal met,
   a contract year, a term trade, a stat that matches the data, a comparable). Each valid reason closes half of the gap to C.
   His **final offer** is C. He gives it after 4 rounds, on request, or when patience is low. It never rises.
 - **No fleecing:** Ray never offers or accepts below his own current offer. A player who asks for less than the offer is told the

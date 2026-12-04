@@ -30,6 +30,8 @@ import { FO_VOICES, voiceBlock, type FoSpeaker } from './voices.ts'
 export const FO_LINE_KEYS = [
   // Ray in a talk
   'opening',
+  'opening_max',
+  'opening_above',
   'hold',
   'move',
   'final',
@@ -106,6 +108,24 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     uses: ['offer'],
     guide:
       "Open the talks. Say you want the player here, make the opening offer from the facts (type, amount a season, seasons), and say that Sully Price, the player's agent, is in the room for him.",
+  },
+  // FIX-G (operator, 2026-12-04, "open at current"): fixed words, so the private reason (the numbers
+  // do not support the current deal) is said in plain words and never written by a model.
+  opening_max: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: ['offer'],
+    guide:
+      "Open the talks. The offer in the facts is as close to the player's current deal as Ray can go. Say the offer and that Sully Price is in the room.",
+  },
+  opening_above: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: ['offer'],
+    guide:
+      "Open the talks. The player's numbers do not support his current deal. Say that in plain words and make the offer from the facts.",
   },
   hold: {
     speakers: ['ray'],

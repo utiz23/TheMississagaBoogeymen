@@ -184,7 +184,11 @@ rule for everybody, with or without Sully.
 
 - **Ceiling C** = F x (1 + shift) x (1 + 0.02 x (T - term)), clamped to the range.
 - **shift** = 2% x good will points (from -3 to +3) + 2% x coach's word (-1, 0, +1). So shift is between -8% and +8%.
-- **Opening offer** = 92% of C, rounded to $25K. Ray leaves room.
+- **Opening offer** (changed 2026-12-04, "open at current"): K = the player's current cap hit, moved to the opening term along Ray's
+  line (`currentDealAt`). K <= C: the opening is the larger of 92% of C (rounded to $25K) and K, never above C. C < K <= the top of
+  the range (1.15 F): the opening is C, and Ray says it is as close to the current deal as he can go. K above the top of the range
+  (his numbers do not support the deal): the opening is 92% of C, below K, and Ray says in plain words that the numbers do not
+  support the current deal. No private word is used in those lines. Ray never lowers an offer.
 - **Ray never raises by himself.** He moves up only after a **reason** the code can check: a goal met (from the goal records), a
   contract year (a fact), a term trade, a stat the player cited that matches the sheet, or a comparable he asked for. Each valid
   reason closes half of the gap to C. A move without a reason is a hold.

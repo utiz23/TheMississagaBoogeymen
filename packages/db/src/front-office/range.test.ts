@@ -6,7 +6,9 @@ import {
   ceilingOf,
   convertOffer,
   offerFloorAt,
+  currentDealAt,
   openingOffer,
+  openingPlan,
   rangeOf,
   roundCapDown,
   roundCapNearest,
@@ -90,6 +92,65 @@ void test('openingOffer: 92% of the ceiling, never below the range floor', () =>
   assert.equal(openingOffer(4_000_000, s, 4), 3_675_000)
   assert.equal(openingOffer(3_400_000, s, 4), 3_400_000) // 0.92 x 3.4M = 3.128M, raised to the floor
   assert.ok(openingOffer(4_600_000, s, 4) <= 4_600_000)
+})
+
+void test('openingPlan: open at the current deal (operator 2026-12-04); the trial case (FIX-G)', () => {
+  // Silky: K $13.4M x6, fair $13.375M x6, good will 0, coach 0: C = $13.375M, hi ~ $15.38M
+  const s = snap(13_375_000, 6)
+  const c = ceilingOf(s, 0, 0, 6)
+  assert.equal(c, 13_375_000)
+  assert.equal(rangeOf(s.fair).hi, 15_375_000)
+  assert.equal(openingOffer(c, s, 6), 12_300_000, 'a free agent keeps 92%')
+  // K above C but inside the range: Ray's maximum at once
+  assert.deepEqual(openingPlan(c, s, 13_400_000), { capHit: 13_375_000, kind: 'max' })
+  assert.equal(openingOffer(c, s, 6, 13_400_000), 13_375_000)
+  // K above the top of the range: below the current deal, the 92% number
+  assert.deepEqual(openingPlan(c, s, 16_000_000), { capHit: 12_300_000, kind: 'above' })
+  // K at or below C: the current deal if it is above 92%, else 92%
+  const s2 = snap(14_000_000, 3)
+  const c2 = ceilingOf(s2, 0, 0, 3)
+  assert.equal(c2, 14_000_000)
+  assert.deepEqual(openingPlan(c2, s2, 13_800_000), { capHit: 13_800_000, kind: 'current' })
+  assert.deepEqual(openingPlan(c2, s2, 14_000_000), { capHit: 14_000_000, kind: 'current' })
+  assert.deepEqual(openingPlan(c2, s2, 10_000_000), { capHit: 12_875_000, kind: 'fair' })
+  assert.deepEqual(openingPlan(c2, s2, null), { capHit: 12_875_000, kind: 'fair' })
+})
+
+void test("currentDealAt: the current cap hit on the opening term, along Ray's own line", () => {
+  const s = snap(4_000_000, 4)
+  assert.equal(currentDealAt({ capHit: 3_675_000, lengthYears: 4 }, 4, s, 0, 0), 3_675_000)
+  assert.equal(
+    currentDealAt({ capHit: 3_675_000, lengthYears: 5 }, 4, s, 0, 0),
+    convertOffer(3_675_000, 5, 4, s, 0, 0),
+  )
+  // a stored term outside 1..7 (an entry-level deal) is clamped, never NaN
+  const x = currentDealAt({ capHit: 3_675_000, lengthYears: 0 }, 4, s, 0, 0)
+  assert.ok(Number.isFinite(x))
+})
+
+void test('property: opening at the current deal (K <= C: opening >= min(K, C) and <= C; C < K <= hi: C; K > hi: below K), always in the range', () => {
+  const next = rng(20261204)
+  for (let i = 0; i < 20_000; i++) {
+    const fair = Math.round((850_000 + next() * 12_000_000) / STEP) * STEP
+    const s = snap(fair, 1 + Math.floor(next() * 7), next())
+    const gw = Math.floor(next() * 7) - 3
+    const coach = (Math.floor(next() * 3) - 1) as -1 | 0 | 1
+    const term = 1 + Math.floor(next() * 7)
+    const { lo, hi } = rangeOf(s.fair)
+    const c = ceilingOf(s, gw, coach, term)
+    const k = Math.round((850_000 + next() * 19_950_000) / 1000) * 1000 // any dollar-thousand
+    const plan = openingPlan(c, s, k)
+    const o = plan.capHit
+    const label = `K ${String(k)} C ${String(c)} hi ${String(hi)} -> ${String(o)} (${plan.kind})`
+    assert.ok(o >= lo && o <= c, `inside the range and never above C: ${label}`)
+    assert.equal(o % STEP, 0, label)
+    assert.ok(o >= openingOffer(c, s, term), `never below the 92% number: ${label}`)
+    if (k <= c) assert.ok(o >= Math.min(k, c), `K <= C: opening >= K: ${label}`)
+    else if (k <= hi) assert.equal(o, c, label)
+    else assert.ok(o < k, `K above the range: opening below K: ${label}`)
+    // no K: unchanged
+    assert.equal(openingPlan(c, s, null).capHit, openingOffer(c, s, term))
+  }
 })
 
 void test('convertOffer: moves an offer along the ceiling line, rounded down to the step', () => {

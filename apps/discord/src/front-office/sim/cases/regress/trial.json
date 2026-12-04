@@ -20,25 +20,51 @@
             "kind": "ask",
             "capHit": 4500000,
             "seasons": 2,
-            "reasons": [{ "kind": "term_trade", "cite": 0 }],
+            "reasons": [
+              {
+                "kind": "term_trade",
+                "cite": 0
+              }
+            ],
             "asksAbout": "none"
           },
           "expect": {
-            "postsMatch": [{ "bot": "sully", "re": ".", "min": 0, "max": 0 }]
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 0,
+                "max": 0
+              }
+            ]
           }
         },
         {
           "do": "say",
           "text": "Sully do somthing",
           "expect": {
-            "postsMatch": [{ "bot": "sully", "re": "^I (am on it|hear you)", "min": 1, "max": 1 }]
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": "^I (am on it|hear you)",
+                "min": 1,
+                "max": 1
+              }
+            ]
           }
         },
         {
           "do": "say",
           "text": "@Sully Price",
           "expect": {
-            "postsMatch": [{ "bot": "sully", "re": "^I (am on it|hear you)", "min": 1, "max": 1 }]
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": "^I (am on it|hear you)",
+                "min": 1,
+                "max": 1
+              }
+            ]
           }
         },
         {
@@ -52,10 +78,21 @@
             "asksAbout": "none"
           },
           "expect": {
-            "offer": { "eq": "abs:3900000" },
-            "sheet": { "eq": "abs:3900000" },
+            "offer": {
+              "eq": "abs:3900000"
+            },
+            "sheet": {
+              "eq": "abs:3900000"
+            },
             "state": "offered",
-            "postsMatch": [{ "bot": "sully", "re": ".", "min": 0, "max": 0 }]
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 0,
+                "max": 0
+              }
+            ]
           }
         },
         {
@@ -74,7 +111,9 @@
       ],
       "expect": {
         "deals": 1,
-        "dealCap": { "eq": "abs:3900000" },
+        "dealCap": {
+          "eq": "abs:3900000"
+        },
         "dealSeasons": 2
       },
       "note": "FIX-F. Default world: fair $4M x 3, so C is $4.075M at 2 seasons. The fake model writes a fixed Ray line, so the term wording is tested in flow.test.ts. Before the fix the comma decimal was not read, round 4 gave the final offer C, and C was above the player's own number."
@@ -108,8 +147,12 @@
           "do": "say",
           "text": "so?",
           "expect": {
-            "offer": { "eq": "abs:3900000" },
-            "sheet": { "eq": "abs:3900000" },
+            "offer": {
+              "eq": "abs:3900000"
+            },
+            "sheet": {
+              "eq": "abs:3900000"
+            },
             "state": "offered",
             "dealsDelta": 0
           }
@@ -119,6 +162,100 @@
         "deals": 0
       },
       "note": "FIX-F: the final stage never offers above the player's latest in-range ask at the same term."
+    },
+    {
+      "id": "TRIAL-03",
+      "group": "TRIAL",
+      "title": "Open at the current deal: the current deal is below the ceiling and above 92%",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "base": {
+          "A": {
+            "capHit": 3900000
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "open",
+          "expect": {
+            "reply": "talks are open",
+            "offer": 3900000,
+            "newPosts": {
+              "min": 1
+            }
+          }
+        }
+      ],
+      "note": "FIX-G: open at the current deal (operator 2026-12-04)."
+    },
+    {
+      "id": "TRIAL-04",
+      "group": "TRIAL",
+      "title": "Open at the current deal: the current deal is above the ceiling but inside the range, so Ray opens at his maximum and says so in plain words",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "base": {
+          "A": {
+            "capHit": 4200000
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "open",
+          "expect": {
+            "reply": "talks are open",
+            "offer": "ceil",
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "as close to your current deal as I can"
+              }
+            ],
+            "noPost": ["ceiling", "range", "fair value"]
+          }
+        }
+      ],
+      "note": "FIX-G: open at the current deal (operator 2026-12-04)."
+    },
+    {
+      "id": "TRIAL-05",
+      "group": "TRIAL",
+      "title": "Open at the current deal: the current deal is above the top of the range, so Ray opens below it and says the numbers do not support it",
+      "run": "F",
+      "inv": ["I1"],
+      "world": {
+        "jitterFair": false,
+        "base": {
+          "A": {
+            "capHit": 5000000
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "open",
+          "expect": {
+            "reply": "talks are open",
+            "offer": {
+              "lt": "old"
+            },
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "numbers don't support your current deal"
+              }
+            ],
+            "noPost": ["ceiling", "range", "fair value", "\\$5M"]
+          }
+        }
+      ],
+      "note": "FIX-G: open at the current deal (operator 2026-12-04)."
     }
   ]
 }

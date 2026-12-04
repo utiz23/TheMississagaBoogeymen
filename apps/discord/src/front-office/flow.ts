@@ -2,7 +2,8 @@ import {
   FO_LIMITS,
   ceilingOf,
   goodwillOf,
-  openingOffer,
+  currentDealAt,
+  openingPlan,
   validateSheet,
   type DealTerms,
   type FoSettings,
@@ -195,10 +196,14 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
 
     const goals = await store.listGoalsFor(player.id, season.id)
     const coach = await store.getCoachWord(player.id)
-    const ceiling = ceilingOf(snap, goodwillOf(goals), coach, snap.fair.seasons)
+    const gw = goodwillOf(goals)
+    const ceiling = ceilingOf(snap, gw, coach, snap.fair.seasons)
+    // Open at the current deal (operator 2026-12-04): K, the base deal's cap hit on the opening term.
+    const currentCap = currentDealAt(contract, snap.fair.seasons, snap, gw, coach)
+    const plan = openingPlan(ceiling, snap, currentCap)
     const offer: DealTerms = {
       contractType: snap.fair.contractType,
-      capHit: openingOffer(ceiling, snap, snap.fair.seasons),
+      capHit: plan.capHit,
       seasons: snap.fair.seasons,
     }
     if (!validateSheet(offer, snap).ok) {
@@ -273,7 +278,9 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       }
     }
     const c = await makeCtx(rt, talk, player, null, 0)
-    await speak(rt, c, { speaker: 'ray', key: 'opening', decision: stored })
+    const openingKey =
+      plan.kind === 'above' ? 'opening_above' : plan.kind === 'max' ? 'opening_max' : 'opening'
+    await speak(rt, c, { speaker: 'ray', key: openingKey, decision: stored })
     if (mode === 'agent') {
       await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: stored })
     }

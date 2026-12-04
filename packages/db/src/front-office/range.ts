@@ -88,12 +88,68 @@ export function ceilingOf(
 
 /**
  * Ray's opening offer (5.4): `openingShare` of C, rounded to the step, never below the range
- * floor, never above C. The term is already inside C, so it is not read again here.
+ * floor, never above C. The term is already inside C, so it is not read again here. With the
+ * player's current cap hit `currentCap` (on the opening term) it opens at the current deal when
+ * Ray can pay it (`openingPlan`).
  */
-export function openingOffer(ceiling: number, snap: Snapshot, _seasons: number): number {
-  const { lo } = rangeOf(snap.fair)
+export function openingOffer(
+  ceiling: number,
+  snap: Snapshot,
+  _seasons: number,
+  currentCap: number | null = null,
+): number {
+  return openingPlan(ceiling, snap, currentCap).capHit
+}
+
+/** How the opening offer was found (it picks Ray's opening line). */
+export type OpeningKind =
+  /** No current deal, or it is below 92% of C: the 92% number. */
+  | 'fair'
+  /** Ray can pay the current deal: he opens at it. */
+  | 'current'
+  /** The current deal is above C but inside the range: Ray opens at C, as close as he can go. */
+  | 'max'
+  /** The current deal is above the top of the range (his numbers do not support it): the 92% number. */
+  | 'above'
+
+/**
+ * Open at the current deal (operator, 2026-12-04). K = `currentCap`, already on the opening term
+ * (`currentDealAt`). K <= C: max(92% of C, K), never above C. C < K <= top of range: C. K above the
+ * top of the range: the 92% number, below K. No K (a free agent): the 92% number. Never outside the
+ * range. A later offer is never lowered: the opening is the first one.
+ */
+export function openingPlan(
+  ceiling: number,
+  snap: Snapshot,
+  currentCap: number | null,
+): { capHit: number; kind: OpeningKind } {
+  const { lo, hi } = rangeOf(snap.fair)
   const raw = roundCapNearest((ceiling * basisPoints(FO_LIMITS.openingShare)) / BP)
-  return Math.max(lo, Math.min(ceiling, raw))
+  const standard = Math.max(lo, Math.min(ceiling, raw))
+  if (currentCap === null) return { capHit: standard, kind: 'fair' }
+  if (currentCap <= ceiling) {
+    const atCurrent = Math.min(ceiling, roundCapUp(currentCap))
+    return atCurrent > standard
+      ? { capHit: Math.max(lo, atCurrent), kind: 'current' }
+      : { capHit: standard, kind: 'fair' }
+  }
+  if (currentCap <= hi) return { capHit: ceiling, kind: 'max' }
+  return { capHit: standard, kind: 'above' }
+}
+
+/**
+ * The player's current cap hit on the opening term, along Ray's own line (`convertOffer`, rounded
+ * down). A stored term outside 1..7 (an entry-level deal) is clamped first.
+ */
+export function currentDealAt(
+  current: { capHit: number; lengthYears: number },
+  toSeasons: number,
+  snap: Snapshot,
+  goodwill: number,
+  coach: -1 | 0 | 1,
+): number {
+  const from = clampInt(Math.trunc(current.lengthYears), FO_LIMITS.minSeasons, FO_LIMITS.maxSeasons)
+  return convertOffer(current.capHit, from, toSeasons, snap, goodwill, coach)
 }
 
 /**

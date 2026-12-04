@@ -66,6 +66,19 @@ export const FO_TEMPLATES: Table = {
       `${n(b)}, I want you here. My offer is ${o}. Sully Price is in the room for you.`,
     ]),
   },
+  // FIX-G: Ray opens at the current deal when he can pay it; these two say why he cannot quite.
+  opening_max: {
+    ray: withOffer((b, o) => [
+      `I want you here, ${n(b)}. ${o} is as close to your current deal as I can go. Sully is here for you.`,
+      `${n(b)}, I want you here. I can go as far as ${o}, as close to your current deal as I can get. Sully Price is in the room for you.`,
+    ]),
+  },
+  opening_above: {
+    ray: withOffer((b, o) => [
+      `Your numbers don't support your current deal, ${n(b)}. What they support: ${o}. Sully is here for you.`,
+      `${n(b)}, your numbers don't support your current deal. What they support: ${o}. Sully Price is in the room for you.`,
+    ]),
+  },
   hold: {
     ray: (b) => {
       if (b.offer === null) return null

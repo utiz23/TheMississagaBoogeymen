@@ -205,6 +205,51 @@ void test('open talks: exactly 12 hours before the deadline still opens; one min
   assert.equal((await late.rt.handlers.onMenu(late.ctx(), 'open')).text, TOO_LATE_TEXT)
 })
 
+/** Fixture: fair $4.0M x3, so C = $4.0M and the top of the range is $4.6M; the 92% number is $3.675M. */
+function openAt(capHit: number, lengthYears = 3) {
+  const rig = makeRig()
+  const c = rig.st.contract
+  assert.ok(c !== null)
+  rig.st.contract = { ...c, capHit, lengthYears }
+  return rig
+}
+
+void test('open at the current deal: K at or below C opens at K when K is above the 92% number (FIX-G)', async () => {
+  const rig = openAt(3_900_000)
+  await openTalk(rig)
+  assert.equal(lastDecision(rig).offer?.capHit, 3_900_000)
+  assert.match(textsOf(rig.ops, 'ray').at(-1) ?? '', /\$3\.9M/)
+  // below the 92% number: unchanged
+  const low = openAt(3_000_000)
+  await openTalk(low)
+  assert.equal(lastDecision(low).offer?.capHit, OPENING)
+  // a longer stored term converts along Ray's line: 3.9M x4 is 3.975M x3
+  const long = openAt(3_900_000, 4)
+  await openTalk(long)
+  assert.equal(lastDecision(long).offer?.capHit, 3_975_000)
+})
+
+void test('open at the current deal: K above C but inside the range opens at C, with the "as close as I can go" line (FIX-G)', async () => {
+  const rig = openAt(4_100_000)
+  await openTalk(rig)
+  const d = lastDecision(rig)
+  assert.equal(d.offer?.capHit, 4_000_000)
+  const line = textsOf(rig.ops, 'ray').at(-1) ?? ''
+  assert.match(line, /\$4M/)
+  assert.match(line, /as close to your current deal as I can/)
+  assert.ok(!/ceiling|range|fair value/i.test(line), line)
+})
+
+void test('open at the current deal: K above the top of the range opens at the 92% number and says why in plain words (FIX-G)', async () => {
+  const rig = openAt(5_000_000)
+  await openTalk(rig)
+  assert.equal(lastDecision(rig).offer?.capHit, OPENING)
+  const line = textsOf(rig.ops, 'ray').at(-1) ?? ''
+  assert.match(line, /numbers don't support your current deal/)
+  assert.match(line, /\$3\.675M a season for 3 seasons/)
+  assert.ok(!/ceiling|range|fair value|\$5M/i.test(line), line)
+})
+
 void test("open talks: a thread, a stored snapshot, the opening offer, Ray's first line, every bot joins", async () => {
   const rig = makeRig()
   const reply = await rig.rt.handlers.onMenu(rig.ctx(), 'open')
@@ -1654,7 +1699,7 @@ void test('castMentions: a mention of a cast bot becomes the name; another menti
 
 void test("a raw <@Sully id> mention in a talk gets Sully's answer, and the models never see the id (FIX-G)", async () => {
   const rig = makeRig()
-  ;(rig.deps.config.tokens as Record<string, string>)['sully'] = idToken(SULLY_ID)
+  ;(rig.deps.config.tokens as Record<string, string>).sully = idToken(SULLY_ID)
   await openTalk(rig)
   const before = sullyLines(rig).length
   await say(rig, `<@${SULLY_ID}> is that a fair number?`)

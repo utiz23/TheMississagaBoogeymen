@@ -131,9 +131,9 @@ export function restFoDiscordOps(
       } catch {
         return
       }
-      await triggerTyping(config.tokens[bot], channelId, fetchImpl, (m) =>
-        log(m.replace('[typing]', '[frontoffice] typing')),
-      )
+      await triggerTyping(config.tokens[bot], channelId, fetchImpl, (m) => {
+        log(m.replace('[typing]', '[frontoffice] typing'))
+      })
     },
     join: (bot, threadId) =>
       joinThreadWithRetry({
