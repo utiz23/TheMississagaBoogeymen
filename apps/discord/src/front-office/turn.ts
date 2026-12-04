@@ -209,6 +209,8 @@ export type StoredDecision = Decision & {
 export interface StoredWhy {
   stats?: OwnStats
   goalEffect?: 'up' | 'down'
+  /** He has a season goal that is still open (proposed or running) when the talk opens. */
+  goalOpen?: boolean
 }
 
 /** The `why` facts a line may carry: his own numbers and the goal effect. Nothing private. */
@@ -217,6 +219,7 @@ export function whyFacts(why: StoredWhy | null | undefined): FoFacts {
   return {
     ...(why.stats === undefined ? {} : { stats: why.stats }),
     ...(why.goalEffect === undefined ? {} : { goalEffect: why.goalEffect }),
+    ...(why.goalOpen === true ? { goalOpen: true } : {}),
   }
 }
 

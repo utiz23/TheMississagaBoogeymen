@@ -53,6 +53,14 @@ function goalSentence(b: FoBrief): string | null {
   return null
 }
 
+/** The goal sentence when Ray speaks to the agent ABOUT the player: only from the facts. */
+function gmGoalSentence(b: FoBrief): string | null {
+  if (b.facts.goalEffect === 'up') return 'The goal he met this season counts for him.'
+  if (b.facts.goalEffect === 'down') return 'The goal he did not reach this season counts too.'
+  if (b.facts.goalOpen === true) return 'He has a season goal open, and I am watching it.'
+  return null
+}
+
 /** The first reason Ray can give for the number: his own numbers, else a season goal. */
 const whySentence = (b: FoBrief): string | null => statsSentence(b) ?? goalSentence(b)
 
@@ -227,55 +235,60 @@ export const FO_TEMPLATES: Table = {
       ]
     },
   },
+  // Talk v2 fix: Ray answers Sully's point about the numbers, in one or two sentences. A goal is
+  // named only when the facts carry one (met, missed or open); Ray speaks ABOUT the player here.
   gm_ray: {
     ray: (b) => {
       const st = b.facts.stats
-      const goal = goalSentence(b)
+      const goal = gmGoalSentence(b)
+      // With a goal to name, the answer is one sentence and the goal the second.
+      const two = (opener: string, point: string, joined: string): string =>
+        goal === null ? `${opener} ${point}` : `${joined} ${goal}`
       if (st === undefined) {
         return [
-          lineOf(
-            'I hear you, Sully.',
-            goal ?? 'I will put a number in front of him.',
-            'He will see my numbers in a moment.',
-          ),
-          lineOf(
-            'Understood, Sully.',
-            goal ?? 'I weigh his record and the season.',
-            'The offer is coming.',
-          ),
+          two('I hear you, Sully.', 'He will see my numbers in a moment.', 'I hear you, Sully.'),
+          two('Understood, Sully.', 'The offer is coming.', 'Understood, Sully.'),
         ]
       }
       if (st.direction === 'down') {
         return [
-          lineOf(
+          two(
             'I see it, Sully.',
             'The down year is in my number, and so is the career.',
-            goal ?? 'He will see the offer in a moment.',
+            'The down year is in my number, Sully, and so is the career.',
           ),
-          lineOf(
+          two(
             'I will not argue with the numbers, Sully.',
             'This season weighs on the offer, and the career weighs with it.',
-            goal,
+            'This season weighs on the offer, Sully, and the career weighs with it.',
           ),
         ]
       }
       if (st.direction === 'up') {
         return [
-          lineOf(
+          two(
             'I see it, Sully.',
             'A strong season counts, and it is in my number.',
-            goal ?? 'He will see the offer in a moment.',
+            'A strong season counts, Sully, and it is in my number.',
           ),
-          lineOf('Good year, Sully.', 'It is in my number.', goal),
+          two(
+            'Good year, Sully.',
+            'It is in my number.',
+            'Good year, Sully, and it is in my number.',
+          ),
         ]
       }
       return [
-        lineOf(
+        two(
           'I see it, Sully.',
           'Steady is worth something to me.',
-          goal ?? 'He will see the offer in a moment.',
+          'Steady is worth something to me, Sully.',
         ),
-        lineOf('Understood, Sully.', 'He is on his career line, and I weigh that.', goal),
+        two(
+          'Understood, Sully.',
+          'He is on his career line, and I weigh that.',
+          'He is on his career line, Sully, and I weigh that.',
+        ),
       ]
     },
   },

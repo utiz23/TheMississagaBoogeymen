@@ -6,7 +6,14 @@ import { routeFoCustomId, type FoRoute } from './gateway.ts'
 import { PICK_SHEET_TEXT, STALE_TEXT, createFoRuntime } from './flow.ts'
 import { PLAYER_DISCORD, makeRig, type Rig } from './flow-testkit.ts'
 import { fxInput } from './line-fixtures.ts'
-import { briefContext, buildFoUserPrompt, makeBrief } from './prompts.ts'
+import {
+  FO_LINES,
+  briefContext,
+  buildFoUserPrompt,
+  makeBrief,
+  type FoFacts,
+  type FoStatsFact,
+} from './prompts.ts'
 import { templateVariants } from './templates.ts'
 import {
   DEALS_ABOVE_TEXT,
@@ -23,6 +30,8 @@ import {
 // 2. a term with no money ("what about 2 seasons?") is read by code: a deal on the table is
 //    answered with that deal (no round, no patience); a term that is not on the table gets its price
 //    as a hold at that term; "I take it for 5 seasons" with no such deal makes no sheet.
+// 3. Ray's answer to Sully before the opening stays on the numbers: one or two sentences, no goal
+//    unless the facts name one (the real model said "Bring me the case for the goal").
 // Fair $4M x 3 (the testkit's snapshot): the opening is $3.675M x 3, the second deal $3.75M x 2.
 
 const ask = (capHit: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -505,4 +514,131 @@ void test('termRead: what the code makes of a term with no money', () => {
     null,
     'a question is not an accept',
   )
+})
+
+// ── 3. Ray's answer to Sully (gm_ray) ───────────────────────────────────────
+
+const DOWN: FoStatsFact = { kind: 'ppg', now: 1, games: 20, usual: 1.8, direction: 'down' }
+const UP: FoStatsFact = { kind: 'ppg', now: 3, games: 20, usual: 1.8, direction: 'up' }
+const LEVEL: FoStatsFact = { kind: 'ppg', now: 1.8, games: 20, usual: 1.8, direction: 'level' }
+const gmRay = (facts: FoFacts) => {
+  const b = makeBrief(fxInput('gm_ray', 'ray', 'full', { facts, playerText: null }))
+  assert.ok(b !== null)
+  return b
+}
+const codes = (text: string, facts: FoFacts): string[] =>
+  lineProblems(text, briefContext(gmRay(facts))).map((p) => p.code)
+
+void test('gm_ray: the guide keeps Ray on the numbers, in one or two sentences, with no goal by default', () => {
+  const guide = FO_LINES.gm_ray.guide
+  assert.match(guide, /one or two short sentences/)
+  assert.match(guide, /only his point about the player's numbers/)
+  assert.ok(!guide.includes('a season goal)'), 'the old guide named a goal for every player')
+  const none = buildFoUserPrompt(gmRay({ stats: DOWN }))
+  assert.match(none, /No season goal is in play\. Do not mention a goal or goals\./)
+  const met = buildFoUserPrompt(gmRay({ stats: DOWN, goalEffect: 'up' }))
+  assert.match(met, /A season goal he met is part of your number/)
+  assert.ok(!met.includes('No season goal is in play'))
+  const open = buildFoUserPrompt(gmRay({ stats: DOWN, goalOpen: true }))
+  assert.match(open, /has a season goal that is still open/)
+  assert.ok(!open.includes('No season goal is in play'))
+  // the rule is gm_ray's: another line with no goal fact is not told about goals
+  const hold = makeBrief(fxInput('hold', 'ray', 'full', { facts: {}, playerText: null }))
+  assert.ok(hold !== null)
+  assert.ok(!buildFoUserPrompt(hold).includes('No season goal is in play'))
+})
+
+void test('gm_ray: a goal with no goal in the facts, a third sentence and a number that is not his own are refused', () => {
+  const real = "I've heard you, Sully. Bring me the case for the goal and I'll listen to it."
+  assert.ok(codes(real, { stats: DOWN }).includes('goal_not_in_facts'))
+  assert.ok(codes(real, {}).includes('goal_not_in_facts'))
+  assert.ok(
+    codes('He scores goals, Sully. I see it.', { stats: DOWN }).includes('goal_not_in_facts'),
+  )
+  // a met, a missed or an open goal is goal context: the word is allowed
+  for (const facts of [
+    { stats: DOWN, goalEffect: 'up' },
+    { stats: DOWN, goalEffect: 'down' },
+    { stats: DOWN, goalOpen: true },
+  ] as FoFacts[]) {
+    assert.ok(!codes('I see it, Sully. The goal counts.', facts).includes('goal_not_in_facts'))
+  }
+  assert.deepEqual(codes('I see it, Sully. The down year is in my number.', { stats: DOWN }), [])
+  assert.ok(
+    codes('I see it, Sully. It is in my number. He will see it soon.', { stats: DOWN }).includes(
+      'too_many_sentences',
+    ),
+  )
+  // only his own numbers: the stats of the facts pass, any other number does not
+  assert.deepEqual(
+    codes('I see it, Sully: 1.0 points a game against 1.8 for his career.', { stats: DOWN }),
+    [],
+  )
+  assert.ok(codes('I see it, Sully. He had 30 points.', { stats: DOWN }).length > 0)
+  assert.ok(codes('I see it, Sully. I can do $4M.', { stats: DOWN }).includes('money_not_allowed'))
+  assert.ok(codes('I see it, Sully. He is at 1.0.', {}).length > 0, 'no stats: no number at all')
+  // the goal rule is gm_ray's only
+  const hold = makeBrief(fxInput('hold', 'ray', 'full', { facts: {}, playerText: null }))
+  assert.ok(hold !== null)
+  assert.ok(
+    !lineProblems('The goal is a deal.', briefContext(hold)).some(
+      (p) => p.code === 'goal_not_in_facts',
+    ),
+  )
+})
+
+void test('gm_ray: every template is one or two sentences, passes its checks, and names a goal only from the facts', () => {
+  let n = 0
+  for (const level of ['full', 'easy'] as const) {
+    for (const stats of [undefined, DOWN, UP, LEVEL]) {
+      for (const goal of [{}, { goalEffect: 'up' }, { goalEffect: 'down' }, { goalOpen: true }]) {
+        const facts = { ...(stats === undefined ? {} : { stats }), ...goal } as FoFacts
+        const b = makeBrief(fxInput('gm_ray', 'ray', level, { facts, playerText: null }))
+        assert.ok(b !== null)
+        const variants = templateVariants(b)
+        assert.ok(variants.length > 0)
+        for (const v of variants) {
+          n++
+          assert.deepEqual(
+            lineProblems(v, briefContext(b)).map((p) => p.code),
+            [],
+            v,
+          )
+          assert.ok(v.split(/(?<=[.!?])\s+/).length <= 2, v)
+          assert.equal(/\bgoal/i.test(v), Object.keys(goal).length > 0, v)
+          assert.ok(
+            !/goal you|for you\b|\byour\b/i.test(v),
+            `Ray speaks to Sully about the player: ${v}`,
+          )
+          assert.ok(!/\$|\d/.test(v), v)
+        }
+      }
+    }
+  }
+  assert.ok(n >= 64, String(n))
+})
+
+void test('the opening: a model line of Ray about a goal is replaced when the player has no goal', async () => {
+  const rig = makeRig()
+  rig.model.line = (user) =>
+    /^Character: Ray/m.test(user) && user.includes('Answer Sully Price')
+      ? "I've heard you, Sully. Bring me the case for the goal and I'll listen to it."
+      : null
+  await openTalk(rig)
+  const [, , r1] = rig.ops.posts
+  assert.equal(r1?.bot, 'ray')
+  assert.ok(!/\bgoal/i.test(r1.msg.content), r1.msg.content)
+  assert.match(r1.msg.content, /Sully/)
+})
+
+void test('the opening passes the goal facts: an open goal is named, no goal is not', async () => {
+  const goalRow = (status: string) => ({ status }) as never
+  const withOpen = makeRig({ store: { goals: [goalRow('active')] } })
+  await openTalk(withOpen)
+  assert.equal(lastDecision(withOpen).why?.goalOpen, true)
+  assert.match(withOpen.ops.posts[2]?.msg.content ?? '', /\bgoal\b/)
+  const none = makeRig()
+  await openTalk(none)
+  assert.equal(lastDecision(none).why?.goalOpen, undefined)
+  assert.ok(!/\bgoal/i.test(none.ops.posts[2]?.msg.content ?? ''))
 })

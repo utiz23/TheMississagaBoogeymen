@@ -48,6 +48,7 @@ export const FO_CHECK_CODES = [
   'scold_easy',
   'offer_stands',
   'deals_below',
+  'goal_not_in_facts',
   'press_out',
 ] as const
 export type FoProblemCode = (typeof FO_CHECK_CODES)[number]
@@ -96,6 +97,11 @@ export interface FoLineContext {
    * says they are below (or under the line) would point the player at nothing.
    */
   dealsAbove?: boolean
+  /**
+   * The facts name no season goal of the player (none met, missed or open): the line must not talk
+   * about a goal. Set for Ray's answer to the agent before the opening (`gm_ray`).
+   */
+  noGoalTalk?: boolean
 }
 
 const MESSAGES: Readonly<Record<FoProblemCode, string>> = {
@@ -134,6 +140,8 @@ const MESSAGES: Readonly<Record<FoProblemCode, string>> = {
     'The offer is for a new term, so its number changed. Do not say the offer stands, stays or remains. Say what the offer is for this term.',
   deals_below:
     'The two deals are not under this line: they are already posted above in the thread. Do not say they are below or under the line. Say they are still above.',
+  goal_not_in_facts:
+    'The line talks about a goal, and the facts name no season goal of this player. Leave goals out: answer the point about his numbers only.',
   press_out: 'This player asked to be left out. Write nothing about him.',
 }
 
@@ -582,7 +590,8 @@ const OFFER_STANDS =
   /\b(?:offer|number|deal|price)\s+(?:still\s+|now\s+)?(?:stands?|stays?|remains?)\b|\bstill\s+stands?\b|\bstands\s+at\b/i
 
 /** "below", "under this line", "underneath": false when the deals are in an earlier post. */
-const DEALS_BELOW = /\bbelow\b|\bunder(?:neath)?\s+(?:this|my|the)\s+(?:line|message|post)\b|\bunderneath\b/i
+const DEALS_BELOW =
+  /\bbelow\b|\bunder(?:neath)?\s+(?:this|my|the)\s+(?:line|message|post)\b|\bunderneath\b/i
 
 export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   if (ctx.pressLevel === 'out') return [problem('press_out')]
@@ -641,6 +650,7 @@ export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   if (ctx.pressLevel === 'easy' && SCOLD.test(masked)) found.add('scold_easy')
   if (ctx.termChanged === true && OFFER_STANDS.test(masked)) found.add('offer_stands')
   if (ctx.dealsAbove === true && DEALS_BELOW.test(masked)) found.add('deals_below')
+  if (ctx.noGoalTalk === true && /\bgoals?\b/i.test(masked)) found.add('goal_not_in_facts')
 
   return FO_CHECK_CODES.filter((c) => found.has(c)).map(problem)
 }

@@ -150,7 +150,7 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     dealSigned: false,
     uses: ['why'],
     guide:
-      "Answer Sully Price, the player's agent, in one or two short sentences: you have heard him, and the facts (his numbers, a season goal) are part of what you weigh. Name no offer and no amount of money. Promise nothing. Firm and measured, a little edge, clean.",
+      "Answer Sully Price, the player's agent, in one or two short sentences. Answer only his point about the player's numbers: you have heard him, and those numbers are part of what you weigh. You do not have to repeat the numbers; if you say one, it must be one of the player's own numbers in the facts, and when the facts give none, say no number. Mention a season goal only when the facts name one. Ask Sully for nothing and invite no further case: your offer comes next. Name no offer, no amount of money and no number of seasons. Promise nothing. Firm and measured, a little edge, clean.",
   },
   gm_sully_close: {
     speakers: ['sully'],
@@ -504,6 +504,8 @@ export interface FoFacts {
   stats?: FoStatsFact
   /** `why`: a season goal he met (`up`) or did not reach (`down`) is part of Ray's number. */
   goalEffect?: 'up' | 'down'
+  /** `why`: he has a season goal that is still open (proposed or running). */
+  goalOpen?: boolean
   /** `why`: say that a shorter deal pays more a season. */
   termTrade?: boolean
   /** `why`: the player pushed again; Ray says his time for this is running short. */
@@ -640,6 +642,7 @@ function copyFacts(f: FoFacts | undefined): FoFacts {
     }
   }
   if (f.goalEffect === 'up' || f.goalEffect === 'down') out.goalEffect = f.goalEffect
+  if (f.goalOpen === true) out.goalOpen = true
   if (f.termTrade === true) out.termTrade = true
   const pa = f.patience
   if ((pa?.level === 'warn' || pa?.level === 'last') && (pa.why === 'repeat' || pa.why === 'wild'))
@@ -714,6 +717,7 @@ export function makeBrief(input: FoBriefInput): FoBrief | null {
       : {}),
     ...(uses.includes('why') && all.stats !== undefined ? { stats: all.stats } : {}),
     ...(uses.includes('why') && all.goalEffect !== undefined ? { goalEffect: all.goalEffect } : {}),
+    ...(uses.includes('why') && all.goalOpen === true ? { goalOpen: true } : {}),
     ...(uses.includes('why') && all.termTrade === true ? { termTrade: true } : {}),
     ...(uses.includes('why') && all.patience !== undefined ? { patience: all.patience } : {}),
   }
@@ -765,6 +769,11 @@ export function makeBrief(input: FoBriefInput): FoBrief | null {
   return Object.freeze(brief)
 }
 
+/** True when the facts name a season goal of the player: one he met, one he missed, or an open one. */
+export function hasGoalContext(f: FoFacts): boolean {
+  return f.goalEffect !== undefined || f.goalOpen === true || f.goal !== undefined
+}
+
 /** The code check context of a line made from `brief`: the same numbers, names and flags the prompt told the model. */
 export function briefContext(brief: FoBrief): FoLineContext {
   const goal = brief.facts.goal
@@ -772,6 +781,10 @@ export function briefContext(brief: FoBrief): FoLineContext {
     allowedNumbers: brief.allowedNumbers,
     ...(brief.termChanged ? { termChanged: true } : {}),
     ...(brief.dealsAbove ? { dealsAbove: true } : {}),
+    // Talk v2 fix: Ray's answer to the agent is one or two sentences, and names a goal only from the facts.
+    ...(brief.key === 'gm_ray'
+      ? { maxSentences: 2, ...(hasGoalContext(brief.facts) ? {} : { noGoalTalk: true }) }
+      : {}),
     // The deadline label is code text (dates, month names): it is masked like a name.
     allowedNames: [
       brief.playerName,
@@ -920,6 +933,15 @@ function factLines(b: FoBrief): string[] {
     out.push(
       'A season goal he did not reach is part of your number. You may say that plainly and gently, with no number.',
     )
+  }
+  // Talk v2 fix: only Ray's answer to the agent is told about an open goal (and about no goal).
+  if (b.key === 'gm_ray' && b.facts.goalOpen === true && b.facts.goalEffect === undefined) {
+    out.push(
+      'The player has a season goal that is still open. You may say that you are watching it, with no number.',
+    )
+  }
+  if (b.key === 'gm_ray' && !hasGoalContext(b.facts)) {
+    out.push('No season goal is in play. Do not mention a goal or goals.')
   }
   if (b.facts.termTrade === true) {
     out.push(

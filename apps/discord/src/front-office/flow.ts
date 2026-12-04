@@ -225,6 +225,8 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     }
     if (gw > 0) why.goalEffect = 'up'
     else if (gw < 0) why.goalEffect = 'down'
+    // Talk v2 fix: Ray may name a goal to the agent only when the player has one (met, missed, open).
+    if (goals.some((g) => g.status === 'proposed' || g.status === 'active')) why.goalOpen = true
     const ceiling = ceilingOf(snap, gw, coach, snap.fair.seasons)
     // Open at the current deal (operator 2026-12-04): K, the base deal's cap hit on the opening term.
     const currentCap = currentDealAt(contract, snap.fair.seasons, snap, gw, coach)
