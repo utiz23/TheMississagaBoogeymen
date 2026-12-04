@@ -1113,7 +1113,7 @@ void test('the pass: a talk that goes idle gets ONE pause line from Ray: how to 
   const ray = textsOf(rig.ops, 'ray').slice(rayBefore)
   assert.equal(ray.length, 1)
   // the season ends 2027-01-14 07:00 UTC: the deadline is 24 hours before, 2027-01-13 00:00 Edmonton
-  assert.match(ray[0] ?? '', /write here any time before 2027-01-13 00:00 Edmonton time/)
+  assert.match(ray[0] ?? '', /write here any time before Jan 13 at 12:00 AM Edmonton time/)
   assert.match(ray[0] ?? '', /park this talk/)
   // more passes never post it again
   await rig.rt.pass(rig.st.settings)

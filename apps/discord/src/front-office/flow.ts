@@ -22,7 +22,7 @@ import {
   type FoRoute,
   type MenuAction,
 } from './gateway.ts'
-import { deadlineAt, edmontonStamp } from './deadline.ts'
+import { deadlineAt, edmontonFriendly } from './deadline.ts'
 import { foThreadName } from './threads.ts'
 import {
   makeCtx,
@@ -737,7 +737,7 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     const deadline = season === null ? null : deadlineAt(season)
     const label =
       deadline !== null && deadline.getTime() > now.getTime()
-        ? `${edmontonStamp(deadline)} Edmonton time`
+        ? `${edmontonFriendly(deadline)} Edmonton time`
         : null
     const c = await makeCtx(rt, t, player, null, t.roundsUsed)
     await speak(rt, c, {

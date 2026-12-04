@@ -67,6 +67,22 @@ export function deadlineAt(season: Pick<FoClubSeason, 'endsAt'>): Date | null {
   return new Date(end - FO_LIMITS.deadlineLeadHours * HOUR)
 }
 
+/** `Jan 12 at 5:00 PM` in America/Edmonton, for lines players read (the containers run UTC). */
+export function edmontonFriendly(d: Date): string {
+  const date = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Edmonton',
+    month: 'short',
+    day: 'numeric',
+  }).format(d)
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Edmonton',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(d)
+  return `${date} at ${time}`
+}
+
 /** `2027-01-12 17:00` in America/Edmonton (the containers run UTC). */
 export function edmontonStamp(d: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

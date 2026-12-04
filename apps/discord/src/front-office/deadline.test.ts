@@ -15,6 +15,7 @@ import {
   buildPlan,
   createDeadlineStep,
   deadlineAt,
+  edmontonFriendly,
   edmontonStamp,
   planDeadline,
   runDeadline,
@@ -773,4 +774,8 @@ function talkRow(
 
 test('FO_LIMITS: the deadline lead is 24 hours', () => {
   assert.equal(FO_LIMITS.deadlineLeadHours, 24)
+})
+
+void test('edmontonFriendly: the real season 2 deadline reads "Jan 12 at 5:00 PM"', () => {
+  assert.equal(edmontonFriendly(new Date('2027-01-13T00:00:00.000Z')), 'Jan 12 at 5:00 PM')
 })
