@@ -189,8 +189,8 @@ export function makeWorld(init: Partial<World> = {}): {
         return []
       t.state = 'cancelled'
       t.ended_reason =
-        String((t.ended_reason as string | null) ?? '').slice(0, params[0] as number) +
-        String(params[1])
+        ((t.ended_reason as string | null) ?? '').slice(0, params[0] as number) +
+        (params[1] as string)
       return [{ id: t.id }]
     }
     if (has('set sheet_version = $1')) {

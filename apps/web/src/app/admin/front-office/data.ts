@@ -28,9 +28,11 @@ export interface Controls {
   resume: boolean
   abort: boolean
   undo: boolean
+  /** Only for `reversed` and `overridden`: the explicit way to let the player negotiate again. */
+  reopen: boolean
 }
 
-// The same sets as the queries (`freezeTalk`, `abortTalk`, `undoOfficeDeal`). They only decide
+// The same sets as the queries (`freezeTalk`, `abortTalk`, `undoOfficeDeal`, `reopenTalk`). They only decide
 // which buttons to draw; the queries check the state again inside their transaction.
 const FREEZABLE = ['open', 'offered', 'parked', 'idle']
 const ABORTABLE = [
@@ -50,6 +52,7 @@ export function controlsFor(state: string): Controls {
     resume: state === 'frozen',
     abort: ABORTABLE.includes(state),
     undo: state === 'executed',
+    reopen: state === 'reversed' || state === 'overridden',
   }
 }
 

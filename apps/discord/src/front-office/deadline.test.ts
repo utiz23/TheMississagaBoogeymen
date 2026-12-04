@@ -385,7 +385,7 @@ test('run: reversed, overridden and GM-deal players are not touched', async () =
   assert.deepEqual(rig.st.dealsWritten.map((d) => d.playerId).sort(), [1, 2])
 })
 
-test('run: a reopened (cancelled) talk is signed like any other candidate', async () => {
+void test('run: a reopened (cancelled) talk is signed like any other candidate', async () => {
   const rig = makeDeadlineRig({ candidates: { 1: {} } })
   rig.addCandidate(5, { talkState: 'cancelled' })
   const r = await runDeadline(rig.deps, rig.clock.now)

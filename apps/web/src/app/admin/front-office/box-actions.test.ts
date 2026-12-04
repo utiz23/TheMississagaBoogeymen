@@ -14,6 +14,7 @@ import {
   setLimitsBox,
   setSwitchBox,
   undoTalkBox,
+  reopenTalkBox,
   type FoBoxDeps,
 } from './box-actions.ts'
 
@@ -75,6 +76,7 @@ function fakes(o: Opts = {}) {
     resumeTalk: (a) => write('resumeTalk', a, control),
     abortTalk: (a) => write('abortTalk', a, control),
     undoTalk: (a, now) => write('undoTalk', { ...a, now }, undo),
+    reopenTalk: (a) => write('reopenTalk', a, control),
     currentSeasonId: () => {
       calls.push('currentSeasonId')
       return Promise.resolve(season)
@@ -98,6 +100,7 @@ const ALL: [string, (f: FormData, d: FoBoxDeps) => Promise<unknown>, Record<stri
   ['resume', resumeTalkBox, { talkId: '4' }],
   ['abort', abortTalkBox, { talkId: '4' }],
   ['undo', undoTalkBox, { talkId: '4', confirmName: '' }],
+  ['reopen', reopenTalkBox, { talkId: '4', confirmName: '' }],
   ['addNoSign', addNoSignBox, { playerId: '8', note: 'walks' }],
   ['clearNoSign', clearNoSignBox, { playerId: '8' }],
 ]
@@ -399,6 +402,68 @@ void test('clear do not sign: removes the flag of the running season; nothing to
   })
 })
 
+// ── reopen talks (and FO3 on your own player) ────────────────────────────────
+
+void test('reopen: only a reversed or overridden talk; the query gets the talk id, the actor and the time', async () => {
+  for (const state of ['reversed', 'overridden']) {
+    const f = fakes({
+      talk: { playerId: 8, gamertag: 'Player A', state },
+      control: { ok: true, state: 'cancelled' },
+    })
+    assert.deepEqual(await reopenTalkBox(form({ talkId: '4' }), f.deps), {
+      ok: true,
+      code: 'reopened',
+    })
+    assert.deepEqual(f.writes, [
+      { kind: 'reopenTalk', args: { talkId: 4, actor: ADMIN, now: NOW } },
+    ])
+  }
+  for (const state of ['open', 'offered', 'accepted', 'executed', 'cancelled', 'frozen', 'ended']) {
+    const f = fakes({ talk: { playerId: 8, gamertag: 'Player A', state } })
+    assert.deepEqual(await reopenTalkBox(form({ talkId: '4' }), f.deps), {
+      ok: false,
+      code: 'wrong_state',
+    })
+    assert.deepEqual(f.writes, [], state)
+  }
+  const gone = fakes({ talk: null })
+  assert.deepEqual(await reopenTalkBox(form({ talkId: '4' }), gone.deps), {
+    ok: false,
+    code: 'not_found',
+  })
+  const refused = fakes({
+    talk: { playerId: 8, gamertag: 'Player A', state: 'reversed' },
+    control: { ok: false, code: 'wrong_state' },
+  })
+  assert.deepEqual(await reopenTalkBox(form({ talkId: '4' }), refused.deps), {
+    ok: false,
+    code: 'wrong_state',
+  })
+})
+
+void test('FO3: reopening your OWN player asks for the typed name; a wrong or empty name changes nothing', async () => {
+  const own = { playerId: ADMIN.playerId, gamertag: 'Silky Joker', state: 'overridden' }
+  for (const typed of ['', 'Someone Else', null]) {
+    const f = fakes({ talk: own })
+    const fields: Record<string, string> = { talkId: '4' }
+    if (typed !== null) fields.confirmName = typed
+    assert.deepEqual(await reopenTalkBox(form(fields), f.deps), {
+      ok: false,
+      code: 'name_mismatch',
+    })
+    assert.deepEqual(f.writes, [])
+  }
+  const f = fakes({ talk: own, control: { ok: true, state: 'cancelled' } })
+  assert.deepEqual(
+    await reopenTalkBox(form({ talkId: '4', confirmName: '  silky   JOKER ' }), f.deps),
+    {
+      ok: true,
+      code: 'reopened',
+    },
+  )
+  assert.equal(f.writes.length, 1)
+})
+
 // ── notice texts ─────────────────────────────────────────────────────────────
 
 void test('every notice code has a fixed text and only known codes pass the query filter', () => {
@@ -417,6 +482,7 @@ void test('every notice code has a fixed text and only known codes pass the quer
     'aborted',
     'undone',
     'undone_already',
+    'reopened',
     'limits_saved',
     'no_sign_added',
     'no_sign_cleared',
@@ -453,6 +519,7 @@ void test('the server action file is a use-server file that wires every box to t
     'resumeTalk',
     'abortTalk',
     'undoOfficeDeal',
+    'reopenTalk',
     'setNoSign',
     'clearNoSign',
   ]) {
@@ -465,6 +532,7 @@ void test('the server action file is a use-server file that wires every box to t
     'resumeTalkBox',
     'abortTalkBox',
     'undoTalkBox',
+    'reopenTalkBox',
     'addNoSignBox',
     'clearNoSignBox',
   ]) {

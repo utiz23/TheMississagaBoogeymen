@@ -12,7 +12,7 @@ import { namesMatch } from './confirm.ts'
  *     the page then shows the state the database really holds.
  *   - Every change goes through one query that writes its own `fo_*` audit line in the same
  *     transaction.
- *   - FO3: Undo of the operator's OWN deal needs the player's name typed.
+ *   - FO3: Undo and Reopen of the operator's OWN player need the player's name typed.
  *   - Notice texts are fixed. Nothing from the request is echoed.
  */
 
@@ -40,6 +40,7 @@ export interface FoBoxDeps {
   resumeTalk(a: { talkId: number; actor: FoActor; now: Date }): DbResult<ControlResult>
   abortTalk(a: { talkId: number; actor: FoActor; now: Date }): DbResult<ControlResult>
   undoTalk(a: { talkId: number; actor: FoActor }, now: Date): DbResult<UndoResult>
+  reopenTalk(a: { talkId: number; actor: FoActor; now: Date }): DbResult<ControlResult>
   /** The running club season's id, or null. */
   currentSeasonId(now: Date): DbResult<number | null>
   isRosterMember(playerId: number): DbResult<boolean>
@@ -75,6 +76,8 @@ export const FO_NOTICE_TEXT: Readonly<Record<string, string>> = {
   undone:
     'The deal is undone. The earlier deal is the approved deal again. The front office will announce it.',
   undone_already: 'That deal was already undone. Nothing changed.',
+  reopened:
+    'The talk is reopened. The player may open talks with the front office again this season. Nothing else changed.',
   no_sign_added: 'The player will not be signed at the deadline.',
   no_sign_cleared: 'The "do not sign" flag is removed.',
   no_sign_missing: 'That player had no "do not sign" flag.',
@@ -104,6 +107,7 @@ export function isOkNotice(code: string): boolean {
       'aborted',
       'undone',
       'undone_already',
+      'reopened',
       'no_sign_added',
       'no_sign_cleared',
     ].includes(code)
@@ -233,6 +237,29 @@ export async function undoTalkBox(form: FormData, deps: FoBoxDeps): Promise<FoNo
     const result = await deps.undoTalk({ talkId, actor }, deps.now())
     if (!result.ok) return { ok: false, code: result.code }
     return { ok: true, code: result.already ? 'undone_already' : 'undone' }
+  })
+}
+
+/**
+ * Reopen talks (operator decision 2026-12-03): after an Undo or a GM override the player may
+ * negotiate again this season, but only when you press this. Only a `reversed` or `overridden`
+ * talk; FO3: on your own player the typed name must match before anything is written.
+ */
+export async function reopenTalkBox(form: FormData, deps: FoBoxDeps): Promise<FoNotice> {
+  const actor = await deps.requireAdmin()
+  const talkId = id(form, 'talkId')
+  if (talkId === null) return bad
+  return guarded(async () => {
+    const talk = await deps.findTalk(talkId)
+    if (talk === null) return { ok: false, code: 'not_found' }
+    if (talk.state !== 'reversed' && talk.state !== 'overridden')
+      return { ok: false, code: 'wrong_state' }
+    if (actor.playerId !== null && talk.playerId === actor.playerId) {
+      if (!namesMatch(str(form, 'confirmName'), talk.gamertag))
+        return { ok: false, code: 'name_mismatch' }
+    }
+    const result = await deps.reopenTalk({ talkId, actor, now: deps.now() })
+    return result.ok ? { ok: true, code: 'reopened' } : { ok: false, code: result.code }
   })
 }
 

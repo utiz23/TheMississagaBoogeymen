@@ -3,6 +3,7 @@ import { AUTH_BUTTON_PRIMARY, AUTH_BUTTON_SECONDARY } from '@/components/auth/au
 import {
   abortTalkAction,
   freezeTalkAction,
+  reopenTalkAction,
   resumeTalkAction,
   undoTalkAction,
 } from '@/app/admin/front-office/actions'
@@ -12,8 +13,8 @@ import type { AuditView } from '@/app/admin/front-office/reads'
 /**
  * The talks list of /admin/front-office: state, player, the offer or the signed terms, rounds and
  * spend. It shows no private talk number. Freeze and Resume act at once (both are safe to repeat).
- * Abort and Undo have a confirm step (a closed `details` that opens to a question and a second
- * button); Undo of your OWN deal also asks you to type the player's name (FO3). Server components
+ * Abort, Undo and Reopen have a confirm step (a closed `details` that opens to a question and a second
+ * button); Undo and Reopen on your OWN player also ask you to type the player's name (FO3). Server components
  * only: no script needed.
  */
 
@@ -87,7 +88,7 @@ function Confirm({
 
 function TalkCard({ t }: { t: TalkRow }) {
   const c = t.controls
-  const any = c.freeze || c.resume || c.abort || c.undo
+  const any = c.freeze || c.resume || c.abort || c.undo || c.reopen
   return (
     <article
       id={`talk-${String(t.id)}`}
@@ -140,6 +141,16 @@ function TalkCard({ t }: { t: TalkRow }) {
               {...(t.own ? { askName: t.gamertag } : {})}
             />
           )}
+          {c.reopen && (
+            <Confirm
+              label="Reopen talks"
+              question="Reopen talks for this player? He may open talks with the front office again this season. Nothing is signed and no deal changes."
+              yes="Yes, reopen talks"
+              action={reopenTalkAction}
+              talkId={t.id}
+              {...(t.own ? { askName: t.gamertag } : {})}
+            />
+          )}
         </div>
       )}
     </article>
@@ -150,7 +161,7 @@ export function TalksPanel({ talks }: { talks: TalkRow[] | null }) {
   return (
     <AdminSection
       title="Talks"
-      description="Newest first, up to 100. Offers and signed terms only; nothing private. Freeze stops a talk at once. Resume starts it again. Abort ends it with no deal. Undo takes back a deal the front office signed."
+      description="Newest first, up to 100. Offers and signed terms only; nothing private. Freeze stops a talk at once. Resume starts it again. Abort ends it with no deal. Undo takes back a deal the front office signed. Reopen talks lets a player whose deal was undone or overridden negotiate again this season."
     >
       {talks === null ? (
         <p role="status" className="text-sm text-accent-readable">

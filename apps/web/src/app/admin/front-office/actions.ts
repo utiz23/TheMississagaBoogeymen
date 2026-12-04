@@ -9,6 +9,7 @@ import {
   getClubSeason,
   listNegotiationsAdmin,
   listPressRoster,
+  reopenTalk,
   resumeTalk,
   setFoLimits,
   setFoSwitch,
@@ -21,6 +22,7 @@ import {
   addNoSignBox,
   clearNoSignBox,
   freezeTalkBox,
+  reopenTalkBox,
   resumeTalkBox,
   setLimitsBox,
   setSwitchBox,
@@ -48,6 +50,7 @@ const deps: FoBoxDeps = {
   resumeTalk: (a) => resumeTalk(a),
   abortTalk: (a) => abortTalk(a),
   undoTalk: (a, now) => undoOfficeDeal(a, now),
+  reopenTalk: (a) => reopenTalk(a),
   currentSeasonId: async (now) => (await getClubSeason(now))?.id ?? null,
   isRosterMember: async (playerId) =>
     (await listPressRoster()).some((p) => p.playerId === playerId),
@@ -88,6 +91,10 @@ export async function undoTalkAction(formData: FormData): Promise<void> {
     revalidatePath('/contracts')
   }
   done(notice)
+}
+
+export async function reopenTalkAction(formData: FormData): Promise<void> {
+  done(await reopenTalkBox(formData, deps))
 }
 
 export async function addNoSignAction(formData: FormData): Promise<void> {

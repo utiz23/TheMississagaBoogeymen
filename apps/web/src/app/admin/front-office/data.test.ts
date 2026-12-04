@@ -42,14 +42,53 @@ function talk(over: Partial<TalkInput> = {}): TalkInput {
 void test('controlsFor: which buttons a state gets (the queries refuse the rest again)', () => {
   const c = (s: string) => controlsFor(s)
   for (const s of ['open', 'offered', 'parked', 'idle'])
-    assert.deepEqual(c(s), { freeze: true, resume: false, abort: true, undo: false }, s)
-  assert.deepEqual(c('frozen'), { freeze: false, resume: true, abort: true, undo: false })
-  assert.deepEqual(c('accepted'), { freeze: false, resume: false, abort: true, undo: false })
-  assert.deepEqual(c('executed'), { freeze: false, resume: false, abort: false, undo: true })
-  for (const s of ['cancelled', 'reversed', 'overridden', 'ended'])
-    assert.deepEqual(c(s), { freeze: false, resume: false, abort: false, undo: false }, s)
+    assert.deepEqual(
+      c(s),
+      { freeze: true, resume: false, abort: true, undo: false, reopen: false },
+      s,
+    )
+  assert.deepEqual(c('frozen'), {
+    freeze: false,
+    resume: true,
+    abort: true,
+    undo: false,
+    reopen: false,
+  })
+  assert.deepEqual(c('accepted'), {
+    freeze: false,
+    resume: false,
+    abort: true,
+    undo: false,
+    reopen: false,
+  })
+  assert.deepEqual(c('executed'), {
+    freeze: false,
+    resume: false,
+    abort: false,
+    undo: true,
+    reopen: false,
+  })
+  // Reopen talks only for the two states an Undo or a GM override leaves; they get no other button
+  for (const s of ['reversed', 'overridden'])
+    assert.deepEqual(
+      c(s),
+      { freeze: false, resume: false, abort: false, undo: false, reopen: true },
+      s,
+    )
+  for (const s of ['cancelled', 'ended'])
+    assert.deepEqual(
+      c(s),
+      { freeze: false, resume: false, abort: false, undo: false, reopen: false },
+      s,
+    )
   // an unknown state gets nothing (fail closed)
-  assert.deepEqual(c('mystery'), { freeze: false, resume: false, abort: false, undo: false })
+  assert.deepEqual(c('mystery'), {
+    freeze: false,
+    resume: false,
+    abort: false,
+    undo: false,
+    reopen: false,
+  })
 })
 
 void test('stateLabel: plain words, unknown states shown as they are', () => {
