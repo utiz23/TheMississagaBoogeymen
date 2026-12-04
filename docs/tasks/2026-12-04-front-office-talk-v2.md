@@ -1,6 +1,6 @@
 # Task: Front office talk v2: explain the why, deal options, GM–agent opening
 
-- **State:** Ready (starts when FIX-G is merged; same files)
+- **State:** Running (operator "approved" 2026-12-04)
 - **Lane:** Discord (+ packages/db/src/front-office for pure rules)
 - **Risk:** medium (public bot text, contract terms; zero-tolerance rules unchanged)
 - **Slug:** fo-talk-v2 (branch `work/fo-talk-v2`, worktree `.claude/worktrees/fo-talk-v2`)
