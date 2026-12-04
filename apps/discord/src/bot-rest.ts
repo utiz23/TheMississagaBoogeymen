@@ -182,3 +182,29 @@ export function acceptButton(personId: number): unknown {
 export function answerButton(personId: number): unknown {
   return primaryButton('Answer', `press:answer:${String(personId)}`)
 }
+
+/**
+ * Show "<bot> is typing…" in a channel or thread (`POST /channels/{id}/typing`, answer 204). Discord
+ * shows it for about 10 seconds, or until the bot posts. It is a courtesy: this never throws and
+ * never blocks a reply. A failure is logged with the status or error kind only (never the token).
+ */
+export async function triggerTyping(
+  token: string,
+  channelId: string,
+  fetchImpl: typeof fetch = fetch,
+  log: (m: string) => void = () => undefined,
+): Promise<void> {
+  try {
+    const res = await call(
+      token,
+      'POST',
+      `/channels/${encodeURIComponent(channelId)}/typing`,
+      undefined,
+      false,
+      fetchImpl,
+    )
+    assertOk(res)
+  } catch (err: unknown) {
+    log(`[typing] ${err instanceof Error ? err.message : 'failed'}`)
+  }
+}
