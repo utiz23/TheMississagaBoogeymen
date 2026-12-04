@@ -42,7 +42,8 @@ const row = (over: Partial<AnnounceRow> = {}): AnnounceRow => ({
   threadId: THREAD,
   announcedAt: '2027-01-05T18:00:05.000Z',
   deal: { contractType: 'one-way', capHit: 4_000_000, lengthYears: 3, signedSeasonId: 1 },
-  gamertag: 'Player A',
+  gamertag: 'gt_player_a',
+  name: 'Player A',
   pressLevel: 'full',
   ...over,
 })
@@ -52,7 +53,8 @@ const change = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   playerId: 10,
   kind: 'overridden',
   threadId: THREAD,
-  gamertag: 'Player A',
+  gamertag: 'gt_player_a',
+  name: 'Player A',
   pressLevel: 'full',
   deal: { contractType: 'one-way', capHit: 5_500_000, lengthYears: 2 },
   ...over,
@@ -220,6 +222,27 @@ void test('an executed talk deal is announced once: Ray in the thread, Barlow in
   assert.equal(r.claims.n, 2)
 })
 
+void test('names: Ray, Hal and Barlow, an undo and an override use the site name; the gamertag is in no prompt and no post', async () => {
+  const r = rig()
+  const a = createAnnouncer(r.deps)
+  r.rows.push(
+    row({
+      deal: { contractType: 'one-way', capHit: 12_000_000, lengthYears: 3, signedSeasonId: 1 },
+    }),
+  )
+  r.changes.push(change({ id: 5 }), change({ id: 6, kind: 'reversed', deal: null }))
+  await a.run(ON)
+  await a.run(ON)
+  assert.ok(r.sent.length >= 4)
+  assert.ok(r.sent.some((s) => s.who === 'hal'))
+  assert.ok(r.sent.some((s) => s.who === 'barlow'))
+  for (const s of r.sent) {
+    assert.ok(!s.content.includes('gt_player_a'), `${s.who}: ${s.content}`)
+    assert.ok(s.content.includes('Player A'), `${s.who}: ${s.content}`)
+  }
+  for (const q of r.reqs) assert.ok(!`${q.system}\n${q.user}`.includes('gt_player_a'))
+})
+
 void test('the claim is made before the post and nothing is posted for a row that is not claimed', async () => {
   const order: string[] = []
   const r = rig()
@@ -354,7 +377,8 @@ void test('default deals: no single posts; ONE roundup after a quiet minute name
       id: 1,
       origin: 'default',
       acceptedBy: 'sully_default',
-      gamertag: 'Player A',
+      gamertag: 'gt_player_a',
+      name: 'Player A',
       threadId: null,
       deal: { contractType: 'one-way', capHit: 4_250_000, lengthYears: 3, signedSeasonId: 1 },
     }),
@@ -362,7 +386,8 @@ void test('default deals: no single posts; ONE roundup after a quiet minute name
       id: 2,
       origin: 'default',
       acceptedBy: 'sully_default',
-      gamertag: 'Player B',
+      gamertag: 'gt_player_b',
+      name: 'Player B',
       threadId: null,
       deal: { contractType: 'two-way', capHit: 850_000, lengthYears: 1, signedSeasonId: 1 },
     }),
@@ -375,7 +400,8 @@ void test('default deals: no single posts; ONE roundup after a quiet minute name
       id: 3,
       origin: 'default',
       acceptedBy: 'sully_default',
-      gamertag: 'Player C',
+      gamertag: 'gt_player_c',
+      name: 'Player C',
       threadId: null,
       deal: { contractType: 'one-way', capHit: 12_000_000, lengthYears: 5, signedSeasonId: 1 },
     }),
@@ -383,7 +409,8 @@ void test('default deals: no single posts; ONE roundup after a quiet minute name
       id: 4,
       origin: 'default',
       acceptedBy: 'sully_default',
-      gamertag: 'Player D',
+      gamertag: 'gt_player_d',
+      name: 'Player D',
       threadId: null,
       deal: { contractType: 'one-way', capHit: 6_500_000, lengthYears: 2, signedSeasonId: 1 },
     }),
@@ -421,7 +448,8 @@ void test('the roundup leaves out a "Leave me out" player and is not posted at a
     row({
       id: 2,
       origin: 'default',
-      gamertag: 'Player B',
+      gamertag: 'gt_player_b',
+      name: 'Player B',
       threadId: null,
       deal: { contractType: 'two-way', capHit: 850_000, lengthYears: 1, signedSeasonId: 1 },
     }),

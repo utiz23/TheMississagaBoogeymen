@@ -122,7 +122,7 @@ const termsOf = (d: { contractType: string; capHit: number; lengthYears: number 
 })
 
 const barlowDealOf = (r: AnnounceRow): BarlowDeal => ({
-  name: r.gamertag,
+  name: r.name,
   contractType: r.deal.contractType,
   capHit: r.deal.capHit,
   lengthYears: r.deal.lengthYears,
@@ -243,7 +243,7 @@ export function createAnnouncer(deps: AnnounceDeps): Announcer {
         speaker: s.name === 'hal' ? 'hal' : 'ray',
         key,
         present: [s.name === 'hal' ? 'hal' : 'ray'],
-        player: { name: row.gamertag, pressLevel: row.pressLevel },
+        player: { name: row.name, pressLevel: row.pressLevel },
         ...(terms === undefined ? {} : { deal: terms }),
         rosterNames: await names(),
       }

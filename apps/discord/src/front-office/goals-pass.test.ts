@@ -244,6 +244,9 @@ void test('check-in: the goal is claimed, then the starter, the thread and the p
     },
   ])
   assert.deepEqual(pitch?.msg.allowed_mentions, { parse: [] })
+  // the site name is the name; the gamertag is nowhere (thread name, starter, pitch)
+  const everything = JSON.stringify([r.fops.sent, r.fops.threads])
+  assert.ok(!everything.includes(p.gamertag), everything)
 })
 
 void test('check-in: a second pass posts nothing more (the goal is open)', async () => {
@@ -257,14 +260,15 @@ void test('check-in: a second pass posts nothing more (the goal is open)', async
   assert.equal(r.fake.goalsAll.length, 1)
 })
 
-void test('check-in: Hal pitches a deal of $10M or more and joins the thread', async () => {
+void test('check-in: Ray sets the stat goal even on a deal of $10M or more; Hal does not pitch or join', async () => {
   const r = rig()
   r.fake.add(player(1), 10_000_000)
   await goalPass(r.deps, NOW)
   const g = pitchGoal(r)
-  assert.equal(g.setter, 'hal')
-  assert.equal(r.fops.sent.at(-1)?.bot, 'hal')
-  assert.deepEqual(r.fops.joins, [{ bot: 'hal', threadId: g.threadId }])
+  assert.equal(g.setter, 'ray')
+  assert.equal(r.fops.sent.at(-1)?.bot, 'ray')
+  assert.ok(!r.fops.sent.some((s) => s.bot === 'hal'))
+  assert.deepEqual(r.fops.joins, [])
 })
 
 void test('check-in: Bunk sets a role goal when a fact supports it', async () => {

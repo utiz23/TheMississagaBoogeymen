@@ -124,7 +124,7 @@ test('preview: a table offer, a block, a skip and a "Leave me out" player are al
   assert.match(text, /"Leave me out": signed silently/)
   assert.match(text, /NOT SIGNED, BLOCKED/)
   assert.match(text, /over the cap by/)
-  assert.match(text, /SKIPPED[\s\S]*Player C: his talk is frozen/)
+  assert.match(text, /SKIPPED[\s\S]*Player C \(gt_player_C\): his talk is frozen/)
 })
 
 test('preview: open goals and a failed fair deal read are shown, not hidden', async () => {

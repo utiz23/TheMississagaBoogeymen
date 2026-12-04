@@ -128,7 +128,8 @@ void test('open talks: every eligibility rule is checked in code, with one fixed
               PLAYER_ID,
               {
                 id: PLAYER_ID,
-                gamertag: 'a',
+                gamertag: 'gt_a',
+                name: 'a',
                 discordId: PLAYER_DISCORD,
                 pressLevel: 'full',
                 isMember: false,
@@ -148,7 +149,8 @@ void test('open talks: every eligibility rule is checked in code, with one fixed
               PLAYER_ID,
               {
                 id: PLAYER_ID,
-                gamertag: 'a',
+                gamertag: 'gt_a',
+                name: 'a',
                 discordId: PLAYER_DISCORD,
                 pressLevel: 'out',
                 isMember: true,

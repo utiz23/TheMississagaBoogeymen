@@ -19,11 +19,13 @@ import { seasonsLeftOf } from '../news/memory/detect-contract-year.js'
 import { activeTitleSql } from './news-memory-sources.js'
 import {
   DISCORD_ID_SQL,
+  FO_DISPLAY_NAME_SQL,
   HUMAN_CURRENT_SQL,
   NEG_COLUMNS,
   contractFromDealRow,
   currentPlace,
   foDb,
+  foNameOf,
   isoOf,
   loadCalendar,
   negotiationFromRow,
@@ -392,7 +394,7 @@ export async function getCoachWord(playerId: number, d: FoDb = foDb()): Promise<
  */
 export function candidatesSql(clubSeasonId: number): SQL {
   return sql`select c.id, c.player_id, c.ai_name, c.is_ai, c.contract_type, c.cap_hit, c.length_years,
-      c.signed_season_id, p.gamertag, ${DISCORD_ID_SQL} as discord_user_id,
+      c.signed_season_id, p.gamertag, ${FO_DISPLAY_NAME_SQL} as name, ${DISCORD_ID_SQL} as discord_user_id,
       coalesce(pp.press_level, 'full') as press_level
     from player_contracts c
     join players p on p.id = c.player_id
@@ -463,6 +465,7 @@ export async function listDeadlineCandidates(
   const rows = await d.execute<
     Parameters<typeof contractFromDealRow>[0] & {
       gamertag: string
+      name: string | null
       discord_user_id: string | null
       press_level: string | null
     }
@@ -505,6 +508,7 @@ export async function listDeadlineCandidates(
       player: playerFromRow({
         id: contract.playerId,
         gamertag: r.gamertag,
+        name: foNameOf(r),
         discord_user_id: r.discord_user_id,
         press_level: r.press_level,
         is_member: true,

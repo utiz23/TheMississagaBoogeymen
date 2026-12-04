@@ -667,6 +667,7 @@ void test('claimAnnouncements maps the row, drops nothing private in, and a zero
     length_years: 2,
     signed_season_id: 2,
     gamertag: 'PlayerA',
+    name: 'Site Name',
     press_level: 'weird',
   }
   const [a] = await q.claimAnnouncements(5, NOW, stub([row]).db as never)
@@ -677,6 +678,10 @@ void test('claimAnnouncements maps the row, drops nothing private in, and a zero
     signedSeasonId: 2,
   })
   assert.equal(a?.pressLevel, 'out', 'an unknown press level reads as out')
+  assert.equal(a?.name, 'Site Name', 'the site display name rides along')
+  assert.equal(a?.gamertag, 'PlayerA')
+  const [b] = await q.claimAnnouncements(5, NOW, stub([{ ...row, name: '  ' }]).db as never)
+  assert.equal(b?.name, 'PlayerA', 'a blank name falls back to the gamertag')
   assert.equal(a?.executedAt, '2026-12-20T18:00:00.000Z')
   assert.ok(!('snapshot' in (a ?? {})))
 })
@@ -684,13 +689,29 @@ void test('claimAnnouncements maps the row, drops nothing private in, and a zero
 void test('the admin list carries the override note but no snapshot', async () => {
   const [a] = await q.listNegotiationsAdmin(
     10,
-    stub([{ ...talkRow(), override_note: 'why', gamertag: 'PlayerA' }]).db as never,
+    stub([{ ...talkRow(), override_note: 'why', gamertag: 'PlayerA', name: 'Site Name' }])
+      .db as never,
   )
   assert.equal(a?.overrideNote, 'why')
+  assert.equal(a?.name, 'Site Name')
+  assert.equal(a?.gamertag, 'PlayerA')
   assert.ok(!('snapshot' in (a ?? {})))
 })
 
 // ── Players and deals ────────────────────────────────────────────────────────
+
+const DISPLAY_NAME_TEXT = "coalesce(nullif(btrim(pp.player_name), ''), p.gamertag)"
+
+void test('every front office read of a player names him by the site display name', () => {
+  for (const t of [
+    text(q.playerSql(sql`p.id = ${1}`)),
+    text(q.claimAnnouncementsSql(5, NOW)),
+    text(q.listNegotiationsAdminSql(10)),
+  ]) {
+    assert.ok(t.includes(`${DISPLAY_NAME_TEXT} as name`), t)
+    assert.match(t, /left join player_profiles pp on pp\.player_id = p\.id/)
+  }
+})
 
 void test('a player read never returns an AI goalie, and the Discord id is validated', async () => {
   assert.match(text(q.playerSql(sql`p.id = ${1}`)), /where p\.ai_goalie_side is null and/)
@@ -703,6 +724,29 @@ void test('a player read never returns an AI goalie, and the Discord id is valid
   })
   assert.equal(bad.discordId, null)
   assert.equal(bad.pressLevel, 'out')
+  assert.equal(bad.name, 'A', 'no profile name: the gamertag')
+  assert.equal(
+    q.playerFromRow({
+      id: 3,
+      gamertag: 'gt_3',
+      name: 'Site Three',
+      discord_user_id: null,
+      press_level: 'full',
+      is_member: true,
+    }).name,
+    'Site Three',
+  )
+  assert.equal(
+    q.playerFromRow({
+      id: 4,
+      gamertag: 'gt_4',
+      name: '   ',
+      discord_user_id: null,
+      press_level: 'full',
+      is_member: true,
+    }).name,
+    'gt_4',
+  )
   const good = q.playerFromRow({
     id: '2',
     gamertag: 'B',

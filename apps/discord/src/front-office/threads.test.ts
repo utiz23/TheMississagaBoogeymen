@@ -5,7 +5,7 @@ import { foThreadName, joinOpenFoThreads, watchFoThreads } from './threads.ts'
 const GUILD = '111111111111111111'
 const CHAN = '222222222222222222'
 
-void test('the thread name is "Contract talks: <gamertag>", cut at 100 characters', () => {
+void test('the thread name is "Contract talks: <site name>", cut at 100 characters', () => {
   assert.equal(foThreadName(' Player A '), 'Contract talks: Player A')
   assert.equal(foThreadName('x'.repeat(200)).length, 100)
 })

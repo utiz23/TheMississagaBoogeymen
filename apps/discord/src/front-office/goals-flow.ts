@@ -92,8 +92,8 @@ const reason = (err: unknown): string => (err instanceof Error ? err.message : S
 
 // ── words and facts ──────────────────────────────────────────────────────────
 
-export function goalThreadName(gamertag: string): string {
-  return `Season goal: ${gamertag.trim()}`.slice(0, 100)
+export function goalThreadName(name: string): string {
+  return `Season goal: ${name.trim()}`.slice(0, 100)
 }
 
 /** The public facts of a goal for a line. `actual` is added for a result line. */
@@ -209,7 +209,7 @@ export async function writeGoalLine(
         speaker: a.speaker,
         key: a.key,
         present: [a.speaker],
-        player: { name: a.player.gamertag, pressLevel: a.player.pressLevel },
+        player: { name: a.player.name, pressLevel: a.player.pressLevel },
         facts: { goal: a.fact },
         ...(a.rosterNames === undefined ? {} : { rosterNames: a.rosterNames }),
       },
@@ -264,7 +264,7 @@ export function goalSetText(spec: GoalSpec, player: FoPlayer): string | null {
   const brief = makeBrief({
     speaker: 'ray',
     key: 'goal_pitch',
-    player: { name: player.gamertag, pressLevel: player.pressLevel },
+    player: { name: player.name, pressLevel: player.pressLevel },
     facts: { goal: fact },
   })
   if (brief === null) return null

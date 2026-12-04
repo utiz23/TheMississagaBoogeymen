@@ -187,6 +187,7 @@ export function buildFixtures(spec: WorldSpec, seed: number): BuiltFixtures {
     players.push({
       id: f.id,
       gamertag: `player_${k.toLowerCase()}`,
+      name: nameOf(k),
       discordId: f.discordId,
       pressLevel: spec.press?.[k] ?? 'full',
       isMember: !(spec.notMember ?? []).includes(k),

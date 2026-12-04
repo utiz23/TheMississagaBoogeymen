@@ -222,6 +222,26 @@ void test('an injection changes no brief field: the numbers and names come from 
   assert.equal(briefContext(evil).dealSigned, false)
 })
 
+void test('names: the site name is allowed; the gamertag only when the player typed it', () => {
+  const player = { name: 'Site Name', gamertag: 'xX_gt_Xx', pressLevel: 'full' as const }
+  const none = makeBrief(fxInput('hold', 'ray', 'full', { player, playerText: 'two seasons' }))
+  assert.ok(none !== null)
+  assert.deepEqual(briefContext(none).allowedNames, ['Site Name'])
+  assert.ok(lineProblems('Site Name, I hear you.', briefContext(none)).length === 0)
+  assert.ok(
+    lineProblems('xX_gt_Xx, I hear you.', briefContext(none)).some(
+      (p) => p.code === 'name_not_allowed',
+    ),
+    'the gamertag is not a name the model may use unprompted',
+  )
+  const typed = makeBrief(
+    fxInput('hold', 'ray', 'full', { player, playerText: 'call me xx_GT_xx, two seasons' }),
+  )
+  assert.ok(typed !== null)
+  assert.deepEqual(briefContext(typed).allowedNames, ['Site Name', 'xX_gt_Xx'])
+  assert.ok(!JSON.stringify(typed).includes('undefined'))
+})
+
 // ── makeBrief ──────────────────────────────────────────────────────────────
 
 void test('"Leave me out" gets no brief, so no line', () => {

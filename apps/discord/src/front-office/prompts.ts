@@ -438,7 +438,11 @@ export interface FoBriefInput {
   key: FoLineKey
   /** The speakers in the thread now, for the pair attitude. */
   present?: readonly FoSpeaker[]
-  player: { name: string; pressLevel: FoPressLevel }
+  /**
+   * `name` is the site display name: every line says it. `gamertag` (optional) is allowed in the
+   * line check only when the player typed it himself in this message.
+   */
+  player: { name: string; gamertag?: string; pressLevel: FoPressLevel }
   decision?: FoDecisionView
   /** The terms of a deal that is signed (announce, override, toast, deadline). */
   deal?: DealTerms
@@ -460,6 +464,8 @@ export interface FoBrief {
   readonly key: FoLineKey
   readonly present: readonly FoSpeaker[]
   readonly playerName: string
+  /** The player's gamertag, only when he typed it in his own message (then a line may repeat it). */
+  readonly typedGamertag?: string
   readonly pressLevel: 'full' | 'easy'
   readonly stance: Stance | null
   readonly offer: DealTerms | null
@@ -545,6 +551,13 @@ function factNumbers(f: FoFacts): number[] {
   return n
 }
 
+/** True when the player's own text holds `word` as a whole word (any case). */
+function typedBy(text: string | null | undefined, word: string): boolean {
+  if (text === null || text === undefined) return false
+  const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])`, 'iu').test(text)
+}
+
 /**
  * Makes the one thing a writer takes. Returns null when there must be no line: the player chose
  * "Leave me out" (a line about him is never written), or the speaker may not speak this key.
@@ -582,11 +595,17 @@ export function makeBrief(input: FoBriefInput): FoBrief | null {
   const namedDeals = (facts.deals ?? []).flatMap((d) =>
     d.who === 'named' && d.name !== undefined ? [d.name] : [],
   )
+  const gt = input.player.gamertag?.trim()
+  const typedGamertag =
+    gt !== undefined && gt !== '' && gt !== input.player.name && typedBy(input.playerText, gt)
+      ? gt
+      : undefined
   const brief: FoBrief = {
     speaker: input.speaker,
     key,
     present: [...new Set([input.speaker, ...(input.present ?? [])])],
     playerName: input.player.name,
+    ...(typedGamertag === undefined ? {} : { typedGamertag }),
     pressLevel,
     stance: input.decision?.stance ?? null,
     offer: offer === null ? null : copyTerms(offer),
@@ -609,6 +628,7 @@ export function briefContext(brief: FoBrief): FoLineContext {
     // The deadline label is code text (dates, month names): it is masked like a name.
     allowedNames: [
       brief.playerName,
+      ...(brief.typedGamertag === undefined ? [] : [brief.typedGamertag]),
       ...brief.askedNames,
       ...(brief.facts.deadlineLabel === undefined ? [] : [brief.facts.deadlineLabel]),
     ],

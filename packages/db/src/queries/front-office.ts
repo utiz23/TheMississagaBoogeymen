@@ -392,9 +392,24 @@ export const HUMAN_CURRENT_SQL = sql`(
     select 1 from ea_member_season_stats e
     where e.player_id = p.id and e.game_title_id = (${activeTitleSql()}))))`
 
+/**
+ * The name the front office uses for a player: the site display name (the profile's name when set,
+ * else the gamertag), as the press and news code do (`DISPLAY_NAME` in `news-press.ts`). `p` =
+ * players, `pp` = player_profiles (left joined).
+ */
+export const FO_DISPLAY_NAME_SQL = sql`coalesce(nullif(btrim(pp.player_name), ''), p.gamertag)`
+
+/** The display name of a row: `name` when it has text, else the gamertag. */
+export const foNameOf = (r: { name?: string | null; gamertag: string }): string => {
+  const n = typeof r.name === 'string' ? r.name.trim() : ''
+  return n === '' ? r.gamertag : n
+}
+
 type PlayerRaw = {
   id: number | string
   gamertag: string
+  /** The site display name; absent or blank reads as the gamertag. */
+  name?: string | null
   discord_user_id: string | null
   press_level: string | null
   is_member: boolean
@@ -410,6 +425,7 @@ export function playerFromRow(r: PlayerRaw): FoPlayer {
   return {
     id: num(r.id),
     gamertag: r.gamertag,
+    name: foNameOf(r),
     discordId: id !== null && DISCORD_USER_ID_RE.test(id) ? id : null,
     pressLevel: pressLevelOf(r.press_level),
     isMember: r.is_member,
@@ -418,7 +434,7 @@ export function playerFromRow(r: PlayerRaw): FoPlayer {
 
 /** An AI goalie is never returned (no human player). */
 export function playerSql(where: SQL): SQL {
-  return sql`select p.id, p.gamertag, ${DISCORD_ID_SQL} as discord_user_id,
+  return sql`select p.id, p.gamertag, ${FO_DISPLAY_NAME_SQL} as name, ${DISCORD_ID_SQL} as discord_user_id,
       coalesce(pp.press_level, 'full') as press_level, ${HUMAN_CURRENT_SQL} as is_member
     from players p
     left join player_profiles pp on pp.player_id = p.id
@@ -1269,7 +1285,7 @@ export function claimAnnouncementsSql(limit: number, now: Date): SQL {
     select x.id, x.player_id, x.club_season_id, x.origin, x.mode, x.executed_contract_id,
       x.executed_at, x.accepted_by, x.thread_id, x.announced_at,
       c.contract_type, c.cap_hit, c.length_years, c.signed_season_id,
-      p.gamertag, coalesce(pp.press_level, 'full') as press_level
+      p.gamertag, ${FO_DISPLAY_NAME_SQL} as name, coalesce(pp.press_level, 'full') as press_level
     from claimed x
     join player_contracts c on c.id = x.executed_contract_id
     join players p on p.id = x.player_id
@@ -1293,6 +1309,7 @@ type AnnounceRaw = {
   length_years: number | string
   signed_season_id: number | string
   gamertag: string
+  name?: string | null
   press_level: string | null
 }
 
@@ -1321,6 +1338,7 @@ export async function claimAnnouncements(
       signedSeasonId: num(r.signed_season_id),
     },
     gamertag: r.gamertag,
+    name: foNameOf(r),
     pressLevel: pressLevelOf(r.press_level),
   }))
 }
@@ -1329,15 +1347,18 @@ export async function claimAnnouncements(
 
 export interface AdminNegotiation extends Omit<NegotiationRow, 'snapshot'> {
   gamertag: string
+  /** The site display name. */
+  name: string
   /** PRIVATE: the operator's reason for an override. Admin page only. */
   overrideNote: string | null
 }
 
 /** The admin page's list: no snapshot (the page needs none), with the private override note. */
 export function listNegotiationsAdminSql(limit: number): SQL {
-  return sql`select ${NEG_COLUMNS}, n.override_note, p.gamertag
+  return sql`select ${NEG_COLUMNS}, n.override_note, p.gamertag, ${FO_DISPLAY_NAME_SQL} as name
     from front_office_negotiations n
     join players p on p.id = n.player_id
+    left join player_profiles pp on pp.player_id = p.id
     order by n.id desc
     limit ${limit}`
 }
@@ -1346,9 +1367,9 @@ export async function listNegotiationsAdmin(
   limit = 100,
   d: FoDb = foDb(),
 ): Promise<AdminNegotiation[]> {
-  const rows = await d.execute<NegRaw & { override_note: string | null; gamertag: string }>(
-    listNegotiationsAdminSql(Math.max(1, Math.min(500, Math.trunc(limit)))),
-  )
+  const rows = await d.execute<
+    NegRaw & { override_note: string | null; gamertag: string; name?: string | null }
+  >(listNegotiationsAdminSql(Math.max(1, Math.min(500, Math.trunc(limit)))))
   return rows.map((r) => {
     const row = negotiationFromRow(r)
     // field by field on purpose: the snapshot never rides along by a spread
@@ -1375,6 +1396,7 @@ export async function listNegotiationsAdmin(
       announcedAt: row.announcedAt,
       endedReason: row.endedReason,
       gamertag: r.gamertag,
+      name: foNameOf(r),
       overrideNote: r.override_note,
     }
   })

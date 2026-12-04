@@ -62,6 +62,10 @@ void test('claimChanges claims only reversed (announced before) and overridden (
       'no private column is read',
     )
     assert.ok(!/state = 'executed'/.test(q.text), "executed talks are F5's claim")
+    assert.ok(
+      q.text.includes("coalesce(nullif(btrim(pp.player_name), ''), p.gamertag) as name"),
+      'the site display name is read',
+    )
   }
 })
 
@@ -73,6 +77,7 @@ void test('claimChanges maps rows: an undo carries no terms, an override carries
         player_id: 10,
         thread_id: 'T',
         gamertag: 'Player A',
+        name: 'Site A',
         press_level: 'easy',
         contract_type: null,
       },
@@ -93,12 +98,18 @@ void test('claimChanges maps rows: an undo carries no terms, an override carries
         player_id: 12,
         thread_id: null,
         gamertag: 'Player C',
+        name: '  ',
         press_level: 'full',
         contract_type: null,
       },
     ],
   ])
   const rows = await s.claimChanges(5)
+  // the name is the site display name; a missing or blank one reads as the gamertag
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['Site A', 'Player B', 'Player C'],
+  )
   assert.deepEqual(rows, [
     {
       id: 7,
@@ -106,6 +117,7 @@ void test('claimChanges maps rows: an undo carries no terms, an override carries
       kind: 'reversed',
       threadId: 'T',
       gamertag: 'Player A',
+      name: 'Site A',
       pressLevel: 'easy',
       deal: null,
     },
@@ -115,6 +127,7 @@ void test('claimChanges maps rows: an undo carries no terms, an override carries
       kind: 'overridden',
       threadId: null,
       gamertag: 'Player B',
+      name: 'Player B',
       pressLevel: 'out',
       deal: { contractType: 'two-way', capHit: 850000, lengthYears: 1 },
     },
@@ -124,6 +137,7 @@ void test('claimChanges maps rows: an undo carries no terms, an override carries
       kind: 'overridden',
       threadId: null,
       gamertag: 'Player C',
+      name: 'Player C',
       pressLevel: 'full',
       deal: null,
     },

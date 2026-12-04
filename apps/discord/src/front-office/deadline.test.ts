@@ -671,7 +671,7 @@ test('run: no model is called (the deadline deps hold no model, and the code imp
 })
 
 test('Sully line: a template with the exact terms; none for "Leave me out"', () => {
-  const full = sullyDeadlineLine({ gamertag: 'Player A', pressLevel: 'full' }, STANDING_4M, [
+  const full = sullyDeadlineLine({ name: 'Player A', pressLevel: 'full' }, STANDING_4M, [
     'Player A',
     'Player B',
   ])
@@ -680,7 +680,7 @@ test('Sully line: a template with the exact terms; none for "Leave me out"', () 
     'Sully Price, for Player A: we take the standing offer. $4M a season for 3 seasons.',
   )
   assert.equal(
-    sullyDeadlineLine({ gamertag: 'Player A', pressLevel: 'out' }, STANDING_4M, ['Player A']),
+    sullyDeadlineLine({ name: 'Player A', pressLevel: 'out' }, STANDING_4M, ['Player A']),
     null,
   )
 })

@@ -144,6 +144,8 @@ export type PlanStatus = 'sign' | 'blocked' | 'skip' | 'wait'
 export interface PlanItem {
   playerId: number
   gamertag: string
+  /** The site display name: what Sully's line says. */
+  name: string
   pressLevel: FoPressLevel
   /** "Leave me out": signed with no public line. */
   silent: boolean
@@ -241,6 +243,7 @@ export function buildPlan(input: PlanInput): DeadlinePlan {
     const base: PlanItem = {
       playerId: c.player.id,
       gamertag: c.player.gamertag,
+      name: c.player.name,
       pressLevel: c.player.pressLevel,
       silent: c.player.pressLevel === 'out',
       contract: c.contract,
@@ -456,7 +459,7 @@ const LINE_TRIES = 3
 
 /** Sully's public line for one signed player. Null when no line may be posted (a "Leave me out" player). */
 export function sullyDeadlineLine(
-  item: Pick<PlanItem, 'gamertag' | 'pressLevel'>,
+  item: Pick<PlanItem, 'name' | 'pressLevel'>,
   terms: DealTerms,
   rosterNames: readonly string[],
 ): string | null {
@@ -464,7 +467,7 @@ export function sullyDeadlineLine(
     speaker: 'sully',
     key: 'deadline',
     present: ['sully'],
-    player: { name: item.gamertag, pressLevel: item.pressLevel },
+    player: { name: item.name, pressLevel: item.pressLevel },
     deal: terms,
     rosterNames,
   })

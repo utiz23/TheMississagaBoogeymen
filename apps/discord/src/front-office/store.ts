@@ -267,7 +267,7 @@ export async function loadFoDbStore(args: {
     auditFo: (entry, now) => m.auditFo(entry, now, db),
     listNegotiationsAdmin: async (limit) =>
       (await m.listNegotiationsAdmin(limit, db)).map(
-        ({ gamertag: _g, overrideNote: _o, ...row }) => row,
+        ({ gamertag: _g, name: _n, overrideNote: _o, ...row }) => row,
       ),
   }
   return createFoServiceStore({

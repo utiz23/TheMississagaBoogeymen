@@ -101,7 +101,8 @@ export const contractOf = (playerId: number, capHit = 3_000_000): FoContract => 
 
 export const playerOf = (id: number, pressLevel: FoPressLevel = 'full'): FoPlayer => ({
   id,
-  gamertag: `Player ${String.fromCharCode(64 + id)}`,
+  gamertag: `gt_player_${String.fromCharCode(64 + id)}`,
+  name: `Player ${String.fromCharCode(64 + id)}`,
   discordId: `7000000000000000${String(id).padStart(2, '0')}`,
   pressLevel,
   isMember: true,

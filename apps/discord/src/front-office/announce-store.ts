@@ -24,6 +24,8 @@ export interface ChangeRow {
   kind: 'reversed' | 'overridden'
   threadId: string | null
   gamertag: string
+  /** The site display name: the name every line and post uses. */
+  name: string
   pressLevel: FoPressLevel
   /** `overridden`: the player's approved deal now (the one the operator set); `reversed`: null (the line names no terms). */
   deal: { contractType: string; capHit: number; lengthYears: number } | null
@@ -52,6 +54,12 @@ const pressOf = (v: unknown): FoPressLevel =>
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
+/** The site display name; a missing or blank one reads as the gamertag. */
+const siteName = (name: string | null, gamertag: string): string => {
+  const n = name === null ? '' : name.trim()
+  return n === '' ? gamertag : n
+}
+
 function changeRow(r: Record<string, unknown>, kind: ChangeRow['kind']): ChangeRow {
   const hasDeal = r['contract_type'] !== null && r['contract_type'] !== undefined
   return {
@@ -60,6 +68,7 @@ function changeRow(r: Record<string, unknown>, kind: ChangeRow['kind']): ChangeR
     kind,
     threadId: str(r['thread_id']),
     gamertag: String(r['gamertag']),
+    name: siteName(str(r['name']), String(r['gamertag'])),
     pressLevel: pressOf(r['press_level']),
     deal:
       kind === 'overridden' && hasDeal
@@ -116,6 +125,7 @@ export function createAnnounceStore(deps: {
           returning n.id, n.player_id, n.thread_id, n.base_contract_id
         )
         select x.id, x.player_id, x.thread_id, p.gamertag,
+          coalesce(nullif(btrim(pp.player_name), ''), p.gamertag) as name,
           coalesce(pp.press_level, 'full') as press_level,
           null::text as contract_type, null::int as cap_hit, null::int as length_years
         from claimed x
@@ -136,6 +146,7 @@ export function createAnnounceStore(deps: {
           returning n.id, n.player_id, n.thread_id
         )
         select x.id, x.player_id, x.thread_id, p.gamertag,
+          coalesce(nullif(btrim(pp.player_name), ''), p.gamertag) as name,
           coalesce(pp.press_level, 'full') as press_level,
           c.contract_type, c.cap_hit, c.length_years
         from claimed x

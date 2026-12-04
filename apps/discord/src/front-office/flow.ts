@@ -229,10 +229,10 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     let talk: NegotiationRow
     try {
       const rootId = await ops.send('ray', channel, {
-        content: `${mention === null ? player.gamertag : `<@${mention}>`} opened contract talks.`,
+        content: `${mention === null ? player.name : `<@${mention}>`} opened contract talks.`,
         allowed_mentions: mention === null ? { parse: [] } : { parse: [], users: [mention] },
       })
-      threadId = await ops.thread('ray', channel, rootId, foThreadName(player.gamertag))
+      threadId = await ops.thread('ray', channel, rootId, foThreadName(player.name))
       talk = await store.updateNegotiation(opened.row.id, { threadId })
     } catch (err: unknown) {
       // F9: "a failed thread start leaves no talk". `cancelled` frees the slot. If even this fails

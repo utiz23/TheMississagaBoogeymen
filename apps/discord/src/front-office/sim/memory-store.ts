@@ -296,7 +296,7 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
       id: mem.nextContractId++,
       ownerKey: base?.ownerKey ?? `p${String(cur.playerId)}`,
       playerId: cur.playerId,
-      name: base?.name ?? player?.gamertag ?? 'Player',
+      name: base?.name ?? player?.name ?? 'Player',
       isAi: false,
       contractType: terms.contractType,
       capHit: terms.capHit,
@@ -513,6 +513,7 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
             signedSeasonId: t.clubSeasonId,
           },
           gamertag: p.gamertag,
+          name: p.name,
           pressLevel: p.pressLevel,
         })
       }
@@ -534,6 +535,7 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
               kind: 'reversed',
               threadId: t.threadId,
               gamertag: p.gamertag,
+              name: p.name,
               pressLevel: p.pressLevel,
               deal: null,
             })
@@ -547,6 +549,7 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
             kind: 'overridden',
             threadId: t.threadId,
             gamertag: p.gamertag,
+            name: p.name,
             pressLevel: p.pressLevel,
             deal:
               c === null
@@ -603,7 +606,7 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
         id: mem.nextContractId++,
         ownerKey: base?.ownerKey ?? `p${String(playerId)}`,
         playerId,
-        name: base?.name ?? st.players.get(playerId)?.gamertag ?? 'Player',
+        name: base?.name ?? st.players.get(playerId)?.name ?? 'Player',
         isAi: false,
         contractType: terms.contractType,
         capHit: terms.capHit,

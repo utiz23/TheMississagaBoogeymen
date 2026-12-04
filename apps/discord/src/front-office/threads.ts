@@ -8,7 +8,7 @@ import {
 } from '../press/thread-join.ts'
 
 /**
- * Talk threads. Ray starts the public thread "Contract talks: <gamertag>" under the front office
+ * Talk threads. Ray starts the public thread "Contract talks: <name>" under the front office
  * channel, so Ray is a member and his client receives its messages. After a restart, and every
  * five minutes, Ray joins any active thread of the channel he is not in (a failed join, a thread
  * that was opened while the service was down). Joins are spaced and a 429 is retried with a bound
@@ -18,8 +18,8 @@ import {
 export { DiscordHttpError, JOIN_RETRY, JOIN_SPACING_MS, RECHECK_MS }
 
 /** The thread name of a talk (Discord allows 100 characters). */
-export function foThreadName(gamertag: string): string {
-  return `Contract talks: ${gamertag.trim()}`.slice(0, 100)
+export function foThreadName(name: string): string {
+  return `Contract talks: ${name.trim()}`.slice(0, 100)
 }
 
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err))

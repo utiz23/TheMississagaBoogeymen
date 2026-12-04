@@ -283,6 +283,7 @@ void test('coachWordOf: a goalie is measured by save percentage', () => {
 const candRow = (id: number, over: Record<string, unknown> = {}) => ({
   ...deal(id, { player_id: id, length_years: 2, signed_season_id: 1 }),
   gamertag: `P${String(id)}`,
+  name: `Site ${String(id)}`,
   discord_user_id: '123456789012345678',
   press_level: 'full',
   ...over,
@@ -300,6 +301,7 @@ void test('the candidate statement leaves out no-sign players and players with a
     /not exists \( select 1 from front_office_negotiations n where n\.player_id = p\.id and n\.club_season_id = \$\d+ and n\.state = 'executed'\)/,
   )
   assert.match(t, /p\.ai_goalie_side is null/)
+  assert.ok(t.includes("coalesce(nullif(btrim(pp.player_name), ''), p.gamertag) as name"))
 })
 
 void test('listDeadlineCandidates: only deals with one season left; the last offer is the newest turn offer, else the sheet', async () => {
@@ -345,6 +347,15 @@ void test('listDeadlineCandidates: only deals with one season left; the last off
   assert.deepEqual(
     out.map((c) => c.player.id),
     [1, 3, 4],
+  )
+  assert.deepEqual(
+    out.map((c) => [c.player.name, c.player.gamertag]),
+    [
+      ['Site 1', 'P1'],
+      ['Site 3', 'P3'],
+      ['Site 4', 'P4'],
+    ],
+    'the site name is the name; the gamertag stays',
   )
   const [c1, c3, c4] = out
   assert.deepEqual(c1?.lastOffer, { contractType: 'two-way', capHit: 2_050_000, seasons: 2 })

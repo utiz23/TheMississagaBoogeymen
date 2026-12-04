@@ -258,9 +258,9 @@ async function loadRoster(deps: GoalsDeps, clubSeasonId: number): Promise<Roster
   return { entries, contracts }
 }
 
-/** The gamertags the line checks must not let a line name (the roster). */
+/** The names the line checks must not let a line name (the roster): the site name and the gamertag of each player. */
 const rosterNamesOf = (entries: readonly RosterEntry[]): string[] =>
-  entries.map((e) => e.player.gamertag)
+  entries.flatMap((e) => [e.player.name, e.player.gamertag])
 
 // ── results ──────────────────────────────────────────────────────────────────
 
@@ -310,7 +310,7 @@ async function checkGoals(deps: GoalsDeps, now: Date, early: boolean): Promise<n
       const p = await deps.store.getPlayer(c.playerId)
       if (p !== null) {
         players.set(p.id, p)
-        names.push(p.gamertag)
+        names.push(p.name, p.gamertag)
       }
     }
     rosterNames = names
@@ -500,7 +500,7 @@ async function startCheckIn(
       'ray',
       deps.config.channelId,
       starterId,
-      goalThreadName(player.gamertag),
+      goalThreadName(player.name),
     )
     await deps.store.updateGoal(claim.id, { threadId })
     const line = await writeGoalLine(deps, {

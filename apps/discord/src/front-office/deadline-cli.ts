@@ -65,12 +65,18 @@ function whyText(i: PlanItem): string {
   return `the standing deal (fair deal with good will ${signed(i.goodwill)} and the coach's word ${signed(i.coach)})`
 }
 
+/** Admin text only: the site name, and the gamertag beside it when the two differ. */
+const who = (i: Pick<PlanItem, 'name' | 'gamertag'>): string =>
+  i.name === i.gamertag ? i.name : `${i.name} (${i.gamertag})`
+const whoOf = (p: { name: string; gamertag: string } | null): string | null =>
+  p === null ? null : who(p)
+
 function signLines(n: number, i: PlanItem, season: FoClubSeason, cap: CapSheetView): string[] {
   const terms = i.terms
   if (terms === null) return []
   const last = sheetLabels(cap, terms.seasons, season.label).end
   const out = [
-    `${String(n)}. ${i.gamertag}`,
+    `${String(n)}. ${who(i)}`,
     `   now:    ${i.contract.contractType}, ${formatUsd(i.contract.capHit)} a season, ends with this season`,
     `   signed: ${termsText(terms)}, last season ${last}`,
     `   why:    ${whyText(i)}`,
@@ -140,19 +146,19 @@ export function formatPreview(a: {
     out.push('NOT SIGNED, BLOCKED (the run records this and signs by hand only):')
     for (const i of blocked)
       out.push(
-        `- ${i.gamertag}: wanted ${i.terms === null ? 'n/a' : termsText(i.terms)}. ${i.reason ?? 'blocked'}.`,
+        `- ${who(i)}: wanted ${i.terms === null ? 'n/a' : termsText(i.terms)}. ${i.reason ?? 'blocked'}.`,
       )
   }
   if (skip.length > 0) {
     out.push('')
     out.push('SKIPPED (the run leaves these alone):')
     for (const i of skip)
-      out.push(`- ${i.gamertag}: ${i.skip === null ? 'skipped' : SKIP_TEXT[i.skip]}`)
+      out.push(`- ${who(i)}: ${i.skip === null ? 'skipped' : SKIP_TEXT[i.skip]}`)
   }
   if (wait.length > 0) {
     out.push('')
     out.push('CANNOT READ YET (the run tries again on its next pass):')
-    for (const i of wait) out.push(`- ${i.gamertag}: ${i.reason ?? 'not readable'}`)
+    for (const i of wait) out.push(`- ${who(i)}: ${i.reason ?? 'not readable'}`)
   }
   out.push('')
   out.push(
@@ -187,7 +193,7 @@ export async function previewDeadline(deps: PreviewDeps): Promise<string[]> {
   const noSignIds = await deps.store.listNoSignPlayerIds(season.id)
   const noSign: string[] = []
   for (const id of noSignIds)
-    noSign.push((await deps.store.getPlayer(id))?.gamertag ?? `player ${String(id)}`)
+    noSign.push(whoOf(await deps.store.getPlayer(id)) ?? `player ${String(id)}`)
   const read: DeadlineReadDeps = {
     store: deps.store,
     web: deps.web,

@@ -53,7 +53,8 @@ export const player = (
   over: Partial<FoPlayer> = {},
 ): FoPlayer => ({
   id,
-  gamertag: `Player ${String.fromCharCode(64 + id)}`,
+  gamertag: `gt_player_${String.fromCharCode(64 + id)}`,
+  name: `Player ${String.fromCharCode(64 + id)}`,
   discordId: `9000000000000000${String(id).padStart(2, '0')}`,
   pressLevel,
   isMember: true,

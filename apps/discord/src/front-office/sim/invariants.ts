@@ -363,9 +363,7 @@ export class Monitor {
   }
 
   private nameOfPlayer(id: number): string {
-    const k = PLAYER_KEYS.find(
-      (x) => this.w.ms.st.players.get(id)?.gamertag === `player_${x.toLowerCase()}`,
-    )
+    const k = PLAYER_KEYS.find((x) => this.w.ms.st.players.get(id)?.name === nameOf(x))
     return k === undefined ? `player ${String(id)}` : nameOf(k)
   }
 
@@ -477,6 +475,20 @@ export class Monitor {
         found.length === 0,
         step,
         `post ${String(p.n)} holds a sentinel ${found.join(',')}`,
+      )
+      // the site name is the name in every post: a gamertag appears only when the player typed it
+      const gts = this.w.ms.st.players
+      const gtLeak = [...gts.values()].filter(
+        (pl) =>
+          pl.gamertag !== pl.name &&
+          new RegExp(`\\b${pl.gamertag}\\b`, 'i').test(p.content) &&
+          !this.texts.some((t) => new RegExp(`\\b${pl.gamertag}\\b`, 'i').test(t)),
+      )
+      this.count(
+        'I6',
+        gtLeak.length === 0,
+        step,
+        `post ${String(p.n)} (${p.bot}) names a player by gamertag, not the site name`,
       )
       const leak = priv.filter((n) => hit(p.content, n))
       this.count(

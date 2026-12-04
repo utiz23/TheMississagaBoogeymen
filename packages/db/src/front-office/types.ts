@@ -146,6 +146,11 @@ export interface FoClubSeason {
 export interface FoPlayer {
   id: number
   gamertag: string
+  /**
+   * The site display name (the profile's name when set, else the gamertag). Every line, post and
+   * thread name uses this, never the gamertag.
+   */
+  name: string
   /** The Discord user id; null for a player with no login. */
   discordId: string | null
   pressLevel: FoPressLevel
@@ -240,6 +245,8 @@ export interface AnnounceRow {
   announcedAt: string
   deal: { contractType: string; capHit: number; lengthYears: number; signedSeasonId: number }
   gamertag: string
+  /** The site display name: what every line and post says. */
+  name: string
   pressLevel: FoPressLevel
 }
 

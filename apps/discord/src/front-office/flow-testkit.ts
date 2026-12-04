@@ -321,7 +321,8 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
         PLAYER_ID,
         {
           id: PLAYER_ID,
-          gamertag: 'player_a',
+          gamertag: 'gt_player_a',
+          name: 'player_a',
           discordId: PLAYER_DISCORD,
           pressLevel: 'full',
           isMember: true,
@@ -331,7 +332,8 @@ export function fakeStore(over: Partial<FakeStoreState> = {}, now: () => Date = 
         MATE_ID,
         {
           id: MATE_ID,
-          gamertag: 'player_b',
+          gamertag: 'gt_player_b',
+          name: 'player_b',
           discordId: MATE_DISCORD,
           pressLevel: 'full',
           isMember: true,

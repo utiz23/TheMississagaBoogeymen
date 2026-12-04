@@ -319,7 +319,7 @@ export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | 
     speaker: a.speaker,
     key: a.key,
     present: c.present,
-    player: { name: c.name, pressLevel: c.player.pressLevel },
+    player: { name: c.name, gamertag: c.player.gamertag, pressLevel: c.player.pressLevel },
     ...(a.decision === undefined ? {} : { decision: a.decision }),
     ...(a.deal === undefined ? {} : { deal: a.deal }),
     ...(a.facts === undefined ? {} : { facts: a.facts }),
@@ -393,7 +393,7 @@ export async function makeCtx(
   return {
     talk,
     player,
-    name: self?.name ?? player.gamertag,
+    name: self?.name ?? player.name,
     text,
     askedNames: named.map((n) => n.name),
     rosterNames: info.names,
