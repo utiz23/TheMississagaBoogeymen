@@ -103,6 +103,9 @@ test('the dossier of the trial sample: urgent first, the position split, the nor
     [...order].sort((x, y) => x - y),
   )
   at('$13.4M a season')
+  // Game days are Edmonton days: 03:10 UTC on Dec 4 is the evening of Dec 3.
+  at('- Dec 3, defence: 0 goals, 2 assists')
+  at('- Dec 3, defence: 1 goal, 0 assists')
   at('his contract year')
   at('OPEN (running): 1.5 points a game over the next 8 games')
   at('1.35 points a game over 26 games this season, against 2.33 for his career: a down year')

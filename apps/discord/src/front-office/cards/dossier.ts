@@ -170,15 +170,30 @@ function goalsSection(b: DossierBundle): string[] {
     missed: 'missed',
   }
   for (const g of shown)
-    out.push(`- ${word[g.status] ?? g.status}: ${g.text} (set by ${g.setter}).`)
+    out.push(
+      `- ${word[g.status] ?? g.status}: ${g.text} (set by ${g.setter.slice(0, 1).toUpperCase()}${g.setter.slice(1)}).`,
+    )
   return out
 }
 
+/** "Dec 3" in America/Edmonton (the containers run UTC: a late game is the day before in UTC terms). */
+function edmontonDay(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10)
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Edmonton',
+    month: 'short',
+    day: 'numeric',
+  }).format(d)
+}
+
 function gameLine(g: CountedGame): string {
-  const day = g.playedAt.slice(5, 10)
+  const day = edmontonDay(g.playedAt)
   if (g.position === 'G')
     return `- ${day}, goalie: ${String(g.saves)} saves on ${String(g.shotsAgainst)} shots`
-  return `- ${day}, ${GROUP_WORD[g.position]}: ${String(g.goals)} goals, ${String(g.assists)} assists`
+  const n = (count: number, word: string): string =>
+    `${String(count)} ${word}${count === 1 ? '' : 's'}`
+  return `- ${day}, ${GROUP_WORD[g.position]}: ${n(g.goals, 'goal')}, ${n(g.assists, 'assist')}`
 }
 
 function lastGamesSection(b: DossierBundle): string[] {
@@ -249,17 +264,22 @@ function recordSection(b: DossierBundle): string[] {
   ]
 }
 
-function memorySection(b: DossierBundle): string[] {
-  const out: string[] = []
+function memorySections(b: DossierBundle): string[][] {
+  const parts: string[][] = []
+  let out: string[] = []
   if (b.storylines.length > 0) {
     out.push('## Storylines about him')
     for (const s of b.storylines.slice(0, 4))
       out.push(`- ${s.title}${s.angle === '' ? '' : `: ${s.angle}`}`)
   }
+  parts.push(out)
+  out = []
   if (b.claims.length > 0) {
     out.push('## Things he said he would do (claims)')
     for (const c of b.claims.slice(0, 4)) out.push(`- "${c.text}" (${c.trust})`)
   }
+  parts.push(out)
+  out = []
   if (b.relationships.length > 0) {
     out.push('## The press and him (background only: never name a reporter)')
     out.push(
@@ -269,7 +289,8 @@ function memorySection(b: DossierBundle): string[] {
         .join('; ')}.`,
     )
   }
-  return out
+  parts.push(out)
+  return parts
 }
 
 /**
@@ -287,7 +308,7 @@ export function buildDossier(b: DossierBundle, maxChars = DOSSIER_MAX_CHARS): st
     seasonSection(b),
     splitSection(b),
     recordSection(b),
-    memorySection(b),
+    ...memorySections(b),
   ].filter((p) => p.length > 0)
   const NOTE = '(More was left out: the dossier is at its size limit.)'
   const lines: string[] = []
