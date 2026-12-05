@@ -3,6 +3,12 @@ import { sql, type SQL } from 'drizzle-orm'
 import {
   FO_CONTRACT_TYPES,
   FO_GOAL_STATUSES,
+  POSITION_GROUPS,
+  POSITION_SPLIT_WINDOW,
+  clubNormsOf,
+  positionSplitOf,
+  teamRecordSplitOf,
+  type ClubGroupNorm,
   type CountedGame,
   type DealTerms,
   type DeadlineCandidate,
@@ -10,10 +16,14 @@ import {
   type GoalPatch,
   type GoalRow,
   type GoalStatus,
+  type GroupTotals,
   type NegotiationRow,
   type NegotiationState,
   type NewGoal,
   type OpenGoalRow,
+  type PositionGroup,
+  type PositionSplit,
+  type TeamRecordSplit,
 } from '../front-office/index.js'
 import { seasonsLeftOf } from '../news/memory/detect-contract-year.js'
 import { activeTitleSql } from './news-memory-sources.js'
@@ -345,6 +355,130 @@ export async function loadGoalEvidence(
     if (ev !== undefined) ev.games.push(gameFromRow(r))
   }
   return out
+}
+
+// ── Position split, club norms, team record (FIX-H data layer) ───────────────
+// Read-only. The same counted games as above: the active title, `m.result <> 'DNF'`, no AI goalie.
+
+/**
+ * A player's last `window` counted games of the active title by position group (games and points
+ * a game in each group). One read: `listCountedGames` over the whole title, then `positionSplitOf`.
+ */
+export async function getPositionSplit(
+  playerId: number,
+  window: number = POSITION_SPLIT_WINDOW,
+  d: FoDb = foDb(),
+): Promise<PositionSplit> {
+  return positionSplitOf(await listCountedGames(playerId, '1970-01-01T00:00:00Z', d), window)
+}
+
+type GroupTotalsRaw = {
+  grp: string
+  games: number | string
+  players: number | string
+  goals: number | string | null
+  assists: number | string | null
+  saves: number | string | null
+  shots_against: number | string | null
+}
+
+/**
+ * The club's totals per position group over the counted games of the active title: one row for
+ * each group that has a game. Every human player with a stat line counts (members and guests; an
+ * AI goalie never). `excludePlayerId` leaves one player out, so a player is not part of the norm
+ * he is set against; null leaves nobody out.
+ */
+export function clubGroupTotalsSql(excludePlayerId: number | null): SQL {
+  const exclude = excludePlayerId === null ? sql`` : sql` and s.player_id <> ${excludePlayerId}`
+  return sql`select t.grp, count(*) as games, count(distinct t.player_id) as players,
+      sum(t.goals) as goals, sum(t.assists) as assists, sum(t.saves) as saves,
+      sum(t.shots_against) as shots_against
+    from (
+      select ${GROUP_SQL} as grp, s.player_id, s.goals, s.assists,
+        coalesce(s.saves, 0) as saves, coalesce(s.shots_against, 0) as shots_against
+      from player_match_stats s
+      join players p on p.id = s.player_id
+      join matches m on m.id = s.match_id
+      where p.ai_goalie_side is null
+        and m.game_title_id = (${activeTitleSql()})
+        and m.result <> 'DNF'${exclude}) t
+    group by t.grp
+    order by t.grp`
+}
+
+const isGroup = (v: string): v is PositionGroup =>
+  (POSITION_GROUPS as readonly string[]).includes(v)
+
+/** The club's norm per position group (points a game; save percentage for G). One query. */
+export async function listClubGroupNorms(
+  excludePlayerId: number | null = null,
+  d: FoDb = foDb(),
+): Promise<Record<PositionGroup, ClubGroupNorm>> {
+  const rows = await d.execute<GroupTotalsRaw>(clubGroupTotalsSql(excludePlayerId))
+  const totals: GroupTotals[] = []
+  for (const r of rows) {
+    // An unknown group word is left out: it is never counted as another group.
+    if (!isGroup(r.grp)) continue
+    totals.push({
+      group: r.grp,
+      games: num(r.games),
+      players: num(r.players),
+      goals: num(r.goals ?? 0),
+      assists: num(r.assists ?? 0),
+      saves: num(r.saves ?? 0),
+      shotsAgainst: num(r.shots_against ?? 0),
+    })
+  }
+  return clubNormsOf(totals)
+}
+
+type RecordRaw = {
+  with_wins: number | string
+  with_losses: number | string
+  with_otl: number | string
+  without_wins: number | string
+  without_losses: number | string
+  without_otl: number | string
+}
+
+/**
+ * The team's counted games of the active title by result, split by whether the player has a stat
+ * line in the game ("with him") or not ("without him"). One row, six counts.
+ */
+export function teamRecordSplitSql(playerId: number): SQL {
+  return sql`select
+      count(*) filter (where x.match_id is not null and m.result = 'WIN') as with_wins,
+      count(*) filter (where x.match_id is not null and m.result = 'LOSS') as with_losses,
+      count(*) filter (where x.match_id is not null and m.result = 'OTL') as with_otl,
+      count(*) filter (where x.match_id is null and m.result = 'WIN') as without_wins,
+      count(*) filter (where x.match_id is null and m.result = 'LOSS') as without_losses,
+      count(*) filter (where x.match_id is null and m.result = 'OTL') as without_otl
+    from matches m
+    left join (select distinct s.match_id from player_match_stats s where s.player_id = ${playerId}) x
+      on x.match_id = m.id
+    where m.game_title_id = (${activeTitleSql()})
+      and m.result <> 'DNF'`
+}
+
+/** The team's record this title with the player and without him (wins, losses, win percentage). */
+export async function getTeamRecordSplit(
+  playerId: number,
+  d: FoDb = foDb(),
+): Promise<TeamRecordSplit> {
+  const rows = await d.execute<RecordRaw>(teamRecordSplitSql(playerId))
+  const r = rows[0]
+  return teamRecordSplitOf({
+    with: {
+      wins: num(r?.with_wins ?? 0),
+      losses: num(r?.with_losses ?? 0),
+      otl: num(r?.with_otl ?? 0),
+    },
+    without: {
+      wins: num(r?.without_wins ?? 0),
+      losses: num(r?.without_losses ?? 0),
+      otl: num(r?.without_otl ?? 0),
+    },
+  })
 }
 
 // ── The coach's word (design 5.4) ────────────────────────────────────────────

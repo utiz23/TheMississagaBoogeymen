@@ -435,3 +435,170 @@ void test('dealTermsOf reads a complete offer only', () => {
     assert.equal(g.dealTermsOf(bad), null, JSON.stringify(bad))
   }
 })
+
+// ── Position split, club norms, team record (FIX-H data layer) ───────────────
+
+const counted = (grp: string, goals: number, assists: number, day: number) => ({
+  played_at: `2026-12-${String(day).padStart(2, '0')} 20:00:00+00`,
+  goals,
+  assists,
+  pim: 0,
+  grp,
+  saves: 0,
+  shots_against: 0,
+})
+
+void test('getPositionSplit: the counted games of the active title, the last games of the window by group', async () => {
+  const rows = [
+    counted('F', 2, 2, 1),
+    counted('D', 0, 1, 2),
+    counted('D', 1, 1, 3),
+    counted('F', 1, 0, 4),
+  ]
+  const s = router([['from player_match_stats s', rows]])
+  const split = await g.getPositionSplit(7, 3, s.db as never)
+  assert.equal(s.log.length, 1, 'one read')
+  assert.match(s.log[0]!, /where s\.player_id = \$1 and p\.ai_goalie_side is null/)
+  assert.match(s.log[0]!, /m\.result <> 'DNF'/)
+  assert.equal(split.games, 3)
+  assert.equal(split.window, 3)
+  assert.deepEqual([split.groups.D.games, split.groups.D.points, split.groups.D.ppg], [2, 3, 1.5])
+  assert.deepEqual([split.groups.F.games, split.groups.F.ppg], [1, 1])
+  assert.equal(split.top, 'D')
+  // The default window is the last 26 games.
+  const all = await g.getPositionSplit(7, undefined, s.db as never)
+  assert.equal(all.window, 26)
+  assert.equal(all.games, 4)
+})
+
+void test('club group totals: ONE statement, read-only, counted games of the active title, no AI goalie, grouped by position group', () => {
+  const r = render(g.clubGroupTotalsSql(null))
+  assert.match(
+    r.text,
+    /^select t\.grp, count\(\*\) as games, count\(distinct t\.player_id\) as players/,
+  )
+  assert.match(
+    r.text,
+    /sum\(t\.goals\) as goals, sum\(t\.assists\) as assists, sum\(t\.saves\) as saves, sum\(t\.shots_against\) as shots_against/,
+  )
+  assert.match(
+    r.text,
+    /case when s\.is_goalie or coalesce\(s\.position, p\.position\) = 'goalie' then 'G' when coalesce\(s\.position, p\.position\) = 'defenseMen' then 'D' else 'F' end as grp/,
+  )
+  assert.match(
+    r.text,
+    /where p\.ai_goalie_side is null and m\.game_title_id = \(select g\.id from game_titles g where g\.is_active/,
+  )
+  assert.match(r.text, /and m\.result <> 'DNF'\) t group by t\.grp order by t\.grp$/)
+  assert.doesNotMatch(r.text, /\b(insert|update|delete)\b/i)
+  assert.deepEqual(r.params, [])
+})
+
+void test('club group totals: one player can be left out (his own games are not the norm he is set against)', () => {
+  const r = render(g.clubGroupTotalsSql(7))
+  assert.match(r.text, /and m\.result <> 'DNF' and s\.player_id <> \$1\) t group by t\.grp/)
+  assert.deepEqual(r.params, [7])
+})
+
+void test('listClubGroupNorms: totals to norms; a group with no row is empty', async () => {
+  const s = router([
+    [
+      'group by t.grp',
+      [
+        {
+          grp: 'D',
+          games: '150',
+          players: '4',
+          goals: '30',
+          assists: '75',
+          saves: '0',
+          shots_against: '0',
+        },
+        {
+          grp: 'F',
+          games: '300',
+          players: '7',
+          goals: '240',
+          assists: '300',
+          saves: '0',
+          shots_against: '0',
+        },
+      ],
+    ],
+  ])
+  const n = await g.listClubGroupNorms(7, s.db as never)
+  assert.equal(s.log.length, 1)
+  assert.deepEqual(n.D, { group: 'D', games: 150, players: 4, ppg: 0.7, savePct: null })
+  assert.deepEqual(n.F, { group: 'F', games: 300, players: 7, ppg: 1.8, savePct: null })
+  assert.deepEqual(n.G, { group: 'G', games: 0, players: 0, ppg: null, savePct: null })
+  // An unknown group word in a row is ignored (never counted as forward).
+  const odd = router([
+    [
+      'group by t.grp',
+      [{ grp: 'X', games: 9, players: 1, goals: 9, assists: 9, saves: 0, shots_against: 0 }],
+    ],
+  ])
+  const o = await g.listClubGroupNorms(null, odd.db as never)
+  assert.equal(o.F.games, 0)
+})
+
+void test('team record split: ONE statement, read-only, the counted club games of the active title, split by whether the player has a stat line', () => {
+  const r = render(g.teamRecordSplitSql(7))
+  assert.match(
+    r.text,
+    /^select count\(\*\) filter \(where x\.match_id is not null and m\.result = 'WIN'\) as with_wins,/,
+  )
+  for (const [side, cond] of [
+    ['with', 'x\\.match_id is not null'],
+    ['without', 'x\\.match_id is null'],
+  ] as const) {
+    for (const [col, res] of [
+      ['wins', 'WIN'],
+      ['losses', 'LOSS'],
+      ['otl', 'OTL'],
+    ] as const) {
+      assert.match(
+        r.text,
+        new RegExp(
+          `count\\(\\*\\) filter \\(where ${cond} and m\\.result = '${res}'\\) as ${side}_${col}`,
+        ),
+        `${side}_${col}`,
+      )
+    }
+  }
+  assert.match(
+    r.text,
+    /from matches m left join \(select distinct s\.match_id from player_match_stats s where s\.player_id = \$1\) x on x\.match_id = m\.id/,
+  )
+  assert.match(
+    r.text,
+    /where m\.game_title_id = \(select g\.id from game_titles g where g\.is_active [^)]*\) and m\.result <> 'DNF'$/,
+  )
+  assert.doesNotMatch(r.text, /\b(insert|update|delete)\b/i)
+  assert.deepEqual(r.params, [7])
+})
+
+void test('getTeamRecordSplit: the trial numbers (79-53 with him, 12-5 without him); no row is an empty record', async () => {
+  const s = router([
+    [
+      'as with_wins',
+      [
+        {
+          with_wins: '79',
+          with_losses: '45',
+          with_otl: '8',
+          without_wins: '12',
+          without_losses: '4',
+          without_otl: '1',
+        },
+      ],
+    ],
+  ])
+  const rec = await g.getTeamRecordSplit(7, s.db as never)
+  assert.equal(s.log.length, 1)
+  assert.deepEqual(rec.with, { wins: 79, losses: 53, otl: 8, games: 132, winPct: 59.8 })
+  assert.deepEqual(rec.without, { wins: 12, losses: 5, otl: 1, games: 17, winPct: 70.6 })
+  const none = await g.getTeamRecordSplit(7, router([['as with_wins', []]]).db as never)
+  assert.deepEqual(none.with, { wins: 0, losses: 0, otl: 0, games: 0, winPct: null })
+  assert.deepEqual(none.without, { wins: 0, losses: 0, otl: 0, games: 0, winPct: null })
+})
