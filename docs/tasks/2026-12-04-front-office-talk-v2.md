@@ -290,3 +290,5 @@ hold), TALK2-12 (a term that is not on the table; a why-question with a term).
   reading), as before. Only a real-model run shows how often that happens: the fake model cannot.
 - The agent-mode test (I5) now leaves `optionsPosted` out of the comparison: Sully's extra lines push the block up sooner, so
   the block is posted again sooner. The offers and deals are the same in both modes.
+
+- 2026-12-04 22:44 Lead3: operator "deploy talk v2 to trial": talk v2 + fix round + goalie stat-cite fix merged (`252b8cea`; discord 1982, db front-office 180) and frontoffice redeployed in trial (rollback `:rollback-he-2026-12-04-pre-talkv2`). New negotiation test round by the operator.
