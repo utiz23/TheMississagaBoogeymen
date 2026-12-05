@@ -10,7 +10,7 @@ import { playerPath } from '@eanhl/db/lib/player-slug'
 import type { RosterMenuMember } from '@eanhl/db/queries'
 import { GameTitleSwitcher } from './game-title-switcher'
 import { NavAccount } from './nav-account'
-import { NAV_LINKS, buildHref, isActive } from './nav-links'
+import { AI_ROSTER_HREF, AI_ROSTER_LABEL, NAV_LINKS, buildHref, isActive } from './nav-links'
 import { NAV_MENU_HEADING, NavMenuChevron, navMenuItemClass } from './nav-menu'
 import { NavPendingCue } from './nav-pending-cue'
 import { groupRosterMenu } from './roster-menu-groups'
@@ -230,6 +230,15 @@ export function NavDrawer({
                   </button>
                 </div>
                 <div id={rosterListId} hidden={!rosterOpen} className="pb-2 pl-3">
+                  <Link
+                    prefetch
+                    href={buildHref(AI_ROSTER_HREF, title)}
+                    onClick={close}
+                    aria-current={pathname === AI_ROSTER_HREF ? 'page' : undefined}
+                    className={navMenuItemClass(pathname === AI_ROSTER_HREF)}
+                  >
+                    {AI_ROSTER_LABEL}
+                  </Link>
                   {[
                     { heading: 'This season', list: groups.current },
                     { heading: 'Past members', list: groups.past },

@@ -20,6 +20,10 @@ export const NAV_LINKS = [
   { href: '/news', label: 'News' },
 ] as const
 
+/** The AI fill-in page (app/roster/ai): a row of the Roster menu, here and in the drawer. */
+export const AI_ROSTER_HREF = '/roster/ai'
+export const AI_ROSTER_LABEL = 'AI fill-ins'
+
 export function isActive(pathname: string, href: string): boolean {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/')
 }
@@ -146,6 +150,14 @@ export function NavLinks({ members }: { members: RosterMenuMember[] }) {
                 className={navMenuItemClass(pathname === '/roster')}
               >
                 Full roster
+              </Link>
+              <Link
+                prefetch
+                href={buildHref(AI_ROSTER_HREF, title)}
+                aria-current={pathname === AI_ROSTER_HREF ? 'page' : undefined}
+                className={navMenuItemClass(pathname === AI_ROSTER_HREF)}
+              >
+                {AI_ROSTER_LABEL}
               </Link>
               {[
                 { heading: 'This season', list: groups.current },
