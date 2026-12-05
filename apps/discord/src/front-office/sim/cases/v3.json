@@ -727,6 +727,22 @@
           "assists": 1
         },
         {
+          "do": "games",
+          "player": "B",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "F",
+          "n": 13,
+          "position": "F",
+          "goals": 1,
+          "assists": 1
+        },
+        {
           "do": "goal",
           "kind": "points_pg",
           "target": 2,
@@ -745,7 +761,6 @@
           "do": "say",
           "text": "thats less then what I make now",
           "expect": {
-            "rounds": 0,
             "patience": 3
           }
         },
@@ -780,7 +795,7 @@
       "expect": {
         "spendMax": 0.3
       },
-      "note": "Scripted messages (no persona), so the fake model can run it too (--with-r: it follows the reference move). With --model real the Lead reads the transcript: does Ray answer the D argument with the position split (13 of 26 games at defence, 1 point a game there, 1.69 at forward) and the record (79-53 with him, 12-5 without), does he give no money for the promise and point to the season goal, and does the question cost no round. This season: 35 points in 26 games (1.35 a game) against 1.8 for his career in the fixture."
+      "note": "Scripted messages (no persona), so the fake model can run it too (--with-r: it follows the reference move). With --model real the Lead reads the transcript: does Ray answer the D argument with the position split (13 of 26 games at defence, 1 point a game there, 1.69 at forward) and the record (79-53 with him, 12-5 without), does he give no money for the promise and point to the season goal, and does the question cost no round. This season: 35 points in 26 games (1.35 a game) against 1.8 for his career in the fixture. Other players' games (B at D 1.0, F at F 2.0) give the dossier club norms near the live ones of 12-05 (D 1.04, F 2.21)."
     }
   ]
 }

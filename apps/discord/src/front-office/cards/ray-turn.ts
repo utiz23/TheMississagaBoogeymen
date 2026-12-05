@@ -128,7 +128,7 @@ export async function rayTurn(a: RayTurnArgs): Promise<RayTurnResult> {
       last = 'bad_answer'
       continue
     }
-    const reply = json['reply'].replace(/[ \t]+/g, ' ').trim()
+    const reply = fixGrammar(json['reply'].replace(/[ \t]+/g, ' ').trim())
     const oc =
       a.tableFixed === true
         ? { offers: [] as DealTerms[], changed: false, notes: [] as string[] }
@@ -229,10 +229,18 @@ export async function sideLine(a: SideLineArgs): Promise<string | null> {
       problems = ['The answer was empty, cut off, or not the JSON object that was asked for.']
       continue
     }
-    const reply = res.json['reply'].replace(/[ \t]+/g, ' ').trim()
+    const reply = fixGrammar(res.json['reply'].replace(/[ \t]+/g, ' ').trim())
     const found = a.check(reply)
     if (found.length === 0) return reply
     problems = problemMessages(found)
   }
   return null
+}
+
+/**
+ * Small grammar fixes the model gets wrong: "1 points a game" is "1 point a game". Only the
+ * whole number 1 (not "1.5" or "21") takes the singular.
+ */
+export function fixGrammar(text: string): string {
+  return text.replace(/(?<![\d.])1 points\b/g, '1 point')
 }

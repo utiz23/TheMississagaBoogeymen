@@ -109,7 +109,7 @@ void test('the dossier of the trial sample: urgent first, the position split, th
   at('his contract year')
   at('OPEN (running): 1.5 points a game over the next 8 games')
   at('1.35 points a game over 26 games this season, against 2.33 for his career: a down year')
-  at('defence: 13 games, 1 points a game; club defence norm 0.92 points a game')
+  at('defence: 13 games, 1 point a game; club defence norm 0.92 points a game')
   at('forward: 13 games, 1.69 points a game; club forward norm 1.84 points a game')
   at('With him in the lineup: 79-53 (59.8% wins)')
   at('Without him: 12-5 (70.6% wins)')
@@ -590,4 +590,11 @@ void test('makesCase: an argument, not a bare number, a short question or a term
   assert.equal(makesCase('why is it so low?', none), false)
   assert.equal(makesCase('4.5m 2 seasons', { reasons: [{ kind: 'term_trade' }] }), false)
   assert.equal(makesCase('my goal was met', { reasons: [{ kind: 'goal_met' }] }), true)
+})
+
+void test('the grammar fix: 1 point, but 1.5 points and 21 points stay', async () => {
+  const { fixGrammar } = await import('./ray-turn.ts')
+  assert.equal(fixGrammar('at defence 1 points a game'), 'at defence 1 point a game')
+  assert.equal(fixGrammar('1.5 points, 21 points, 0.1 points'), '1.5 points, 21 points, 0.1 points')
+  assert.equal(fixGrammar('1 points a game; 1 points'), '1 point a game; 1 point')
 })

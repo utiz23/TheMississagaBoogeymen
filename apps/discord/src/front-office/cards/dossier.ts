@@ -207,21 +207,26 @@ function seasonSection(b: DossierBundle): string[] {
   const dir = s.direction === 'down' ? 'a down year' : s.direction === 'up' ? 'an up year' : 'level'
   const line =
     s.kind === 'ppg'
-      ? `- ${String(s.now)} points a game over ${gamesWord(s.games)} this season, against ${String(s.usual)} for his career: ${dir}.`
+      ? `- ${ppgWords(s.now)} over ${gamesWord(s.games)} this season, against ${String(s.usual)} for his career: ${dir}.`
       : `- ${pct3(s.now)} save percentage over ${gamesWord(s.games)} this season, against ${pct3(s.usual)} for his career: ${dir}.`
   return ['## This season against his career', line]
+}
+
+/** "1 point a game", "1.5 points a game". */
+function ppgWords(v: number): string {
+  return `${String(v)} ${v === 1 ? 'point' : 'points'} a game`
 }
 
 function normWords(n: ClubGroupNorm | undefined, group: PositionGroup): string | null {
   if (n === undefined) return null
   const value = group === 'G' ? (n.savePct === null ? null : pct3(n.savePct)) : n.ppg
   if (value === null) return null
-  const unit = group === 'G' ? 'save percentage' : 'points a game'
   const weak =
     n.players < NORM_MIN_PLAYERS || n.games < NORM_MIN_GAMES
       ? ' (a thin sample: treat it with care)'
       : ''
-  return `club ${GROUP_WORD[group]} norm ${String(value)} ${unit}${weak}`
+  const words = group === 'G' ? `${String(value)} save percentage` : ppgWords(Number(value))
+  return `club ${GROUP_WORD[group]} norm ${words}${weak}`
 }
 
 function splitSection(b: DossierBundle): string[] {
@@ -238,7 +243,7 @@ function splitSection(b: DossierBundle): string[] {
           : `${pct3(g.savePct)} save percentage`
         : g.ppg === null
           ? ''
-          : `${String(g.ppg)} points a game`
+          : ppgWords(g.ppg)
     const norm = b.norms === null ? null : normWords(b.norms[group], group)
     out.push(
       `- ${GROUP_WORD[group]}: ${gamesWord(g.games)}${own === '' ? '' : `, ${own}`}${norm === null ? '' : `; ${norm}`}.`,
