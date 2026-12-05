@@ -129,6 +129,58 @@ export interface TalkRow {
   /** The talk is about the signed-in operator's own player (FO3: typing the name is required). */
   own: boolean
   controls: Controls
+  /** Talk v3: the dossier and the journal the AI read in the latest AI turn; null when there is none. */
+  aiRead: AiRead | null
+}
+
+/**
+ * What the AI last read in a talk (talk v3), for the operator: the player dossier and the
+ * interaction journal, as text. Read only. They hold the player's own numbers and what was said in
+ * the thread; Ray's private limits are not in them (they are on his task card, which is not stored).
+ */
+export interface AiRead {
+  dossier: string
+  journal: string
+  /** Who decided that turn: the AI, or the fixed ladder after a failed AI call. */
+  decidedBy: 'AI' | 'fixed ladder'
+  /** Ray's private reason for his decision, when he gave one. */
+  reason: string | null
+  atText: string | null
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** A stored text for the page: a string, cut to a size a page can show. */
+const READ_MAX_CHARS = 12_000
+const textOf = (v: unknown): string | null =>
+  typeof v === 'string' && v.trim() !== '' ? v.slice(0, READ_MAX_CHARS) : null
+
+/**
+ * The latest turn of a talk that stored what the AI read (`decision.seen`). `turns` are oldest
+ * first, as `listTurns` gives them; `decision` is the raw stored JSON, so every field is checked.
+ */
+export function aiReadOf(
+  turns: readonly { decision: unknown; createdAt: string }[],
+): AiRead | null {
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const t = turns[i]
+    if (t === undefined || !isRecord(t.decision)) continue
+    const seen = t.decision['seen']
+    if (!isRecord(seen)) continue
+    const dossier = textOf(seen['dossier'])
+    const journal = textOf(seen['journal'])
+    if (dossier === null || journal === null) continue
+    const ai = isRecord(t.decision['ai']) ? t.decision['ai'] : {}
+    return {
+      dossier,
+      journal,
+      decidedBy: ai['by'] === 'ladder' ? 'fixed ladder' : 'AI',
+      reason: textOf(ai['reason']),
+      atText: formatEdmonton(t.createdAt),
+    }
+  }
+  return null
 }
 
 export function buildTalkRows(
@@ -136,6 +188,7 @@ export function buildTalkRows(
   spend: ReadonlyMap<number, number>,
   viewerPlayerId: number | null,
   roundCap: number,
+  aiReads: ReadonlyMap<number, AiRead> = new Map(),
 ): TalkRow[] {
   return talks.map((t) => {
     const spent = spend.get(t.id)
@@ -156,6 +209,7 @@ export function buildTalkRows(
       note: t.state === 'overridden' ? t.overrideNote : null,
       own: viewerPlayerId !== null && t.playerId === viewerPlayerId,
       controls: controlsFor(t.state),
+      aiRead: aiReads.get(t.id) ?? null,
     }
   })
 }

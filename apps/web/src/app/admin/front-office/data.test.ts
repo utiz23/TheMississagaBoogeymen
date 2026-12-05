@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  aiReadOf,
   buildTalkRows,
   controlsFor,
   formatEdmonton,
@@ -175,4 +176,55 @@ void test('buildTalkRows: your own player is flagged (FO3) and the override note
   assert.equal(rows[2]?.note, null)
   // no viewer player id: nobody is "own"
   assert.equal(buildTalkRows([talk({ playerId: 2 })], new Map(), null, 8)[0]?.own, false)
+})
+
+void test('aiReadOf: the latest turn that stored what the AI read; raw JSON is checked field by field', () => {
+  const at = '2026-12-05T18:00:00.000Z'
+  const seen = (n: number) => ({
+    dossier: `# Player dossier ${String(n)}`,
+    journal: `# Journal ${String(n)}`,
+  })
+  const turns = [
+    { decision: { stance: 'hold', seen: seen(1), ai: { by: 'model', calls: 1 } }, createdAt: at },
+    {
+      decision: {
+        stance: 'move',
+        seen: seen(2),
+        ai: { by: 'ladder', why: 'bad_answer', calls: 2 },
+      },
+      createdAt: at,
+    },
+    { decision: { stance: 'reply_only' }, createdAt: at },
+  ]
+  const read = aiReadOf(turns)
+  assert.ok(read)
+  assert.equal(read.dossier, '# Player dossier 2')
+  assert.equal(read.journal, '# Journal 2')
+  assert.equal(read.decidedBy, 'fixed ladder')
+  assert.equal(read.reason, null)
+  assert.equal(read.atText, 'Dec 5, 11:00 AM')
+  const first = aiReadOf([
+    { decision: { seen: seen(1), ai: { by: 'model', reason: 'A fair point.' } }, createdAt: at },
+  ])
+  assert.deepEqual([first?.decidedBy, first?.reason], ['AI', 'A fair point.'])
+  // nothing stored, a broken shape, an over-long text
+  assert.equal(aiReadOf([]), null)
+  assert.equal(
+    aiReadOf([
+      { decision: null, createdAt: at },
+      { decision: { seen: { dossier: 5 } }, createdAt: at },
+    ]),
+    null,
+  )
+  const long = aiReadOf([
+    { decision: { seen: { dossier: 'x'.repeat(50_000), journal: 'j' } }, createdAt: at },
+  ])
+  assert.equal(long?.dossier.length, 12_000)
+})
+
+void test('buildTalkRows: what the AI read rides on its own talk only', () => {
+  const read = { dossier: 'D', journal: 'J', decidedBy: 'AI' as const, reason: null, atText: null }
+  const rows = buildTalkRows([talk(), talk({ id: 5 })], new Map(), null, 8, new Map([[5, read]]))
+  assert.equal(rows[0]?.aiRead, null)
+  assert.deepEqual(rows[1]?.aiRead, read)
 })

@@ -5,13 +5,14 @@ import {
   listNoSign,
   listPressBoxAudit,
   listPressRoster,
+  listTurns,
   monthSpend,
   settingsFromRow,
   settingsSql,
   talkSpend,
 } from '@eanhl/db/queries'
 import type { FoSettings } from '@eanhl/db/front-office'
-import { buildTalkRows, formatEdmonton, type TalkRow } from './data.ts'
+import { aiReadOf, buildTalkRows, formatEdmonton, type AiRead, type TalkRow } from './data.ts'
 
 /**
  * The reads of /admin/front-office. Read only.
@@ -113,11 +114,17 @@ export async function loadFrontOfficePage(
   ])
 
   const spend = new Map<number, number>()
+  // Talk v3: what the AI last read in each talk (the dossier and the journal). Read only; a talk
+  // whose turns cannot be read shows nothing.
+  const aiReads = new Map<number, AiRead>()
   if (negotiations !== null) {
     await Promise.all(
       negotiations.map(async (t) => {
         const s = await soft(talkSpend(t.id))
         if (s !== null) spend.set(t.id, s)
+        const turns = await soft(listTurns(t.id))
+        const read = turns === null ? null : aiReadOf(turns)
+        if (read !== null) aiReads.set(t.id, read)
       }),
     )
   }
@@ -132,7 +139,7 @@ export async function loadFrontOfficePage(
     talks:
       negotiations === null
         ? null
-        : buildTalkRows(negotiations, spend, viewerPlayerId, settings.settings.roundCap),
+        : buildTalkRows(negotiations, spend, viewerPlayerId, settings.settings.roundCap, aiReads),
     seasonLabel: season?.label ?? null,
     noSign:
       flags === null

@@ -118,6 +118,36 @@ function TalkCard({ t }: { t: TalkRow }) {
           <strong className="text-fg-1">Your private note:</strong> {t.note}
         </p>
       )}
+      {t.aiRead !== null && (
+        <details className="border border-border">
+          <summary className="cursor-pointer select-none px-3 py-1.5 font-condensed text-sm font-bold uppercase tracking-[0.12em] text-fg-2 hover:text-fg-1">
+            What the AI read last
+          </summary>
+          <div className="flex flex-col gap-3 border-t border-border px-3 py-3">
+            <p className="text-xs text-fg-4">
+              Read only. Decided by: {t.aiRead.decidedBy}
+              {t.aiRead.atText !== null && ` · ${t.aiRead.atText}`}
+            </p>
+            {t.aiRead.reason !== null && (
+              <p className="text-sm text-fg-2">
+                <strong className="text-fg-1">Ray&apos;s private reason:</strong> {t.aiRead.reason}
+              </p>
+            )}
+            <h4 className="font-condensed text-xs font-bold uppercase tracking-[0.12em] text-fg-3">
+              Player dossier
+            </h4>
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap bg-surface-raised px-3 py-2 text-xs text-fg-2">
+              {t.aiRead.dossier}
+            </pre>
+            <h4 className="font-condensed text-xs font-bold uppercase tracking-[0.12em] text-fg-3">
+              Interaction journal
+            </h4>
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap bg-surface-raised px-3 py-2 text-xs text-fg-2">
+              {t.aiRead.journal}
+            </pre>
+          </div>
+        </details>
+      )}
       {any && (
         <div className="flex flex-wrap items-start gap-3">
           {c.freeze && <TalkButton action={freezeTalkAction} talkId={t.id} label="Freeze" />}
