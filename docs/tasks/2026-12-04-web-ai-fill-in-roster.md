@@ -1,6 +1,6 @@
 # Task: Read-only "AI fill-in roster" page (Oregon Outlaws call-ups and AI goalies)
 
-- **State:** Ready (AIP1 data received 2026-12-04; not started)
+- **State:** Built on `work/ai-roster` (2026-12-04); waits for the Lead's merge and the operator's look
 - **Lane:** Web + Queries (read only)
 - **Risk:** low (new read-only page, no live write)
 - **Slug:** ai-roster (branch `work/ai-roster`)
@@ -59,3 +59,13 @@ AI name label while carrying the puck). The page shows "how sure" next to each p
 
 - 2026-12-04 Lead3: AIP1 table received and stored here; the page agent has not started (held for usage); start it
   with a fresh short brief when the operator wants.
+- 2026-12-04 page agent: built on `work/ai-roster`. Route `/roster/ai` (row "AI fill-ins" in the Roster menu and in
+  the drawer's Roster list). Query `listAiRoster(gameTitleId)` in `packages/db/src/queries/ai-roster.ts`: the AI
+  goalies, plus every other approved `is_ai` deal; games = the precomputed `player_game_title_stats` total of the
+  title (null for an AI skater with no `players` row: the site keeps no game lines for him). Engine table:
+  `apps/web/src/lib/ai-roster/aip1.ts` (typed, with its source); matched by surname without case; "Not read yet"
+  when the engine has no row. Engine rows with no deal on the site (Keith, Huber, Brunner) show in their own
+  section "Seen on video, no deal". No player links. Checks: db build, `ai-roster.test.js` 8/8, web typecheck, web
+  `test:unit` 1103/1103, prettier, eslint on the changed files (one old error in `nav-drawer.tsx`, not from this
+  work), `git diff --check`. Not done: the SQL was not run against a database and the page was not seen in a
+  browser (no database on this machine). The operator's screenshots are still needed before the merge.
