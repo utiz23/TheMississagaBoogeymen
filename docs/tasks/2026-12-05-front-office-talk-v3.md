@@ -1,6 +1,6 @@
 # Task: Front office talk v3: card-based AI (character card, player dossier, interaction journal, task card)
 
-- **State:** Running
+- **State:** Deployed to trial (12-05)
 - **Lane:** Discord (front office) + Queries (read only)
 - **Risk:** medium-high (public bot text, contract terms)
 - **Slug:** fo-talk-v3 (branch `work/fo-talk-v3`, based on `work/fo-fixh` data layer)
@@ -51,6 +51,15 @@ Each AI call reads cards and decides; code only checks hard limits.
   `getTeamRecordSplit`; their SQL to be run read-only on live before merge).
 - 2026-12-05 04:38 Lead3: operator "go cards" → design changed to the card model above; agent started.
 - 2026-12-05 Agent: built on `work/fo-talk-v3`; report below. Waits for the Lead's real-model replay (V3-R1).
+- 2026-12-05 Lead3: real-model replay V3-R1 about $0.07 to $0.09 a talk, all zero-tolerance counters 0; Ray uses the
+  position split and the record, gives no money for a promise, and a question costs no round. Operator: "fix + deploy
+  v3 to trial". Fixes `67bc73ec`: Sully talks like an agent (no "checkable"), "1 point a game" (dossier + a code grammar
+  fix on every reply), club norms in the V3-R1 case. FIX-H SQL run read-only on live (tunnel, read-only): Silky last 26
+  games F 13 at 1.62, D 13 at 1.08; club norms F 2.21 (18 players), D 1.04 (45), G .732 (3 players, 6 games, thin);
+  record 79-53-6 with, 12-5 without. Tests: discord 2015 pass, db 451 pass, typechecks green.
+- 2026-12-05 16:02 Lead3: rebased on main, ff-merged, pushed; HE `frontoffice` rebuilt at `67bc73ec` (rollback tag
+  `:rollback-he-2026-12-05-pre-v3`; `FO_TALK_ENGINE` unset = cards; back to v2 = `FO_TALK_ENGINE=ladder` + restart).
+  Started clean: 5 bots, trial, switches ON. Web admin (dossier/journal view) is merged but not deployed.
 
 ## Report
 
