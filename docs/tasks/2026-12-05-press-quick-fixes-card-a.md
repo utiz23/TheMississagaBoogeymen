@@ -1,6 +1,6 @@
 # Task: Card A: press and news quick fixes (less formula, no silence, slimmer screen)
 
-- **State:** Running
+- **State:** Built (branch, not merged)
 - **Lane:** Discord (press + news prompt files and screen)
 - **Risk:** medium (live public bot text)
 - **Slug:** press-card-a (branch `work/press-card-a`)
@@ -25,3 +25,8 @@
 ## Log
 
 - 2026-12-05 05:04 Lead3: written from the review and the operator's "F yes all, start card A"; agent started.
+- 2026-12-05 05:49 Lead3: agent done. 7 commits on `work/press-card-a` (on main `e5967037`); discord tests 2013 pass,
+  db/news 588 pass, typecheck + prettier green. Fake-model dry run only (2 saved nights). Open: the Lead real-model
+  side-by-side (needs a read-only live read for the reporters' own lines; the new SQL has not run yet), operator gate,
+  `NEWS_RULES_VERSION` bump, deploy. Agent notes: the front-office screen is unchanged (press uses a new
+  `PRESS_SCREEN_SYSTEM`); abuse replies and judge lines also lose the review; the declined-line limit is in memory.
