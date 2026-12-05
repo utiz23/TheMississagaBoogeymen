@@ -34,7 +34,7 @@ import {
 
 // ── the character cards ─────────────────────────────────────────────────────
 
-test('the five character cards are real files, clean, and hold no private word', () => {
+void test('the five character cards are real files, clean, and hold no private word', () => {
   const cards = createCardLoader({ log: () => assert.fail('a card was not read') })
   for (const id of FO_BOT_IDS) {
     const text = cards.card(id)
@@ -55,7 +55,7 @@ test('the five character cards are real files, clean, and hold no private word',
   }
 })
 
-test('a card that cannot be read is the built-in voice, with one log line, not an outage', () => {
+void test('a card that cannot be read is the built-in voice, with one log line, not an outage', () => {
   const lines: string[] = []
   const cards = createCardLoader({ dir: '/nonexistent/cards', log: (m) => lines.push(m) })
   assert.match(cards.card('ray'), /You are Ray Dufresne/)
@@ -64,7 +64,7 @@ test('a card that cannot be read is the built-in voice, with one log line, not a
   assert.equal(lines.length, 1)
 })
 
-test('the system prompt is the card and then the house rules, the same bytes on every call', () => {
+void test('the system prompt is the card and then the house rules, the same bytes on every call', () => {
   const cards = createCardLoader()
   const a = raySystem(cards)
   assert.equal(a, raySystem(cards))
@@ -80,7 +80,7 @@ test('the system prompt is the card and then the house rules, the same bytes on 
 
 // ── the dossier ─────────────────────────────────────────────────────────────
 
-test('the dossier of the trial sample: urgent first, the position split, the norms, the record', () => {
+void test('the dossier of the trial sample: urgent first, the position split, the norms, the record', () => {
   const d = buildDossier(TRIAL_SAMPLE)
   const at = (s: string): number => {
     const i = d.indexOf(s)
@@ -120,7 +120,7 @@ test('the dossier of the trial sample: urgent first, the position split, the nor
     assert.ok(textNumbers(d).has(n), `${String(n)} can be cited`)
 })
 
-test('the dossier has a hard size limit: the bottom is cut, the urgent part stays', () => {
+void test('the dossier has a hard size limit: the bottom is cut, the urgent part stays', () => {
   const big = {
     ...TRIAL_SAMPLE,
     storylines: Array.from({ length: 4 }, (_, i) => ({
@@ -140,7 +140,7 @@ test('the dossier has a hard size limit: the bottom is cut, the urgent part stay
   assert.ok(roughTokens(buildDossier(TRIAL_SAMPLE)) < DOSSIER_MAX_TOKENS)
 })
 
-test('the dossier with nothing known still says the deal and the talk', () => {
+void test('the dossier with nothing known still says the deal and the talk', () => {
   const d = buildDossier({
     ...TRIAL_SAMPLE,
     deal: null,
@@ -182,7 +182,7 @@ const turn = (decision: Record<string, unknown>, intent: TurnRow['intent'] = 'ch
 
 const D6 = { contractType: 'one-way', capHit: 13_375_000, seasons: 6 } as const
 
-test('the journal reads its entries back from the turns; an old turn gets a code-made entry', () => {
+void test('the journal reads its entries back from the turns; an old turn gets a code-made entry', () => {
   const j = journalOf([
     turn({
       journal: {
@@ -215,7 +215,7 @@ test('the journal reads its entries back from the turns; an old turn gets a code
   assert.doesNotMatch(renderJournal(j, false), /private note|position change is real/)
 })
 
-test('a quoted line is one line, cut, and cannot close a fence', () => {
+void test('a quoted line is one line, cut, and cannot close a fence', () => {
   assert.equal(journalText('a\n\nb  """""" c'), 'a b " c')
   assert.equal(journalText('x'.repeat(2000)).length, 600)
 })
@@ -237,7 +237,7 @@ function longJournal(n: number): Journal {
 const usage = { input_tokens: 100, output_tokens: 20 }
 const okGate = (): Promise<{ ok: true }> => Promise.resolve({ ok: true })
 
-test('a long journal is summarized by the fast model; the latest turns stay in full', async () => {
+void test('a long journal is summarized by the fast model; the latest turns stay in full', async () => {
   const j = longJournal(9)
   assert.equal(journalTooLong(j), true)
   assert.equal(journalTooLong(longJournal(2)), false)
@@ -276,7 +276,7 @@ test('a long journal is summarized by the fast model; the latest turns stay in f
   assert.ok(after.length < renderJournal(j, true).length)
 })
 
-test('no money, a model error, a refusal or a crude summary: the code-made summary, never a throw', async () => {
+void test('no money, a model error, a refusal or a crude summary: the code-made summary, never a throw', async () => {
   const j = longJournal(9)
   const base = {
     journal: j,
@@ -320,7 +320,7 @@ const LIMITS = talkLimits({
   latestAsk: { capHit: 5_000_000, seasons: 3 },
 })
 
-test("Ray's task card: the limits per term, the guidance, the reference move, between the private marks", () => {
+void test("Ray's task card: the limits per term, the guidance, the reference move, between the private marks", () => {
   const ref = {
     offers: [{ contractType: 'one-way' as const, capHit: 3_850_000, seasons: 3 }],
     final: false,
@@ -381,7 +381,7 @@ const RCTX: ReplyContext = {
 const codes = (text: string, ctx: Partial<ReplyContext> = {}): string[] =>
   replyProblems(text, { ...RCTX, ...ctx }).map((p) => p.code)
 
-test('a reply that answers the argument with the dossier numbers passes', () => {
+void test('a reply that answers the argument with the dossier numbers passes', () => {
   assert.deepEqual(
     codes(
       'You have a point about the position, Silky. 13 of your last 26 games were at defence, at 1 points a game there. The team is 79-53 with you and 12-5 without you, so the record does not help your case. Meet your season goal and it counts for you. For 2 seasons I can go to $14.45M a season.',
@@ -390,7 +390,7 @@ test('a reply that answers the argument with the dossier numbers passes', () => 
   )
 })
 
-test('a reply never carries a number from nowhere, a private word, a done deal, a swear word or a stranger', () => {
+void test('a reply never carries a number from nowhere, a private word, a done deal, a swear word or a stranger', () => {
   assert.deepEqual(codes('I can do $15M a season.'), ['money_not_allowed'])
   assert.deepEqual(codes('You had 44 points.'), ['number_not_allowed', 'stat_number'])
   assert.deepEqual(codes('That is my maximum.'), ['private_word'])
@@ -409,7 +409,7 @@ test('a reply never carries a number from nowhere, a private word, a done deal, 
   assert.deepEqual(codes('Anything.', { pressLevel: 'out' }), ['press_out'])
 })
 
-test('Sully and Hal name no money and no term', () => {
+void test('Sully and Hal name no money and no term', () => {
   const side = { speaker: 'sully' as const }
   assert.deepEqual(
     codes('He played 13 of his last 26 games at defence, Ray. That has to count.', side),
@@ -449,7 +449,7 @@ const rayArgs = (call: ModelCall, over: Partial<Parameters<typeof rayTurn>[0]> =
   ...over,
 })
 
-test("Ray's turn: one call, strict JSON, the offers inside the limits", async () => {
+void test("Ray's turn: one call, strict JSON, the offers inside the limits", async () => {
   const m = scripted([
     {
       reply: 'I can go to $3.9M a season for 3 seasons.',
@@ -471,7 +471,7 @@ test("Ray's turn: one call, strict JSON, the offers inside the limits", async ()
   assert.equal(m.reqs[0]?.system, 'SYSTEM')
 })
 
-test("Ray's turn: an offer above the limit is moved; a reply that names the old amount gets ONE retry", async () => {
+void test("Ray's turn: an offer above the limit is moved; a reply that names the old amount gets ONE retry", async () => {
   const m = scripted([
     {
       reply: 'I can do $9M a season.',
@@ -513,7 +513,7 @@ test("Ray's turn: an offer above the limit is moved; a reply that names the old 
   )
 })
 
-test("Ray's turn gives up after two bad answers, and never throws", async () => {
+void test("Ray's turn gives up after two bad answers, and never throws", async () => {
   const bad = {
     reply: 'My maximum is $4M.',
     offers: [],
@@ -542,7 +542,7 @@ test("Ray's turn gives up after two bad answers, and never throws", async () => 
   assert.deepEqual([books.ok, !books.ok && books.why], [false, 'record_failed'])
 })
 
-test('the opening: the deals are fixed by code, whatever the model offers', async () => {
+void test('the opening: the deals are fixed by code, whatever the model offers', async () => {
   const m = scripted([
     {
       reply: 'Here is where I start.',
@@ -556,7 +556,7 @@ test('the opening: the deals are fixed by code, whatever the model offers', asyn
   assert.deepEqual(r.ok ? r.answer.offers : null, [])
 })
 
-test('a side line: one reply, checked, one retry, else null', async () => {
+void test('a side line: one reply, checked, one retry, else null', async () => {
   const base = {
     system: 'S',
     user: 'U',
@@ -580,7 +580,7 @@ test('a side line: one reply, checked, one retry, else null', async () => {
   assert.equal(await sideLine({ ...base, call: scripted(['throw']).call }), null)
 })
 
-test('makesCase: an argument, not a bare number, a short question or a term trade', () => {
+void test('makesCase: an argument, not a bare number, a short question or a term trade', () => {
   const none = { reasons: [] }
   assert.equal(
     makesCase('i play D now because the team needs me there and ppg is unfair for a D', none),

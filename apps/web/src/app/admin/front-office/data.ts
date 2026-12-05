@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/dot-notation -- raw JSON records and the env: tsc (noPropertyAccessFromIndexSignature) needs brackets */
 import type { Sheet } from '@eanhl/db/front-office'
 import { formatCapHit, termShort, typeLabel } from '../../../lib/contracts/format.ts'
 

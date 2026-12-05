@@ -218,8 +218,9 @@ export function referenceOf(ladder: Decision): ReferenceMove {
  */
 export function meetsAsk(first: DealTerms, limits: TalkLimits, askedNow: boolean): boolean {
   const lim = limitFor(limits, first.seasons)
-  if (lim === null || lim.ask === null || lim.ask > lim.max) return false
-  if (lim.ask > lim.floor) return first.capHit === lim.ask
+  const ask = lim?.ask ?? null
+  if (lim === null || ask === null || ask > lim.max) return false
+  if (ask > lim.floor) return first.capHit === ask
   return askedNow && first.capHit === lim.floor
 }
 
@@ -586,12 +587,13 @@ export async function cardTurn(a: CardTurnInput): Promise<CardTurnResult> {
 
 // ── the opening ────────────────────────────────────────────────────────────
 
+const FAIR_HINT = 'Your first deal is your opening number.'
 const OPENING_HINT: Readonly<Record<string, string>> = {
   current: 'Your first deal is at his current pay.',
   max: 'Your first deal is as close to his current deal as you can go, and it is below his current pay: say why, with his record.',
   above:
     'Your first deal is below his current deal, because his record does not support the current one: say so kindly, with his record.',
-  fair: 'Your first deal is your opening number.',
+  fair: FAIR_HINT,
 }
 
 export interface CardOpeningInput {
@@ -676,7 +678,7 @@ export async function cardOpening(a: CardOpeningInput): Promise<CardOpeningResul
     latestAsk: null,
   })
   const taskCard = renderRayTaskCard({
-    job: `The talk opens. ${sully === null ? '' : 'Sully just made his case (see "This turn so far"): answer his point in one sentence. '}Then present your opening deals to ${c.name} in one to three sentences: speak to him, and say with his own record why the first deal is what it is. ${OPENING_HINT[a.kind] ?? OPENING_HINT['fair'] ?? ''} A shorter deal pays more a season. The deals are fixed for this turn.`,
+    job: `The talk opens. ${sully === null ? '' : 'Sully just made his case (see "This turn so far"): answer his point in one sentence. '}Then present your opening deals to ${c.name} in one to three sentences: speak to him, and say with his own record why the first deal is what it is. ${OPENING_HINT[a.kind] ?? FAIR_HINT} A shorter deal pays more a season. The deals are fixed for this turn.`,
     limits,
     table: a.options,
     tableFixed: true,

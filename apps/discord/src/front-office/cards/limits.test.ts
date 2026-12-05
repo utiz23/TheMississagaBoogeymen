@@ -58,7 +58,7 @@ function limitsOf(over: Partial<Parameters<typeof talkLimits>[0]> = {}): TalkLim
   })
 }
 
-test('talkLimits: one entry per term, floor <= step <= max, all inside the range and on the step', () => {
+void test('talkLimits: one entry per term, floor <= step <= max, all inside the range and on the step', () => {
   const l = limitsOf()
   assert.equal(l.terms.length, FO_LIMITS.maxSeasons)
   assert.deepEqual([l.lo, l.hi], [3_400_000, 4_600_000])
@@ -74,7 +74,7 @@ test('talkLimits: one entry per term, floor <= step <= max, all inside the range
   assert.equal(limitFor(l, 2)?.floor, 3_750_000)
 })
 
-test('talkLimits: his ask caps the highest offer at that term only, and never under the floor', () => {
+void test('talkLimits: his ask caps the highest offer at that term only, and never under the floor', () => {
   const l = limitsOf({ latestAsk: { capHit: 3_800_000, seasons: 3 } })
   assert.equal(limitFor(l, 3)?.top, 3_800_000)
   assert.equal(limitFor(l, 2)?.ask, null)
@@ -86,14 +86,14 @@ test('talkLimits: his ask caps the highest offer at that term only, and never un
   assert.deepEqual(askForLimits(null, { capHit: 7, seasons: 2 }), { capHit: 7, seasons: 2 })
 })
 
-test('checkOffers: a legal answer is kept as it is', () => {
+void test('checkOffers: a legal answer is kept as it is', () => {
   const l = limitsOf()
   const r = checkOffers([deal(3_900_000, 3), deal(4_000_000, 2)], l)
   assert.equal(r.changed, false)
   assert.deepEqual(r.offers, [deal(3_900_000, 3), deal(4_000_000, 2)])
 })
 
-test('checkOffers: above the maximum, below an earlier offer, off the step, a wrong type', () => {
+void test('checkOffers: above the maximum, below an earlier offer, off the step, a wrong type', () => {
   const l = limitsOf()
   const high = checkOffers([{ capHit: 99_000_000, seasons: 3, contractType: 'one-way' }], l)
   assert.deepEqual(high.offers, [deal(4_000_000, 3)])
@@ -105,7 +105,7 @@ test('checkOffers: above the maximum, below an earlier offer, off the step, a wr
   assert.deepEqual(typed.offers, [deal(3_900_000, 3)])
 })
 
-test('checkOffers: no deal, a broken term, the same term twice, a third deal', () => {
+void test('checkOffers: no deal, a broken term, the same term twice, a third deal', () => {
   const l = limitsOf()
   assert.deepEqual(checkOffers(undefined, l), { offers: [], changed: false, notes: [] })
   assert.equal(checkOffers('two deals', l).changed, true)
@@ -120,7 +120,7 @@ test('checkOffers: no deal, a broken term, the same term twice, a third deal', (
   assert.equal(many.changed, true)
 })
 
-test('offerBreaches names each limit a deal list breaks', () => {
+void test('offerBreaches names each limit a deal list breaks', () => {
   const l = limitsOf({ latestAsk: { capHit: 3_800_000, seasons: 3 } })
   assert.deepEqual(offerBreaches([deal(3_800_000, 3)], l), [])
   assert.match(offerBreaches([deal(3_900_000, 3)], l).join(';'), /own ask/)
@@ -175,7 +175,7 @@ function randomState(rand: () => number): Parameters<typeof talkLimits>[0] {
   return { snap, goodwill, coach, offers, shown, latestAsk: ask }
 }
 
-test('property: whatever the model returns, the checked offers break no hard limit (20,000 answers)', () => {
+void test('property: whatever the model returns, the checked offers break no hard limit (20,000 answers)', () => {
   const rand = rngOf(20261205)
   let kept = 0
   for (let i = 0; i < 20_000; i++) {
@@ -225,7 +225,7 @@ test('property: whatever the model returns, the checked offers break no hard lim
   assert.ok(kept > 5000, 'the fuzz makes real deals too')
 })
 
-test('property: the fixed ladder (the reference and the fallback) stays inside the same limits (8,000 turns)', () => {
+void test('property: the fixed ladder (the reference and the fallback) stays inside the same limits (8,000 turns)', () => {
   const rand = rngOf(4242)
   const kinds: Intent['kind'][] = ['ask', 'counter', 'question', 'chat']
   for (let i = 0; i < 8_000; i++) {
@@ -293,7 +293,7 @@ test('property: the fixed ladder (the reference and the fallback) stays inside t
   }
 })
 
-test('meetsAsk: Ray gives the ask, or names his standing offer to a lower ask of this message', () => {
+void test('meetsAsk: Ray gives the ask, or names his standing offer to a lower ask of this message', () => {
   const l = limitsOf({ latestAsk: { capHit: 3_800_000, seasons: 3 } })
   assert.equal(meetsAsk(deal(3_800_000, 3), l, false), true)
   assert.equal(meetsAsk(deal(3_700_000, 3), l, true), false)

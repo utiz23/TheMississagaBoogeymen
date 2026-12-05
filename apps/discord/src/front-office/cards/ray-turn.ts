@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/dot-notation -- raw JSON records and the env: tsc (noPropertyAccessFromIndexSignature) needs brackets */
 import { FO_CONTRACT_TYPES, type DealTerms, type SpendKind } from '@eanhl/db/front-office'
 import { buildRewritePrompt } from '../../news/prompts.ts'
 import type { ModelCall } from '../../news/writer.ts'

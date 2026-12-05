@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/dot-notation -- raw JSON records and the env: tsc (noPropertyAccessFromIndexSignature) needs brackets */
 import {
   FO_LIMITS,
   ceilingOf,
@@ -71,6 +72,11 @@ export interface LimitsInput {
 }
 
 const BP = 10_000
+/** Every legal term, shortest first. */
+const LEGAL_TERMS: readonly number[] = Array.from(
+  { length: FO_LIMITS.maxSeasons - FO_LIMITS.minSeasons + 1 },
+  (_, i) => FO_LIMITS.minSeasons + i,
+)
 
 export function talkLimits(a: LimitsInput): TalkLimits {
   const { snap } = a
@@ -82,7 +88,7 @@ export function talkLimits(a: LimitsInput): TalkLimits {
       ? roundCapUp(Math.max(0, a.latestAsk.capHit))
       : null
   const terms: TermLimit[] = []
-  for (let seasons = FO_LIMITS.minSeasons; seasons <= FO_LIMITS.maxSeasons; seasons++) {
+  for (const seasons of LEGAL_TERMS) {
     let floor = lo
     for (const o of a.offers)
       floor = Math.max(floor, offerFloorAt(o, seasons, snap, a.goodwill, a.coach))

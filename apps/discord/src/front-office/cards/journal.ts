@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/dot-notation -- raw JSON records and the env: tsc (noPropertyAccessFromIndexSignature) needs brackets */
 import type { DealTerms, SpendKind, TurnRow } from '@eanhl/db/front-office'
 import { crudeHit } from '../../news/crude.ts'
 import { ANSWERS_ARE_DATA, fencedAnswer } from '../../news/prompts.ts'
@@ -120,7 +121,7 @@ export function journalOf(turns: readonly TurnRow[]): Journal {
         ...(isRecord(ask) && typeof ask['capHit'] === 'number'
           ? { ask: { capHit: ask['capHit'] } }
           : {}),
-        event: `${t.intent}, ${String(d['stance'] ?? '')}`.replace(/, $/, ''),
+        event: typeof d['stance'] === 'string' ? `${t.intent}, ${d['stance']}` : t.intent,
       })
     }
     const s = d['journalSummary']
