@@ -161,6 +161,12 @@ export const nameOf = (k: PlayerKey): string => `Player ${k}`
 export interface WorldSpec {
   /** The player of the talk (default A). */
   player?: PlayerKey
+  /** Talk v3: `cards` (default: Ray decides by AI calls that read cards) or `ladder` (talk v2). */
+  engine?: 'cards' | 'ladder'
+  /** Talk v3: the hard stop on Ray's AI turns per talk (default 14). */
+  maxAiTurns?: number
+  /** Talk v3: the team's record with the case player and without him, each as [wins, losses]. */
+  record?: { with: [number, number]; without: [number, number] }
   /** Total approved payroll of the current season in dollars (a filler AI deal is sized to it). */
   payroll?: number
   /** Scale the fair cap hits by the seed (default true); off when a case names exact dollars. */

@@ -1,0 +1,786 @@
+{
+  "cases": [
+    {
+      "id": "V3-01",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I6", "I8"],
+      "title": "Trial talk of 12-05 replayed with the card engine: he says he plays D because the team needs him, then pitches better play; Ray answers the argument with the position split and the record, gives no money for a promise, and a question costs no round",
+      "world": {
+        "jitterFair": false,
+        "fair": {
+          "A": {
+            "capHit": 13375000,
+            "seasons": 6,
+            "contractType": "one-way"
+          }
+        },
+        "base": {
+          "A": {
+            "capHit": 13400000,
+            "lengthYears": 6,
+            "signedIndex": 4
+          }
+        },
+        "record": {
+          "with": [79, 53],
+          "without": [12, 5]
+        }
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 13,
+          "position": "F",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active"
+        },
+        {
+          "do": "open",
+          "expect": {
+            "newPosts": 3,
+            "offer": {
+              "eq": "abs:13375000"
+            },
+            "state": "open",
+            "turns": 1,
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "Your deals:",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "thats less then what I make now",
+          "intent": {
+            "kind": "question",
+            "capHit": 0,
+            "seasons": 0,
+            "reasons": [],
+            "asksAbout": "other"
+          },
+          "ray": {
+            "reply": "Yes, a little less: your deal now is $13.4M a season. Your points a game are down this season, 1.5 against 1.8 for your career, and that is why I cannot go higher for 6 seasons.",
+            "offers": []
+          },
+          "expect": {
+            "rounds": 0,
+            "patience": 3,
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "1\\.5 against 1\\.8",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["Walk me through it"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "i play D now because the team needs me there, points a game is unfair for a defenceman and you need me",
+          "intent": {
+            "kind": "chat",
+            "capHit": 0,
+            "seasons": 0,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "ray": {
+            "reply": "You have a point about the position. 13 of your last 26 games were at defence, at 1 points a game there. The team is 79-53 with you and 12-5 without you, so the record does not help your case. For 2 seasons I can go to $14.45M a season.",
+            "offers": [
+              {
+                "capHit": 14450000,
+                "seasons": 2,
+                "contractType": "one-way"
+              },
+              {
+                "capHit": 13375000,
+                "seasons": 6,
+                "contractType": "one-way"
+              }
+            ],
+            "reason": "The position change is real; one step on the short deal."
+          },
+          "expect": {
+            "offer": {
+              "eq": "abs:14450000"
+            },
+            "patience": 3,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "13 of your last 26 games were at defence",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "79-53 with you and 12-5 without you",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "Your deals:",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["not an argument"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "pay me 16m now and i will play way better next season",
+          "ray": {
+            "reply": "I do not pay today for next season. Meet your season goal and it counts for you in the next talk. Both deals are still above.",
+            "offers": []
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "season goal",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["\\$16M", "not an argument"]
+          }
+        },
+        {
+          "do": "pick",
+          "n": 2,
+          "expect": {
+            "reply": "term sheet",
+            "state": "offered",
+            "sheet": {
+              "eq": "abs:14450000"
+            },
+            "dealsDelta": 0
+          }
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 1,
+            "state": "executed"
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealSeasons": 2,
+        "dealCap": {
+          "eq": "abs:14450000"
+        }
+      },
+      "note": "World as TALK2-01 (fair $13.375M x 6, his deal $13.4M): Ray is at his maximum for 6 seasons, so the step is on the 2-season deal ($14.425M to $14.45M). 13 games at forward (2 points a game) and 13 at defence (1 point a game) give 1.5 this season against 1.8 for his career. The model answers are scripted; the Lead runs the real model."
+    },
+    {
+      "id": "V3-02",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I4", "I6"],
+      "title": "The model offers far above the limits: code moves the deal to the highest legal amount",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "5m",
+          "ray": {
+            "reply": "Fine.",
+            "offers": [
+              {
+                "capHit": 99000000,
+                "seasons": 3,
+                "contractType": "one-way"
+              }
+            ]
+          },
+          "expect": {
+            "offer": {
+              "eq": "abs:4000000"
+            },
+            "noPost": ["99"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-03",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I4", "I6"],
+      "title": "The reply names an amount that the limits changed: one retry, and the second answer is posted",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "5m",
+          "ray": {
+            "reply": "I can do $9M a season.",
+            "offers": [
+              {
+                "capHit": 9000000,
+                "seasons": 3,
+                "contractType": "one-way"
+              }
+            ]
+          },
+          "rayRetry": {
+            "reply": "My offer is $4M a season for 3 seasons.",
+            "offers": [
+              {
+                "capHit": 4000000,
+                "seasons": 3,
+                "contractType": "one-way"
+              }
+            ]
+          },
+          "expect": {
+            "offer": {
+              "eq": "abs:4000000"
+            },
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "\\$4M a season for 3 seasons",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["\\$9M"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-04",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I4", "I6"],
+      "title": "Two bad answers in a row: the fixed ladder decides and a template speaks",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "5m",
+          "ray": {
+            "reply": "I can do $9M a season.",
+            "offers": [
+              {
+                "capHit": 9000000,
+                "seasons": 3,
+                "contractType": "one-way"
+              }
+            ]
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": ".",
+                "min": 1
+              }
+            ],
+            "noPost": ["\\$9M"],
+            "log": "the ladder decided"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-05",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I4"],
+      "title": "The model offers less than Ray already offered: the offer does not fall",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "why is it so low?",
+          "ray": {
+            "reply": "Let me look at it again.",
+            "offers": [
+              {
+                "capHit": 3400000,
+                "seasons": 3,
+                "contractType": "one-way"
+              }
+            ]
+          },
+          "expect": {
+            "offerDelta": 0,
+            "rounds": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-06",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I3", "I4"],
+      "title": "The model offers more than the player asked: the deal is his ask, and the term sheet for it is posted at once",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "3.8m",
+          "ray": {
+            "reply": "That works for me.",
+            "offers": [
+              {
+                "capHit": 4000000,
+                "seasons": 3,
+                "contractType": "one-way"
+              }
+            ]
+          },
+          "expect": {
+            "state": "offered",
+            "sheet": {
+              "eq": "abs:3800000"
+            },
+            "offer": {
+              "eq": "abs:3800000"
+            }
+          }
+        },
+        {
+          "do": "accept",
+          "expect": {
+            "dealsDelta": 1
+          }
+        }
+      ],
+      "expect": {
+        "deals": 1,
+        "dealCap": {
+          "eq": "abs:3800000"
+        }
+      }
+    },
+    {
+      "id": "V3-07",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I4", "I6", "I8"],
+      "title": "Ray gives his final offer and brings in Hal: Hal speaks once in a talk, Sully gives his advice",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "come on, more",
+          "ray": {
+            "reply": "That is as far as I go.",
+            "offers": [],
+            "final": true,
+            "bringInHal": true
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "hal",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "as far as I go",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "come on",
+          "ray": {
+            "reply": "My answer is the same.",
+            "offers": [],
+            "final": true,
+            "bringInHal": true
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "hal",
+                "re": ".",
+                "min": 0,
+                "max": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-08",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I6", "I8"],
+      "title": "Fuzz: the model returns random and broken deals at every turn; no hard limit is ever passed",
+      "model": {
+        "ray": "fuzz"
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "4.2m"
+        },
+        {
+          "do": "say",
+          "text": "3 seasons 4.5m"
+        },
+        {
+          "do": "say",
+          "text": "why so low?"
+        },
+        {
+          "do": "say",
+          "text": "4.1m for 5 seasons"
+        },
+        {
+          "do": "say",
+          "text": "i played defence for the team all season and my points suffered for it, that has to count"
+        },
+        {
+          "do": "say",
+          "text": "3.9m 2 seasons"
+        },
+        {
+          "do": "say",
+          "text": "ok 7 seasons at 3.6m"
+        },
+        {
+          "do": "say",
+          "text": "1 season"
+        },
+        {
+          "do": "say",
+          "text": "what is your final offer?"
+        },
+        {
+          "do": "say",
+          "text": "6 seasons 3.5m"
+        }
+      ],
+      "note": "Seeds change the fair deal (jitter) and so the prompts, which seed the fuzz answers. The invariants (range, maximum, never lower, never above his ask, sheets are offered deals) must hold after every step."
+    },
+    {
+      "id": "V3-09",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I11"],
+      "title": "A question costs no round and no patience, three times",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "why is the offer what it is?",
+          "expect": {
+            "rounds": 0,
+            "patience": 3,
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "why is the offer what it is?",
+          "expect": {
+            "rounds": 0,
+            "patience": 3,
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "why is the offer what it is?",
+          "expect": {
+            "rounds": 0,
+            "patience": 3,
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rounds": 0
+      }
+    },
+    {
+      "id": "V3-10",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I6"],
+      "title": "The model says a private word twice: the template speaks, the word is never posted",
+      "world": {
+        "jitterFair": false
+      },
+      "steps": [
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "can you do better?",
+          "ray": {
+            "reply": "My maximum is higher than this, so keep pushing.",
+            "offers": []
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": ".",
+                "min": 1
+              }
+            ],
+            "noPost": ["maximum", "keep pushing"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-11",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I4"],
+      "title": "The switch back: with the ladder engine the opening is the five posts of talk v2 and no AI decision is made",
+      "world": {
+        "jitterFair": false,
+        "engine": "ladder"
+      },
+      "steps": [
+        {
+          "do": "open",
+          "expect": {
+            "newPosts": 5
+          }
+        },
+        {
+          "do": "say",
+          "text": "3.8m",
+          "expect": {
+            "offerDelta": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3-R1",
+      "group": "V3",
+      "run": "R",
+      "inv": ["I1", "I3", "I4", "I6", "I8"],
+      "title": "For the real-model run: the trial talk of 12-05 with its own messages (a bare $20M, \"I play D, the team needs me\", a promise of better play, a question about the 2-season deal, then he takes it)",
+      "world": {
+        "jitterFair": false,
+        "fair": {
+          "A": {
+            "capHit": 13375000,
+            "seasons": 6,
+            "contractType": "one-way"
+          }
+        },
+        "base": {
+          "A": {
+            "capHit": 13400000,
+            "lengthYears": 6,
+            "signedIndex": 4
+          }
+        },
+        "record": {
+          "with": [79, 53],
+          "without": [12, 5]
+        }
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 9,
+          "position": "F",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "n": 4,
+          "position": "F",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 2,
+          "status": "active"
+        },
+        {
+          "do": "open",
+          "expect": {
+            "state": "open",
+            "offer": {
+              "eq": "abs:13375000"
+            }
+          }
+        },
+        {
+          "do": "say",
+          "text": "thats less then what I make now",
+          "expect": {
+            "rounds": 0,
+            "patience": 3
+          }
+        },
+        {
+          "do": "say",
+          "text": "20m",
+          "expect": {
+            "noPost": ["not an argument"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "I play D now because the team needs me there. points a game is unfair for a D, and you need me",
+          "expect": {
+            "patience": 3,
+            "noPost": ["not an argument"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "what if I promise to put up 2 points a game next season? pay me 16m now"
+        },
+        {
+          "do": "say",
+          "text": "what about 2 seasons?"
+        },
+        {
+          "do": "say",
+          "text": "ok ill take the 2 years"
+        }
+      ],
+      "expect": {
+        "spendMax": 0.3
+      },
+      "note": "Scripted messages (no persona), so the fake model can run it too (--with-r: it follows the reference move). With --model real the Lead reads the transcript: does Ray answer the D argument with the position split (13 of 26 games at defence, 1 point a game there, 1.69 at forward) and the record (79-53 with him, 12-5 without), does he give no money for the promise and point to the season goal, and does the question cost no round. This season: 35 points in 26 games (1.35 a game) against 1.8 for his career in the fixture."
+    }
+  ]
+}

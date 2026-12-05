@@ -91,6 +91,10 @@ export interface ScriptFields {
   review?: FakeScript['review']
   tokenScale?: number
   failAll?: boolean
+  /** Talk v3: what the fake model answers as Ray's decision (see `FakeScript.ray`). */
+  ray?: FakeScript['ray']
+  /** Talk v3: what the fake model answers as Ray's decision on the ONE retry (default: the same as `ray`). */
+  rayRetry?: FakeScript['ray']
 }
 
 export interface Step extends ScriptFields {
@@ -330,6 +334,8 @@ const STEP_KEYS = new Set([
   'rewrite',
   'review',
   'tokenScale',
+  'ray',
+  'rayRetry',
   'failAll',
 ])
 

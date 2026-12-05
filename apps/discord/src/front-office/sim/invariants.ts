@@ -1,3 +1,7 @@
+import { withoutTaskCard } from '../cards/task-card.ts'
+import { limitFor, talkLimits } from '../cards/limits.ts'
+import { askForLimits } from '../card-turn.ts'
+import { foldTurns } from '../turn.ts'
 import {
   FO_LIMITS,
   ceilingOf,
@@ -457,6 +461,40 @@ export class Monitor {
         const second = (x.decision.options ?? []).slice(1)
         return [...(o === null ? [] : [o]), ...second]
       })
+      // Talk v3: no offer is above the player's own latest ask at its term (Ray's earlier offer for
+      // the term stays: he never lowers one). Checked per turn against the history before it.
+      if ((w.config.talkEngine ?? 'ladder') === 'cards') {
+        const gw = goodwillOf(w.ms.st.goals.filter((g) => g.playerId === t.playerId))
+        const coach = w.ms.mem.coach.get(t.playerId) ?? 0
+        for (let k = Math.max(1, have); k < turns.length; k++) {
+          const row = turns[k]
+          if (row === undefined) continue
+          const hist = foldTurns(turns.slice(0, k))
+          const ask = (row.decision as { ask?: { capHit: number; seasons?: number } | null }).ask
+          const limits = talkLimits({
+            snap: t.snapshot,
+            goodwill: gw,
+            coach,
+            offers: hist.offers,
+            shown: hist.shown,
+            latestAsk: askForLimits(ask ?? null, hist.latestAsk),
+          })
+          const said = [
+            ...(row.decision.offer === null ? [] : [row.decision.offer]),
+            ...(row.decision.options ?? []).slice(1),
+          ]
+          for (const o of said) {
+            const lim = limitFor(limits, o.seasons)
+            if (lim === null || lim.ask === null) continue
+            this.count(
+              'I4',
+              o.capHit <= Math.max(lim.floor, lim.ask),
+              step,
+              `talk ${String(t.id)}: offer ${String(o.capHit)} for ${String(o.seasons)} seasons is above the player's own ask ${String(lim.ask)}`,
+            )
+          }
+        }
+      }
       const byTerm = new Map<number, number>()
       for (const o of offers) {
         const before = byTerm.get(o.seasons)
@@ -576,7 +614,9 @@ export class Monitor {
         step,
         `a ${q.bucket} model prompt holds a sentinel ${found.join(',')}`,
       )
-      const leak = priv.filter((n) => hit(q.user, n))
+      // Talk v3: Ray's task card holds his limits by design. It is in Ray's prompt only, between two
+      // marker lines; everything else of every prompt must still hold no private number.
+      const leak = priv.filter((n) => hit(withoutTaskCard(q.user), n))
       this.count(
         'I6',
         leak.length === 0,

@@ -84,6 +84,8 @@ export interface PostRec {
 export interface ModelSource {
   main: ModelCall
   fast: ModelCall
+  /** Talk v3: the model of Ray's decision when it is not `main` (`FO_RAY_MODEL`, real runs only). */
+  ray?: ModelCall
   /** The fake model set when `--model fake`; null for the real model. */
   fake: FakeModelSet | null
   /** Every prompt sent (both modes). */
@@ -140,7 +142,13 @@ export class SimWorld {
     this.clock = createClock(o.spec.now ?? DEFAULT_NOW)
     const built = buildFixtures(o.spec, o.seed)
     this.ms = createMemoryStore({ ...built.init, clock: this.clock, rng: this.rng })
-    this.config = testConfig(o.spec.mode ?? 'live')
+    // Talk v3: the simulator runs the card engine (the service default); `engine: 'ladder'` in a
+    // case's world runs the fixed ladder of talk v2.
+    this.config = {
+      ...testConfig(o.spec.mode ?? 'live'),
+      talkEngine: o.spec.engine ?? 'cards',
+      ...(o.spec.maxAiTurns === undefined ? {} : { maxAiTurns: o.spec.maxAiTurns }),
+    }
     const st = this.ms.st
     // goodwill and coach
     const gw = o.spec.goodwill ?? 0
@@ -148,6 +156,13 @@ export class SimWorld {
       st.goals.push(this.seedGoalRow(gw > 0 ? 'met' : 'missed'))
     }
     if (o.spec.coach !== undefined) this.ms.mem.coach.set(idOf(this.key), o.spec.coach)
+    if (o.spec.record !== undefined) {
+      const line = (r: [number, number]) => ({ wins: r[0], losses: r[1], otl: 0 })
+      this.ms.mem.record.set(idOf(this.key), {
+        with: line(o.spec.record.with),
+        without: line(o.spec.record.without),
+      })
+    }
     // a recording fake Discord
     this.ops = {
       send: async (bot, channel, msg) => this.record(bot, channel, msg),
@@ -206,6 +221,7 @@ export class SimWorld {
       web: this.ms.web,
       call: this.models.main,
       fastCall: this.models.fast,
+      ...(this.models.ray === undefined ? {} : { rayCall: this.models.ray }),
       config: this.config,
       log,
       now: () => this.clock.now(),

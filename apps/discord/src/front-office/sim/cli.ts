@@ -275,6 +275,8 @@ export async function main(
       {
         main: env['FO_MODEL']?.trim() ?? 'claude-sonnet-5-5',
         fast: env['FO_FAST_MODEL']?.trim() ?? 'claude-haiku-5-5',
+        // Talk v3: Ray's decision may run on another model (FO_RAY_MODEL, e.g. claude-opus-5-5).
+        ...(env['FO_RAY_MODEL']?.trim() ? { ray: env['FO_RAY_MODEL'].trim() } : {}),
       },
       tracker,
     )

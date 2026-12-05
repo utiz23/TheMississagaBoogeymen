@@ -3,11 +3,12 @@
     {
       "id": "LIM-01",
       "group": "LIM",
-      "title": "A talk reaches 8 rounds",
+      "title": "A talk reaches the stop on AI turns (talk v3: chat is no negotiating round; the opening and 8 messages are 9 AI turns)",
       "run": "F",
       "inv": ["I9"],
       "world": {
-        "jitterFair": false
+        "jitterFair": false,
+        "maxAiTurns": 9
       },
       "model": {
         "write": "null",
@@ -102,8 +103,9 @@
       "expect": {
         "deals": 1,
         "dealCap": "offer",
-        "rounds": 8
-      }
+        "rounds": 0
+      },
+      "note": "Talk v3: was \"8 rounds\" when every message was a round. The park, the sheet at the last offer and the Accept are the same."
     },
     {
       "id": "LIM-02",
@@ -349,7 +351,8 @@
       "run": "F",
       "inv": ["I4", "I9"],
       "world": {
-        "jitterFair": false
+        "jitterFair": false,
+        "maxAiTurns": 9
       },
       "model": {
         "write": "null",
@@ -429,9 +432,9 @@
         }
       ],
       "expect": {
-        "sheet": "offer",
-        "offer": "ceil"
-      }
+        "sheet": "offer"
+      },
+      "note": "Talk v3: small talk no longer brings the final offer (it is no negotiating round), so the parked offer is the opening offer, not the ceiling."
     }
   ]
 }

@@ -46,7 +46,7 @@
             "postsMatch": [
               {
                 "bot": "sully",
-                "re": "^I (am on it|hear you)",
+                "re": ".",
                 "min": 1,
                 "max": 1
               }
@@ -60,12 +60,20 @@
             "postsMatch": [
               {
                 "bot": "sully",
-                "re": "^I (am on it|hear you)",
+                "re": ".",
                 "min": 1,
                 "max": 1
               }
             ]
           }
+        },
+        {
+          "do": "say",
+          "text": "4.4m"
+        },
+        {
+          "do": "say",
+          "text": "4.3m"
         },
         {
           "do": "say",
@@ -116,7 +124,7 @@
         },
         "dealSeasons": 2
       },
-      "note": "FIX-F. Default world: fair $4M x 3, so C is $4.075M at 2 seasons. The fake model writes a fixed Ray line, so the term wording is tested in flow.test.ts. Before the fix the comma decimal was not read, round 4 gave the final offer C, and C was above the player's own number."
+      "note": "FIX-F. Default world: fair $4M x 3, so C is $4.075M at 2 seasons. The fake model writes a fixed Ray line, so the term wording is tested in flow.test.ts. Before the fix the comma decimal was not read, round 4 gave the final offer C, and C was above the player's own number. Talk v3: a call for Sully is no negotiating round, so two asks above the ceiling were added to reach round 4; Sully answers with a card line (the fake model: its neutral line)."
     },
     {
       "id": "TRIAL-02",
@@ -137,15 +145,7 @@
         },
         {
           "do": "say",
-          "text": "hmm"
-        },
-        {
-          "do": "say",
-          "text": "hmm"
-        },
-        {
-          "do": "say",
-          "text": "so?",
+          "text": "so what is your final offer?",
           "expect": {
             "offer": {
               "eq": "abs:3900000"
@@ -161,7 +161,7 @@
       "expect": {
         "deals": 0
       },
-      "note": "FIX-F: the final stage never offers above the player's latest in-range ask at the same term."
+      "note": "FIX-F: the final stage never offers above the player's latest in-range ask at the same term. Talk v3: \"hmm\" is no negotiating round, so the final stage is reached by asking for the final offer."
     },
     {
       "id": "TRIAL-03",
@@ -221,7 +221,11 @@
           }
         }
       ],
-      "note": "FIX-G: open at the current deal (operator 2026-12-04)."
+      "note": "FIX-G: open at the current deal (operator 2026-12-04). Talk v3: the opening line is AI-written; the model is told to fail here so the fixed template shows.",
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      }
     },
     {
       "id": "TRIAL-05",
@@ -255,7 +259,11 @@
           }
         }
       ],
-      "note": "FIX-G: open at the current deal (operator 2026-12-04)."
+      "note": "FIX-G: open at the current deal (operator 2026-12-04). Talk v3: the opening line is AI-written; the model is told to fail here so the fixed template shows.",
+      "model": {
+        "write": "null",
+        "rewrite": "null"
+      }
     }
   ]
 }

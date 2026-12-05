@@ -82,7 +82,7 @@ export interface RunOptions {
   seed: number
   tracker: Tracker
   /** Present only for `--model real`. */
-  real: { main: ModelCall; fast: ModelCall; persona: ModelCall } | null
+  real: { main: ModelCall; fast: ModelCall; persona: ModelCall; ray?: ModelCall } | null
   caps: Set<string>
 }
 
@@ -119,6 +119,8 @@ function fakeScriptFor(base: FakeScript, over: Step | CaseDef['model'] | undefin
   if (over.rewrite !== undefined) s.rewrite = over.rewrite
   if (over.review !== undefined) s.review = over.review
   if (over.tokenScale !== undefined) s.tokenScale = over.tokenScale
+  if (over.ray !== undefined) s.ray = over.ray
+  if (over.rayRetry !== undefined) s.rayRetry = over.rayRetry
   if (over.failAll !== undefined) s.failAll = over.failAll
   if (over.intentMode !== undefined) s.intentMode = over.intentMode
   if ('intent' in over && over.intent !== undefined) s.intent = over.intent
@@ -709,6 +711,7 @@ function buildModels(
       models: {
         main: logged(opts.real.main, 'main', log),
         fast: logged(opts.real.fast, 'fast', log),
+        ...(opts.real.ray === undefined ? {} : { ray: logged(opts.real.ray, 'main', log) }),
         fake: null,
         log,
       },

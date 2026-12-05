@@ -4,6 +4,10 @@ import type { ModelCall } from '../../news/writer.ts'
 import { INTENT_SCHEMA } from '../intent.ts'
 import { FO_LINE_SCHEMA, FO_REVIEW_SCHEMA } from '../prompts.ts'
 import { SCREEN_SCHEMA } from '../../press/hard-lines.ts'
+import { SUMMARY_SCHEMA } from '../cards/journal.ts'
+import { fuzzOffers } from '../cards/fuzz-offers.ts'
+import { RAY_SCHEMA, SIDE_SCHEMA } from '../cards/ray-turn.ts'
+import { readReference } from '../cards/task-card.ts'
 
 /**
  * The model seam of the simulator (plan task F15, design 12.2).
@@ -127,6 +131,23 @@ export interface FakeScript {
   tokenScale: number
   /** Every call fails (the model is down). */
   failAll: boolean
+  /**
+   * Talk v3: Ray's decision (the JSON of `RAY_SCHEMA`). `reference` (default): the reference move
+   * of the task card, so the talk goes as the fixed ladder would take it. `hold`: no new deal.
+   * `fuzz`: random and broken deals (the hard-limit checks must hold whatever comes). An object:
+   * that answer; a missing `reply` is the neutral line of `write`.
+   */
+  ray?: 'reference' | 'hold' | 'fuzz' | RayScript
+  /** The answer to the ONE retry; absent: the same as `ray` with the `rewrite` line. */
+  rayRetry?: 'reference' | 'hold' | 'fuzz' | RayScript
+}
+
+export interface RayScript {
+  reply?: string
+  offers?: unknown
+  final?: unknown
+  bringInHal?: unknown
+  reason?: unknown
 }
 
 export const defaultScript = (): FakeScript => ({
@@ -146,6 +167,21 @@ const NEUTRAL: Readonly<Record<string, string>> = {
   Bunk: 'Compete level. That is all I ask.',
   Hal: 'Round and round. Enough of it.',
   Sully: 'Stay calm. We take it one step at a time.',
+}
+
+/** The character of a card-based call: the first heading of its system prompt ("# Sully Price, ..."). */
+const cardSpeakerOf = (system: string): string => /^# (\w+)/.exec(system)?.[1] ?? 'Ray'
+
+/** A small deterministic generator for the fuzz answers (mulberry32). */
+function rngOf(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
 
 const textOf = (user: string): string => /"""\n([\s\S]*?)\n"""/.exec(user)?.[1] ?? ''
@@ -238,7 +274,17 @@ export interface FakeModelSet {
   /** Every request, for the prompt checks (invariant I6). */
   requests: { bucket: 'main' | 'fast'; req: ModelRequest }[]
   /** Calls by kind. */
-  counts: { screen: number; intent: number; write: number; review: number; other: number }
+  counts: {
+    screen: number
+    intent: number
+    write: number
+    review: number
+    other: number
+    /** Talk v3: Ray's decisions, the side lines (Sully, Hal) and the journal summaries. */
+    ray: number
+    side: number
+    summary: number
+  }
 }
 
 function tokens(req: ModelRequest, scale: number): Usage {
@@ -256,7 +302,7 @@ export function createFakeModel(script: FakeScript = defaultScript()): FakeModel
     fast: undefined as unknown as ModelCall,
     script,
     requests: [],
-    counts: { screen: 0, intent: 0, write: 0, review: 0, other: 0 },
+    counts: { screen: 0, intent: 0, write: 0, review: 0, other: 0, ray: 0, side: 0, summary: 0 },
   }
   const make =
     (model: string, bucket: 'main' | 'fast'): ModelCall =>
@@ -301,6 +347,53 @@ export function createFakeModel(script: FakeScript = defaultScript()): FakeModel
         if ('line' in a) return done({ line: a.line })
         return done(a.json)
       }
+      if (req.schema === RAY_SCHEMA || req.schema === SIDE_SCHEMA) {
+        const isRay = req.schema === RAY_SCHEMA
+        if (isRay) set.counts.ray++
+        else set.counts.side++
+        const rewrite = req.user.includes('Your previous attempt was rejected')
+        const a = rewrite ? s.rewrite : s.write
+        if (a === 'error') throw new Error('model error')
+        if (a === 'refuse') return done(null, true)
+        if (a === 'null') return done(null)
+        if (a !== 'good' && 'json' in a) return done(a.json)
+        const neutral = NEUTRAL[cardSpeakerOf(req.system)] ?? NEUTRAL.Ray
+        const line = a === 'good' ? neutral : a.line
+        if (!isRay) return done({ reply: line })
+        const mode = (rewrite ? s.rayRetry : undefined) ?? s.ray ?? 'reference'
+        const ref = readReference(req.user)
+        if (mode === 'hold')
+          return done({ reply: line, offers: [], final: false, bringInHal: false, reason: 'hold' })
+        if (mode === 'fuzz') {
+          const rand = rngOf(req.user.length * 31 + set.counts.ray * 7919)
+          return done({
+            reply: line,
+            offers: fuzzOffers(rand),
+            final: rand() < 0.3,
+            bringInHal: rand() < 0.3,
+            reason: 'fuzz',
+          })
+        }
+        if (mode === 'reference')
+          return done({
+            reply: line,
+            offers: ref?.offers ?? [],
+            final: ref?.final ?? false,
+            bringInHal: ref?.bringInHal ?? false,
+            reason: 'the reference move',
+          })
+        return done({
+          reply: mode.reply ?? line,
+          offers: mode.offers === undefined ? [] : mode.offers,
+          final: mode.final ?? false,
+          bringInHal: mode.bringInHal ?? false,
+          reason: mode.reason ?? 'scripted',
+        })
+      }
+      if (req.schema === SUMMARY_SCHEMA) {
+        set.counts.summary++
+        return done({ summary: 'The talk so far: he asked for more, Ray explained his offer.' })
+      }
       if (req.schema === FO_REVIEW_SCHEMA) {
         set.counts.review++
         return done(
@@ -327,9 +420,9 @@ export function createFakeModel(script: FakeScript = defaultScript()): FakeModel
  */
 export async function createRealModels(
   env: Record<string, string | undefined>,
-  models: { main: string; fast: string },
+  models: { main: string; fast: string; ray?: string },
   tracker: Tracker,
-): Promise<{ main: ModelCall; fast: ModelCall; persona: ModelCall } | null> {
+): Promise<{ main: ModelCall; fast: ModelCall; persona: ModelCall; ray?: ModelCall } | null> {
   const key = env.ANTHROPIC_API_KEY
   if (key === undefined || key === '') return null
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
@@ -339,5 +432,8 @@ export async function createRealModels(
     main: capModel(anthropicModelCall(client, models.main), models.main, tracker, 'main'),
     fast: capModel(anthropicModelCall(client, models.fast), models.fast, tracker, 'fast'),
     persona: capModel(anthropicModelCall(client, models.fast), models.fast, tracker, 'persona'),
+    ...(models.ray === undefined || models.ray === models.main
+      ? {}
+      : { ray: capModel(anthropicModelCall(client, models.ray), models.ray, tracker, 'main') }),
   }
 }

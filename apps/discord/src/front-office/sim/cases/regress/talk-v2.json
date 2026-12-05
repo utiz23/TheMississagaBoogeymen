@@ -22,7 +22,7 @@
         {
           "do": "open",
           "expect": {
-            "newPosts": 5,
+            "newPosts": 3,
             "offer": { "eq": "abs:13375000" },
             "state": "open",
             "turns": 1
@@ -130,7 +130,6 @@
                 "max": 1
               },
               { "bot": "sully", "re": "down year|lower", "min": 1 },
-              { "bot": "ray", "re": "down year is in my number|weighs on the offer", "min": 1 },
               {
                 "bot": "ray",
                 "re": "lower this season, 1\\.0 against 1\\.8 for your career",
@@ -143,7 +142,7 @@
           }
         }
       ],
-      "note": "Player A: career 1.8 points a game (snapshot), 20 games this season at 1.0. The lines are the fixed templates (the model is told to fail)."
+      "note": "Player A: career 1.8 points a game (snapshot), 20 games this season at 1.0. The lines are the fixed templates (the model is told to fail). Talk v3: the opening is two posts (Sully, then Ray with the deals); Ray has no separate answer to Sully."
     },
     {
       "id": "TALK2-03",

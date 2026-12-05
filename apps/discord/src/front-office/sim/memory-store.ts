@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/require-await -- the fakes implement async store and Discord interfaces with plain code */
 import {
+  clubNormsOf,
+  positionSplitOf,
+  teamRecordSplitOf,
+  type RecordTotals,
   FO_LIMITS,
   capCheck,
   validateSheet,
@@ -66,6 +70,8 @@ export interface MemExtras {
   fair: Map<number, Snapshot>
   coach: Map<number, -1 | 0 | 1>
   gamesOf: Map<number, CountedGame[]>
+  /** Talk v3: the team record with and without a player (a case sets it). */
+  record: Map<number, { with: RecordTotals; without: RecordTotals }>
   noSign: Set<number>
   /** The operator's private notes (never in any post). */
   overrideNotes: Map<number, string>
@@ -172,6 +178,7 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
     fair: init.fair,
     coach: new Map(),
     gamesOf: new Map(),
+    record: new Map(),
     noSign: new Set(),
     overrideNotes: new Map(),
     frozenFrom: new Map(),
@@ -445,6 +452,35 @@ export function createMemoryStore(init: MemoryStoreInit): MemoryStore {
         .map((g) => ({ ...g })),
     listCountedGames: async (playerId, fromIso) =>
       (mem.gamesOf.get(playerId) ?? []).filter((g) => g.playedAt >= fromIso),
+    // Talk v3: the dossier's extra reads, from the same in-memory games.
+    getPositionSplit: async (playerId: number) => positionSplitOf(mem.gamesOf.get(playerId) ?? []),
+    listClubGroupNorms: async (excludePlayerId: number) =>
+      clubNormsOf(
+        (['F', 'D', 'G'] as const).map((group) => {
+          const rows = [...mem.gamesOf.entries()]
+            .filter(([id]) => id !== excludePlayerId)
+            .map(([, games]) => games.filter((g) => g.position === group))
+            .filter((games) => games.length > 0)
+          const all = rows.flat()
+          const sum = (f: (g: CountedGame) => number): number => all.reduce((n, g) => n + f(g), 0)
+          return {
+            group,
+            games: all.length,
+            players: rows.length,
+            goals: sum((g) => g.goals),
+            assists: sum((g) => g.assists),
+            saves: sum((g) => g.saves),
+            shotsAgainst: sum((g) => g.shotsAgainst),
+          }
+        }),
+      ),
+    getTeamRecordSplit: async (playerId: number) =>
+      teamRecordSplitOf(
+        mem.record.get(playerId) ?? {
+          with: { wins: 0, losses: 0, otl: 0 },
+          without: { wins: 0, losses: 0, otl: 0 },
+        },
+      ),
     listOpenGoalsForCheck: async (): Promise<OpenGoalRow[]> =>
       st.goals.filter(goalOpen).map((g) => ({
         ...g,
