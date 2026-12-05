@@ -1,6 +1,6 @@
 # Task: Read-only "AI fill-in roster" page (Oregon Outlaws call-ups and AI goalies)
 
-- **State:** Built on `work/ai-roster` (2026-12-04); waits for the Lead's merge and the operator's look
+- **State:** Merged 2026-12-05 (not deployed; ships with the next `web` deploy)
 - **Lane:** Web + Queries (read only)
 - **Risk:** low (new read-only page, no live write)
 - **Slug:** ai-roster (branch `work/ai-roster`)
@@ -69,3 +69,4 @@ AI name label while carrying the puck). The page shows "how sure" next to each p
   `test:unit` 1103/1103, prettier, eslint on the changed files (one old error in `nav-drawer.tsx`, not from this
   work), `git diff --check`. Not done: the SQL was not run against a database and the page was not seen in a
   browser (no database on this machine). The operator's screenshots are still needed before the merge.
+- 2026-12-05 Lead3: operator "approve AI page" after the live preview (desktop + phone, no sideways scroll). Merged; web 1103 pass. Open for the operator: Wilson (#97 site vs #88 video) and Petrov (#8 vs #7) numbers; keep the "Seen on video, no deal" section (kept for now).
