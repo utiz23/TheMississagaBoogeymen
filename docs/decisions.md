@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-04 03:17 CST** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-12-05 04:24 CST** (Lead3). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-05 · front office talks: "FIX YES" → Ray engages with a player's argument; position change and team record with/without him become checkable reasons; Ray MAY cite a poor with/without record against a player.
 - 2026-12-04 · conduct ladder: "1 ok, 2 strong and severe only, 3 both, 4 yes"; "should be a mix of volume and severity"; an ordered apology is the prescribed way back → task `2026-12-04-conduct-ladder.md`.
 - 2026-12-04 · send-down threat: "words only, bunk, public". Safety: "safety guidelines are causing more issues than not" → additive approach (fix after a problem appears); content-policing rules trimmed (rumours free, fewer topic bans); kept: press levels, numbers from data, no binding text, private talk state. Proposal: slim the front office off-limits screen to threats and slurs only (needs "slim the screen").
 - 2026-12-04 · front office opening offer: "open at current" → Ray opens at the player's current cap hit (or 92% of his maximum, whichever is higher) when the current deal is within what he can pay; a player paid above that (underperforming) opens below his current deal and Ray says why. Typing indicator and no silent drops requested ("is the system stalled").

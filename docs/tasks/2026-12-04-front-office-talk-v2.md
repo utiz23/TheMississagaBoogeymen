@@ -292,3 +292,5 @@ hold), TALK2-12 (a term that is not on the table; a why-question with a term).
   the block is posted again sooner. The offers and deals are the same in both modes.
 
 - 2026-12-04 22:44 Lead3: operator "deploy talk v2 to trial": talk v2 + fix round + goalie stat-cite fix merged (`252b8cea`; discord 1982, db front-office 180) and frontoffice redeployed in trial (rollback `:rollback-he-2026-12-04-pre-talkv2`). New negotiation test round by the operator.
+
+- 2026-12-05 04:24 Lead3: trial talk (talk v2): opening exchange, why-lines, two deals, pick → sheet, Sully @mention, "still above" all worked. Weakness: a real argument (playing D because the team needs it; ppg unfair for a D; "you need me") got "That's a number, not an argument." Data: last 26 games D 13 / C 12 / LW 1; team NHL 27 79-53 with him (59.8%), 12-5 without (70.6%). Operator "FIX YES" → FIX-H: Ray engages with arguments; new checkable reasons position_shift and team_impact; Sully turns the player's argument into a checkable one; Ray may cite the with/without record against a player (operator yes).
