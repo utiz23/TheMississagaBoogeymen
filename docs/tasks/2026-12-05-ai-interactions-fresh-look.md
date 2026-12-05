@@ -1,6 +1,6 @@
 # Task: Fresh look at the whole AI interaction system (why it still feels stale)
 
-- **State:** Running (Fable 5.2 review; documents only)
+- **State:** Done 2026-12-05 (review merged; operator decisions F1–F4 open)
 - **Lane:** Docs (review and design)
 - **Risk:** low (no code)
 - **Slug:** ai-fresh-look (branch `work/ai-fresh-look`)
@@ -21,3 +21,4 @@ operator's additive safety stance. Output: `docs/planning/2026-12-05-ai-interact
 ## Log
 
 - 2026-12-05 04:38 Lead3: written; Fable 5.2 agent started.
+- 2026-12-05 04:48 Lead3: review merged (`docs/planning/2026-12-05-ai-interactions-fresh-look.md`). Operator decisions F1–F4 asked. Live rule conflict found: locked rule 1 in `packages/db/src/news/character.ts` ("never politics") vs judge rule 11 in `press/asker.ts` (politics not off-limits, operator 2026-11-28).
