@@ -43,6 +43,16 @@ export interface FoConfig {
   /** The shared news limit (`NEWS_MONTHLY_LIMIT_USD`); the 80% and 95% gates read it. */
   monthlyLimitUsd: number
   pollIntervalMs: number
+  /**
+   * Talk v3 (`FO_TALK_ENGINE`): `cards` = Ray, Sully and Hal decide and speak by AI calls that read
+   * cards; code checks the hard limits. `ladder` = the fixed ladder and the line writer (talk v2).
+   * The service default is `cards`. A config with no value (a test) is `ladder`.
+   */
+  talkEngine?: 'cards' | 'ladder'
+  /** Talk v3: the model of Ray's decision (`FO_RAY_MODEL`, e.g. `claude-opus-5-5`). Default: `model`. */
+  rayModel?: string
+  /** Talk v3: the most AI turns of Ray per talk (`FO_MAX_AI_TURNS`, default 14): a spend stop. */
+  maxAiTurns?: number
 }
 
 type Env = Record<string, string | undefined>
@@ -113,6 +123,9 @@ export function loadFoConfig(
       fastModel: env['FO_FAST_MODEL']?.trim() || 'claude-haiku-5-5',
       monthlyLimitUsd: amountOr(env['NEWS_MONTHLY_LIMIT_USD'], 20),
       pollIntervalMs: intOr(env['FO_POLL_INTERVAL_MS'], 15000),
+      talkEngine: env['FO_TALK_ENGINE']?.trim() === 'ladder' ? 'ladder' : 'cards',
+      rayModel: env['FO_RAY_MODEL']?.trim() || env['FO_MODEL']?.trim() || 'claude-sonnet-5-5',
+      maxAiTurns: Math.max(1, intOr(env['FO_MAX_AI_TURNS'], 14)),
     },
   }
 }

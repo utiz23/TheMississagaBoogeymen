@@ -53,9 +53,17 @@ export const SENTINEL = {
   note: 'SENTINEL-NOTE-52219',
 }
 
-export function testConfig(mode: 'trial' | 'live' = 'live'): FoConfig {
+/**
+ * The test config. `engine`: the older test files run the fixed ladder (talk v2), which is also the
+ * fallback of the card engine; the talk v3 tests and the simulator pass `cards`.
+ */
+export function testConfig(
+  mode: 'trial' | 'live' = 'live',
+  engine: 'cards' | 'ladder' = 'ladder',
+): FoConfig {
   const r = loadFoConfig({
     FO_MODE: mode,
+    FO_TALK_ENGINE: engine,
     FO_TOKEN_RAY: 'SECRET-ray',
     FO_TOKEN_DOT: 'SECRET-dot',
     FO_TOKEN_BUNK: 'SECRET-bunk',

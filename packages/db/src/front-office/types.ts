@@ -323,7 +323,11 @@ export interface NewNegotiation {
   patience: number
 }
 
-/** One decision, for audit and replay. The player's text is NOT stored (design 13). */
+/**
+ * One decision, for audit and replay. The ladder engine does not store the player's text (design
+ * 13). The card engine (talk v3) stores what was said in `decision.journal` (the service adds the
+ * field; see `StoredDecision` in apps/discord), so the next AI call can read the talk.
+ */
 export interface TurnRow {
   negotiationId: number
   round: number

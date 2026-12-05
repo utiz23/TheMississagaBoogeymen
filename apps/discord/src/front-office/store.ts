@@ -1,5 +1,6 @@
 import { FO_LIMITS } from '@eanhl/db/front-office'
 import type { settingsFromRow } from '@eanhl/db/queries'
+import type { DossierSource } from './cards/dossier-load.ts'
 import type {
   AcceptedBy,
   AcceptResult,
@@ -89,7 +90,21 @@ export type FoTalkStore = FoServiceStore &
   > & {
     /** Recent talks for the poll pass (silence nudge, idle, end at patience 0). */
     listTalksForPass(): Promise<TalkPassRow[]>
-  }
+  } & DossierReads
+
+/**
+ * Talk v3: the extra reads of the player dossier. All optional: a store without them (the
+ * simulator's, a test's) gives a dossier without those parts.
+ */
+export type DossierReads = Pick<
+  DossierSource,
+  | 'getPositionSplit'
+  | 'listClubGroupNorms'
+  | 'getTeamRecordSplit'
+  | 'listStorylinesFor'
+  | 'listClaimsFor'
+  | 'listPressRelationsFor'
+>
 
 /** True when a service store also has the talk methods (the real one does; a skeleton fake may not). */
 export function isTalkStore(store: FoServiceStore): store is FoTalkStore {
@@ -156,6 +171,8 @@ export interface FoQueryFns {
   spentSince(sinceIso: string): Promise<number>
   auditFo(entry: { kind: string; target: string; summary: string }, now: Date): Promise<void>
   listNegotiationsAdmin(limit: number): Promise<TalkPassRow[]>
+  /** Talk v3: the dossier's extra reads (optional; see `DossierReads`). */
+  dossier?: DossierReads
 }
 
 export interface FoServiceStoreDeps {
@@ -217,6 +234,7 @@ export function createFoServiceStore(deps: FoServiceStoreDeps): FoTalkStore {
       )
     },
     listTalksForPass: () => q.listNegotiationsAdmin(200),
+    ...(q.dossier ?? {}),
 
     recordSpend: (row) => q.recordSpend(row, now()),
     recordNewsUsage: (row) => q.recordFoNewsUsage(row, now()),
@@ -275,6 +293,27 @@ export async function loadFoDbStore(args: {
       (await m.listNegotiationsAdmin(limit, db)).map(
         ({ gamertag: _g, name: _n, overrideNote: _o, ...row }) => row,
       ),
+    // Talk v3: what the player dossier reads besides the talk's own data. Read only.
+    dossier: {
+      getPositionSplit: (playerId) => m.getPositionSplit(playerId, undefined, db),
+      listClubGroupNorms: (excludePlayerId) => m.listClubGroupNorms(excludePlayerId, db),
+      getTeamRecordSplit: (playerId) => m.getTeamRecordSplit(playerId, db),
+      listStorylinesFor: async (playerId, now) =>
+        (await m.listMemoryStorylines({ now, activeOnly: true, playerIds: [playerId] }))
+          .sort((a, b) => b.importance - a.importance)
+          .slice(0, 4)
+          .map((s) => ({ title: s.title, angle: s.angle })),
+      listClaimsFor: async (playerId, now) =>
+        (await m.listMemoryEvents({ playerIds: [playerId], kinds: ['claim'], now, limit: 8 }))
+          .filter((e) => e.trust !== 'rejected')
+          .slice(0, 4)
+          .map((e) => ({ text: e.summary, trust: e.trust })),
+      listPressRelationsFor: async (playerId, now) =>
+        (await m.listRelationships({ now, playerIds: [playerId] }))
+          .filter((r) => r.level !== 'neutral')
+          .slice(0, 6)
+          .map((r) => ({ who: r.reporter, level: r.level })),
+    },
   }
   return createFoServiceStore({
     q,

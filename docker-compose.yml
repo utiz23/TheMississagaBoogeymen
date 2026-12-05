@@ -261,6 +261,11 @@ services:
       FO_MODE: ${FO_MODE:-}
       FO_MODEL: ${FO_MODEL:-}
       FO_FAST_MODEL: ${FO_FAST_MODEL:-}
+      # Talk v3 (card-based AI). FO_TALK_ENGINE=ladder switches back to the fixed ladder of talk v2.
+      # FO_RAY_MODEL: the model of Ray's decision (default FO_MODEL; e.g. claude-opus-5-5).
+      FO_TALK_ENGINE: ${FO_TALK_ENGINE:-}
+      FO_RAY_MODEL: ${FO_RAY_MODEL:-}
+      FO_MAX_AI_TURNS: ${FO_MAX_AI_TURNS:-}
       FO_POLL_INTERVAL_MS: ${FO_POLL_INTERVAL_MS:-15000}
       FO_TOKEN_RAY: ${FO_TOKEN_RAY:-}
       FO_TOKEN_DOT: ${FO_TOKEN_DOT:-}

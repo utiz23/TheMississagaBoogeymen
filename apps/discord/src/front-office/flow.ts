@@ -39,6 +39,7 @@ import {
   runTurn,
   say,
   speak,
+  typingTrigger,
   whyFacts,
   type FoFlowDeps,
   type Rt,
@@ -46,7 +47,10 @@ import {
   type StoredWhy,
 } from './turn.ts'
 import { runCapCheck, sheetLabels, sheetMessage } from './sheet-post.ts'
-import { writeFoLine } from './writer.ts'
+import { foTemplateLine, writeFoLine } from './writer.ts'
+import { cardOpening } from './card-turn.ts'
+import { journalText } from './cards/journal.ts'
+import { createTypingGate } from '../typing.ts'
 import type { TalkPassRow } from './store.ts'
 import type { CapSheetView } from './web.ts'
 
@@ -303,7 +307,11 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
       options,
       why,
     }
-    await store.appendTurn({ negotiationId: talk.id, round: 0, intent: 'chat', decision: stored })
+    // Talk v3: the opening lines are written first, so the stored opening turn holds them (the
+    // interaction journal). With the ladder engine the turn row comes first, as before.
+    const cardsOn = (config.talkEngine ?? 'ladder') === 'cards'
+    if (!cardsOn)
+      await store.appendTurn({ negotiationId: talk.id, round: 0, intent: 'chat', decision: stored })
 
     // The other bots join the thread (best effort: a failed join is logged, the talk goes on).
     for (const bot of JOIN_BOTS) {
@@ -320,6 +328,79 @@ export function createFoRuntime(deps: FoFlowDeps): FoRuntime {
     // argues with the player's own numbers (or concedes a down year), Ray answers, Sully ends it.
     // Nothing here names a deal, and nothing binds. Then Ray posts the opening deals.
     const exchange = whyFacts(why)
+    if (cardsOn) {
+      // Talk v3: Sully's case and Ray's opening are AI calls that read the cards. A call that gives
+      // nothing usable leaves the fixed template. The deals are code's, as before.
+      const typing = createTypingGate(typingTrigger(ops, 'sully', threadId))
+      typing.start()
+      let written: Awaited<ReturnType<typeof cardOpening>> | null = null
+      try {
+        written = await cardOpening({
+          rt,
+          c,
+          talk,
+          player,
+          season,
+          options,
+          kind: plan.kind,
+          goodwill: gw,
+          coach,
+        })
+      } catch (err: unknown) {
+        log(`[frontoffice] talk ${String(talk.id)}: opening cards failed (${reasonText(err)})`)
+      } finally {
+        typing.stop()
+      }
+      const sullyText =
+        written?.sully ??
+        foTemplateLine(
+          {
+            speaker: 'sully',
+            key: 'gm_sully',
+            present: c.present,
+            player: { name: c.name, gamertag: player.gamertag, pressLevel: player.pressLevel },
+            facts: exchange,
+            playerText: null,
+            askedNames: [],
+            rosterNames: c.rosterNames,
+          },
+          0,
+        )
+      const lines = [
+        ...(sullyText === null ? [] : [{ who: 'sully' as const, text: journalText(sullyText) }]),
+        ...(written?.ray == null ? [] : [{ who: 'ray' as const, text: journalText(written.ray) }]),
+      ]
+      await store.appendTurn({
+        negotiationId: talk.id,
+        round: 0,
+        intent: 'chat',
+        decision: {
+          ...stored,
+          journal: { lines, table: options, event: 'opening' },
+          ...(written === null
+            ? {}
+            : {
+                ai: {
+                  by: written.ray === null ? ('ladder' as const) : ('model' as const),
+                  calls: written.calls,
+                  ...(written.reason === '' ? {} : { reason: written.reason }),
+                },
+                seen: written.seen,
+              }),
+        } as StoredDecision,
+      })
+      if (sullyText !== null)
+        await speak(rt, c, { speaker: 'sully', key: 'gm_sully', text: sullyText })
+      await speak(rt, c, {
+        speaker: 'ray',
+        key: openingKey,
+        decision: stored,
+        facts: { ...exchange, termTrade: options.length > 1 },
+        ...(options.length > 1 ? { options: { terms: options, seq: 1 } } : {}),
+        ...(written?.ray == null ? { templateOnly: true } : { text: written.ray }),
+      })
+      return { text: `Your talks are open: <#${threadId}>` }
+    }
     await speak(rt, c, { speaker: 'sully', key: 'gm_sully', facts: exchange })
     await speak(rt, c, { speaker: 'ray', key: 'gm_ray', facts: exchange })
     await speak(rt, c, { speaker: 'sully', key: 'gm_sully_close' })

@@ -102,6 +102,13 @@ export interface FoLineContext {
    * about a goal. Set for Ray's answer to the agent before the opening (`gm_ray`).
    */
   noGoalTalk?: boolean
+  /**
+   * Talk v3 (a card-based reply): any capitalised word may start a sentence. The strict reading (a
+   * word that is not on the starter list is a name) fits the short writer lines; a longer reply that
+   * answers an argument starts sentences with ordinary words the list does not hold. A name inside a
+   * sentence, a roster name and a known real name are still caught.
+   */
+  lenientStart?: boolean
 }
 
 const MESSAGES: Readonly<Record<FoProblemCode, string>> = {
@@ -490,7 +497,11 @@ function namesProblem(text: string, ctx: FoLineContext): boolean {
   for (const n of ctx.rosterNames ?? []) {
     if (!allowed.has(n.toLowerCase()) && containsName(flat, n)) return true
   }
-  if (unknownNames(maskNames(flat, ctx.allowedNames)).length > 0) return true
+  if (
+    unknownNames(maskNames(flat, ctx.allowedNames), { strictStart: ctx.lenientStart !== true })
+      .length > 0
+  )
+    return true
   // A name the player typed (a famous person he asked about) is never said back, at a sentence start
   // either. Only the capitalised words inside his sentences count, so his "Fine," costs nothing.
   if (ctx.playerText !== undefined) {

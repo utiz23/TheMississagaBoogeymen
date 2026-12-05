@@ -50,7 +50,27 @@ import {
 } from './sheet-post.ts'
 import type { FoTalkStore, TalkPassRow } from './store.ts'
 import type { CapSheetRead, CapSheetView, FoWebClient } from './web.ts'
-import { writeFoLine } from './writer.ts'
+import { foTemplateLine, writeFoLine } from './writer.ts'
+import {
+  DEFAULT_MAX_AI_TURNS,
+  SULLY_CASE_LINES,
+  askForLimits,
+  cardSideLine,
+  cardTurn,
+  halJob,
+  ladderWithinLimits,
+  makesCase,
+  sullyJob,
+  type SullyPre,
+} from './card-turn.ts'
+import { talkLimits } from './cards/limits.ts'
+import {
+  journalText,
+  type JournalEntry,
+  type JournalLine,
+  type JournalSummary,
+} from './cards/journal.ts'
+import type { CardLoader } from './cards/load.ts'
 
 /**
  * The turn handler (plan task F9): one player message in a talk thread becomes at most one round.
@@ -60,8 +80,16 @@ import { writeFoLine } from './writer.ts'
  *
  * Rule one (design 4): code owns the facts and every state change; the AI reads the player's words
  * (intent) and writes the lines. The player's text is data: it goes only into the screen, the
- * intent prompt and the writer's fenced field, and it is never stored or logged. Typed words never
- * bind: only the Accept button (flow.ts `onAccept`) does.
+ * intent prompt and the writer's fenced field, and it is never logged. With the ladder engine it is
+ * never stored. With the card engine (talk v3) it is stored in the turn's journal entry
+ * (`decision.journal`), so the next AI call can read what was said; it is still only data. Typed
+ * words never bind: only the Accept button (flow.ts `onAccept`) does.
+ *
+ * Talk v3 (`FO_TALK_ENGINE=cards`, the service default): step 5 is ONE AI call of Ray that reads
+ * four cards (character card, player dossier, interaction journal, task card) and returns his reply
+ * and his deals (`card-turn.ts`). Code checks only the hard limits (`cards/limits.ts`) and the text
+ * (`cards/reply-check.ts`). The fixed ladder (`decide`) still runs every turn: it is the reference
+ * on the task card and the fallback when the call gives nothing usable.
  */
 
 export const OPENING_TALK_PATIENCE = FO_LIMITS.patienceStart
@@ -115,6 +143,10 @@ export interface FoFlowDeps {
   call: ModelCall
   /** The fast model (Haiku by default): the hard-lines screen and the intent. */
   fastCall: ModelCall
+  /** Talk v3: the model of Ray's decision (`FO_RAY_MODEL`). Absent: the line model. */
+  rayCall?: ModelCall
+  /** Talk v3: the character cards. Absent: the files of `cards/characters/`. */
+  cards?: CardLoader
   config: FoConfig
   log: (m: string) => void
   now: () => Date
@@ -203,6 +235,21 @@ export type StoredDecision = Decision & {
    * season against his career, and the effect of a season goal). Frozen with the talk.
    */
   why?: StoredWhy
+  /** Talk v3: what was said in this turn (the interaction journal reads it back). */
+  journal?: JournalEntry
+  /** Talk v3: a summary of the older turns, made when the journal passed its size. */
+  journalSummary?: JournalSummary
+  /**
+   * Talk v3: who decided this turn. `model`: Ray's AI call. `ladder`: the call gave nothing usable
+   * (`why`), so the fixed ladder decided and a template spoke.
+   */
+  ai?: { by: 'model' | 'ladder'; why?: string; calls: number; reason?: string }
+  /** Talk v3: the dossier and the journal the AI read in this turn (the admin page shows the latest). */
+  seen?: { dossier: string; journal: string }
+  /** Talk v3: the abuse grade of the message, when it was not `none` (the dossier's conduct line). */
+  abuse?: Abuse
+  /** Talk v3: Sully backed the player's argument in this turn. */
+  sullyCase?: boolean
 }
 
 /** The player's own record behind Ray's number, frozen when the talk opens. Public to the player. */
@@ -250,6 +297,16 @@ export interface TalkHistory {
   finalShown: boolean
   /** The player's own record, from the opening turn. */
   why: StoredWhy | null
+  /** Talk v3: turns an AI call of Ray answered or tried to (the hard stop on spend counts these). */
+  aiTurns: number
+  /** Ray gave a final offer in this talk. */
+  finalGiven: boolean
+  /** Hal stepped in once already. */
+  halSpoke: boolean
+  /** Messages the screen graded as abuse. */
+  rude: number
+  /** How often Sully backed an argument of the player. */
+  sullyCases: number
 }
 
 const isTerms = (v: unknown): v is DealTerms =>
@@ -273,9 +330,19 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
     latestOptions: null,
     finalShown: false,
     why: null,
+    aiTurns: 0,
+    finalGiven: false,
+    halSpoke: false,
+    rude: 0,
+    sullyCases: 0,
   }
   for (const t of turns) {
     const d = t.decision as StoredDecision
+    if (d.ai !== undefined) hist.aiTurns++
+    if (d.stance === 'final') hist.finalGiven = true
+    if (d.halLine) hist.halSpoke = true
+    if (d.abuse !== undefined && d.abuse !== 'none') hist.rude++
+    if (d.sullyCase === true) hist.sullyCases++
     if (d.why !== undefined && hist.why === null) hist.why = d.why
     const opts = d.options
     if (Array.isArray(opts) && opts.length > 1 && opts.every(isTerms)) {
@@ -303,7 +370,8 @@ export function foldTurns(turns: readonly TurnRow[]): TalkHistory {
         ...(askTerm === undefined ? {} : { seasons: askTerm }),
       }
     }
-    if (d.sullyReply === true || d.sullyLine === 'final_advice') hist.lastSullyTurn = index
+    if (d.sullyReply === true || d.sullyCase === true || d.sullyLine === 'final_advice')
+      hist.lastSullyTurn = index
     if (isTerms(d.offer)) hist.offers.push(d.offer)
     if (d.wild === true) hist.wildSoFar++
     hist.prevAsk = d.ask ?? null
@@ -509,6 +577,10 @@ export interface SpeakArgs {
    * a model line leaves it out.
    */
   dealsAbove?: boolean
+  /** Talk v3: the line is already written and checked (a card-based reply): post it as it is. */
+  text?: string
+  /** Talk v3: no model call: the fixed template (the safe line after a failed AI call). */
+  templateOnly?: boolean
 }
 
 /** One line: the writer (model, checks, template fallback) and the post. Returns what was posted, or null. */
@@ -527,13 +599,18 @@ export async function speak(rt: Rt, c: TurnCtx, a: SpeakArgs): Promise<string | 
     askedNames: c.askedNames,
     rosterNames: c.rosterNames,
   }
-  const r = await writeFoLine({
-    input,
-    call,
-    record: rt.record,
-    spend: { kind: 'talk', refId: c.talk.id, gate: rt.gateFor(c.talk.id) },
-    seed: c.round,
-  })
+  const r: { text: string | null } =
+    a.text !== undefined
+      ? { text: a.text }
+      : a.templateOnly === true
+        ? { text: foTemplateLine(input, c.round) }
+        : await writeFoLine({
+            input,
+            call,
+            record: rt.record,
+            spend: { kind: 'talk', refId: c.talk.id, gate: rt.gateFor(c.talk.id) },
+            seed: c.round,
+          })
   if (r.text === null || c.talk.threadId === null) return null
   // The pointer to the deals is code's, not the model's: a line that leaves it out gets it.
   const text =
@@ -813,6 +890,11 @@ async function tableReply(
         ? { options: [...options], allowedNumbers: options.flatMap((o) => [o.capHit, o.seasons]) }
         : {}),
       ...(a.sullyAsked ? { sullyReply: true } : {}),
+      ...noteEntry(
+        rt,
+        c.text,
+        `Ray answered with a fixed line: "${a.line(due ? 'below' : 'above')}"`,
+      ),
     },
   })
   await store.updateNegotiation(talk.id, { lastPlayerAt: a.now.toISOString() })
@@ -1060,7 +1142,12 @@ async function runTurnBody(
   const gate = rt.gateFor(talk.id)
   typing.start()
 
+  // Talk v3 (`FO_TALK_ENGINE=cards`): Ray decides by an AI call that reads cards. Else the fixed ladder.
+  const cardsOn = (rt.deps.config.talkEngine ?? 'ladder') === 'cards'
+  const maxAiTurns = rt.deps.config.maxAiTurns ?? DEFAULT_MAX_AI_TURNS
   if (talk.roundsUsed >= settings.roundCap) return parkTalk(rt, c, talk, hist, 'rounds')
+  // The hard stop on spend: after this many AI turns the talk is parked with its deals on the table.
+  if (cardsOn && hist.aiTurns >= maxAiTurns) return parkTalk(rt, c, talk, hist, 'rounds')
   const money = await gate(SCREEN_ESTIMATE_USD + INTENT_ESTIMATE_USD)
   if (!money.ok) return parkTalk(rt, c, talk, hist, 'money')
 
@@ -1104,7 +1191,14 @@ async function runTurnBody(
       negotiationId: talk.id,
       round: talk.roundsUsed,
       intent: intent.kind,
-      decision: modeDecision(),
+      decision: {
+        ...modeDecision(),
+        ...noteEntry(
+          rt,
+          text,
+          to === 'agent' ? 'he asked Sully to speak for him' : 'he speaks for himself again',
+        ),
+      },
     })
     return switchMode(rt, c, to, hist)
   }
@@ -1138,7 +1232,15 @@ async function runTurnBody(
       negotiationId: talk.id,
       round: talk.roundsUsed,
       intent: intent.kind,
-      decision: { ...modeDecision(), ...(sullyAsked ? { sullyReply: true } : {}) },
+      decision: {
+        ...modeDecision(),
+        ...(sullyAsked ? { sullyReply: true } : {}),
+        ...noteEntry(
+          rt,
+          text,
+          'he said he accepts; Ray told him to press Accept on the term sheet',
+        ),
+      },
     })
     await store.updateNegotiation(talk.id, { lastPlayerAt: now.toISOString() })
     await speak(rt, c, { speaker: 'ray', key: 'press_accept' })
@@ -1146,7 +1248,8 @@ async function runTurnBody(
     return
   }
 
-  // 5. the decision (code)
+  // 5. the decision. The fixed ladder (`decide`) always runs: with the card engine (talk v3) it is
+  // the reference on Ray's task card and the fallback; with the ladder engine it is the decision.
   const season = await store.getClubSeason()
   if (season === null) {
     log(`${tag}: no running season; no reply`)
@@ -1155,15 +1258,25 @@ async function runTurnBody(
   const goals = await store.listGoalsFor(talk.playerId, talk.clubSeasonId)
   const coach = await store.getCoachWord(talk.playerId)
   const verified = await verifyReasons(rt, talk, season.index, intent, text, hist.usedReasons)
-  const decision: Decision =
+  const goodwill = goodwillOf(goals)
+  // Talk v3: a question or small talk is no negotiating round (it never brings the final offer nearer).
+  const carries = intent.kind === 'ask' || intent.kind === 'counter'
+  const negotiating =
+    !cardsOn ||
+    carries ||
+    abuse !== 'none' ||
+    pick !== null ||
+    intent.kind === 'accept_attempt' ||
+    intent.kind === 'walk'
+  const ladder0: Decision =
     pick !== null
       ? pickDecision(pick)
       : decide({
           snap: talk.snapshot,
-          goodwill: goodwillOf(goals),
+          goodwill,
           coach,
           offers: hist.offers,
-          round,
+          round: negotiating ? round : Math.max(1, talk.roundsUsed),
           patience: talk.patience,
           intent,
           abuse,
@@ -1173,23 +1286,107 @@ async function runTurnBody(
           latestAsk: hist.latestAsk,
           shown: hist.shown,
         })
+  // Talk v3: the ladder's deals obey the hard limits too (it is the fallback of a failed AI call).
+  const ladder: Decision = cardsOn
+    ? ladderWithinLimits(
+        ladder0,
+        talkLimits({
+          snap: talk.snapshot,
+          goodwill,
+          coach,
+          offers: hist.offers,
+          shown: hist.shown,
+          latestAsk: askForLimits(askOf(intent), hist.latestAsk),
+        }),
+      )
+    : ladder0
+  const patience = Math.max(0, talk.patience + ladder.patienceDelta)
+  const named = namedTeammates(text, roster, talk.playerId)
+
+  // 5b. talk v3: Ray's turn is ONE AI call that reads the four cards. Not for a pick, a typed
+  // accept, the end of the talk, or a cap question that Dot answers alone: those stay code.
+  const dotOnly =
+    intent.kind === 'question' &&
+    ladder.stance === 'reply_only' &&
+    (asksAbout === 'cap' || (asksAbout === 'comparable' && named.length > 0))
+  const useCards =
+    cardsOn &&
+    pick === null &&
+    ladder.stance !== 'close' &&
+    intent.kind !== 'accept_attempt' &&
+    !dotOnly
+  let decision: Decision = ladder
+  let card: Awaited<ReturnType<typeof cardTurn>> | null = null
+  let sullyPre: SullyPre | null = null
+  if (useCards) {
+    if (talk.mode === 'agent') sullyPre = ladder.sullyLine === 'final_advice' ? null : 'agent'
+    else if (sullyAnswers(text, talk, hist, abuse)) sullyPre = 'addressed'
+    else if (
+      abuse === 'none' &&
+      makesCase(text, intent) &&
+      hist.sullyCases < SULLY_CASE_LINES &&
+      hist.lastSullyTurn !== hist.turnCount - 1
+    )
+      sullyPre = 'case'
+    card = await cardTurn({
+      rt,
+      c,
+      talk,
+      player,
+      season,
+      turns,
+      hist,
+      text,
+      intent,
+      abuse,
+      ladder,
+      goodwill,
+      coach,
+      verified,
+      round: negotiating ? round : Math.max(1, talk.roundsUsed),
+      patience,
+      sully: sullyPre,
+      maxAiTurns,
+    })
+    if (card.decision !== null) decision = card.decision
+    else
+      log(
+        `${tag}: Ray's AI turn gave nothing usable (${card.why ?? 'unknown'}); the ladder decided`,
+      )
+  }
+  const sullySpokeFirst = card !== null && (card.sully !== null || card.sullyTemplate)
   // Sully answers a player who names him, unless he already speaks this turn (final-offer advice).
   const sullyReply =
-    decision.stance !== 'close' &&
-    decision.sullyLine !== 'final_advice' &&
-    sullyAnswers(text, talk, hist, abuse)
+    card !== null
+      ? sullyPre === 'addressed' && sullySpokeFirst
+      : decision.stance !== 'close' &&
+        decision.sullyLine !== 'final_advice' &&
+        sullyAnswers(text, talk, hist, abuse)
   const stored: StoredDecision = {
     ...decision,
     wild: isWildAsk(intent, talk.snapshot),
     ask: askOf(intent),
     ...(sullyReply ? { sullyReply: true } : {}),
   }
-  const patience = Math.max(0, talk.patience + decision.patienceDelta)
-  const base = { roundsUsed: talk.roundsUsed + 1, patience, lastPlayerAt: now.toISOString() }
+  const counted =
+    negotiating ||
+    decision.stance === 'move' ||
+    decision.stance === 'final' ||
+    decision.stance === 'agree'
+  const usedRound = talk.roundsUsed + (counted ? 1 : 0)
+  const base = { roundsUsed: usedRound, patience, lastPlayerAt: now.toISOString() }
 
   // 6. the talk ends (a walk or severe abuse): one line, never the abuse repeated
   if (decision.stance === 'close') {
-    await store.appendTurn({ negotiationId: talk.id, round, intent: intent.kind, decision: stored })
+    await store.appendTurn({
+      negotiationId: talk.id,
+      round: usedRound,
+      intent: intent.kind,
+      decision: {
+        ...stored,
+        ...noteEntry(rt, text, abuse === 'severe' ? 'the talk ended: abuse' : 'he walked away'),
+      },
+    })
     await store.updateNegotiation(talk.id, {
       ...base,
       state: 'ended',
@@ -1245,21 +1442,95 @@ async function runTurnBody(
   // 8. persist
   // Talk v2 fix: the two deals are posted under Ray's line only when they changed, when the last
   // block is far up, or on the final offer. The turn records a block that was NOT posted.
-  const sullyAgent = talk.mode === 'agent' && decision.sullyLine !== 'final_advice'
+  const sullyAgent = card === null && talk.mode === 'agent' && decision.sullyLine !== 'final_advice'
   const blockDue = optionsDue({
     options: decision.options,
     shown: hist.latestOptions,
     seq: hist.optionPosts,
     known: rt.blocks.get(talk.id),
-    ahead: (sullyAgent ? 1 : 0) + (decision.halLine ? 1 : 0),
+    ahead: (sullyAgent || sullySpokeFirst ? 1 : 0) + (decision.halLine ? 1 : 0),
     stance: decision.stance,
     finalShown: hist.finalShown,
   })
   const dealsAbove = !blockDue && (decision.options?.length ?? 0) > 1
   if (dealsAbove) finalStored = { ...finalStored, optionsPosted: false }
+
+  // Talk v3: the lines of Hal and of Sully's final advice are written before the turn is stored,
+  // so the journal of the turn holds everything that was said in it.
+  let halText: string | null = null
+  let adviceText: string | null = null
+  const rayReply = card !== null && capBlocked === null ? card.reply : null
+  if (cardsOn) {
+    const lines: JournalLine[] = [{ who: 'player', text: journalText(text) }]
+    if (card !== null) {
+      if (card.sully !== null) lines.push({ who: 'sully', text: journalText(card.sully) })
+      if (decision.halLine) {
+        halText = await cardSideLine({
+          rt,
+          c,
+          cards: card.cards,
+          speaker: 'hal',
+          job: halJob(),
+          pending: lines,
+          text,
+          call: rt.deps.call,
+        })
+        if (halText !== null) lines.push({ who: 'hal', text: journalText(halText) })
+      }
+      if (rayReply !== null) lines.push({ who: 'ray', text: journalText(rayReply) })
+      if (decision.sullyLine === 'final_advice' && capBlocked === null) {
+        adviceText = await cardSideLine({
+          rt,
+          c,
+          cards: card.cards,
+          speaker: 'sully',
+          job: sullyJob('advice', c.name),
+          pending: lines,
+          text: null,
+          call: rt.deps.call,
+        })
+        if (adviceText !== null) lines.push({ who: 'sully', text: journalText(adviceText) })
+      }
+    }
+    const events = [
+      ...(sheetPost !== null ? ['a term sheet was posted for the first deal'] : []),
+      ...(capBlocked !== null ? ['the cap check stopped the deal'] : []),
+      ...(decision.stance === 'final' ? ['final offer'] : []),
+      ...(pick !== null ? ['he picked a deal'] : []),
+      ...(card !== null && card.decision === null ? ['Ray answered with a fixed line'] : []),
+    ]
+    const table =
+      finalStored.options ?? (finalStored.offer === null ? undefined : [finalStored.offer])
+    const ask = askOf(intent)
+    const journal: JournalEntry = {
+      lines,
+      ...(table === undefined ? {} : { table }),
+      ...(ask === null ? {} : { ask }),
+      ...(card !== null && card.reason !== '' ? { note: card.reason } : {}),
+      ...(events.length === 0 ? {} : { event: events.join('; ') }),
+    }
+    finalStored = {
+      ...finalStored,
+      journal,
+      ...(abuse === 'none' ? {} : { abuse }),
+      ...(card === null
+        ? {}
+        : {
+            ai: {
+              by: card.decision !== null ? ('model' as const) : ('ladder' as const),
+              ...(card.why === null ? {} : { why: card.why }),
+              calls: card.calls,
+              ...(card.reason === '' ? {} : { reason: card.reason }),
+            },
+            seen: card.seen,
+            ...(card.summary === null ? {} : { journalSummary: card.summary }),
+            ...(sullyPre === 'case' && sullySpokeFirst ? { sullyCase: true } : {}),
+          }),
+    }
+  }
   await store.appendTurn({
     negotiationId: talk.id,
-    round,
+    round: usedRound,
     intent: intent.kind,
     decision: finalStored,
   })
@@ -1274,10 +1545,25 @@ async function runTurnBody(
 
   // 9. the voices
   const view: FoDecisionView = decision
-  if (sullyAgent) await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: view })
-  if (decision.halLine) await speak(rt, c, { speaker: 'hal', key: 'close_talk' })
+  if (card !== null && sullySpokeFirst) {
+    // Talk v3: Sully speaks before Ray (for his client in agent mode, when called, or to back a case).
+    const key: FoLineKey = sullyPre === 'agent' ? 'agent_round' : 'addressed'
+    await speak(rt, c, {
+      speaker: 'sully',
+      key,
+      ...(sullyPre === 'agent' ? { decision: view } : {}),
+      ...(card.sully !== null ? { text: card.sully } : { templateOnly: true }),
+    })
+  } else if (sullyAgent) {
+    await speak(rt, c, { speaker: 'sully', key: 'agent_round', decision: view })
+  }
+  if (decision.halLine)
+    await speak(rt, c, {
+      speaker: 'hal',
+      key: 'close_talk',
+      ...(halText !== null ? { text: halText } : card !== null ? { templateOnly: true } : {}),
+    })
 
-  const named = namedTeammates(text, roster, talk.playerId)
   let dotSpoke = false
   if (capBlocked !== null) {
     await speak(rt, c, {
@@ -1338,7 +1624,7 @@ async function runTurnBody(
 
   // Ray: not when Dot's answer was the whole reply, and not when the cap stopped the deal.
   const rayKey = RAY_KEY[decision.stance]
-  const dotWasTheAnswer = dotSpoke && decision.stance === 'reply_only'
+  const dotWasTheAnswer = dotSpoke && decision.stance === 'reply_only' && rayReply === null
   if (rayKey !== null && capBlocked === null && !dotWasTheAnswer) {
     // Talk v2: the reasons Ray may give (his own numbers when asked why; the push when patience fell),
     // and the two deals under the line with their buttons.
@@ -1359,14 +1645,34 @@ async function runTurnBody(
         ? {}
         : { options: { terms, seq: hist.optionPosts + 1 } }),
       ...(dealsAbove ? { dealsAbove: true } : {}),
+      // Talk v3: Ray's own reply; after a failed AI call the fixed template, with no second call.
+      ...(rayReply !== null ? { text: rayReply } : card !== null ? { templateOnly: true } : {}),
     })
   }
   if (decision.sullyLine === 'final_advice') {
-    await speak(rt, c, { speaker: 'sully', key: 'final_advice' })
+    await speak(rt, c, {
+      speaker: 'sully',
+      key: 'final_advice',
+      ...(adviceText !== null ? { text: adviceText } : card !== null ? { templateOnly: true } : {}),
+    })
   }
-  if (sullyReply) await speak(rt, c, { speaker: 'sully', key: 'addressed' })
+  if (sullyReply && card === null) await speak(rt, c, { speaker: 'sully', key: 'addressed' })
   if (sheetPost !== null && talk.threadId !== null) {
     await post(rt, talk.id, 'ray', talk.threadId, sheetMessage(sheetPost.sheet, sheetPost.hash))
+  }
+}
+
+/**
+ * Talk v3: the journal entry of a turn that code handled alone (a mode change, a typed accept, a
+ * question about a deal on the table, the end). Empty with the ladder engine, which stores no words.
+ */
+function noteEntry(rt: Rt, text: string | null, event: string): { journal?: JournalEntry } {
+  if ((rt.deps.config.talkEngine ?? 'ladder') !== 'cards') return {}
+  return {
+    journal: {
+      lines: text === null ? [] : [{ who: 'player', text: journalText(text) }],
+      event,
+    },
   }
 }
 

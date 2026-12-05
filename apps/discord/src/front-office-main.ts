@@ -8,7 +8,8 @@
  *
  * Env: DATABASE_URL, DISCORD_INTERNAL_TOKEN, WEB_INTERNAL_URL, ANTHROPIC_API_KEY, FO_MODE
  * (trial unless exactly `live`), FO_TOKEN_RAY|DOT|BUNK|HAL|SULLY, FO_GUILD_ID, FO_TEST_CHANNEL_ID,
- * FO_LIVE_CHANNEL_ID, FO_GM_USER_ID, FO_CHEL_ROLE_ID, FO_MODEL, FO_FAST_MODEL,
+ * FO_LIVE_CHANNEL_ID, FO_GM_USER_ID, FO_CHEL_ROLE_ID, FO_MODEL, FO_FAST_MODEL, FO_RAY_MODEL,
+ * FO_TALK_ENGINE (`cards` unless exactly `ladder`), FO_MAX_AI_TURNS, FO_CARDS_DIR,
  * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD. Optional: FO_TOKEN_BARLOW (Wade Barlow's signing
  * write-ups; without it Ray and Hal still post and Barlow is skipped with one log line).
  */
@@ -92,6 +93,11 @@ runFoService({
       web: createFoWebClient({ webBaseUrl: config.webBaseUrl, token: config.internalToken }),
       call,
       fastCall: anthropicModelCall(anthropic, config.fastModel),
+      // Talk v3: Ray's decision may run on another model (FO_RAY_MODEL, e.g. claude-opus-5-5).
+      rayCall:
+        config.rayModel === undefined || config.rayModel === config.model
+          ? call
+          : anthropicModelCall(anthropic, config.rayModel),
       config,
       log,
       now: deps.now,
