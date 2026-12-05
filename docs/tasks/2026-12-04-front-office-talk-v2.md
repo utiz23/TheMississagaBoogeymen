@@ -294,3 +294,44 @@ hold), TALK2-12 (a term that is not on the table; a why-question with a term).
 - 2026-12-04 22:44 Lead3: operator "deploy talk v2 to trial": talk v2 + fix round + goalie stat-cite fix merged (`252b8cea`; discord 1982, db front-office 180) and frontoffice redeployed in trial (rollback `:rollback-he-2026-12-04-pre-talkv2`). New negotiation test round by the operator.
 
 - 2026-12-05 04:24 Lead3: trial talk (talk v2): opening exchange, why-lines, two deals, pick → sheet, Sully @mention, "still above" all worked. Weakness: a real argument (playing D because the team needs it; ppg unfair for a D; "you need me") got "That's a number, not an argument." Data: last 26 games D 13 / C 12 / LW 1; team NHL 27 79-53 with him (59.8%), 12-5 without (70.6%). Operator "FIX YES" → FIX-H: Ray engages with arguments; new checkable reasons position_shift and team_impact; Sully turns the player's argument into a checkable one; Ray may cite the with/without record against a player (operator yes).
+
+## Report: FIX-H (data layer only)
+
+Branch `work/fo-fixh`. Lead3 changed the scope on 2026-12-05: the negotiation moves to an AI-led design, so FIX-H keeps only
+the data layer. No new reason key, no intent kind, no change to `decide`, no template, no Sully line. Nothing pushed, merged
+or deployed. No schema change. Nothing calls the new functions yet.
+
+**Built (read-only, `packages/db`).**
+
+- `packages/db/src/front-office/splits.ts` (pure, exported from `@eanhl/db/front-office`):
+  - `positionSplitOf(games, window = 26)`: the last `window` counted games by position group (F, D, G): games, share, goals,
+    assists, points and points a game for each group; save percentage for G; `top` = the group with the most games.
+  - `clubNormsOf(rows)`: the club's points a game per position group (save percentage for G), with the player-games and the
+    number of players behind each norm.
+  - `recordLineOf(totals)` and `teamRecordSplitOf({ with, without })`: wins, losses (regulation and overtime together),
+    overtime losses, games and win percentage (1 decimal).
+- `packages/db/src/queries/front-office-goals.ts` (exported from `@eanhl/db/queries`):
+  - `getPositionSplit(playerId, window = 26)`: `listCountedGames` over the active title, then `positionSplitOf`.
+  - `clubGroupTotalsSql(excludePlayerId)` and `listClubGroupNorms(excludePlayerId = null)`: one query. All human players with
+    a stat line count (members and guests, never an AI goalie). One player can be left out.
+  - `teamRecordSplitSql(playerId)` and `getTeamRecordSplit(playerId)`: one query. "With him" = he has a stat line in the game.
+- All three use the counted-game rule of the goal checks: the active title, `m.result <> 'DNF'`.
+
+**Checks (worktree, DATABASE_URL and ANTHROPIC_API_KEY unset, one job at a time under the shared lock).**
+
+- `pnpm --filter @eanhl/db build`: clean. `node --test packages/db/dist/front-office/*.test.js`: 191 pass, 0 fail (180
+  before; +11 in `splits.test.ts`). `queries/__tests__/front-office*.test.js`: 91 pass, 0 fail (85 before; +6 in
+  `front-office-goals.test.ts`).
+- `pnpm --filter @eanhl/discord typecheck`: clean. prettier and eslint on the changed files: clean. `git diff --check`: clean.
+- The trial numbers are a test: 79-53 with him gives 59.8%, 12-5 without him gives 70.6%; 13 games at D and 13 at forward in
+  the last 26.
+
+**Not sure / for the Lead.**
+
+- The two SQL statements are pinned as text and their row handling is tested with a stub. They did not run on a real
+  database (no Docker on this machine, no live database in this task). Run each once read-only on the live database before
+  a caller depends on it.
+- The club norm counts guests. If the norm must be members only, it is one condition in `clubGroupTotalsSql`.
+- With about 6 players, a norm from one or two players is close to one teammate's own line. `players` and `games` are in
+  the result so the caller can refuse a thin norm.
+- The split reads the active title, not the club season. The trial talk's "last 26 club games" fits that.
