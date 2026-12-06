@@ -40,15 +40,13 @@ export function buildHref(href: string, title: string | null): string {
 /**
  * The Stats menu: the page's sections, in page order. Each id is a
  * `scroll-mt-24` wrapper in app/stats/page.tsx. An archive title's page has
- * only Career Team Stats and Skaters (its career-stats block, skaters first);
- * the other links then just open the page.
+ * only Career Team Stats; the other links then just open the page. The skater
+ * and goalie tables are on /roster only (no Skaters/Goalies entry here).
  */
 export const STATS_SECTIONS = [
   { id: 'stats-record', label: 'Record' },
   { id: 'stats-shot-map', label: 'Shot Map' },
   { id: 'stats-team-history', label: 'Career Team Stats' },
-  { id: 'stats-skaters', label: 'Skaters' },
-  { id: 'stats-goalies', label: 'Goalies' },
   { id: 'stats-chemistry', label: 'Chemistry' },
   { id: 'stats-recent', label: 'Recent Games' },
 ] as const

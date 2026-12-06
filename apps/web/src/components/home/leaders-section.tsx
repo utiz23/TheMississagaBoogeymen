@@ -151,7 +151,8 @@ export function ScoringLeadersPanel({
   // first column's metric; phones name the tab they show.
   const titleMetric = columns[tab].listLabel
 
-  const ctaHref = gameMode != null ? `/stats?mode=${gameMode}` : '/stats'
+  // The full skater and goalie tables are on /roster (not on /stats since 2026-12-05).
+  const ctaHref = gameMode != null ? `/roster?mode=${gameMode}` : '/roster'
   const modeLabel = gameMode ?? 'All Modes'
 
   return (

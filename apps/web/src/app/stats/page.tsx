@@ -8,29 +8,12 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
   getClubStats,
-  getPositionSkaterStats,
-  getAllTimePositionSkaterStats,
   getRecentMatches,
-  getSkaterStats,
-  getGoalieStats,
-  getEASkaterStats,
-  getEAGoalieStats,
   getOfficialClubRecord,
   getClubSeasonRank,
-  getAllTimeSkaterStats,
-  getAllTimeGoalieStats,
-  getPlayersStatsMeta,
   getPlayerWithWithoutSplits,
   getPlayerPairs,
   getPairWinMatrix,
-  getHistoricalSkaterStats,
-  getHistoricalGoalieStats,
-  getHistoricalSkaterStatsAllModes,
-  getHistoricalGoalieStatsAllModes,
-  getClubMemberSkaterStats,
-  getClubMemberGoalieStats,
-  getClubMemberSkaterStatsAllModes,
-  getClubMemberGoalieStatsAllModes,
   getHistoricalClubTeamStats,
   getHistoricalClubTeamStatsBatch,
   getLiveTeamStatsByMode,
@@ -41,30 +24,14 @@ import { TeamShotMap } from '@/components/stats/team-shot-map'
 import { SectionHeader } from '@/components/ui/section-header'
 import { MatchRow } from '@/components/matches/match-row'
 import { RecordStrip } from '@/components/home/record-strip'
-import { SkaterStatsTable } from '@/components/stats/skater-stats-table'
-import { positionPlayerIds, withTableNames } from '@/components/stats/load-site-names'
-import { GoalieStatsTable } from '@/components/stats/goalie-stats-table'
 import { WithWithoutTable, BestPairsTable } from '@/components/stats/chemistry-tables'
 import { ChemistrySection } from '@/components/stats/chemistry-section'
 import { PairWinMatrix } from '@/components/stats/pair-win-matrix'
 import { TeamHistoryTable, TeamHistoryUnavailable } from '@/components/stats/team-history-table'
-import { CareerStatsSection } from '@/components/stats/career-stats-section'
-import type { PositionData } from '@/components/stats/stats-table/position-adapters'
 import { TitleSelector, ModeFilter, EmptyState } from '@/components/title-selector'
 import { resolveTitleFromSlug } from '@/lib/title-resolver'
 import { archiveRowToTeamHistoryInput, loadTeamHistory } from '@/lib/team-history'
-import {
-  settle,
-  rowsOrEmpty,
-  resolveTablePresentation,
-  shouldShowPlayerModule,
-} from '@/lib/stats-load'
-import {
-  liveSource,
-  careerSource,
-  ARCHIVE_CLUB_MEMBER_SOURCE,
-  ARCHIVE_PLAYER_CARD_SOURCE,
-} from '@/lib/stats-sources'
+import { settle, resolveTablePresentation } from '@/lib/stats-load'
 
 export const metadata: Metadata = { title: 'Stats — Club Stats' }
 
@@ -104,6 +71,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
   return <ArchiveStats allTitles={allTitles} gameTitle={gameTitle} gameMode={requestedMode} />
 }
 
+// The skater and goalie stats tables are on /roster only (operator, 2026-12-05).
+// This page keeps the team-level sections and the chemistry section.
+
 // ─── Active-title view (live NHL 26 data, all sections) ──────────────────────
 
 async function ActiveStats({
@@ -115,10 +85,10 @@ async function ActiveStats({
   gameTitle: GameTitle
   gameMode: GameMode | null
 }) {
-  // Page-critical, non-player-stat dependencies: kept at one failure boundary
-  // (unchanged from before this unit) since a failure here has always meant
-  // there is nothing coherent to render — record strip, selectors, team shot
-  // map and chemistry all need this same handful of queries.
+  // Page-critical dependencies: kept at one failure boundary since a failure
+  // here has always meant there is nothing coherent to render — record strip,
+  // selectors, team shot map and chemistry all need this same handful of
+  // queries.
   const pageCore = await (async () => {
     try {
       return await Promise.all([
@@ -156,69 +126,6 @@ async function ActiveStats({
     seasonRank,
   ] = pageCore
   const emptyModeLabel = gameMode !== null ? `${gameMode} ` : ''
-
-  // Player-stat tables + All-Time toggle: each settles independently so one
-  // failing query never blanks the whole page or the other table. A failure
-  // renders that table's own "unavailable" state (via `state`/
-  // `allTimeUnavailable`), never a false empty/zero result.
-  const [skaters, goalies, allTimeSkaters, allTimeGoalies, positionSkaters, allTimePositions] =
-    await Promise.all([
-      settle('current skater stats', () =>
-        gameMode === null ? getEASkaterStats(gameTitle.id) : getSkaterStats(gameTitle.id, gameMode),
-      ),
-      settle('current goalie stats', () =>
-        gameMode === null ? getEAGoalieStats(gameTitle.id) : getGoalieStats(gameTitle.id, gameMode),
-      ),
-      settle('all-time skater stats', () => getAllTimeSkaterStats()),
-      settle('all-time goalie stats', () => getAllTimeGoalieStats()),
-      // Position pills: a failure only disables them, never the base table.
-      settle('position skater stats', () => getPositionSkaterStats(gameTitle.id, gameMode)),
-      settle('all-time position skater stats', () => getAllTimePositionSkaterStats()),
-    ])
-  const positions: PositionData = {
-    current: positionSkaters.status === 'ok' ? positionSkaters.data : 'error',
-    allTime: allTimePositions.status === 'ok' ? allTimePositions.data : 'error',
-  }
-  const skaterRows = rowsOrEmpty(skaters)
-  const goalieRows = rowsOrEmpty(goalies)
-  const allTimeSkaterRows = rowsOrEmpty(allTimeSkaters)
-  const allTimeGoalieRows = rowsOrEmpty(allTimeGoalies)
-  // The Skaters/Goalies module renders whenever there is real state to show:
-  // club activity, a non-empty Current or All Time result, or ANY of the
-  // four player queries having failed (a failure must never be hidden just
-  // because the club's season GP happens to be 0 — see
-  // `shouldShowPlayerModule`). It only stays hidden when every query
-  // succeeded and came back empty, in which case the page-top "no stats
-  // recorded" notice already covers it. Once it renders, each role's table
-  // is independent: a failed query shows that table's own error, and a
-  // successful-but-empty result shows an explicit role-specific empty
-  // message via `emptyMessage`.
-  const showPlayerModule = shouldShowPlayerModule({
-    hasClubActivity: clubStats !== null && clubStats.gamesPlayed > 0,
-    currentSkaters: skaters,
-    currentGoalies: goalies,
-    allTimeSkaters,
-    allTimeGoalies,
-  })
-
-  // Per-player metadata for the stats tables' gamertag tooltip (jersey #,
-  // preferred position, last-seen ISO date). Soft-fail to an empty map.
-  const metaIds = Array.from(
-    new Set([
-      ...skaterRows.map((r) => r.playerId),
-      ...goalieRows.map((r) => r.playerId),
-      ...allTimeSkaterRows.map((r) => r.playerId),
-      ...allTimeGoalieRows.map((r) => r.playerId),
-    ]),
-  )
-  let playerMeta: Awaited<ReturnType<typeof getPlayersStatsMeta>> = {}
-  try {
-    playerMeta = await getPlayersStatsMeta(metaIds)
-  } catch {
-    // Soft-fail — tooltips fall back to the bare gamertag.
-  }
-  // Site names (what the player page heading shows) for the name column; a failed read leaves the gamertag.
-  playerMeta = await withTableNames(playerMeta, [...metaIds, ...positionPlayerIds(positions)])
 
   // Career Team Stats — live rows for every live (match-backed) title plus
   // reviewed archive rows for every other title. If any required query fails
@@ -327,44 +234,6 @@ async function ActiveStats({
           </div>
         ) : null}
 
-        {/* Skater + Goalie stats — wrapped together in a shared module-frame
-          container so they read as one "Player Stats" module, matching the
-          depth-chart card frame on /roster (visually-linked sibling). Both
-          tables always render together (see `shouldShowPlayerModule`) so
-          neither role's independent result — error, explicit empty, or rows
-          — can hide the other, or hide its own All Time dataset. */}
-        {showPlayerModule ? (
-          <section className="module-frame divide-y divide-zinc-800/60">
-            <div id="stats-skaters" className="scroll-mt-24">
-              <SkaterStatsTable
-                rows={skaterRows}
-                title="Skaters"
-                source={liveSource(gameMode)}
-                allTimeRows={allTimeSkaterRows}
-                allTimeSource={careerSource('Career totals across all titles · all clubs')}
-                allTimeUnavailable={allTimeSkaters.status === 'error'}
-                playerMeta={playerMeta}
-                state={skaters.status}
-                emptyMessage={`No ${emptyModeLabel}skater stats recorded yet.`}
-                positions={positions}
-              />
-            </div>
-            <div id="stats-goalies" className="scroll-mt-24">
-              <GoalieStatsTable
-                rows={goalieRows}
-                title="Goalies"
-                source={liveSource(gameMode)}
-                allTimeRows={allTimeGoalieRows}
-                allTimeSource={careerSource('Career totals across all titles · all clubs')}
-                allTimeUnavailable={allTimeGoalies.status === 'error'}
-                playerMeta={playerMeta}
-                state={goalies.status}
-                emptyMessage={`No ${emptyModeLabel}goalie stats recorded yet.`}
-              />
-            </div>
-          </section>
-        ) : null}
-
         {hasGames && (
           <div id="stats-chemistry" className="scroll-mt-24">
             <ChemistrySection
@@ -424,56 +293,13 @@ async function ArchiveStats({
   gameTitle: GameTitle
   gameMode: GameMode | null
 }) {
-  // Five archive queries settle independently: a failed one shows its own
-  // table's unavailable state (or, for club/team, an explicit "unavailable"
-  // message) while every other successfully loaded section stays visible.
-  const [clubSkaters, clubGoalies, cardSkaters, cardGoalies, teamRowsResult, positionSkaters] =
-    await Promise.all([
-      settle('archive club-member skaters', () =>
-        gameMode === null
-          ? getClubMemberSkaterStatsAllModes(gameTitle.id)
-          : getClubMemberSkaterStats(gameTitle.id, gameMode),
-      ),
-      settle('archive club-member goalies', () =>
-        gameMode === null
-          ? getClubMemberGoalieStatsAllModes(gameTitle.id)
-          : getClubMemberGoalieStats(gameTitle.id, gameMode),
-      ),
-      settle('archive player-card skaters', () =>
-        gameMode === null
-          ? getHistoricalSkaterStatsAllModes(gameTitle.id)
-          : getHistoricalSkaterStats(gameTitle.id, gameMode),
-      ),
-      settle('archive player-card goalies', () =>
-        gameMode === null
-          ? getHistoricalGoalieStatsAllModes(gameTitle.id)
-          : getHistoricalGoalieStats(gameTitle.id, gameMode),
-      ),
-      settle('archive club/team rows', () => getHistoricalClubTeamStats(gameTitle.id, gameMode)),
-      // Position pills (player-card screenshots, also offered on the club tab).
-      settle('archive position skaters', () => getPositionSkaterStats(gameTitle.id, gameMode)),
-    ])
-  const positions: PositionData = {
-    current: positionSkaters.status === 'ok' ? positionSkaters.data : 'error',
-  }
-  const hasPositionRows =
-    positionSkaters.status === 'ok' &&
-    Object.values(positionSkaters.data.positions).some((p) => 'rows' in p && p.rows.length > 0)
-
-  const clubSkatersP = resolveTablePresentation(clubSkaters)
-  const clubGoaliesP = resolveTablePresentation(clubGoalies)
-  const cardSkatersP = resolveTablePresentation(cardSkaters)
-  const cardGoaliesP = resolveTablePresentation(cardGoalies)
-  const teamRowsP = resolveTablePresentation(teamRowsResult)
-  // Site names for the archive tables (the archive branch has no other player metadata).
-  const archiveMeta = await withTableNames({}, [
-    ...[clubSkatersP, clubGoaliesP, cardSkatersP, cardGoaliesP].flatMap((t) =>
-      t.kind === 'rows' ? t.rows.map((r) => r.playerId) : [],
+  // The one archive query. A failure shows the section's own "unavailable"
+  // state, never a false empty table.
+  const teamRowsP = resolveTablePresentation(
+    await settle('archive club/team rows', () =>
+      getHistoricalClubTeamStats(gameTitle.id, gameMode),
     ),
-    ...positionPlayerIds(positions),
-  ])
-
-  const modeLabel = gameMode ?? 'combined'
+  )
 
   return (
     <PageShell gameTitle={gameTitle}>
@@ -498,9 +324,8 @@ async function ArchiveStats({
 
       {/* Career Team Stats — the same redesigned presentation used on the
           active title, locked to this one archive title. Rows come from the
-          reviewed, mode-filtered archive query above (settled independently
-          of every other section); error/empty/rows stay three distinct
-          outcomes, none silently dropped. */}
+          reviewed, mode-filtered archive query above; error/empty/rows stay
+          three distinct outcomes, none silently dropped. */}
       <div id="stats-team-history" className="scroll-mt-24">
         {teamRowsP.kind === 'error' ? (
           <TeamHistoryUnavailable />
@@ -514,107 +339,6 @@ async function ArchiveStats({
             lockedTitle={gameTitle.name}
           />
         )}
-      </div>
-
-      {/* Nav Stats menu's Skaters target on archive titles: the skater tables lead this block. */}
-      <div id="stats-skaters" className="scroll-mt-24">
-        <CareerStatsSection
-          titleName={gameTitle.name}
-          clubScoped={
-            <>
-              {clubSkatersP.kind === 'rows' ||
-              (clubSkatersP.kind !== 'error' && hasPositionRows) ? (
-                <SkaterStatsTable
-                  playerMeta={archiveMeta}
-                  rows={clubSkatersP.kind === 'rows' ? clubSkatersP.rows : []}
-                  title="Skaters"
-                  source={ARCHIVE_CLUB_MEMBER_SOURCE}
-                  positions={positions}
-                  emptyMessage={`No club-scoped ${modeLabel} skater totals captured for ${gameTitle.name}. Pick a position for player-card totals.`}
-                />
-              ) : clubSkatersP.kind === 'error' ? (
-                <SkaterStatsTable
-                  playerMeta={archiveMeta}
-                  rows={[]}
-                  title="Skaters"
-                  source={ARCHIVE_CLUB_MEMBER_SOURCE}
-                  state="error"
-                />
-              ) : (
-                <EmptyState
-                  message={`No club-scoped ${modeLabel} skater totals captured for ${gameTitle.name}.`}
-                />
-              )}
-              {clubGoaliesP.kind === 'rows' ? (
-                <GoalieStatsTable
-                  playerMeta={archiveMeta}
-                  rows={clubGoaliesP.rows}
-                  title="Goalies"
-                  source={ARCHIVE_CLUB_MEMBER_SOURCE}
-                />
-              ) : clubGoaliesP.kind === 'error' ? (
-                <GoalieStatsTable
-                  playerMeta={archiveMeta}
-                  rows={[]}
-                  title="Goalies"
-                  source={ARCHIVE_CLUB_MEMBER_SOURCE}
-                  state="error"
-                />
-              ) : (
-                <EmptyState
-                  message={`No club-scoped ${modeLabel} goalie totals captured for ${gameTitle.name}.`}
-                />
-              )}
-            </>
-          }
-          playerCard={
-            <>
-              {cardSkatersP.kind === 'rows' ||
-              (cardSkatersP.kind !== 'error' && hasPositionRows) ? (
-                <SkaterStatsTable
-                  playerMeta={archiveMeta}
-                  rows={cardSkatersP.kind === 'rows' ? cardSkatersP.rows : []}
-                  title="Skaters"
-                  source={ARCHIVE_PLAYER_CARD_SOURCE}
-                  positions={positions}
-                  emptyMessage={`No all-skater ${modeLabel} player-card totals for ${gameTitle.name}. Pick a position.`}
-                />
-              ) : cardSkatersP.kind === 'error' ? (
-                <SkaterStatsTable
-                  playerMeta={archiveMeta}
-                  rows={[]}
-                  title="Skaters"
-                  source={ARCHIVE_PLAYER_CARD_SOURCE}
-                  state="error"
-                />
-              ) : (
-                <EmptyState
-                  message={`No player-card ${modeLabel} skater totals for ${gameTitle.name}.`}
-                />
-              )}
-              {cardGoaliesP.kind === 'rows' ? (
-                <GoalieStatsTable
-                  playerMeta={archiveMeta}
-                  rows={cardGoaliesP.rows}
-                  title="Goalies"
-                  source={ARCHIVE_PLAYER_CARD_SOURCE}
-                />
-              ) : cardGoaliesP.kind === 'error' ? (
-                <GoalieStatsTable
-                  playerMeta={archiveMeta}
-                  rows={[]}
-                  title="Goalies"
-                  source={ARCHIVE_PLAYER_CARD_SOURCE}
-                  state="error"
-                />
-              ) : (
-                <EmptyState
-                  message={`No player-card ${modeLabel} goalie totals for ${gameTitle.name}.`}
-                />
-              )}
-            </>
-          }
-        />
       </div>
     </PageShell>
   )
