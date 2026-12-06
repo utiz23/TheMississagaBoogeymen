@@ -125,6 +125,7 @@ export function renderRayTaskCard(a: RayTaskInput): string {
   out.push(
     '- A real argument that the dossier supports (a position change, the team record, a goal he met, his contract year, his own numbers) earns a real answer, and may earn a step up. Say what moved you.',
     '- An argument the dossier does not support: say which fact speaks against it, kindly.',
+    '- A number of his own that the dossier does not hold (a streak, an average at one position): it is his claim. Say it back as his ("you say ..."), set the number of the dossier beside it, and answer the point. Do not brush it off.',
     '- A promise of better play earns no money today. Point him to a season goal: he meets it and it counts for him.',
     '- A bare number with no reason: hold, and ask for the reason. The same number again: say that you need a reason, not a louder number.',
     '- A question: answer it with his own record. Leave "offers" empty. It costs him nothing.',

@@ -57,6 +57,7 @@ import {
   askForLimits,
   cardSideLine,
   cardTurn,
+  failWords,
   halJob,
   ladderWithinLimits,
   makesCase,
@@ -243,7 +244,14 @@ export type StoredDecision = Decision & {
    * Talk v3: who decided this turn. `model`: Ray's AI call. `ladder`: the call gave nothing usable
    * (`why`), so the fixed ladder decided and a template spoke.
    */
-  ai?: { by: 'model' | 'ladder'; why?: string; calls: number; reason?: string }
+  ai?: {
+    by: 'model' | 'ladder'
+    why?: string
+    /** With `why`: the check codes that stopped the AI answer (codes only, never its words). */
+    problems?: string[]
+    calls: number
+    reason?: string
+  }
   /** Talk v3: the dossier and the journal the AI read in this turn (the admin page shows the latest). */
   seen?: { dossier: string; journal: string }
   /** Talk v3: the abuse grade of the message, when it was not `none` (the dossier's conduct line). */
@@ -1351,7 +1359,7 @@ async function runTurnBody(
     if (card.decision !== null) decision = card.decision
     else
       log(
-        `${tag}: Ray's AI turn gave nothing usable (${card.why ?? 'unknown'}); the ladder decided`,
+        `${tag}: Ray's AI turn gave nothing usable (${failWords(card.why ?? 'unknown', card.codes)}); the ladder decided`,
       )
   }
   const sullySpokeFirst = card !== null && (card.sully !== null || card.sullyTemplate)
@@ -1519,6 +1527,7 @@ async function runTurnBody(
             ai: {
               by: card.decision !== null ? ('model' as const) : ('ladder' as const),
               ...(card.why === null ? {} : { why: card.why }),
+              ...(card.codes.length === 0 ? {} : { problems: card.codes }),
               calls: card.calls,
               ...(card.reason === '' ? {} : { reason: card.reason }),
             },

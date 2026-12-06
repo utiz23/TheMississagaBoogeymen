@@ -16,7 +16,7 @@ import { fencedAnswer } from '../news/prompts.ts'
 import type { ModelCall } from '../news/writer.ts'
 import { textNumbers, type FoProblem } from './checks.ts'
 import type { FoBotId } from './config.ts'
-import { buildDossier } from './cards/dossier.ts'
+import { buildDossier, dossierGoalSetters } from './cards/dossier.ts'
 import { loadDossierBundle, type DossierSource } from './cards/dossier-load.ts'
 import {
   journalOf,
@@ -60,6 +60,8 @@ export interface TurnCards {
   journal: Journal
   /** Every number the dossier states: a reply may carry these. */
   numbers: number[]
+  /** Who set the season goals of the dossier (`ray`, `hal`, `bunk`): a reply names no other setter. */
+  goalSetters: string[]
 }
 
 export interface LoadCardsArgs {
@@ -98,7 +100,12 @@ export async function loadTurnCards(a: LoadCardsArgs): Promise<TurnCards> {
     },
   })
   const dossier = buildDossier(bundle)
-  return { dossier, journal: journalOf(a.turns), numbers: [...textNumbers(dossier)] }
+  return {
+    dossier,
+    journal: journalOf(a.turns),
+    numbers: [...textNumbers(dossier)],
+    goalSetters: dossierGoalSetters(bundle),
+  }
 }
 
 // ── Sully and Hal ──────────────────────────────────────────────────────────
@@ -123,17 +130,24 @@ export function makesCase(text: string, intent: Pick<Intent, 'reasons'>): boolea
 
 export type SullyPre = 'agent' | 'addressed' | 'case'
 
+/**
+ * A number the player wrote himself (a streak, an average at one position) is not in the dossier.
+ * Sully may carry it to Ray, but only as his client's word.
+ */
+const CLIENT_NUMBER =
+  'A hockey number he wrote himself that the dossier does not hold is his claim: say it only as his ("he tells me ...", "my client says ...").'
+
 const SULLY_JOBS: Readonly<Record<SullyPre | 'advice' | 'opening', (name: string) => string>> = {
   agent: (n) =>
-    `You speak for ${n} in this talk (he asked you to). He just wrote the message below. Put his point to Ray in your own words, with his best fact from the dossier. One to three sentences.`,
+    `You speak for ${n} in this talk (he asked you to). He just wrote the message below. Put his point to Ray in your own words, with his best fact from the dossier. ${CLIENT_NUMBER} One to three sentences.`,
   addressed: (n) =>
-    `${n} just called on you in the message below. Answer him in one or two sentences as his agent, and put his best point to Ray. If the dossier speaks against his point, say what his best ground is instead.`,
+    `${n} just called on you in the message below. Answer him in one or two sentences as his agent, and put his best point to Ray. ${CLIENT_NUMBER} If the dossier speaks against his point, say what his best ground is instead.`,
   case: (n) =>
-    `${n} just made an argument in the message below. Back it: turn it into a fact Ray can check, from the dossier. If the dossier speaks against it, say what his best ground is instead. One or two sentences.`,
+    `${n} just gave Ray a reason in the message below. Back HIS reason: put it to Ray in your own words, as the agent who believes his client, and press Ray to answer it. ${CLIENT_NUMBER} Add the fact of the dossier that supports him when there is one; if the dossier speaks against his point, say what his best ground is instead. Leave his money and his term to him and Ray. One or two sentences.`,
   advice: (n) =>
     `Ray just gave his final offer (the last lines of the journal). Give ${n} your honest advice in one or two sentences: is it time to take one of the deals? You state no number.`,
   opening: (n) =>
-    `The talk opens now. Before ${n} is asked anything, make his case to Ray in two or three sentences: his best facts from the dossier, or an honest word about a down year and what still speaks for him. Speak to Ray. Name no deal.`,
+    `The talk opens now. Before ${n} is asked anything, make his case to Ray in two or three sentences: his best facts from the dossier, or an honest word about a down year and what still speaks for him. If you speak of a season goal, name the person the dossier says set it. Speak to Ray. Name no deal.`,
 }
 
 const HAL_JOB =
@@ -186,9 +200,21 @@ export async function cardSideLine(a: SideArgs): Promise<string | null> {
         allowedNames: [c.name, ...c.askedNames],
         rosterNames: c.rosterNames,
         pressLevel: c.player.pressLevel,
+        goalSetters: cards.goalSetters,
         ...(a.text === null ? {} : { playerText: a.text }),
       }),
+    // Which check stopped the line (codes only): the next live fault is read from the log.
+    onFail: (why, codes) => {
+      rt.deps.log(
+        `[frontoffice] talk ${String(c.talk.id)}: the card line of ${a.speaker} gave nothing usable (${failWords(why, codes)})`,
+      )
+    },
   })
+}
+
+/** "bad_answer: number_not_allowed, per_point" for a log line. Codes only, never a word of the line. */
+export function failWords(why: string, codes: readonly string[]): string {
+  return codes.length === 0 ? why : `${why}: ${codes.join(', ')}`
 }
 
 export const sullyJob = (kind: keyof typeof SULLY_JOBS, name: string): string =>
@@ -382,6 +408,8 @@ export interface CardTurnResult {
   /** Ray's private reason. */
   reason: string
   why: RayFail | null
+  /** With `why`: the check codes of the last answer that failed (which check stopped the turn). */
+  codes: string[]
   calls: number
   /** Sully's line before Ray; null when he says nothing or his call failed and no template is due. */
   sully: string | null
@@ -543,6 +571,7 @@ export async function cardTurn(a: CardTurnInput): Promise<CardTurnResult> {
       rosterNames: c.rosterNames,
       pressLevel: c.player.pressLevel,
       playerText: text,
+      goalSetters: cards.goalSetters,
       dealsAbove: (d.options?.length ?? 0) > 1 && !due,
     })
   }
@@ -563,6 +592,7 @@ export async function cardTurn(a: CardTurnInput): Promise<CardTurnResult> {
       reply: null,
       reason: '',
       why: res.why,
+      codes: res.codes,
       calls: res.calls,
       sully,
       sullyTemplate,
@@ -576,6 +606,7 @@ export async function cardTurn(a: CardTurnInput): Promise<CardTurnResult> {
     reply: res.answer.reply,
     reason: res.answer.reason,
     why: null,
+    codes: [],
     calls: res.calls,
     sully,
     sullyTemplate,
@@ -720,6 +751,7 @@ export async function cardOpening(a: CardOpeningInput): Promise<CardOpeningResul
         allowedNames: [c.name],
         rosterNames: c.rosterNames,
         pressLevel: c.player.pressLevel,
+        goalSetters: cards.goalSetters,
       }),
   })
   return {

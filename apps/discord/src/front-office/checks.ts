@@ -49,6 +49,8 @@ export const FO_CHECK_CODES = [
   'offer_stands',
   'deals_below',
   'goal_not_in_facts',
+  'claim_as_fact',
+  'goal_setter',
   'press_out',
 ] as const
 export type FoProblemCode = (typeof FO_CHECK_CODES)[number]
@@ -103,6 +105,19 @@ export interface FoLineContext {
    */
   noGoalTalk?: boolean
   /**
+   * Talk v3: the numbers the player wrote in his latest message. They are his claim, not a record.
+   * The line may carry one of them only in a sentence that gives it to him ("you say 1.9 at right
+   * wing", "he tells me he is on a 23-game point streak"). Stated as a fact it is `claim_as_fact`.
+   * A number that is on the allowed list anyway needs no such sentence.
+   */
+  claimedNumbers?: readonly number[]
+  /**
+   * Talk v3: who set the season goals the line may talk about (`ray`, `hal`, `bunk`), from the
+   * dossier. A line that says another member of the cast set a goal is `goal_setter`. Absent or
+   * empty: not checked.
+   */
+  goalSetters?: readonly string[]
+  /**
    * Talk v3 (a card-based reply): any capitalised word may start a sentence. The strict reading (a
    * word that is not on the starter list is a name) fits the short writer lines; a longer reply that
    * answers an argument starts sentences with ordinary words the list does not hold. A name inside a
@@ -149,6 +164,10 @@ const MESSAGES: Readonly<Record<FoProblemCode, string>> = {
     'The two deals are not under this line: they are already posted above in the thread. Do not say they are below or under the line. Say they are still above.',
   goal_not_in_facts:
     'The line talks about a goal, and the facts name no season goal of this player. Leave goals out: answer the point about his numbers only.',
+  claim_as_fact:
+    'The line states a number from the player\'s own message as a fact. It is his claim, not a record. Say whose number it is ("you say ...", "you tell me ...", "he tells me ..."), or leave the number out.',
+  goal_setter:
+    'The line names the wrong person as the one who set a season goal. The facts say who set each goal: name that person, or name nobody.',
   press_out: 'This player asked to be left out. Write nothing about him.',
 }
 
@@ -567,6 +586,72 @@ const BUNK_MONEY =
 const DOT_SCOPE =
   /\b(?:scor\w*|production|stats?|points?|goals?|assists?|games?|saves?|deserv\w*|worth|worthy|fair|unfair|opinion|i\s+think|i\s+believe|should)\b/i
 
+// ── a number the player wrote (talk v3) ────────────────────────────────────
+
+const SAYING =
+  'say|says|said|saying|tell|tells|told|telling|claim|claims|claimed|claiming|write|writes|wrote|written|mention|mentions|mentioned|quote|quotes|quoted|cite|cites|cited|report|reports|reported|describe|describes|described|raise|raises|raised|bring\\s+up|brings\\s+up|brought\\s+up|point\\s+to|points\\s+to|pointed\\s+to|speak\\s+of|speaks\\s+of|spoke\\s+of|talk\\s+about|talks\\s+about|talking\\s+about'
+
+/**
+ * A sentence that gives a number to the player as his own claim: "you say", "you tell me", "the
+ * streak you mention", "he tells me", "my client says", "by your count", "your figure", "if that
+ * is right". The speaker's own "I say" is not one.
+ */
+const ATTRIBUTION = new RegExp(
+  [
+    `\\b(?:you|he|client|player)\\b(?:['’]re|['’]s)?(?:\\s+(?:just|have|has|had|are|is|were|was|did|also|now|yourself|himself|me|us))*\\s+(?:${SAYING})\\b`,
+    `\\b(?:says|tells\\s+(?:me|us|you)|claims|reports)\\b`,
+    `\\bby\\s+(?:your|his)\\s+(?:own\\s+)?(?:count|numbers?|account|figures?|math|word)\\b`,
+    `\\b(?:your|his)\\s+(?:own\\s+)?(?:claim|count|figure|word|message)\\b`,
+    `\\baccording\\s+to\\s+(?:you|him|my\\s+client)\\b`,
+    `\\bas\\s+(?:you|he)\\s+(?:say|says|said|put\\s+it|puts\\s+it|tell\\s+it|tells\\s+it)\\b`,
+    `\\bif\\s+(?:that|it)\\s+(?:is|holds)\\s+(?:right|true|up)\\b`,
+  ].join('|'),
+  'i',
+)
+
+/** True when the sentence gives its numbers to the player as his claim. */
+export function attributesToPlayer(sentence: string): boolean {
+  return ATTRIBUTION.test(sentence)
+}
+
+/** The sentence of `text` that holds the character at `pos` (the same breaks as `sentencesOf`). */
+function sentenceAt(text: string, pos: number): string {
+  let start = 0
+  for (const m of text.matchAll(/(?<=[.!?])\s+|\n+/g)) {
+    if (m.index >= pos) return text.slice(start, m.index)
+    start = m.index + m[0].length
+  }
+  return text.slice(start)
+}
+
+// ── who set a goal (talk v3) ───────────────────────────────────────────────
+
+const GOAL_SETTER_NAMES: Readonly<Record<string, string>> = { ray: 'Ray', hal: 'Hal', bunk: 'Bunk' }
+const GOAL_NOUN = '(?:goal|target|mark|bar)s?'
+
+/**
+ * The members of the cast a line credits with a season goal: "the goal Hal set", "Hal set him a
+ * target", "set by Hal", "Hal's goal". Lower case ids (`ray`, `hal`, `bunk`). A request ("Ray, set
+ * him a goal") is not a credit: only a goal that is said to exist.
+ */
+export function creditedGoalSetters(text: string): string[] {
+  const out: string[] = []
+  for (const [id, name] of Object.entries(GOAL_SETTER_NAMES)) {
+    const who = `${name}(?:\\s+(?:Dufresne|Brennan|McAllister))?`
+    const re = new RegExp(
+      [
+        `\\b${GOAL_NOUN}\\s+(?:that\\s+|which\\s+)?${who}\\s+(?:has\\s+|had\\s+)?(?:set|gave|put|handed)\\b`,
+        `\\b${who}\\s+(?:has\\s+|had\\s+)?(?:set|gave|handed)\\s+(?:you|him|me|us)?\\s*(?:a|an|the|that|this|your|his)\\s+(?:\\w+\\s+){0,3}?${GOAL_NOUN}\\b`,
+        `\\b${GOAL_NOUN}\\b[^.!?]{0,40}?\\b(?:set|given|handed)\\s+(?:to\\s+(?:you|him)\\s+)?by\\s+${who}\\b`,
+        `\\b${name}['’]s\\s+(?:\\w+\\s+){0,2}?${GOAL_NOUN}\\b`,
+      ].join('|'),
+      'i',
+    )
+    if (re.test(text)) out.push(id)
+  }
+  return out
+}
+
 // ── the check ──────────────────────────────────────────────────────────────
 
 const words = (s: string): string[] =>
@@ -632,7 +717,16 @@ export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   // numbers
   const allowed = ctx.allowedNumbers
   const statsOwn = ctx.statNumbers === 'own'
+  const claimed = ctx.claimedNumbers ?? []
   for (const m of mentionsOf(masked)) {
+    // Talk v3: a number the player wrote, that is on no list, may be said back as HIS claim.
+    if (
+      claimed.some((a) => sameNumber(a, m.value)) &&
+      !allowed.some((a) => sameNumber(a, m.value))
+    ) {
+      if (!attributesToPlayer(sentenceAt(masked, m.end))) found.add('claim_as_fact')
+      continue
+    }
     const stat = !m.money && (m.bare === true || STAT_AFTER.test(masked.slice(m.end, m.end + 40)))
     if (stat && !statsOwn) found.add('stat_number')
     else if (
@@ -662,6 +756,10 @@ export function lineProblems(text: string, ctx: FoLineContext): FoProblem[] {
   if (ctx.termChanged === true && OFFER_STANDS.test(masked)) found.add('offer_stands')
   if (ctx.dealsAbove === true && DEALS_BELOW.test(masked)) found.add('deals_below')
   if (ctx.noGoalTalk === true && /\bgoals?\b/i.test(masked)) found.add('goal_not_in_facts')
+  if (ctx.goalSetters !== undefined && ctx.goalSetters.length > 0) {
+    const setters = new Set(ctx.goalSetters.map((x) => x.toLowerCase()))
+    if (creditedGoalSetters(masked).some((id) => !setters.has(id))) found.add('goal_setter')
+  }
 
   return FO_CHECK_CODES.filter((c) => found.has(c)).map(problem)
 }

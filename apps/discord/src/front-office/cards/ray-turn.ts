@@ -68,7 +68,17 @@ export type RayFail =
 
 export type RayTurnResult =
   | { ok: true; answer: RayAnswer; usd: number; calls: number; clamped: boolean }
-  | { ok: false; why: RayFail; usd: number; calls: number }
+  | {
+      ok: false
+      why: RayFail
+      usd: number
+      calls: number
+      /**
+       * The check codes of the last answer that failed the text checks (for the log and the admin
+       * page: which check stopped the turn). Codes only, never a word of the answer.
+       */
+      codes: string[]
+    }
 
 export interface RayTurnArgs {
   system: string
@@ -92,11 +102,12 @@ export async function rayTurn(a: RayTurnArgs): Promise<RayTurnResult> {
   let calls = 0
   let problems: string[] = []
   let last: RayFail = 'bad_answer'
+  let codes: string[] = []
   for (let attempt = 0; attempt < RAY_MAX_CALLS; attempt++) {
     const verdict = await a
       .gate(RAY_ESTIMATE_USD)
       .catch((): SpendVerdict => ({ ok: false, reason: 'unreadable' }))
-    if (!verdict.ok) return { ok: false, why: 'spend_stop', usd, calls }
+    if (!verdict.ok) return { ok: false, why: 'spend_stop', usd, calls, codes }
     let res: Awaited<ReturnType<ModelCall>>
     try {
       res = await a.call({
@@ -107,7 +118,7 @@ export async function rayTurn(a: RayTurnArgs): Promise<RayTurnResult> {
         effort: 'medium',
       })
     } catch {
-      return { ok: false, why: 'model_error', usd, calls }
+      return { ok: false, why: 'model_error', usd, calls, codes }
     }
     calls++
     try {
@@ -119,13 +130,14 @@ export async function rayTurn(a: RayTurnArgs): Promise<RayTurnResult> {
         usage: res.usage,
       })
     } catch {
-      return { ok: false, why: 'record_failed', usd, calls }
+      return { ok: false, why: 'record_failed', usd, calls, codes }
     }
-    if (res.refused) return { ok: false, why: 'refused', usd, calls }
+    if (res.refused) return { ok: false, why: 'refused', usd, calls, codes }
     const json = res.json
     if (!isRecord(json) || typeof json['reply'] !== 'string') {
       problems = ['The answer was empty, cut off, or not the JSON object that was asked for.']
       last = 'bad_answer'
+      codes = ['not_json']
       continue
     }
     const reply = fixGrammar(json['reply'].replace(/[ \t]+/g, ' ').trim())
@@ -137,10 +149,12 @@ export async function rayTurn(a: RayTurnArgs): Promise<RayTurnResult> {
     if (offerBreaches(oc.offers, a.limits).length > 0) {
       problems = ['The deals were outside the limits of the task card.']
       last = 'limit_breach'
+      codes = ['limit_breach']
       continue
     }
     const found = a.check(reply, oc.offers)
     if (found.length > 0) {
+      codes = found.map((p) => p.code)
       problems = [
         ...oc.notes,
         ...(oc.changed
@@ -166,7 +180,7 @@ export async function rayTurn(a: RayTurnArgs): Promise<RayTurnResult> {
       clamped: oc.changed,
     }
   }
-  return { ok: false, why: last, usd, calls }
+  return { ok: false, why: last, usd, calls, codes }
 }
 
 // ── a side line (Sully, Hal) ────────────────────────────────────────────────
@@ -188,6 +202,8 @@ export interface SideLineArgs {
   gate: (estimateUsd: number) => Promise<SpendVerdict>
   spend: { kind: SpendKind; refId: number | null }
   check: (reply: string) => FoProblem[]
+  /** Called once when no usable line came: why, and the check codes of the last bad line (never its words). */
+  onFail?: (why: string, codes: string[]) => void
 }
 
 /**
@@ -196,11 +212,16 @@ export interface SideLineArgs {
  */
 export async function sideLine(a: SideLineArgs): Promise<string | null> {
   let problems: string[] = []
+  let codes: string[] = []
+  const fail = (why: string): null => {
+    a.onFail?.(why, codes)
+    return null
+  }
   for (let attempt = 0; attempt < RAY_MAX_CALLS; attempt++) {
     const verdict = await a
       .gate(SIDE_ESTIMATE_USD)
       .catch((): SpendVerdict => ({ ok: false, reason: 'unreadable' }))
-    if (!verdict.ok) return null
+    if (!verdict.ok) return fail('spend_stop')
     let res: Awaited<ReturnType<ModelCall>>
     try {
       res = await a.call({
@@ -211,7 +232,7 @@ export async function sideLine(a: SideLineArgs): Promise<string | null> {
         effort: 'low',
       })
     } catch {
-      return null
+      return fail('model_error')
     }
     try {
       await a.record({
@@ -222,25 +243,30 @@ export async function sideLine(a: SideLineArgs): Promise<string | null> {
         usage: res.usage,
       })
     } catch {
-      return null
+      return fail('record_failed')
     }
-    if (res.refused) return null
+    if (res.refused) return fail('refused')
     if (!isRecord(res.json) || typeof res.json['reply'] !== 'string') {
       problems = ['The answer was empty, cut off, or not the JSON object that was asked for.']
+      codes = ['not_json']
       continue
     }
     const reply = fixGrammar(res.json['reply'].replace(/[ \t]+/g, ' ').trim())
     const found = a.check(reply)
     if (found.length === 0) return reply
     problems = problemMessages(found)
+    codes = found.map((p) => p.code)
   }
-  return null
+  return fail('bad_answer')
 }
 
 /**
- * Small grammar fixes the model gets wrong: "1 points a game" is "1 point a game". Only the
- * whole number 1 (not "1.5" or "21") takes the singular.
+ * Small fixes of wording the model gets wrong, made before the checks:
+ * - "1 points a game" is "1 point a game". Only the whole number 1 (not "1.5" or "21") takes the
+ *   singular.
+ * - "per game" is "a game" (the house wording). A player who writes "1.9 pts per game" pulls the
+ *   model into his wording, and "per game" fails the reply check: the turn is lost for one word.
  */
 export function fixGrammar(text: string): string {
-  return text.replace(/(?<![\d.])1 points\b/g, '1 point')
+  return text.replace(/(?<![\d.])1 points\b/g, '1 point').replace(/\bper game\b/gi, 'a game')
 }

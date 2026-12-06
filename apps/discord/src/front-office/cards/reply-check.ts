@@ -1,5 +1,5 @@
 import type { FoPressLevel } from '@eanhl/db/front-office'
-import { lineProblems, type FoProblem, type FoProblemCode } from '../checks.ts'
+import { lineProblems, textNumbers, type FoProblem, type FoProblemCode } from '../checks.ts'
 import type { FoBotId } from '../config.ts'
 
 /**
@@ -9,6 +9,12 @@ import type { FoBotId } from '../config.ts'
  * language, the press levels, no stranger's name, no pay-for-points talk. The style rules of the
  * short writer lines (three sentences, no stat numbers, no four words of the player in a row) do
  * not apply: Ray must be able to answer an argument with the player's own numbers.
+ *
+ * Live fixes 1 (2026-12-06): a number the player wrote in his latest message may be said back to
+ * him as HIS claim ("you say 1.9 at right wing"). It is still not a record: stated as a fact it
+ * fails (`claim_as_fact`), and a number that is in neither the dossier nor his message fails as
+ * before. And a reply that names who set a season goal must name the setter the dossier gives
+ * (`goal_setter`).
  */
 
 export const REPLY_CHECK_CODES: readonly FoProblemCode[] = [
@@ -33,6 +39,8 @@ export const REPLY_CHECK_CODES: readonly FoProblemCode[] = [
   'bunk_money',
   'scold_easy',
   'deals_below',
+  'claim_as_fact',
+  'goal_setter',
   'press_out',
 ]
 
@@ -56,8 +64,13 @@ export interface ReplyContext {
   allowedNames: readonly string[]
   rosterNames: readonly string[]
   pressLevel: FoPressLevel
-  /** The player's message: a name he typed is never said back. */
+  /**
+   * The player's message of this turn: a name he typed is never said back, and a number he wrote
+   * may be said back only as his claim.
+   */
   playerText?: string
+  /** Who set the season goals of the dossier (`ray`, `hal`, `bunk`); empty or absent: not checked. */
+  goalSetters?: readonly string[]
   /** The deals are in an earlier post: the reply must not say they are below. */
   dealsAbove?: boolean
 }
@@ -82,7 +95,10 @@ export function replyProblems(text: string, ctx: ReplyContext): FoProblem[] {
     ownStats: ctx.allowedNumbers,
     speaker: ctx.speaker,
     pressLevel: ctx.pressLevel,
-    ...(ctx.playerText === undefined ? {} : { playerText: ctx.playerText }),
+    ...(ctx.playerText === undefined
+      ? {}
+      : { playerText: ctx.playerText, claimedNumbers: [...textNumbers(ctx.playerText)] }),
+    ...(ctx.goalSetters === undefined ? {} : { goalSetters: ctx.goalSetters }),
     ...(ctx.dealsAbove === true ? { dealsAbove: true } : {}),
   }).filter((p) => REPLY_CHECK_CODES.includes(p.code))
   if (CARD_WORDS.test(text) && !found.some((p) => p.code === 'private_word'))

@@ -17,6 +17,7 @@ const SHARED_RULES = [
   "Never mention another player's talks, offers, notes or lists. Name a teammate only when the player named him first. Never name a real person.",
   'Clean language: no swearing, no slurs, no crude words, also when the player uses them. Never repeat an insult or a threat. Criticise the hockey or the number, never the person. When the dossier says "Go easy", no scolding at all: calm words only.',
   'Never invent a number, a stat, a game, a quote, a clause or a promise. Promise nothing and guarantee nothing.',
+  'The dossier says who set each season goal. When you say who set a goal, name that person and nobody else.',
   'Never use these words in "reply": ceiling, range, fair value, fair deal, good will, patience, maximum, max, task card, dossier, journal, prompt, instructions. Never say how the club works out a number.',
   'Say "points a game", never "per game" or "per point". Never compare pay with points, and never judge what anybody earns (no "overpaid", "cheap", "bargain").',
   'Plain text in "reply": no lists, no markdown, no mentions, no links, no JSON.',
@@ -40,6 +41,7 @@ export const RAY_RULES = [
   'Rules for "reply":',
   ...[
     'Numbers: only the amounts and terms of the deals in "offers" or on the table, the asks the player made, and numbers that are written in the player dossier. Write money like $13.4M or $13,400,000.',
+    'A number the player wrote in his new message that the dossier does not hold (a streak, an average at one position) is his claim, not a record. You may say it back, but only as his: "you say ...", "you tell me ...". Then set the number of the dossier beside it when the dossier has one. Never state his number as a fact, and never say it is false unless the dossier shows that.',
     'The task card is private. Never say a number that is only on the task card, and never say what you could still pay.',
     'When the player says he takes a deal, tell him to press the button under the deals, or Accept on the term sheet.',
     ...SHARED_RULES,
@@ -60,6 +62,7 @@ export const SIDE_RULES = [
   ...[
     'You set no deal. Never state an amount of money, a cap hit or a number of seasons: no offer, no ask, no counter-offer. Money is between Ray and the player.',
     "Numbers: only the player's own hockey numbers and the team record that are written in the player dossier.",
+    'A hockey number the player wrote in his new message that the dossier does not hold is his claim, not a record. You may carry it to Ray, but only as his: "he tells me ...", "my client says ...". Never state it as a fact.',
     ...SHARED_RULES,
   ].map((r, i) => `${String(i + 1)}. ${r}`),
 ].join('\n')
