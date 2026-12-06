@@ -31,6 +31,7 @@ import {
   type GameSheetMode,
 } from '@/components/matches/game-sheet-mode'
 import { TopPerformers } from '@/components/matches/top-performers'
+import { ThreeStars } from '@/components/matches/three-stars'
 import { DtwGauge } from '@/components/matches/dtw-gauge'
 import { TeamStats } from '@/components/matches/team-stats'
 import { ContextFooter } from '@/components/matches/context-footer'
@@ -53,6 +54,8 @@ import {
   wentToOvertime,
 } from '@/lib/match-recap'
 import { ladderFor } from '@/lib/lineup-shape'
+import { NO_STAR_CARD_DATA, buildStarViews } from '@/lib/three-stars'
+import { loadStarCardData } from '@/lib/three-stars-load'
 import { resolveOpponentColors } from '@/lib/opponent-colors'
 import { abbreviateTeamName } from '@/lib/format'
 import {
@@ -196,13 +199,23 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
     '--opp-fg': opponentColors.fg,
   } as CSSProperties
 
+  // The three stars, ranked once here: the rail list, the Three Stars module
+  // and its card reads all use this one result.
+  const starPerformers = starsForMatch(match, playerStats, opponentPlayerStats, lineups)
+
   // Season-to-date player history for the "vs season avg" delta on the
   // Three Stars cards. BGM-only — opponents have no profile / history.
+  // In the same round trip: the card data for the Three Stars module (who is a
+  // team member, roster rows, card progress). A DNF game has no module, so it
+  // reads nothing. The card look is the one at render time and this page is
+  // `revalidate = false`, so a cached page keeps it; see loadStarCardData.
   const bgmPlayerIds = playerStats.map((p) => p.playerId)
-  const seasonRows = await safe(
-    () => getSeasonPlayerMatchStats(m.gameTitleId, m.playedAt, bgmPlayerIds),
-    [],
-  )
+  const [seasonRows, starCardData] = await Promise.all([
+    safe(() => getSeasonPlayerMatchStats(m.gameTitleId, m.playedAt, bgmPlayerIds), []),
+    m.result === 'DNF'
+      ? NO_STAR_CARD_DATA
+      : safe(() => loadStarCardData(m.gameTitleId, starPerformers), NO_STAR_CARD_DATA),
+  ])
   const seasonAvgs = computeSeasonAvgs(seasonRows)
 
   // ── View-model derivations ──────────────────────────────────────────────────
@@ -226,9 +239,13 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   const lineupVariant = lineupResult.variant
   const lineupData = { bgm: lineupResult.bgm, opponent: lineupResult.opponent }
 
-  const topPerformers = attachSeasonAvgs(
-    starsForMatch(match, playerStats, opponentPlayerStats, lineups),
-    seasonAvgs,
+  const topPerformers = attachSeasonAvgs(starPerformers, seasonAvgs)
+  // Three Stars module: empty (no module) for a DNF game or a game with no ranked player.
+  const starViews = buildStarViews(
+    match,
+    topPerformers,
+    abbreviateTeamName(m.opponentName),
+    starCardData,
   )
   const allTeamScores = buildAllTeamScores(match, playerStatsForStars, opponentStatsForStars)
   const possessionEdge = buildPossessionEdge(match)
@@ -321,6 +338,11 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
               the main column below lg. */}
           <div className="grid items-start gap-4 lg:grid-cols-4">
             <GameSheetPanel className="min-w-0 space-y-4 lg:col-span-3">
+              {/* Three Stars — the card podium with one breakdown panel for
+              each star. The same in both modes. It renders nothing for a DNF
+              game. The rail's Top Performers list is a different module. */}
+              <ThreeStars stars={starViews} />
+
               {/* Lineup · Scouting — one roster at a time (BGM|OPP switch), rows
               trail X-Factors or stat columns per the LOADOUTS|STATS mode. Rich
               when OCR snapshots exist; lean box-score fallback otherwise. */}

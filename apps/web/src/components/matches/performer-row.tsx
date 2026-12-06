@@ -182,8 +182,19 @@ export function PerformerRow({
 // under the bar (G · A · +/− · SOG · Hits · TOI, and the goalie SV/SA/SV%/GA
 // variant) is gone — the box score and the lineup drawers already carry those
 // numbers, and the panel is about where the SCORE came from.
+//
+// `SeasonDelta` and `BreakdownBar` are exported for the Three Stars module
+// (three-stars.tsx), which shows the same two blocks for each star. This is a
+// client file, so a server component can render the two components but cannot
+// call a plain function from here: `factorColor` and `shortLabel` stay private.
 
-function SeasonDelta({ vsSeasonAvg, isBgm }: { vsSeasonAvg: number | null; isBgm: boolean }) {
+export function SeasonDelta({
+  vsSeasonAvg,
+  isBgm,
+}: {
+  vsSeasonAvg: number | null
+  isBgm: boolean
+}) {
   // The one thing kept that the prototype has no equivalent for. Styled to the
   // panel's own idiom rather than left at its old 10px.
   //
@@ -213,7 +224,7 @@ function SeasonDelta({ vsSeasonAvg, isBgm }: { vsSeasonAvg: number | null; isBgm
  * build width (the bar shows where the score CAME FROM, not where it was
  * docked); the two largest negatives ride along in the legend with a `−`.
  */
-function BreakdownBar({ breakdown, score }: { breakdown: ScoreFactor[]; score: number }) {
+export function BreakdownBar({ breakdown, score }: { breakdown: ScoreFactor[]; score: number }) {
   const positives = breakdown.filter((f) => f.contribution > 0)
   const positiveTotal = positives.reduce((sum, f) => sum + f.contribution, 0)
   const segments = positives.map((f) => ({
