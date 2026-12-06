@@ -76,6 +76,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-05 · "go game day" → light, goofy pre-game questions in #chel once per game night (team call 3+ members, or the GM's manual trigger); reporters with beef may target a player; task `2026-12-05-press-game-day-questions.md`.
 - 2026-12-05 · Sully as PR agent: "Yes sully price jumping in to defend his clients and do pr is his purpose" → Sully answers for a tagged player in the press channel (in character, defends his client) → card E. Team feedback the same night: "Are we going to get media asking us gameday questions" → pre-game media questions (new card, after the operator reads the players' wish list from the 12-05 recording transcript). Live press findings of 12-05 (job threat and a second severe message got silence, greeting to a reporter without a post got silence, "No apology needed" after abuse, "Beev") → added to card A.
 - 2026-12-05 · AI fresh-look review: "F yes all" → F1 long character cards (lifts the bible header's prompt-size limit), F2 slim the press screen to slurs/hate/threats at real people and no second review for short lines (articles keep it), F3 "you said" callbacks with a delete button, F4 at most 3 bot-started things a week. "start card A".
 - 2026-12-05 · front office talks: "FIX YES" → Ray engages with a player's argument; position change and team record with/without him become checkable reasons; Ray MAY cite a poor with/without record against a player.
