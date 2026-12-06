@@ -1,6 +1,6 @@
 # Task: Depth chart revamp: 3 layout options to preview
 
-- **State:** Picked P3; build on `work/depth-chart-p3`
+- **State:** Deployed (12-06)
 - **Lane:** Web (`apps/web` only: new preview routes and new components; no change to `/roster` yet)
 - **Risk:** low (preview routes on a branch; never merged as previews)
 - **Slug:** depth-chart-options (branch `work/depth-chart-options`)
@@ -40,3 +40,6 @@ them skaters). On a phone the full grid shrinks to number tiles.
   "Depth by position" drop-down; on 12-05 data P1 = P2 (10 cards, 0-game players on Line 2), P3/P4 17 cards, at most
   2 a player, 0-game players on Line 4. Operator: "p3". Build for `/roster` started on `work/depth-chart-p3` (on top
   of `work/chemistry-lines`, which sits on `work/web-gamesheet-stats`); preview routes are not shipped.
+- 2026-12-06 Lead3: P3 on `/roster` (`e0c61f31`, `496487f9`; web unit 1149 pass) merged and DEPLOYED with the
+  game sheet, /stats and Lines changes (web at `496487f9`, rollback `web:rollback-he-2026-12-06-pre-p3`). Phone
+  side scroll on /roster (445px at 390) is pre-existing on live (goalie row, stats table): separate fix.

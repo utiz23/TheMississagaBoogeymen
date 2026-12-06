@@ -1,6 +1,6 @@
 # Task: Game sheet archetype pills + stats tables only on the roster page
 
-- **State:** Running
+- **State:** Deployed (12-06)
 - **Lane:** Web (`apps/web` only)
 - **Risk:** low
 - **Slug:** web-gamesheet-stats (branch `work/web-gamesheet-stats`)
@@ -30,3 +30,4 @@ the player tables — check with the Lead in the report if unsure).
 ## Log
 
 - 2026-12-05 Lead3: written from the operator's two asks; agent started.
+- 2026-12-06 Lead3: operator "approve" + "deploy web with P3"; merged and deployed (web at `496487f9`); smoke 200.

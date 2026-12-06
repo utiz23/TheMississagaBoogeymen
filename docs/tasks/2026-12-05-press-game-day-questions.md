@@ -34,3 +34,6 @@
 
 - 2026-12-05 Lead3: written from the operator's "go game day" and the 12-05 call transcript (team part only).
 - 2026-12-05 Lead3: card A live fixes back (`3d3c3a7f`..`b5e4d1d8`); agent started on `work/press-game-day`.
+- 2026-12-06 Lead3: built (`56660747`, `ab620f66`, `7cf2816b`; discord 2077 pass). New switch `PRESS_GAME_DAY=1` (off by
+  default) + GM `/gm gameday`. Guard state in memory (restart recovery reads the channel). Next: Lead real-model dry
+  run of 3 nights, operator read-through, press deploy with card A.
