@@ -60,6 +60,8 @@ Each AI call reads cards and decides; code only checks hard limits.
 - 2026-12-05 16:02 Lead3: rebased on main, ff-merged, pushed; HE `frontoffice` rebuilt at `67bc73ec` (rollback tag
   `:rollback-he-2026-12-05-pre-v3`; `FO_TALK_ENGINE` unset = cards; back to v2 = `FO_TALK_ENGINE=ladder` + restart).
   Started clean: 5 bots, trial, switches ON. Web admin (dossier/journal view) is merged but not deployed.
+- 2026-12-05 Lead3: web deployed at `67bc73ec` (operator "deploy web"). Operator "abort talk 5": aborted with the
+  admin `abortTalk` (actor Silky, audited; state `cancelled`, "aborted by the operator"), so `/deal` opens a new v3 talk.
 
 ## Report
 
