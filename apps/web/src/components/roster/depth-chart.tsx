@@ -8,9 +8,9 @@ import './depth-chart.css'
 type RosterRow = Awaited<ReturnType<typeof getEARoster>>[number]
 
 /**
- * One depth-chart slot. A player has a card at every position they play
- * (lib/depth-chart-build.ts); `isDepth` marks every card except their main
- * position (most games).
+ * One depth-chart slot. A player has a card at his main position (most games)
+ * and at most one fill card at a second position (lib/depth-chart-build.ts);
+ * `isDepth` marks the fill card.
  */
 export interface DepthSlot {
   player: RosterRow

@@ -49,7 +49,8 @@ import { toTableContracts } from '@/lib/contracts/view'
 import { deriveRosterSections, loadRosterData, settle } from '@/lib/roster-load'
 import { liveSource, careerSource, ARCHIVE_CLUB_MEMBER_SOURCE } from '@/lib/stats-sources'
 import { resolveTitleFromSlug } from '@/lib/title-resolver'
-import { buildDepthChart, chartPos, type ChartPos, type ChartSlot } from '@/lib/depth-chart-build'
+import type { BuiltDepthChart, ChartSlot } from '@/lib/depth-chart-build'
+import { buildRosterDepth } from '@/lib/roster-depth'
 
 export const metadata: Metadata = { title: 'Roster — Club Stats' }
 
@@ -76,17 +77,8 @@ function pickFirst<T>(arr: T[], cmp: (a: T, b: T) => number): T | null {
   return best
 }
 
-/** Depth chart from the roster rows (lib/depth-chart-build.ts): a card at every position played. */
-function buildChart(rows: RosterRow[], eligRows: EligRow[]): DepthChartProps {
-  const local = new Map<number, Partial<Record<ChartPos, number>>>()
-  for (const r of eligRows) {
-    const pos = chartPos(r.position)
-    if (pos === null) continue
-    const counts = local.get(r.playerId) ?? {}
-    counts[pos] = (counts[pos] ?? 0) + r.gameCount
-    local.set(r.playerId, counts)
-  }
-  const built = buildDepthChart(rows, local)
+/** The placed chart (lib/depth-chart-build.ts: main position first, then fill) as component props. */
+function chartProps(built: BuiltDepthChart<RosterRow>): DepthChartProps {
   const slot = (s: ChartSlot<RosterRow> | null): DepthSlot | null =>
     s === null ? null : { player: s.player, isDepth: s.isDepth }
   return {
@@ -211,7 +203,10 @@ async function ActiveRoster({
   // (zero games, previous position). A failure only leaves them out.
   const carryOvers = await settle('getRosterCarryOvers', () => getRosterCarryOvers(gameTitle.id))
   const chartRows: RosterRow[] = [...eaRows, ...(carryOvers.status === 'ok' ? carryOvers.data : [])]
-  const builtChart = sections.depthChart === 'ready' ? buildChart(chartRows, eligibilityRows) : null
+  // The chart from the roster rows (lib/roster-depth.ts); no extra query.
+  const depth =
+    sections.depthChart === 'ready' ? buildRosterDepth(chartRows, eligibilityRows) : null
+  const builtChart = depth === null ? null : chartProps(depth.chart)
   // Card tier/theme/featured badge for every charted player, in one query; a
   // failure only drops the progression (every card then shows tier 1). Each
   // title is its own season: this title's cards, or each player's newest card
