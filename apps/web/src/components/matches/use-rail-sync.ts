@@ -15,8 +15,9 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
  * Two outcomes, both consumed by the caller:
  *
  *   natural <= available → FILL. The list is short; it stretches to the rail.
- *   natural >  available → CLIP. The list is long; it is cut to the rail and
- *                          a disclosure offers the rest.
+ *   natural >  available → CLIP. The list is long; it is cut to the rail (but
+ *                          never under MIN_AVAIL_PX) and a disclosure offers
+ *                          the rest.
  *
  * Deliberately inert below Tailwind's `lg`, where the grid is one column and
  * the rail stacks UNDER the main column — there is no shared bottom edge to
@@ -29,9 +30,14 @@ const RAIL_SELECTOR = '[data-gs-rail]'
 /** Tailwind's `lg` breakpoint, where the grid becomes two columns. */
 const WIDE_QUERY = '(min-width: 64rem)'
 
-/** Floor, however short the rail is. A rail with one module can end above the
- *  timeline's own top, which would otherwise ask for a negative height. */
-const MIN_AVAIL_PX = 140
+/**
+ * Floor, however short the rail is. A rail can end above the timeline's own
+ * top, which would otherwise ask for a negative height, or only a little under
+ * it. A clipped timeline always shows at least this much (was 140px, which is
+ * one goal card). The main column then ends lower than the rail; that is the
+ * accepted cost.
+ */
+const MIN_AVAIL_PX = 420
 
 /** Sub-pixel churn must not re-render, or a resize observer never settles. */
 const EPSILON_PX = 0.6
@@ -127,7 +133,9 @@ export function useRailSync({
       clip.style.height = kept.height
       clip.style.overflow = kept.overflow
 
-      const availPx = Math.max(target - chrome, MIN_AVAIL_PX)
+      // The floor never stretches a short list: a list shorter than the floor
+      // is shown at its own height (and is then not clipped at all).
+      const availPx = Math.max(target - chrome, Math.min(MIN_AVAIL_PX, naturalPx))
 
       // A DRIFT measure may only ever ADD space. The lineup module above this
       // one auto-walks, opening a row drawer roughly every nine seconds, which
