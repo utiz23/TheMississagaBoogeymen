@@ -77,6 +77,11 @@ export const TRIAL_SAMPLE: DossierBundle = {
     window: 26,
     games: 26,
     top: 'F',
+    slots: {
+      LW: { slot: 'LW', games: 0, goals: 0, assists: 0, points: 0, ppg: null },
+      C: { slot: 'C', games: 9, goals: 9, assists: 8, points: 17, ppg: 1.89 },
+      RW: { slot: 'RW', games: 4, goals: 3, assists: 2, points: 5, ppg: 1.25 },
+    },
     groups: {
       F: {
         group: 'F',

@@ -3,6 +3,7 @@ import type {
   CountedGame,
   DealTerms,
   FoPressLevel,
+  ForwardSlot,
   GoalStatus,
   OwnStats,
   PositionGroup,
@@ -91,6 +92,36 @@ const GROUP_WORD: Readonly<Record<PositionGroup, string>> = {
   G: 'goalie',
 }
 
+const SLOT_WORD: Readonly<Record<ForwardSlot, string>> = {
+  LW: 'left wing',
+  C: 'centre',
+  RW: 'right wing',
+}
+
+/** Who set a goal, with his job, so no reader gives the goal to another member of the cast. */
+const SETTER_WORD: Readonly<Record<string, string>> = {
+  ray: 'Ray, the general manager',
+  hal: 'Hal, the owner',
+  bunk: 'Bunk, the head coach',
+}
+
+const GOAL_STATUS_ORDER: readonly GoalStatus[] = ['active', 'proposed', 'met', 'partly', 'missed']
+
+/** The goals a dossier shows (open and decided ones), open first. */
+function shownGoals(goals: readonly DossierGoal[]): DossierGoal[] {
+  return goals
+    .filter((g) => GOAL_STATUS_ORDER.includes(g.status))
+    .sort((a, c) => GOAL_STATUS_ORDER.indexOf(a.status) - GOAL_STATUS_ORDER.indexOf(c.status))
+}
+
+/**
+ * Who set the goals the dossier shows (`ray`, `hal`, `bunk`), each once. The reply check reads it:
+ * a reply that says another member of the cast set a goal is wrong.
+ */
+export function dossierGoalSetters(b: Pick<DossierBundle, 'goals'>): string[] {
+  return [...new Set(shownGoals(b.goals).map((g) => g.setter.toLowerCase()))]
+}
+
 const seasonsWord = (n: number): string => `${String(n)} ${n === 1 ? 'season' : 'seasons'}`
 const gamesWord = (n: number): string => `${String(n)} ${n === 1 ? 'game' : 'games'}`
 const pct3 = (x: number): string => x.toFixed(3).replace(/^0/, '')
@@ -157,10 +188,7 @@ function talkSection(b: DossierBundle): string[] {
 function goalsSection(b: DossierBundle): string[] {
   const out = ['## Season goals']
   if (b.goals.length === 0) return [...out, '- None set this season.']
-  const order: GoalStatus[] = ['active', 'proposed', 'met', 'partly', 'missed']
-  const shown = b.goals
-    .filter((g) => order.includes(g.status))
-    .sort((a, c) => order.indexOf(a.status) - order.indexOf(c.status))
+  const shown = shownGoals(b.goals)
   if (shown.length === 0) return [...out, '- None open or decided this season.']
   const word: Partial<Record<GoalStatus, string>> = {
     active: 'OPEN (running)',
@@ -169,10 +197,16 @@ function goalsSection(b: DossierBundle): string[] {
     partly: 'partly met',
     missed: 'missed',
   }
-  for (const g of shown)
-    out.push(
-      `- ${word[g.status] ?? g.status}: ${g.text} (set by ${g.setter.slice(0, 1).toUpperCase()}${g.setter.slice(1)}).`,
-    )
+  for (const g of shown) {
+    const setter =
+      SETTER_WORD[g.setter.toLowerCase()] ??
+      `${g.setter.slice(0, 1).toUpperCase()}${g.setter.slice(1)}`
+    out.push(`- ${word[g.status] ?? g.status}: ${g.text}. Set by ${setter}.`)
+  }
+  // Live fixes 1: a line said "the goal Hal set" about a goal that Ray set.
+  out.push(
+    '- Each goal names who set it. When you speak of a goal, that person set it, and nobody else did.',
+  )
   return out
 }
 
@@ -193,7 +227,9 @@ function gameLine(g: CountedGame): string {
     return `- ${day}, goalie: ${String(g.saves)} saves on ${String(g.shotsAgainst)} shots`
   const n = (count: number, word: string): string =>
     `${String(count)} ${word}${count === 1 ? '' : 's'}`
-  return `- ${day}, ${GROUP_WORD[g.position]}: ${n(g.goals, 'goal')}, ${n(g.assists, 'assist')}`
+  const where =
+    g.position === 'F' && g.slot !== undefined ? SLOT_WORD[g.slot] : GROUP_WORD[g.position]
+  return `- ${day}, ${where}: ${n(g.goals, 'goal')}, ${n(g.assists, 'assist')}`
 }
 
 function lastGamesSection(b: DossierBundle): string[] {
@@ -226,7 +262,25 @@ function normWords(n: ClubGroupNorm | undefined, group: PositionGroup): string |
       ? ' (a thin sample: treat it with care)'
       : ''
   const words = group === 'G' ? `${String(value)} save percentage` : ppgWords(Number(value))
-  return `club ${GROUP_WORD[group]} norm ${words}${weak}`
+  // "The rest of the club": the player is left out of his own norm, so the norm of one position
+  // is not the same number in every player's dossier. Players compare, so the words say it.
+  return `the rest of the club's ${GROUP_WORD[group]} norm ${words}${weak}`
+}
+
+/**
+ * His forward games by forward position (left wing, centre, right wing): games and points a game
+ * at each one he played. Null when no forward game names a forward position.
+ */
+function slotLine(sp: PositionSplit): string | null {
+  const parts = (['LW', 'C', 'RW'] as const).flatMap((slot) => {
+    const l = sp.slots[slot]
+    if (l.games === 0) return []
+    return [
+      `${SLOT_WORD[slot]} ${gamesWord(l.games)}${l.ppg === null ? '' : `, ${ppgWords(l.ppg)}`}`,
+    ]
+  })
+  if (parts.length === 0) return null
+  return `- His forward games by position: ${parts.join('; ')}. The forward norm is for all forward positions together.`
 }
 
 function splitSection(b: DossierBundle): string[] {
@@ -248,10 +302,15 @@ function splitSection(b: DossierBundle): string[] {
     out.push(
       `- ${GROUP_WORD[group]}: ${gamesWord(g.games)}${own === '' ? '' : `, ${own}`}${norm === null ? '' : `; ${norm}`}.`,
     )
+    if (group === 'F') {
+      const slots = slotLine(sp)
+      if (slots !== null) out.push(slots)
+    }
   }
   if (b.norms !== null)
     out.push(
       '- Compare like with like: his points at defence with the defence norm, at forward with the forward norm.',
+      '- A norm here is what the REST of the club does at that position: his own games are left out of it. So it is not the same number for every player. Say "the rest of the club", never "the club".',
     )
   return out
 }

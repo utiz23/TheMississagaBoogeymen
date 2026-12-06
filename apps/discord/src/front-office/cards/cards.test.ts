@@ -107,10 +107,12 @@ void test('the dossier of the trial sample: urgent first, the position split, th
   at('- Dec 3, defence: 0 goals, 2 assists')
   at('- Dec 3, defence: 1 goal, 0 assists')
   at('his contract year')
-  at('OPEN (running): 1.5 points a game over the next 8 games')
+  at('OPEN (running): 1.5 points a game over the next 8 games. Set by Ray, the general manager.')
   at('1.35 points a game over 26 games this season, against 2.33 for his career: a down year')
-  at('defence: 13 games, 1 point a game; club defence norm 0.92 points a game')
-  at('forward: 13 games, 1.69 points a game; club forward norm 1.84 points a game')
+  at("defence: 13 games, 1 point a game; the rest of the club's defence norm 0.92 points a game")
+  at(
+    "forward: 13 games, 1.69 points a game; the rest of the club's forward norm 1.84 points a game",
+  )
   at('With him in the lineup: 79-53 (59.8% wins)')
   at('Without him: 12-5 (70.6% wins)')
   at('His latest ask: $20M a season for 6 seasons')
