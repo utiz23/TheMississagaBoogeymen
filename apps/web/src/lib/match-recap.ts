@@ -757,27 +757,83 @@ export function wentToOvertime(
   return playerToiSeconds.some((t) => t !== null && t > 3600)
 }
 
-// ─── Possession & Pressure Edge (computed) ────────────────────────────────────
+// ─── Possession & Pressure Edge (computed) — the Deserve-to-Win score ─────────
 //
-// One comparison bar between BGM and opponent computed from team totals.
+// One comparison bar between BGM and opponent computed from team totals:
+// a weighted sum of BGM's share of each input.
 //
-// Weight tiers — highest to lowest territorial signal:
-//   1. Shot share  — strong proxy for zone time and puck pressure
-//   2. TOA share   — direct territorial control; only used when both sides
-//                    are recorded (time_on_attack + time_on_attack_against).
-//                    The schema stores both; older matches may have only BGM.
-//   3. Faceoff share — meaningful but situational; suppressed when absent
-//   4. Hit share   — lowest weight; a pressed team absorbs more hits, so
-//                    hits skew toward the team getting dominated, not the
-//                    team doing the dominating.
+// Inputs:
+//   1. Shot share    — the main signal.
+//   2. TOA share     — time on attack; used only when both sides are recorded
+//                      (time_on_attack + time_on_attack_against). Older matches
+//                      may have only BGM's.
+//   3. Faceoff share — a small term; left out when the match has no faceoff %.
+//   4. Hit share     — weight 0 in every set. Hit counts stay in `inputs`, but
+//                      they do not move the score.
 //
-// Active weight set depends on data availability:
-//   TOA bilateral + faceoff:  shots 0.40 · toa 0.30 · faceoffs 0.20 · hits 0.10
-//   TOA bilateral, no faceoff: shots 0.50 · toa 0.35 · hits 0.15
-//   No TOA, faceoff:          shots 0.55 · faceoffs 0.30 · hits 0.15
-//   Neither:                  shots 0.70 · hits 0.30
+// Active weight set depends on data availability (`DTW_WEIGHT_SETS`):
+//   TOA + faceoff (full):  shots 0.70 · toa 0.25 · faceoffs 0.05
+//   TOA, no faceoff:       shots 0.75 · toa 0.25
+//   Faceoff, no TOA:       shots 0.95 · faceoffs 0.05
+//   Neither:               shots 1.00
 //
-// If shots and hits are both zero, the section is hidden (returns null).
+// Source of the full set: the operator's BTMA 431 study (2026-12-06). 310
+// finished NHL 26/27 games, a grid search over 1,771 weight sets in 5% steps,
+// 10-fold cross-validation repeated 20 times. Best set: 70 / 25 / 5 / 0, stable
+// across the 200 training splits (shots 60-85%, hits 0-5%). The fallback sets
+// are the full set with the missing input removed, renormalised and rounded to
+// 5%.
+//
+// Before 2026-12-06 the weights were 0.40 / 0.30 / 0.20 / 0.10 (fallbacks
+// 0.50/0.35/0.15, 0.55/0.30/0.15 and 0.70/0.30). Those were a judgment call,
+// not fitted to data. They predicted results about as well; the new set is the
+// one the data points to.
+//
+// If total shots are zero the section is hidden (returns null): every set is
+// mostly shots, so the score would be a flat number from no real input.
+
+/** Weight of each input in a Deserve-to-Win score. Each set sums to 1. */
+export interface DtwWeights {
+  shots: number
+  toa: number
+  faceoff: number
+  hits: number
+}
+
+/**
+ * The four weight sets, by which inputs the match recorded. The single source
+ * for every readout of the weights (gauge, tooltips, feed notes).
+ */
+export const DTW_WEIGHT_SETS = {
+  /** Time on attack (both sides) and faceoff % recorded. */
+  full: { shots: 0.7, toa: 0.25, faceoff: 0.05, hits: 0 },
+  /** No faceoff %. */
+  noFaceoff: { shots: 0.75, toa: 0.25, faceoff: 0, hits: 0 },
+  /** No time on attack for both sides. */
+  noToa: { shots: 0.95, toa: 0, faceoff: 0.05, hits: 0 },
+  /** Neither: shots only. */
+  shotsOnly: { shots: 1, toa: 0, faceoff: 0, hits: 0 },
+} as const satisfies Record<string, DtwWeights>
+
+/** The full model: what a match with every input is scored with. */
+export const DTW_FULL_WEIGHTS: DtwWeights = DTW_WEIGHT_SETS.full
+
+const DTW_WEIGHT_LABELS: [keyof DtwWeights, string][] = [
+  ['shots', 'shots'],
+  ['toa', 'time on attack'],
+  ['faceoff', 'faceoffs'],
+  ['hits', 'hits'],
+]
+
+/**
+ * A weight set in words, for tooltips and notes. Lists only the inputs that
+ * count (weight > 0): "shots 70%, time on attack 25%, faceoffs 5%".
+ */
+export function describeDtwWeights(weights: DtwWeights): string {
+  return DTW_WEIGHT_LABELS.filter(([key]) => weights[key] > 0)
+    .map(([key, label]) => `${label} ${String(Math.round(weights[key] * 100))}%`)
+    .join(', ')
+}
 
 export interface PossessionEdge {
   /** Composite share for BGM, 0-100 (rounded). */
@@ -798,7 +854,7 @@ export interface PossessionEdge {
     timeOnAttackSecondsAgainst: number | null
   }
   /** Active weights so the page can render a transparent footnote. */
-  weights: { shots: number; faceoff: number; hits: number; toa: number }
+  weights: DtwWeights
 }
 
 /**
@@ -811,10 +867,10 @@ export function buildPossessionEdge(match: Match): PossessionEdge | null {
   const shotsAgainst = match.shotsAgainst
 
   const totalShots = shotsFor + shotsAgainst
-  const totalHits = match.hitsFor + match.hitsAgainst
-  if (totalShots === 0 && totalHits === 0) return null
+  if (totalShots === 0) return null
 
-  const shotShare = totalShots > 0 ? shotsFor / totalShots : 0.5
+  const shotShare = shotsFor / totalShots
+  const totalHits = match.hitsFor + match.hitsAgainst
   const hitShare = totalHits > 0 ? match.hitsFor / totalHits : 0.5
   const faceoffPctNum = match.faceoffPct !== null ? parseFloat(match.faceoffPct) : null
   const foShare = faceoffPctNum !== null ? faceoffPctNum / 100 : null
@@ -824,26 +880,22 @@ export function buildPossessionEdge(match: Match): PossessionEdge | null {
   const toaShare =
     toaUs !== null && toaThem !== null && toaUs + toaThem > 0 ? toaUs / (toaUs + toaThem) : null
 
-  let weights: { shots: number; faceoff: number; hits: number; toa: number }
-  let composite: number
+  const weights: DtwWeights =
+    toaShare !== null && foShare !== null
+      ? DTW_WEIGHT_SETS.full
+      : toaShare !== null
+        ? DTW_WEIGHT_SETS.noFaceoff
+        : foShare !== null
+          ? DTW_WEIGHT_SETS.noToa
+          : DTW_WEIGHT_SETS.shotsOnly
 
-  if (toaShare !== null && foShare !== null) {
-    weights = { shots: 0.4, toa: 0.3, faceoff: 0.2, hits: 0.1 }
-    composite =
-      shotShare * weights.shots +
-      toaShare * weights.toa +
-      foShare * weights.faceoff +
-      hitShare * weights.hits
-  } else if (toaShare !== null) {
-    weights = { shots: 0.5, toa: 0.35, faceoff: 0, hits: 0.15 }
-    composite = shotShare * weights.shots + toaShare * weights.toa + hitShare * weights.hits
-  } else if (foShare !== null) {
-    weights = { shots: 0.55, toa: 0, faceoff: 0.3, hits: 0.15 }
-    composite = shotShare * weights.shots + foShare * weights.faceoff + hitShare * weights.hits
-  } else {
-    weights = { shots: 0.7, toa: 0, faceoff: 0, hits: 0.3 }
-    composite = shotShare * weights.shots + hitShare * weights.hits
-  }
+  // A missing input always has weight 0 in the set picked above, so the 0.5
+  // stand-in below never moves the score.
+  const composite =
+    shotShare * weights.shots +
+    (toaShare ?? 0.5) * weights.toa +
+    (foShare ?? 0.5) * weights.faceoff +
+    hitShare * weights.hits
 
   const bgmRaw = Math.max(0, Math.min(100, composite * 100))
   const bgmShare = Math.round(bgmRaw)
@@ -859,7 +911,7 @@ export function buildPossessionEdge(match: Match): PossessionEdge | null {
       timeOnAttackSeconds: match.timeOnAttack,
       timeOnAttackSecondsAgainst: match.timeOnAttackAgainst,
     },
-    weights,
+    weights: { ...weights },
   }
 }
 

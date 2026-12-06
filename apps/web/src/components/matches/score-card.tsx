@@ -9,7 +9,12 @@ import { ResultPill } from '@/components/ui/result-pill'
 import type { OcrCoverageStreams } from '@/lib/ocr-coverage'
 import { dtwBandColor } from '@/lib/dtw'
 import { abbreviateTeamName, formatMatchDate, formatMatchTime, formatTOA } from '@/lib/format'
-import { buildPossessionEdge } from '@/lib/match-recap'
+import {
+  buildPossessionEdge,
+  describeDtwWeights,
+  DTW_FULL_WEIGHTS,
+  type DtwWeights,
+} from '@/lib/match-recap'
 import { getResultStyle } from '@/lib/result-colors'
 
 const OUR_ABBREV = 'BGM'
@@ -85,11 +90,11 @@ function SnapStat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function DtWStat({ bgmRaw }: { bgmRaw: number | null }) {
+function DtWStat({ bgmRaw, weights }: { bgmRaw: number | null; weights: DtwWeights }) {
   return (
     <div className="flex flex-col gap-0.5">
       <abbr
-        title="Deserve to Win: BGM's share of the play (shots, time on attack, faceoffs, hits). 50 is even."
+        title={`Deserve to Win: BGM's share of the play (${describeDtwWeights(weights)}). 50 is even.`}
         className={`${STAT_LABEL} no-underline`}
       >
         DtW
@@ -305,7 +310,7 @@ export function ScoreCard({
             us={match.hitsFor.toString()}
             them={match.hitsAgainst.toString()}
           />
-          <DtWStat bgmRaw={dtw} />
+          <DtWStat bgmRaw={dtw} weights={possEdge?.weights ?? DTW_FULL_WEIGHTS} />
         </div>
       </div>
     </Link>

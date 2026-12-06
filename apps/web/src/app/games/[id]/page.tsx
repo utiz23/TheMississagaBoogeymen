@@ -371,7 +371,7 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
               />
 
               {/* Deserve-to-win — arc gauge over the weighted possession model;
-                self-collapses when the match has neither shots nor hits. */}
+                self-collapses when the match has no shots. */}
               {possessionEdge !== null ? (
                 <DtwGauge
                   edge={possessionEdge}

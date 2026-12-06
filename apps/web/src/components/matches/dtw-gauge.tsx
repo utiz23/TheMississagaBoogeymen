@@ -1,5 +1,5 @@
 import type { PossessionEdge } from '@/lib/match-recap'
-import { formatSeconds } from '@/lib/match-recap'
+import { DTW_FULL_WEIGHTS, formatSeconds } from '@/lib/match-recap'
 import { abbreviateTeamName } from '@/lib/format'
 import { delayVar, DTW_LANDS_MS, DTW_SWEEP_DELAY_MS, DTW_SWEEP_MS } from '@/lib/motion'
 import { DtwGaugeArc } from './dtw-gauge-arc'
@@ -15,6 +15,11 @@ import { confidenceTone } from './ocr-provenance-footer'
 // header confidence chip (share of the full model this match could supply) and
 // the disclosure, where an input the match never captured is shown as an
 // excluded row rather than quietly dropped.
+//
+// Only inputs the full model weighs (`DTW_FULL_WEIGHTS` > 0) are listed. Hits
+// have weight 0 in every set since 2026-12-06, so there is no hits row, no
+// hits chip in the formula line and no "excluded" row for them: hits are not
+// missing, they are not part of the score.
 //
 // DESIGN OF RECORD: `docs/design/handoffs/2026-07-game-sheet/Game Sheet copy.dc.html`
 // lines 657-730 — the REVISED file, not the plain `Game Sheet.dc.html` this
@@ -51,11 +56,12 @@ const BGM_LABEL = 'BGM'
 const COIN_FLIP_POINTS = 3
 
 /**
- * The full model's weights. Coverage = the share of these that the match
- * actually supplied, which is what the confidence chip reports — the active
- * weights in `edge.weights` are already renormalised, so they can't show it.
+ * The full model's weights (one copy, in `lib/match-recap`). Coverage = the
+ * share of these that the match actually supplied, which is what the
+ * confidence chip reports — the active weights in `edge.weights` are already
+ * renormalised, so they can't show it.
  */
-const CANONICAL_WEIGHTS = { shots: 0.4, toa: 0.3, faceoff: 0.2, hits: 0.1 } as const
+const CANONICAL_WEIGHTS = DTW_FULL_WEIGHTS
 
 type Side = 'bgm' | 'opp'
 type Verdict = Side | 'coin'
@@ -417,6 +423,11 @@ function modelCoverage(contributors: Contributor[]): number {
   return covered
 }
 
+/**
+ * The inputs the full model weighs, in display order. An input with weight 0
+ * in the full model (hits) is left out: it is not part of the score, so it gets
+ * neither a contributor row nor an "excluded" row.
+ */
 function buildContributors(edge: PossessionEdge): Contributor[] {
   const { inputs, weights } = edge
   return [
@@ -424,7 +435,7 @@ function buildContributors(edge: PossessionEdge): Contributor[] {
     makeToa(inputs, weights),
     makeFaceoff(inputs, weights),
     makeHits(inputs, weights),
-  ]
+  ].filter((c) => CANONICAL_WEIGHTS[c.id] > 0)
 }
 
 function shareDelta(share: number | null, weight: number): number | null {

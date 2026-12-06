@@ -3,7 +3,13 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildGameDetail, buildGameSummary, inlineJson, localDate } from './game-data.ts'
+import {
+  buildGameDetail,
+  buildGameSummary,
+  FIELD_NOTES,
+  inlineJson,
+  localDate,
+} from './game-data.ts'
 
 type Args = Parameters<typeof buildGameDetail>
 
@@ -82,8 +88,33 @@ void test('detail: zeros stay 0, missing goalie data is null, faceoffs from BGM 
   assert.equal(d.bgm_shots_faced, 10)
   assert.equal(d.opp_saves, null) // BGM shot 20 times; no opponent goalie row
   assert.equal(d.opp_goals_allowed, null)
-  assert.equal(d.dtw_weight_shots, 0.4)
-  assert.equal(typeof d.dtw_bgm, 'number')
+  // Full set (TOA and FO% present): 70 / 25 / 5 / 0.
+  assert.equal(d.dtw_weight_shots, 0.7)
+  assert.equal(d.dtw_weight_toa, 0.25)
+  assert.equal(d.dtw_weight_faceoffs, 0.05)
+  assert.equal(d.dtw_weight_hits, 0)
+  // 20/30 shots, 600/1000 s TOA, 56.52% faceoffs.
+  assert.equal(d.dtw_bgm, 64.5)
+})
+
+void test('detail: no shots, no Deserve-to-Win score and no weights', () => {
+  const noShots = { ...match, shotsFor: 0, shotsAgainst: 0 } as unknown as Args[0]
+  const d = buildGameDetail(noShots, 'nhl27', false, bgmRows, oppRows)
+  assert.equal(d.dtw_bgm, null)
+  assert.equal(d.dtw_weight_shots, null)
+  assert.equal(d.dtw_weight_toa, null)
+  assert.equal(d.dtw_weight_faceoffs, null)
+  assert.equal(d.dtw_weight_hits, null)
+})
+
+void test('field notes: the Deserve-to-Win notes give the current weights; hits do not count', () => {
+  const weights = FIELD_NOTES['dtw_weight_*'] ?? ''
+  assert.ok(weights.includes('shots 70%, time on attack 25%, faceoffs 5%'))
+  assert.ok(weights.includes('shots 75%, time on attack 25%'))
+  assert.ok(weights.includes('shots 95%, faceoffs 5%'))
+  assert.ok(weights.includes('shots 100%'))
+  assert.ok(weights.includes('dtw_weight_hits is always 0'))
+  assert.ok(!(FIELD_NOTES.dtw_bgm ?? '').includes('hits'))
 })
 
 void test('detail: a side with no player rows has null player totals, not 0', () => {

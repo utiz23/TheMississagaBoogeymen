@@ -11,6 +11,9 @@ import {
   buildClassToArchetype,
   buildLineupFromStats,
   buildPossessionEdge,
+  describeDtwWeights,
+  DTW_FULL_WEIGHTS,
+  DTW_WEIGHT_SETS,
   lineupsForMatch,
   starsForMatch,
 } from './match-recap.ts'
@@ -67,6 +70,133 @@ void test("possession edge: team shots are EA's; OCR shots no longer override th
   const edge = buildPossessionEdge(edgeMatch)
   assert.deepEqual(edge?.inputs.shots, { us: 10, them: 10 })
   assert.equal(edge?.bgmRaw, 50)
+})
+
+// ─── Deserve-to-Win weight sets (70 / 25 / 5 / 0 since 2026-12-06) ────────────
+//
+// One game, four levels of data: BGM out-shoots 30-20, has 500 s of attack time
+// against 400 s, wins 40% of the faceoffs and is out-hit 10-25.
+
+type EdgeMatch = Parameters<typeof buildPossessionEdge>[0]
+const dtwMatch = (over: Record<string, unknown>): EdgeMatch =>
+  ({
+    shotsFor: 30,
+    shotsAgainst: 20,
+    hitsFor: 10,
+    hitsAgainst: 25,
+    faceoffPct: '40.00',
+    timeOnAttack: 500,
+    timeOnAttackAgainst: 400,
+    ...over,
+  }) as unknown as EdgeMatch
+
+/** The edge for the game above with some fields replaced; fails when hidden. */
+function dtwEdge(over: Record<string, unknown> = {}) {
+  const edge = buildPossessionEdge(dtwMatch(over))
+  assert.ok(edge !== null)
+  return edge
+}
+
+void test('DtW full set: shots 0.70, time on attack 0.25, faceoffs 0.05, hits 0', () => {
+  const edge = dtwEdge()
+  assert.deepEqual(edge.weights, { shots: 0.7, toa: 0.25, faceoff: 0.05, hits: 0 })
+  // 0.6 × 70 + (500 / 900) × 25 + 0.4 × 5 = 42 + 13.89 + 2 = 57.89 (was 51.5).
+  assert.equal(edge.bgmRaw, 57.9)
+  assert.equal(edge.oppRaw, 42.1)
+  assert.equal(edge.bgmShare, 58)
+  assert.equal(edge.oppShare, 42)
+})
+
+void test('DtW with no faceoff %: shots 0.75, time on attack 0.25', () => {
+  const edge = dtwEdge({ faceoffPct: null })
+  assert.deepEqual(edge.weights, { shots: 0.75, toa: 0.25, faceoff: 0, hits: 0 })
+  // 0.6 × 75 + (500 / 900) × 25 = 45 + 13.89 = 58.89 (was 53.7).
+  assert.equal(edge.bgmRaw, 58.9)
+})
+
+void test('DtW with no time on attack for both sides: shots 0.95, faceoffs 0.05', () => {
+  const edge = dtwEdge({ timeOnAttack: null, timeOnAttackAgainst: null })
+  assert.deepEqual(edge.weights, { shots: 0.95, toa: 0, faceoff: 0.05, hits: 0 })
+  // 0.6 × 95 + 0.4 × 5 = 57 + 2 = 59 (was 49.3).
+  assert.equal(edge.bgmRaw, 59)
+
+  // Time on attack for one side only, or 0 for both, is the same as none.
+  for (const over of [
+    { timeOnAttackAgainst: null },
+    { timeOnAttack: null },
+    { timeOnAttack: 0, timeOnAttackAgainst: 0 },
+  ]) {
+    const partial = dtwEdge(over)
+    assert.deepEqual(partial.weights, { shots: 0.95, toa: 0, faceoff: 0.05, hits: 0 })
+    assert.equal(partial.bgmRaw, 59)
+  }
+})
+
+void test('DtW with neither: shots only', () => {
+  const edge = dtwEdge({ faceoffPct: null, timeOnAttack: null, timeOnAttackAgainst: null })
+  assert.deepEqual(edge.weights, { shots: 1, toa: 0, faceoff: 0, hits: 0 })
+  // The shot share: 30 of 50 (was 50.6).
+  assert.equal(edge.bgmRaw, 60)
+})
+
+void test('DtW: hits have weight 0 in every set and never move the score', () => {
+  const dataLevels = [
+    {},
+    { faceoffPct: null },
+    { timeOnAttack: null, timeOnAttackAgainst: null },
+    { faceoffPct: null, timeOnAttack: null, timeOnAttackAgainst: null },
+  ]
+  for (const level of dataLevels) {
+    const outHit = dtwEdge({ ...level, hitsFor: 0, hitsAgainst: 40 })
+    const outHitting = dtwEdge({ ...level, hitsFor: 40, hitsAgainst: 0 })
+    const noHits = dtwEdge({ ...level, hitsFor: 0, hitsAgainst: 0 })
+    assert.equal(outHit.weights.hits, 0)
+    assert.equal(outHit.bgmRaw, outHitting.bgmRaw)
+    assert.equal(outHit.bgmRaw, noHits.bgmRaw)
+  }
+  // The counts are still passed on for any view that shows them.
+  assert.deepEqual(dtwEdge().inputs.hits, { us: 10, them: 25 })
+})
+
+void test('DtW: every weight set sums to 1; the full set is 70 / 25 / 5 / 0', () => {
+  for (const set of Object.values(DTW_WEIGHT_SETS)) {
+    assert.equal(Math.round((set.shots + set.toa + set.faceoff + set.hits) * 1000), 1000)
+    assert.equal(set.hits, 0)
+  }
+  assert.deepEqual(DTW_FULL_WEIGHTS, { shots: 0.7, toa: 0.25, faceoff: 0.05, hits: 0 })
+})
+
+void test('DtW is hidden (null) when the game has no shots, whatever else it has', () => {
+  assert.equal(buildPossessionEdge(dtwMatch({ shotsFor: 0, shotsAgainst: 0 })), null)
+  assert.equal(
+    buildPossessionEdge(
+      dtwMatch({
+        shotsFor: 0,
+        shotsAgainst: 0,
+        hitsFor: 0,
+        hitsAgainst: 0,
+        faceoffPct: null,
+        timeOnAttack: null,
+        timeOnAttackAgainst: null,
+      }),
+    ),
+    null,
+  )
+  // One shot by either side is enough.
+  assert.equal(dtwEdge({ shotsFor: 0, shotsAgainst: 1 }).bgmRaw, 15.9)
+})
+
+void test('describeDtwWeights lists only the inputs that count (weight > 0)', () => {
+  assert.equal(
+    describeDtwWeights(DTW_WEIGHT_SETS.full),
+    'shots 70%, time on attack 25%, faceoffs 5%',
+  )
+  assert.equal(describeDtwWeights(DTW_WEIGHT_SETS.noFaceoff), 'shots 75%, time on attack 25%')
+  assert.equal(describeDtwWeights(DTW_WEIGHT_SETS.noToa), 'shots 95%, faceoffs 5%')
+  assert.equal(describeDtwWeights(DTW_WEIGHT_SETS.shotsOnly), 'shots 100%')
+  for (const set of Object.values(DTW_WEIGHT_SETS)) {
+    assert.ok(!describeDtwWeights(set).includes('hits'))
+  }
 })
 
 void test('starsForMatch: no players, no stars', () => {

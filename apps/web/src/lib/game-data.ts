@@ -3,6 +3,8 @@ import {
   aggregateOpponentSide,
   aggregatePlayerSide,
   buildPossessionEdge,
+  describeDtwWeights,
+  DTW_WEIGHT_SETS,
   faceoffsWon,
   type OpponentPlayerStat,
   type PlayerStat,
@@ -226,7 +228,6 @@ export const FIELD_NOTES: Record<string, string> = {
     "Goalie totals. Usually null for opponents: EA rarely records the opponent goalie's numbers.",
   faceoff_pct_stored: 'Boogeymen faceoff % stored on the match; the Deserve-to-Win input.',
   dtw_bgm:
-    'Deserve-to-Win score for the Boogeymen, 0-100. Weighted shares of shots, time on attack, faceoffs and hits; null when shots and hits are all 0.',
-  'dtw_weight_*':
-    'Weights used for this game: 0.40/0.30/0.20/0.10, re-weighted when TOA or FO% is missing.',
+    'Deserve-to-Win score for the Boogeymen, 0-100. Weighted shares of shots, time on attack and faceoffs; null when the game has no shots.',
+  'dtw_weight_*': `Weights used for this game, as fractions (0.7 = 70%). All inputs: ${describeDtwWeights(DTW_WEIGHT_SETS.full)}. No FO%: ${describeDtwWeights(DTW_WEIGHT_SETS.noFaceoff)}. No TOA: ${describeDtwWeights(DTW_WEIGHT_SETS.noToa)}. Neither: ${describeDtwWeights(DTW_WEIGHT_SETS.shotsOnly)}. dtw_weight_hits is always 0. Changed 2026-12-06 (before: 0.40/0.30/0.20/0.10 shots/TOA/faceoffs/hits).`,
 }
