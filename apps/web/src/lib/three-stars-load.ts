@@ -1,12 +1,13 @@
 // Server-side reads for the Three Stars module's player cards. The same data
-// the Discord lineup image loads (lib/discord/load-game-result.ts): who is a
-// team member, the roster rows and the card progress. Read-only.
+// the roster depth chart builds its cards from (app/roster/page.tsx): who is
+// a team member, the roster rows and the card progress. Read-only.
 
+import { FIRST_CARD_RELEASE_ORDER } from '@eanhl/db/cards'
 import {
   getCardProgressForPlayers,
+  getClubMemberIds,
   getEARoster,
   getRosterCarryOvers,
-  listRosterMenuMembers,
 } from '@eanhl/db/queries'
 import type { TopPerformer } from '@/lib/match-recap'
 import { NO_STAR_CARD_DATA, type StarCardData } from '@/lib/three-stars'
@@ -19,17 +20,18 @@ import { NO_STAR_CARD_DATA, type StarCardData } from '@/lib/three-stars'
  * alone: a failed read only makes the cards plainer (plain card, name from the
  * gamertag), it never hides the module.
  *
- * Members are `listRosterMenuMembers`: the team members with a player page,
- * present and past, WITHOUT the AI goalies. The AI goalies are members for
- * page links, but on this module they get the plain card.
+ * Members are `getClubMemberIds`: team members present and past, and the two
+ * AI goalies, who have a roster row and a card as every member has.
  *
- * The card look (theme, tier, badge) is the player's newest card at the time
- * the page is rendered, not the card he had on game day. /games/[id] is
- * `revalidate = false`, so a cached page keeps the look of its first render.
- * Accepted for now (task 2026-12-06-three-stars-podium).
+ * Which card: the roster's rule. For a title with season cards
+ * (`releaseOrder` from FIRST_CARD_RELEASE_ORDER) the player's card of the
+ * game's title; for an older title his newest card. The look (theme, tier,
+ * badge) is the one at the time the page is rendered, not the one on game day.
+ * /games/[id] is `revalidate = false`, so a cached page keeps the look of its
+ * first render. Accepted for now (task 2026-12-06-three-stars-podium).
  */
 export async function loadStarCardData(
-  gameTitleId: number,
+  gameTitle: { id: number; releaseOrder: number | null },
   performers: readonly Pick<TopPerformer, 'side' | 'playerId'>[],
 ): Promise<StarCardData> {
   const ourIds = performers
@@ -37,15 +39,17 @@ export async function loadStarCardData(
     .flatMap((p) => (p.side === 'bgm' && p.playerId !== null ? [p.playerId] : []))
   if (ourIds.length === 0) return NO_STAR_CARD_DATA
 
+  const cardTitleId =
+    (gameTitle.releaseOrder ?? 0) >= FIRST_CARD_RELEASE_ORDER ? gameTitle.id : undefined
   const noCards: Awaited<ReturnType<typeof getCardProgressForPlayers>> = new Map()
   const [members, roster, carryOvers, cardProgress] = await Promise.all([
-    safe(() => listRosterMenuMembers(gameTitleId), []),
-    safe(() => getEARoster(gameTitleId), []),
-    safe(() => getRosterCarryOvers(gameTitleId), []),
-    safe(() => getCardProgressForPlayers(ourIds), noCards),
+    safe(() => getClubMemberIds(), []),
+    safe(() => getEARoster(gameTitle.id), []),
+    safe(() => getRosterCarryOvers(gameTitle.id), []),
+    safe(() => getCardProgressForPlayers(ourIds, cardTitleId), noCards),
   ])
   return {
-    memberIds: new Set(members.map((m) => m.id)),
+    memberIds: new Set(members),
     // The title's own row wins over a carry-over row of the same player.
     rosterById: new Map([...carryOvers, ...roster].map((r) => [r.playerId, r])),
     cardProgress,

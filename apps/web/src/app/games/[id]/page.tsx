@@ -210,11 +210,15 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   // reads nothing. The card look is the one at render time and this page is
   // `revalidate = false`, so a cached page keeps it; see loadStarCardData.
   const bgmPlayerIds = playerStats.map((p) => p.playerId)
+  const starCardTitle = {
+    id: m.gameTitleId,
+    releaseOrder: gameTitles.find((t) => t.id === m.gameTitleId)?.releaseOrder ?? null,
+  }
   const [seasonRows, starCardData] = await Promise.all([
     safe(() => getSeasonPlayerMatchStats(m.gameTitleId, m.playedAt, bgmPlayerIds), []),
     m.result === 'DNF'
       ? NO_STAR_CARD_DATA
-      : safe(() => loadStarCardData(m.gameTitleId, starPerformers), NO_STAR_CARD_DATA),
+      : safe(() => loadStarCardData(starCardTitle, starPerformers), NO_STAR_CARD_DATA),
   ])
   const seasonAvgs = computeSeasonAvgs(seasonRows)
 

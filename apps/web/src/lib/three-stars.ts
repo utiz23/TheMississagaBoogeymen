@@ -10,7 +10,6 @@ import type { Match } from '@eanhl/db'
 import type { CardRosterRow, CardSummaryInput } from '../components/cards/card-adapters.ts'
 import type { CardFront } from '../components/cards/card-model.ts'
 import { cardForGame } from './discord/game-card.ts'
-import { displayAlias } from './display-alias.ts'
 import type { LineupPositionKey } from './lineup-shape.ts'
 import { formatSavePct, formatSeconds, type TopPerformerWithDelta } from './match-recap.ts'
 
@@ -36,20 +35,20 @@ export function podiumOrder<T extends { rank: StarRank }>(stars: readonly T[]): 
 // ─── Name ─────────────────────────────────────────────────────────────────────
 
 /**
- * The one name a star shows, on the card and on the breakdown panel.
+ * The one name a star shows, on the card and on the breakdown panel: the name
+ * the roster depth chart cards show (card-adapters.ts `cardFromRosterRow`).
  *
- * Our side (member, AI goalie, guest): the site's display alias, from the
- * profile name when there is one, else from the gamertag (display-alias.ts).
- * Opponents have no site name, so they keep the full gamertag: the alias rule
- * would cut it ("Bill_Hicks4_Life" → "Bill"), and the Top Performers list next
- * to this module shows the full gamertag.
+ * Our side: the profile name (the site name) when there is one, else the
+ * gamertag. A guest has no profile name here, so he shows his full gamertag.
+ * An opponent always shows the full gamertag.
  */
 export function starDisplayName(
   side: 'bgm' | 'opp',
   playerName: string | null,
   gamertag: string,
 ): string {
-  return side === 'bgm' ? displayAlias(playerName, gamertag) : gamertag
+  const siteName = side === 'bgm' ? (playerName?.trim() ?? '') : ''
+  return siteName === '' ? gamertag : siteName
 }
 
 // ─── Stat line (the old star card's stats) ────────────────────────────────────
@@ -130,13 +129,13 @@ export function cardPositionKey(
 /** What the cards need from the database (three-stars-load.ts reads it). */
 export interface StarCardData {
   /**
-   * Team members who are people, present and past. The AI goalies are NOT in
-   * this set: they get the plain card, as guests and opponents do.
+   * Team members, present and past (getClubMemberIds). The two AI goalies are
+   * in this set: they have a roster row and a card as every member has.
    */
   memberIds: ReadonlySet<number>
   /** Roster rows (the game's title and its carry-overs) by player id. */
   rosterById: ReadonlyMap<number, CardRosterRow>
-  /** Card tier, level, theme and badge by player id. */
+  /** Card tier, level, theme and badge by player id (the roster's card rule). */
   cardProgress: ReadonlyMap<number, CardSummaryInput>
 }
 
@@ -148,8 +147,9 @@ export const NO_STAR_CARD_DATA: StarCardData = {
 }
 
 /**
- * - `member`: the player's own card (theme, tier, badge, flag, platform).
- * - `plain`: the plain Away card, for an AI goalie, a guest or an opponent.
+ * - `member`: the player's own card (theme, tier, badge, flag, platform), for a
+ *   team member and for an AI goalie: the card the roster depth chart shows.
+ * - `plain`: the plain Away card, for a guest or an opponent.
  */
 export type StarCardKind = 'member' | 'plain'
 
@@ -183,7 +183,7 @@ export function buildStarViews(
     const isBgm = performer.side === 'bgm'
     const playerId = isBgm ? performer.playerId : null
     const rosterRow = playerId === null ? null : (data.rosterById.get(playerId) ?? null)
-    // Set only for a team member who is a person: he gets his own card.
+    // Set only for a team member (an AI goalie is one): he gets his own card.
     const memberId = playerId !== null && data.memberIds.has(playerId) ? playerId : null
     const name = starDisplayName(performer.side, rosterRow?.playerName ?? null, performer.gamertag)
     const position = cardPositionKey(performer.position, performer.isGoalie)

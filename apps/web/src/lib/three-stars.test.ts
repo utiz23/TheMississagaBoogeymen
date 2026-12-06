@@ -3,7 +3,11 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { CardRosterRow, CardSummaryInput } from '../components/cards/card-adapters.ts'
+import {
+  cardFromRosterRow,
+  type CardRosterRow,
+  type CardSummaryInput,
+} from '../components/cards/card-adapters.ts'
 import type { TopPerformerWithDelta } from './match-recap.ts'
 import {
   NO_STAR_CARD_DATA,
@@ -94,7 +98,7 @@ function rosterRow(over: Partial<CardRosterRow>): CardRosterRow {
 
 const MEMBER = 3 // a team member with a profile name
 const NO_NAME_MEMBER = 4 // a team member with no profile name
-const AI_GOALIE = 229 // on the roster and with a card, but not in memberIds
+const AI_GOALIE = 229 // a member too: on the roster and with a card, as the depth chart shows it
 const GUEST = 77 // a player record on our side, not a member, not on the roster
 
 const memberCard: CardSummaryInput = {
@@ -106,7 +110,7 @@ const memberCard: CardSummaryInput = {
 const aiGoalieCard: CardSummaryInput = { tier: 2, level: 5, theme: 'home', bestBadge: null }
 
 const data: StarCardData = {
-  memberIds: new Set([MEMBER, NO_NAME_MEMBER]),
+  memberIds: new Set([MEMBER, NO_NAME_MEMBER, AI_GOALIE]),
   rosterById: new Map([
     [
       MEMBER,
@@ -222,15 +226,14 @@ void test('a DNF game has no stars, so it has no module', () => {
 
 // ─── Name ─────────────────────────────────────────────────────────────────────
 
-void test('name rule: display alias on our side, full gamertag for an opponent', () => {
-  // Profile name with a space: the last word.
-  assert.equal(starDisplayName('bgm', 'Igor Orlov', 'Stick Menace'), 'Orlov')
-  // One-word profile name: as it is.
+void test('name rule: the site name on our side, else the gamertag; an opponent keeps the gamertag', () => {
+  // The profile name as it is: no short form, no last word only.
+  assert.equal(starDisplayName('bgm', 'Igor Orlov', 'Stick Menace'), 'Igor Orlov')
   assert.equal(starDisplayName('bgm', 'Silky', 'silkyjoker85'), 'Silky')
-  // No profile name: from the gamertag (digits at the end cut, first chunk).
-  assert.equal(starDisplayName('bgm', null, 'silkyjoker85'), 'silkyjoker')
-  assert.equal(starDisplayName('bgm', null, 'HenryTheBobJr'), 'HenryTheBobJr')
-  assert.equal(starDisplayName('bgm', '  ', 'HenryTheBobJr'), 'HenryTheBobJr')
+  assert.equal(starDisplayName('bgm', '  Erb  ', 'HENRYTHEBOBJR'), 'Erb')
+  // No profile name: the full gamertag, digits and underscores kept.
+  assert.equal(starDisplayName('bgm', null, 'silkyjoker85'), 'silkyjoker85')
+  assert.equal(starDisplayName('bgm', '  ', 'Bill_Hicks4_Life'), 'Bill_Hicks4_Life')
   // An opponent keeps the full gamertag, also when a name is passed by mistake.
   assert.equal(starDisplayName('opp', null, 'xX_Sniper_Xx99'), 'xX_Sniper_Xx99')
   assert.equal(starDisplayName('opp', 'Igor Orlov', 'xX_Sniper_Xx99'), 'xX_Sniper_Xx99')
@@ -239,10 +242,10 @@ void test('name rule: display alias on our side, full gamertag for an opponent',
 void test('the card and the panel show the same name, for every kind of star', () => {
   const noNameMember = performer({ playerId: NO_NAME_MEMBER, gamertag: 'HenryTheBobJr' })
   const cases: [TopPerformerWithDelta, string][] = [
-    [member, 'Orlov'],
+    [member, 'Igor Orlov'],
     [noNameMember, 'HenryTheBobJr'],
-    [aiGoalie, 'Lehmann'],
-    [guest, 'Bill'],
+    [aiGoalie, 'Matteo Lehmann'],
+    [guest, 'Bill_Hicks4_Life'],
     [opponent, 'xX_Sniper_Xx99'],
   ]
   for (const [p, expected] of cases) {
@@ -252,11 +255,20 @@ void test('the card and the panel show the same name, for every kind of star', (
   }
 })
 
-void test('with no card data every name comes from the gamertag', () => {
+void test('the name is the one the roster depth chart card shows', () => {
+  for (const p of [member, aiGoalie]) {
+    const row = data.rosterById.get(p.playerId ?? -1)
+    assert.ok(row)
+    const star = starAt(buildStarViews(WIN, [p], 'OPP', data))
+    assert.equal(star.name, cardFromRosterRow(row, data.cardProgress.get(row.playerId)).front.name)
+  }
+})
+
+void test('with no card data every name is the gamertag', () => {
   const star = starAt(buildStarViews(WIN, [member], 'OPP', NO_STAR_CARD_DATA))
-  // displayAlias('Stick Menace') with no profile name: the first chunk.
-  assert.equal(star.name, 'Stick')
-  assert.equal(star.card.name, 'Stick')
+  assert.equal(star.name, 'Stick Menace')
+  assert.equal(star.card.name, 'Stick Menace')
+  assert.equal(star.cardKind, 'plain')
 })
 
 // ─── Member card or plain card ────────────────────────────────────────────────
@@ -296,22 +308,35 @@ void test('a team member with no card yet still counts as a member (tier 1, Away
   assert.equal(star.card.badge, null)
 })
 
-void test('an AI goalie gets the plain card, though it has a roster row and a card', () => {
+void test('an AI goalie gets its own card, the one the roster depth chart shows', () => {
   const star = starAt(buildStarViews(WIN, [member, aiGoalie], 'OPP', data), 1)
-  assert.equal(star.cardKind, 'plain')
+  assert.equal(star.cardKind, 'member')
   assert.equal(star.teamLabel, 'BGM')
   const c = star.card
-  assert.equal(c.theme, 'away')
-  assert.equal(c.tier, 1)
-  assert.equal(c.level, 1)
-  assert.equal(c.badge, null)
-  assert.equal(c.nationality, null)
-  assert.equal(c.platform, null)
-  // Still its own record: the id (for the page link), number and goalie numbers.
-  assert.equal(c.playerId, AI_GOALIE)
+  // The same look as the depth chart card of the same roster row.
+  const row = data.rosterById.get(AI_GOALIE)
+  assert.ok(row)
+  const chart = cardFromRosterRow(row, aiGoalieCard, 'G').front
+  assert.deepEqual(
+    [c.theme, c.tier, c.level, c.badge, c.nationality, c.platform, c.jersey, c.role, c.position],
+    [
+      chart.theme,
+      chart.tier,
+      chart.level,
+      chart.badge,
+      chart.nationality,
+      chart.platform,
+      chart.jersey,
+      chart.role,
+      chart.position,
+    ],
+  )
+  assert.equal(c.theme, 'home')
+  assert.equal(c.tier, 2)
+  assert.equal(c.level, 5)
   assert.equal(c.jersey, '31')
-  assert.equal(c.role, 'goalie')
-  assert.equal(c.position, 'G')
+  assert.equal(c.playerId, AI_GOALIE)
+  // This game's numbers, with the STORED goals against.
   assert.equal(c.winPct, '⭐ 2nd')
   assert.deepEqual(c.stats, [
     { label: 'SV', value: '27' },
@@ -319,6 +344,17 @@ void test('an AI goalie gets the plain card, though it has a roster row and a ca
     { label: 'GA', value: '3' },
     { label: 'SA', value: '29' },
   ])
+})
+
+void test('a member (an AI goalie too) is plain when the member list did not load', () => {
+  const noMembers: StarCardData = { ...data, memberIds: new Set() }
+  const star = starAt(buildStarViews(WIN, [aiGoalie], 'OPP', noMembers))
+  assert.equal(star.cardKind, 'plain')
+  assert.equal(star.card.theme, 'away')
+  assert.equal(star.card.tier, 1)
+  assert.equal(star.card.nationality, null)
+  // The name still comes from the roster row.
+  assert.equal(star.name, 'Matteo Lehmann')
 })
 
 void test('a guest on our side gets the plain card', () => {
