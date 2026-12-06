@@ -64,6 +64,8 @@ export interface ContractView {
   leftText: string
   /** The last season of the deal ("Season 4, NHL 28"), or null when it cannot be named. */
   runsThrough: string | null
+  /** The last season of the deal in the short form ("S4 NHL 28"), for the narrow places. */
+  runsThroughShort: string | null
   /** "Expires end of Season 4, NHL 28", or "Expired end of ..." for a free agent. */
   expiresText: string | null
 }
@@ -134,6 +136,7 @@ export function contractView(
     state,
     leftText: leftText(state, left),
     runsThrough: end?.label ?? null,
+    runsThroughShort: end?.short ?? null,
     expiresText:
       end === null ? null : `${state === 'free-agent' ? 'Expired' : 'Expires'} end of ${end.label}`,
   }

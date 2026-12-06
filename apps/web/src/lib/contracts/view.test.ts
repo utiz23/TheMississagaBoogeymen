@@ -53,6 +53,7 @@ void test('seasons left across titles, as the pages show them (3 seasons from Se
   assert.equal(at3.state, 'active')
   assert.equal(at3.leftText, '3 seasons left')
   assert.equal(at3.runsThrough, 'Season 5, NHL 26')
+  assert.equal(at3.runsThroughShort, 'S5 NHL 26')
   assert.equal(at3.expiresText, 'Expires end of Season 5, NHL 26')
   assert.equal(at3.signedLabel, 'Season 3, NHL 26')
   assert.equal(at3.signedShort, 'S3 NHL 26')
