@@ -107,12 +107,18 @@ function PagerButton({
 }) {
   const label = dir === 'prev' ? 'Prev' : 'Next'
   const arrow = dir === 'prev' ? '←' : '→'
+  // Phone (below `sm`, where the pager is the full width): two "Game 170 · vs
+  // NYHG" halves are wider than a 360px screen, and the page then scrolls
+  // sideways. So there the halves are tighter (gap, padding, letter spacing)
+  // and may shrink; a label that still does not fit ends in "…".
   const box =
     dir === 'prev'
-      ? 'min-h-11 flex-1 items-center gap-[11px] pl-[11px] pr-[13px]'
-      : 'min-h-11 flex-1 items-center justify-end gap-[11px] pl-[13px] pr-[11px]'
+      ? 'min-h-11 flex-1 items-center gap-[11px] pl-[11px] pr-[13px] max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-2'
+      : 'min-h-11 flex-1 items-center justify-end gap-[11px] pl-[13px] pr-[11px] max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-2'
   const stack =
-    dir === 'prev' ? 'flex flex-col items-start gap-0.5' : 'flex flex-col items-end gap-0.5'
+    dir === 'prev'
+      ? 'flex flex-col items-start gap-0.5 max-sm:min-w-0'
+      : 'flex flex-col items-end gap-0.5 max-sm:min-w-0'
 
   if (!game) {
     // Game-title-edge placeholder: keeps the box's shape when there is no game
@@ -146,7 +152,7 @@ function PagerButton({
       {dir === 'prev' ? <PagerArrow arrow={arrow} interactive /> : null}
       <span className={stack}>
         <span className="text-xs font-bold tracking-[0.16em] text-fg-4">{label}</span>
-        <span className="whitespace-nowrap text-xs font-extrabold tracking-[0.1em] text-fg-2">
+        <span className="whitespace-nowrap text-xs font-extrabold tracking-[0.1em] text-fg-2 max-sm:max-w-full max-sm:overflow-hidden max-sm:text-ellipsis max-sm:tracking-[0.05em]">
           {value}
         </span>
       </span>
