@@ -30,3 +30,11 @@
   side-by-side (needs a read-only live read for the reporters' own lines; the new SQL has not run yet), operator gate,
   `NEWS_RULES_VERSION` bump, deploy. Agent notes: the front-office screen is unchanged (press uses a new
   `PRESS_SCREEN_SYSTEM`); abuse replies and judge lines also lose the review; the declined-line limit is in memory.
+- 2026-12-05 21:50 Lead3: live findings of the 12-05 night added to this card (operator's paste, press logs): (1) "ur
+  job is gone" skipped as noise ("nothing to react to"): a threat to a reporter's job or safety is something to react
+  to; (2) a second, worse message ("i got shootaz take that shit down", scored insultSevere) skipped as "already
+  answered on this post": a severe message always gets a reaction and moves the conduct ladder one step, the one-answer
+  limit is for ordinary replies; (3) "@Father Rink yo wassup gangy" skipped as "no post of this reporter in the
+  channel": a plain greeting to a reporter gets one short line; (4) Dex to Beav "No apology needed" right after the
+  desk's condemnation: an apology for someone else's abuse is acknowledged, never waved off; (5) "Beev": names come
+  from the Discord name in the request, never retyped. Build after the agent's commits, before the Lead real-model run.
