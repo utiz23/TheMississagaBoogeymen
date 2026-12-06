@@ -206,14 +206,15 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   const seasonAvgs = computeSeasonAvgs(seasonRows)
 
   // ── View-model derivations ──────────────────────────────────────────────────
-  // Three Stars sources position / jersey # / archetype from the pre-game
-  // loadout OCR first, falling back to EA position + manual profile data.
+  // Three Stars sources position / jersey # from the pre-game loadout OCR
+  // first, falling back to EA position + the profile number. The archetype is
+  // the loadout build only — never the profile archetype.
   const playerStatsForStars = applyLoadoutOverrides(playerStats, lineups.bgm)
   const opponentStatsForStars = applyLoadoutOverrides(opponentPlayerStats, lineups.opponent)
 
   // Lineup & Loadouts source: use the OCR loadout snapshots when present;
   // otherwise fall back to the box score so we still show who dressed and
-  // where (jersey # + archetype for BGM), rendered in the lean variant.
+  // where (jersey # for BGM, no build), rendered in the lean variant.
   //
   // The ladder is mode-dependent (6s: C/LW/RW/LD/RD/G · 3s: C/W/D/G). On 3s the
   // OCR rows are additionally re-keyed onto it by player identity, because the

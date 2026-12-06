@@ -4,10 +4,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  applyLoadoutOverrides,
   buildAllTeamScores,
   buildBoxScore,
   buildClassName,
   buildClassToArchetype,
+  buildLineupFromStats,
   buildPossessionEdge,
   lineupsForMatch,
   starsForMatch,
@@ -242,4 +244,100 @@ void test('a goalie at .900 or better with a real workload can be the first star
 void test('a goalie with no shots against is never a star', () => {
   const ranked = scores([goalieRow(1, 'IDLE', 0, 0), skaterRow(2, 'A', {})])
   assert.notEqual(ranked[0]?.gamertag, 'IDLE')
+})
+
+// ── Game sheet builds: this game's loadout only, never the profile archetype ──
+// (operator, 2026-12-05: the profile pill was read as the build used in the game)
+
+type LineupArg = Parameters<typeof applyLoadoutOverrides>[1][number]
+const loadoutRow = (over: Partial<LineupArg>): LineupArg =>
+  ({
+    gamertagSnapshot: null,
+    playerNumber: null,
+    position: null,
+    buildClass: null,
+    buildClassCanonical: null,
+    player: null,
+    ...over,
+  }) as LineupArg
+const profileRow = {
+  playerId: 7,
+  gamertag: 'Silky',
+  position: 'center',
+  jerseyNumber: 85,
+  archetype: 'sniper' as const,
+}
+
+void test('applyLoadoutOverrides: a game with no loadout rows gives no archetype; jersey and position stay', () => {
+  const [out] = applyLoadoutOverrides([profileRow], [])
+  assert.equal(out?.archetype, null)
+  assert.equal(out?.jerseyNumber, 85)
+  assert.equal(out?.position, 'center')
+  // The input row is not changed.
+  assert.equal(profileRow.archetype, 'sniper')
+})
+
+void test("applyLoadoutOverrides: the archetype is this game's loadout build, not the profile one", () => {
+  const lineup = [
+    loadoutRow({
+      player: { id: 7, gamertag: 'Silky' },
+      position: 'LW',
+      playerNumber: 19,
+      buildClassCanonical: 'Connor McDavid - Playmaker',
+    }),
+  ]
+  const [out] = applyLoadoutOverrides([profileRow], lineup)
+  assert.equal(out?.archetype, 'playmaker')
+  assert.equal(out?.jerseyNumber, 19)
+  assert.equal(out?.position, 'leftWing')
+})
+
+void test('applyLoadoutOverrides: a loadout row with no readable build gives no archetype', () => {
+  const lineup = [loadoutRow({ player: { id: 7, gamertag: 'Silky' } })]
+  const [out] = applyLoadoutOverrides([profileRow], lineup)
+  assert.equal(out?.archetype, null)
+  // Jersey still falls back to the profile number.
+  assert.equal(out?.jerseyNumber, 85)
+})
+
+void test('applyLoadoutOverrides: a player with no loadout row in a game that has loadouts gets no archetype', () => {
+  const lineup = [loadoutRow({ gamertagSnapshot: 'SomeoneElse', buildClassCanonical: 'Sniper' })]
+  const [out] = applyLoadoutOverrides([profileRow], lineup)
+  assert.equal(out?.archetype, null)
+  assert.equal(out?.jerseyNumber, 85)
+})
+
+void test('starsForMatch: a star carries no archetype when the game has no loadout data', () => {
+  const bgm = [{ ...skaterRow(7, 'Silky', { goals: 2 }), jerseyNumber: 85, archetype: 'sniper' }]
+  type StarArgs = Parameters<typeof starsForMatch>
+  const stars = starsForMatch(winMatch, bgm as unknown as StarArgs[1], [], {
+    bgm: [],
+    opponent: [],
+  })
+  assert.equal(stars[0]?.gamertag, 'Silky')
+  assert.equal(stars[0]?.archetype, null)
+  assert.equal(stars[0]?.jerseyNumber, 85)
+})
+
+void test('buildLineupFromStats: box-score rows carry no build; jersey and position stay', () => {
+  const rows = buildLineupFromStats([{ ...profileRow, isGoalie: false }], 'bgm', new Date(0), '6s')
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0]?.buildClass, null)
+  assert.equal(rows[0]?.buildClassCanonical, null)
+  assert.equal(rows[0]?.playerNumber, 85)
+  assert.equal(rows[0]?.position, 'C')
+})
+
+void test('lineupsForMatch: the box-score lineup shows no build from the profile archetype', () => {
+  type LineupArgs = Parameters<typeof lineupsForMatch>
+  const bgm = [{ ...skaterRow(7, 'Silky', {}), jerseyNumber: 85, archetype: 'sniper' }]
+  const r = lineupsForMatch(
+    { playedAt: new Date(0), gameMode: '6s' },
+    bgm as unknown as LineupArgs[1],
+    [],
+    { bgm: [], opponent: [] },
+  )
+  assert.equal(r.variant, 'boxScore')
+  assert.equal(r.bgm[0]?.playerNumber, 85)
+  assert.equal(r.bgm[0]?.buildClassCanonical, null)
 })

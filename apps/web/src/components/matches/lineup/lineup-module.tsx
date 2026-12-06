@@ -125,7 +125,10 @@ export function LineupModule({
   const goalieSlot = slots.find((s) => s.position === 'G')
   const goalieLabel = goalieSlot?.human ? (goalieSlot.persona ?? goalieSlot.handle ?? 'CPU') : 'CPU'
   const activeName = team === 'bgm' ? 'Boogeymen' : opponentName
-  const buildChips = summarizeBuilds(team === 'bgm' ? lineups.bgm : lineups.opponent)
+  // Builds exist only in this game's loadout data. A box-score lineup has
+  // none, so it shows no build mix (and no pills — see `buildSlotVM`).
+  const buildChips =
+    variant === 'ocr' ? summarizeBuilds(team === 'bgm' ? lineups.bgm : lineups.opponent) : []
 
   return (
     <section className="space-y-2">
@@ -651,9 +654,11 @@ function buildSlotVM(args: {
       : null
 
   const { build, ref } = splitBuild(row)
-  const archetype = buildToArchetype(build)
-  // OCR mode keeps junk-but-present builds visible as a text chip; box-score
-  // mode never fabricates one (an unknown build there means "not captured").
+  // The pill is the build used in THIS game, so it needs this game's loadout
+  // data. Box-score mode shows no pill and no build text: the profile
+  // archetype is not shown here (players read it as the game's build).
+  // OCR mode keeps junk-but-present builds visible as a text chip.
+  const archetype = variant === 'ocr' ? buildToArchetype(build) : null
   const buildLabel =
     variant === 'ocr' && archetype === null && build !== 'Unknown build' ? build : null
 

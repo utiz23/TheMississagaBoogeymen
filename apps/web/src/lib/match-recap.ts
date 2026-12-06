@@ -70,8 +70,9 @@ export interface PlayerScoreEntry {
   breakdown: ScoreFactor[]
   /** Per-match raw stats — used by the flat ranked table's inline columns. */
   stats: PlayerScoreInlineStats
-  /** Manual profile data — only populated for BGM players. */
+  /** This game's loadout number, else the profile number (BGM only). */
   jerseyNumber: number | null
+  /** The build used in THIS game (loadout data). null when the game has none — never the profile archetype. */
   archetype: PlayerArchetype | null
 }
 
@@ -250,15 +251,18 @@ function goalieStatLine(p: GoalieStatInput): string {
 //
 // Per-match position, jersey number, and player-archetype come from the
 // pre-game loadout OCR when available (`getMatchLineups`). The EA payload
-// only carries position; jersey and archetype are otherwise sourced from
-// the manual `player_profiles` table. We prefer OCR whenever it's present
-// because it reflects what the player actually used in THIS match, not a
-// stale profile entry.
+// only carries position; the jersey otherwise comes from the manual
+// `player_profiles` table. We prefer OCR whenever it's present because it
+// reflects what the player actually used in THIS match, not a stale profile
+// entry.
 //
-// Precedence (per field):
-//   1. Loadout OCR (this match)
-//   2. EA `playerMatchStats.position` / `player_profiles.{jerseyNumber,archetype}`
-//   3. null
+// Precedence:
+//   position / jersey: 1. loadout OCR (this match)
+//                      2. EA `playerMatchStats.position` / `player_profiles.jerseyNumber`
+//                      3. null
+//   archetype:         loadout OCR (this match), else null. The profile
+//                      archetype is NOT a fallback: on the game sheet it read
+//                      as the build the player used in that game.
 
 /** Loadout OCR uses short position codes; the rest of the app uses EA's full keys. */
 const OCR_POSITION_TO_EA: Record<string, string> = {
@@ -330,9 +334,10 @@ export function buildClassName(canonical: string | null): string | null {
 
 /**
  * Augment player-stat rows with per-match loadout OCR overrides. Returns
- * new arrays — input arrays are not mutated. Each row's `position`,
- * `jerseyNumber`, and `archetype` use the loadout value when available,
- * otherwise the row's existing value (EA position / profile fields), else null.
+ * new arrays — input arrays are not mutated. Each row's `position` and
+ * `jerseyNumber` use the loadout value when available, otherwise the row's
+ * existing value (EA position / profile number), else null. `archetype` is the
+ * loadout build or null — the row's profile archetype never passes through.
  *
  * Matching key:
  *   - BGM rows: `playerId` (resolved on the loadout snapshot's `player.id`)
@@ -348,7 +353,6 @@ export function applyLoadoutOverrides<
     archetype?: PlayerArchetype | null
   },
 >(rows: T[], lineupRows: LineupRow[]): T[] {
-  if (lineupRows.length === 0) return rows
   const byPlayerId = new Map<number, LineupRow>()
   const byGamertag = new Map<string, LineupRow>()
   for (const row of lineupRows) {
@@ -359,14 +363,13 @@ export function applyLoadoutOverrides<
     const match =
       (row.playerId != null ? byPlayerId.get(row.playerId) : undefined) ??
       byGamertag.get(row.gamertag.toLowerCase())
-    if (!match) return row
+    if (!match) return { ...row, archetype: null }
     const ocrPosition = match.position ? (OCR_POSITION_TO_EA[match.position] ?? null) : null
-    const archetype = buildClassToArchetype(match.buildClassCanonical)
     return {
       ...row,
       position: ocrPosition ?? row.position,
       jerseyNumber: match.playerNumber ?? row.jerseyNumber ?? null,
-      archetype: archetype ?? row.archetype ?? null,
+      archetype: buildClassToArchetype(match.buildClassCanonical),
     }
   })
 }
@@ -375,22 +378,10 @@ export function applyLoadoutOverrides<
 //
 // Only a handful of matches have OCR'd pre-game loadout snapshots. For every
 // other match we still know who dressed and in what position from the box
-// score, plus jersey # + archetype from the manual profile (BGM only). We
-// synthesize LineupRow[] from that so the Lineup & Loadouts section renders a
-// real lineup (in its lean "box score" variant) instead of all-CPU placeholders.
-
-/** Inverse of BUILD_TO_ARCHETYPE — the canonical build label for an archetype. */
-const ARCHETYPE_TO_BUILD_LABEL: Partial<Record<PlayerArchetype, string>> = {
-  playmaker: 'Playmaker',
-  sniper: 'Sniper',
-  grinder: 'Grinder',
-  'two-way-fwd': 'Two-Way Forward',
-  'power-forward': 'Power Forward',
-  puckmover: 'Puck Moving Defenseman',
-  'defensive-d': 'Defensive Defenseman',
-  'offensive-d': 'Offensive Defenseman',
-  'two-way-d': 'Two-Way Defenseman',
-}
+// score, plus the jersey # from the manual profile (BGM only). We synthesize
+// LineupRow[] from that so the Lineup & Loadouts section renders a real lineup
+// (in its lean "box score" variant) instead of all-CPU placeholders. These
+// rows carry NO build: the profile archetype is not the build of this game.
 
 /** EA long-form skater/goalie positions → ladder slot (defense handled separately). */
 const EA_POSITION_TO_LADDER_SLOT: Record<string, 'C' | 'LW' | 'RW' | 'G'> = {
@@ -407,13 +398,12 @@ export interface LineupStatSource {
   position: string | null
   isGoalie: boolean
   jerseyNumber?: number | null
-  archetype?: PlayerArchetype | null
 }
 
 /**
  * Build a lineup (LineupRow[]) from box-score player stats. Everything
- * OCR-specific (build detail, X-Factors, attributes, H/W/H, level, platform)
- * is null — the section renders these rows in its lean "box score" variant.
+ * OCR-specific (build, X-Factors, attributes, H/W/H, level, platform) is null
+ * — the section renders these rows in its lean "box score" variant.
  *
  * On 6s, EA reports both defencemen as `defenseMen` with no L/R split, so they
  * fill the LD then RD ladder slots in stat order; the section labels both "D".
@@ -441,7 +431,6 @@ export function buildLineupFromStats(
       position = EA_POSITION_TO_LADDER_SLOT[r.position ?? ''] ?? null
     }
     if (position === null) continue
-    const archetype = r.archetype ?? null
     out.push({
       snapshotId: -(out.length + 1),
       gamertagSnapshot: r.gamertag,
@@ -451,7 +440,7 @@ export function buildLineupFromStats(
       isCaptain: null,
       position,
       buildClass: null,
-      buildClassCanonical: archetype ? (ARCHETYPE_TO_BUILD_LABEL[archetype] ?? null) : null,
+      buildClassCanonical: null,
       heightText: null,
       weightLbs: null,
       handedness: null,
