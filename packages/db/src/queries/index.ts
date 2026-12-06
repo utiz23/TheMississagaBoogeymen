@@ -1,4 +1,5 @@
 export * from './chemistry.js'
+export * from './chemistry-lines.js'
 export * from './club.js'
 export * from './game-titles.js'
 export * from './historical.js'
