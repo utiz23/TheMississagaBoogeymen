@@ -81,11 +81,9 @@ export function TeamChip({ isBgm, label }: { isBgm: boolean; label: string }) {
 
 /**
  * What the old star card showed under its name: the large game score with the
- * season difference, the stat line, and where the score came from (bar and
- * chips). The accent follows the RANK, not the team.
- *
- * `showBuild` adds the build used in this game (loadout only) next to the
- * score, for a caller that does not show it in another place.
+ * season difference (`StarScoreHead`), the stat line and where the score came
+ * from (`StarScoreBody`). The rail tiles show both; the podium panels fold the
+ * body into a drop-down. The accent follows the RANK, not the team.
  */
 export function StarScoreDetail({
   star,
@@ -93,38 +91,69 @@ export function StarScoreDetail({
   showBuild = false,
 }: {
   star: StarView
-  /** `panel`: 56px score (podium panel). `tile`: 44px score (rail tile). */
+  /** `panel`: 56px score. `tile`: 44px score (rail tile). */
   size: 'panel' | 'tile'
   showBuild?: boolean
 }) {
-  const { rank, performer } = star
   return (
     <>
-      {/* Game score and the season difference */}
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 pb-3 pt-2.5">
-        <span
-          className={`font-condensed font-black leading-none tracking-tight tabular-nums ${
-            size === 'panel' ? 'text-[56px]' : 'text-[44px]'
-          } ${
-            rank === 1 ? 'text-accent [text-shadow:0_0_14px_rgba(232,65,49,0.22)]' : 'text-fg-1'
-          }`}
-        >
-          {performer.score.toFixed(2)}
-        </span>
-        <div className={`flex flex-col gap-0.5 ${size === 'panel' ? 'pb-1.5' : 'pb-1'}`}>
-          <span className="font-condensed text-[12px] font-extrabold uppercase tracking-[0.2em] text-fg-5">
-            Game score
-          </span>
-          <SeasonDelta vsSeasonAvg={performer.vsSeasonAvg} isBgm={star.isBgm} />
-        </div>
-        {showBuild && performer.archetype !== null ? (
-          <span className="ml-auto self-center">
-            <ArchetypePillCompact archetype={performer.archetype} />
-          </span>
-        ) : null}
-      </div>
+      <StarScoreHead star={star} size={size} showBuild={showBuild} />
+      <StarScoreBody star={star} />
+    </>
+  )
+}
 
-      {/* Stat line */}
+/**
+ * The large game score and the season difference. `showBuild` adds the build
+ * used in this game (loadout only), for a caller that does not show it in
+ * another place.
+ */
+export function StarScoreHead({
+  star,
+  size,
+  showBuild = false,
+}: {
+  star: StarView
+  /** `panel`: 56px score. `tile`: 44px score. `compact`: 34px score. */
+  size: 'panel' | 'tile' | 'compact'
+  showBuild?: boolean
+}) {
+  const { rank, performer } = star
+  const scoreSize =
+    size === 'panel' ? 'text-[56px]' : size === 'tile' ? 'text-[44px]' : 'text-[34px]'
+  return (
+    <div
+      className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 ${
+        size === 'compact' ? 'pb-2 pt-2' : 'pb-3 pt-2.5'
+      }`}
+    >
+      <span
+        className={`font-condensed font-black leading-none tracking-tight tabular-nums ${scoreSize} ${
+          rank === 1 ? 'text-accent [text-shadow:0_0_14px_rgba(232,65,49,0.22)]' : 'text-fg-1'
+        }`}
+      >
+        {performer.score.toFixed(2)}
+      </span>
+      <div className={`flex flex-col gap-0.5 ${size === 'panel' ? 'pb-1.5' : 'pb-1'}`}>
+        <span className="font-condensed text-[12px] font-extrabold uppercase tracking-[0.2em] text-fg-5">
+          Game score
+        </span>
+        <SeasonDelta vsSeasonAvg={performer.vsSeasonAvg} isBgm={star.isBgm} />
+      </div>
+      {showBuild && performer.archetype !== null ? (
+        <span className="ml-auto self-center">
+          <ArchetypePillCompact archetype={performer.archetype} />
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+/** The stat line, then where the score came from (the rail list's own bar and chips). */
+export function StarScoreBody({ star }: { star: StarView }) {
+  const { performer } = star
+  return (
+    <>
       <dl className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-3 pb-3.5 pt-1">
         {statItems(performer).map((item) => (
           <div key={item.label} className="flex flex-col gap-[3px]">
@@ -147,8 +176,6 @@ export function StarScoreDetail({
           </div>
         ))}
       </dl>
-
-      {/* Where the score came from: the rail list's own bar and chips */}
       <div className="mt-auto border-t border-border-subtle bg-background/40 px-3 pb-3 pt-2.5">
         <BreakdownBar breakdown={performer.breakdown} score={performer.score} />
       </div>

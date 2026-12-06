@@ -1,28 +1,31 @@
 import { PlayerCardCompact } from '@/components/cards/player-card-compact'
+import { ArchetypePillCompact } from '@/components/ui/archetype-pill'
 import { PlayerLink } from '@/components/ui/player-link'
 import type { PlayerScoreEntry } from '@/lib/match-recap'
 import { RANK_NAME, podiumOrder, type StarView } from '@/lib/three-stars'
 import { AllPlayerScores } from './all-player-scores'
-import { MotionReveal } from './motion'
-import { StarGlyphs, StarName, StarScoreDetail, ourPlayerId } from './star-parts'
+import { SeasonDelta } from './performer-row'
+import { StarGlyphs, StarScoreBody, StarScoreHead, ourPlayerId } from './star-parts'
 
 // Three Stars — the module at the top of the game sheet's main column, for a
 // game with no OCR data (task 2026-12-06-three-stars-podium). Three parts:
 //
 //   1. the podium: each star's house player card with this game's numbers, on a
 //      step, in the order 2nd · 1st · 3rd;
-//   2. one breakdown panel for each star: the large game score with the season
-//      difference, the stat line, and where the score came from. The card and
-//      the step already say who the star is (rank, name, number, position), so
-//      the panel does not say it again;
-//   3. "All player scores (N)": a closed drop-down with every ranked player.
+//   2. one compact panel for each star: the game score with the season
+//      difference, and a closed "Score details" drop-down with the stat line
+//      and where the score came from (operator, 2026-12-06: "more compact,
+//      maybe we can hide some things in drop downs"). The card and the step
+//      already say who the star is, so the panel does not say it again;
+//   3. "All player scores (N)": a closed drop-down, one table with every ranked
+//      player; each row opens to its factor table.
 //
 // Wide (viewport above 640px): each panel sits under its own podium column, so
 // the panels also read 2nd · 1st · 3rd and need no label. Phone (640px and
 // below): the podium on top, then the panels in one stack in the order 1st,
-// 2nd, 3rd; each panel then starts with one short line (stars and name) that
-// says whose it is. The panels are in rank order in the DOM; `order` moves them
-// under their columns when wide.
+// 2nd, 3rd; each panel is then one closed line (stars, name, score) that opens
+// to the season difference, the stat line and the bar. The panels are in rank
+// order in the DOM; `order` moves them under their columns when wide.
 //
 // Card size follows the module's own width (container query): 176px cards from
 // 600px, 115px cards below, and a 0.88 zoom below 353px so three always
@@ -107,7 +110,7 @@ export function ThreeStars({
 // ─── Podium ───────────────────────────────────────────────────────────────────
 
 function PodiumColumn({ star }: { star: StarView }) {
-  const { rank, performer } = star
+  const { rank } = star
   const playerId = ourPlayerId(star)
   const cards = (
     <>
@@ -156,15 +159,6 @@ function PodiumColumn({ star }: { star: StarView }) {
       <div
         className={`mt-2.5 flex w-full flex-col items-center gap-1.5 border-t bg-charcoal px-1 pt-3 min-[641px]:border-x ${step}`}
       >
-        {/* Phone only: when wide, the panel under this step shows the score large. */}
-        <span
-          className={`font-condensed text-[22px] font-black leading-none tabular-nums min-[641px]:hidden ${
-            rank === 1 ? 'text-accent [text-shadow:0_0_12px_rgba(232,65,49,0.28)]' : 'text-fg-1'
-          }`}
-        >
-          <span className="sr-only">Game score </span>
-          {performer.score.toFixed(2)}
-        </span>
         <span
           aria-hidden
           className={`font-condensed font-black leading-[0.9] tabular-nums ${numeral}`}
@@ -191,26 +185,57 @@ function StarPanel({ star, column }: { star: StarView; column: number }) {
   return (
     <article
       aria-label={`${RANK_NAME[rank]}: ${star.name}, game score ${performer.score.toFixed(2)}, ${performer.statLine}`}
-      className={`col-span-full flex min-w-0 flex-col border-t min-[641px]:col-span-1 min-[641px]:border min-[641px]:border-t-0 ${frame} ${
+      className={`col-span-full flex min-w-0 flex-col border-t min-[641px]:col-span-1 min-[641px]:self-start min-[641px]:border min-[641px]:border-t-0 ${frame} ${
         PANEL_ORDER[column] ?? ''
       }`}
     >
-      {/* Its own reveal: on a phone the panels are a stack under the podium, so
-          each score bar grows when its panel comes into view. */}
-      <MotionReveal className="flex flex-1 flex-col">
-        {/* Phone only, one line: whose panel this is. When wide the panel sits
-            under its own card and step, which already say it. */}
-        <div className="flex items-center gap-2 border-b border-border-subtle px-3 py-2 min-[641px]:hidden">
-          <StarGlyphs rank={rank} className="flex-none" />
-          <StarName
-            star={star}
-            className="font-condensed text-[14px] font-extrabold uppercase leading-tight tracking-[0.04em] text-fg-1"
-          />
-        </div>
+      {/* Wide only: the score stays open under its step. */}
+      <div className="hidden min-[641px]:block">
+        <StarScoreHead star={star} size="compact" showBuild />
+      </div>
 
-        {/* The build is shown only here: the player card has no build on it. */}
-        <StarScoreDetail star={star} size="panel" showBuild />
-      </MotionReveal>
+      {/* A native <details>: no client code, and it works before the scripts load. */}
+      <details className="group/sd border-border-subtle min-[641px]:border-t">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+          {/* Phone: whose panel this is, and the score. */}
+          <span className="flex min-w-0 flex-1 items-center gap-2 min-[641px]:hidden">
+            <StarGlyphs rank={rank} className="flex-none" />
+            {/* Plain text, not a link: a tap on the line opens the panel. The card
+                above links to the player page. */}
+            <span className="min-w-0 truncate font-condensed text-[14px] font-extrabold uppercase leading-tight tracking-[0.04em] text-fg-1">
+              {star.name}
+            </span>
+            <span
+              className={`ml-auto flex-none font-condensed text-[20px] font-black leading-none tabular-nums ${
+                rank === 1 ? 'text-accent' : 'text-fg-1'
+              }`}
+            >
+              {performer.score.toFixed(2)}
+            </span>
+          </span>
+          {/* Wide: the card and the step say whose it is. */}
+          <span className="hidden flex-1 font-condensed text-[12px] font-extrabold uppercase tracking-[0.16em] text-fg-3 min-[641px]:inline">
+            Score details
+          </span>
+          <span
+            aria-hidden
+            className="gs-chevron inline-block flex-none text-[14px] leading-none text-fg-4 group-open/sd:rotate-180"
+          >
+            ⌄
+          </span>
+        </summary>
+        {/* Phone: the season difference and the build were not on the closed
+            line. The score is, so it is not shown again. */}
+        <div className="flex items-center gap-3 px-3 pb-1 pt-2.5 min-[641px]:hidden">
+          <SeasonDelta vsSeasonAvg={performer.vsSeasonAvg} isBgm={star.isBgm} />
+          {performer.archetype !== null ? (
+            <span className="ml-auto">
+              <ArchetypePillCompact archetype={performer.archetype} />
+            </span>
+          ) : null}
+        </div>
+        <StarScoreBody star={star} />
+      </details>
     </article>
   )
 }
