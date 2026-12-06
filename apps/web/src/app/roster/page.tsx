@@ -33,6 +33,7 @@ import {
 } from '@eanhl/db/queries'
 import type { GoalieStatsRow, SkaterStatsRow } from '@eanhl/db/queries'
 import { DepthChart } from '@/components/roster/depth-chart'
+import { DepthByPosition } from '@/components/roster/depth-by-position'
 import { SectionError } from '@/components/roster/section-error'
 import { RosterLedger } from '@/components/roster/roster-ledger'
 import { Panel } from '@/components/ui/panel'
@@ -203,7 +204,8 @@ async function ActiveRoster({
   // (zero games, previous position). A failure only leaves them out.
   const carryOvers = await settle('getRosterCarryOvers', () => getRosterCarryOvers(gameTitle.id))
   const chartRows: RosterRow[] = [...eaRows, ...(carryOvers.status === 'ok' ? carryOvers.data : [])]
-  // The chart from the roster rows (lib/roster-depth.ts); no extra query.
+  // The chart and the "Depth by position" tables under it, from the same rows
+  // (lib/roster-depth.ts); no extra query.
   const depth =
     sections.depthChart === 'ready' ? buildRosterDepth(chartRows, eligibilityRows) : null
   const builtChart = depth === null ? null : chartProps(depth.chart)
@@ -382,11 +384,14 @@ async function ActiveRoster({
       ) : (
         <>
           {ledger}
-          {chart !== null ? (
-            <DepthChart
-              {...chart}
-              scopeLabel={`Boogeymen · ${gameTitle.name} · ${gameMode === null ? 'Season Totals' : `${gameMode} mode`}`}
-            />
+          {chart !== null && depth !== null ? (
+            <div className="space-y-3">
+              <DepthChart
+                {...chart}
+                scopeLabel={`Boogeymen · ${gameTitle.name} · ${gameMode === null ? 'Season Totals' : `${gameMode} mode`}`}
+              />
+              <DepthByPosition table={depth.table} />
+            </div>
           ) : (
             <SectionError
               title="Depth chart unavailable"
