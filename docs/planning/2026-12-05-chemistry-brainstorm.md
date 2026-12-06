@@ -63,10 +63,10 @@
 
 **What it shows for us today:**
 
-| Source | Games | Players | Shared games per pair |
-| --- | --- | --- | --- |
-| "EA recent games" | 10 (5 public, 5 club finals) | 8 | 1 to 7 |
-| "Club tracker" (chelstats' own store) | 1 (first seen 2026-11-07, tier "background") | 5 | 1 |
+| Source                                | Games                                        | Players | Shared games per pair |
+| ------------------------------------- | -------------------------------------------- | ------- | --------------------- |
+| "EA recent games"                     | 10 (5 public, 5 club finals)                 | 8       | 1 to 7                |
+| "Club tracker" (chelstats' own store) | 1 (first seen 2026-11-07, tier "background") | 5       | 1                     |
 
 **Honest view:** the picture is the good part. The number is weak. Seven games together get 78% of
 the weight (7 / 9), so a 6-1 week reads as "85.7% win, Elite". The +2 is a very light brake. The
@@ -87,15 +87,15 @@ keeps every game can do this better than any public tracker.
 
 ### 1.3 Real hockey analytics
 
-| Method | What it shows | Fit for us |
-| --- | --- | --- |
-| **WOWY** (with or without you) **[memory]** | A player's or team's results with teammate X on the ice, and without him. | **Partly.** We can do it per game, not per shift. We have it for team record. We do not have it for a player's own numbers. |
-| **Line and pairing tables** (MoneyPuck lines page; Natural Stat Trick line tool **[memory]**) | Each forward line and defence pair: ice time, goals, shot attempts, expected goals for and against. A minimum ice time filter. | **Yes, per game.** Our "ice time" is games together. Goals for and against are real. We have no expected goals. |
-| **Line combination lists** (Daily Faceoff, Frozen Tools **[memory]**) | Who played with whom last game, and how often this season. | **Yes. Easy.** "Most used lines" is a plain count and cannot lie. |
-| **Assist network** | Who assists whose goals. A matrix or a node picture. | **NHL 26 only today** (video data). See 2.3. |
-| **Pass network** (soccer analytics; hockey tracking projects **[memory]**) | Every pass: passer, receiver, count, completion. | **No.** Needs video tracking. Engine work (section 3c). |
-| **RAPM and pair synergy models** (Evolving-Hockey style **[memory]**) | Each player's effect with all teammates and opponents held equal, from tens of thousands of shifts. | **No.** We have no shifts, and the same 4 or 5 people play almost every game. The model cannot separate them. |
-| **Lineup net rating** (basketball 5-man units **[memory]**) | Points for and against per 100 possessions for each 5-player unit. | **Partly.** Our top 5-skater set has 14 games. Too thin to rank. |
+| Method                                                                                        | What it shows                                                                                                                  | Fit for us                                                                                                                  |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| **WOWY** (with or without you) **[memory]**                                                   | A player's or team's results with teammate X on the ice, and without him.                                                      | **Partly.** We can do it per game, not per shift. We have it for team record. We do not have it for a player's own numbers. |
+| **Line and pairing tables** (MoneyPuck lines page; Natural Stat Trick line tool **[memory]**) | Each forward line and defence pair: ice time, goals, shot attempts, expected goals for and against. A minimum ice time filter. | **Yes, per game.** Our "ice time" is games together. Goals for and against are real. We have no expected goals.             |
+| **Line combination lists** (Daily Faceoff, Frozen Tools **[memory]**)                         | Who played with whom last game, and how often this season.                                                                     | **Yes. Easy.** "Most used lines" is a plain count and cannot lie.                                                           |
+| **Assist network**                                                                            | Who assists whose goals. A matrix or a node picture.                                                                           | **NHL 26 only today** (video data). See 2.3.                                                                                |
+| **Pass network** (soccer analytics; hockey tracking projects **[memory]**)                    | Every pass: passer, receiver, count, completion.                                                                               | **No.** Needs video tracking. Engine work (section 3c).                                                                     |
+| **RAPM and pair synergy models** (Evolving-Hockey style **[memory]**)                         | Each player's effect with all teammates and opponents held equal, from tens of thousands of shifts.                            | **No.** We have no shifts, and the same 4 or 5 people play almost every game. The model cannot separate them.               |
+| **Lineup net rating** (basketball 5-man units **[memory]**)                                   | Points for and against per 100 possessions for each 5-player unit.                                                             | **Partly.** Our top 5-skater set has 14 games. Too thin to rank.                                                            |
 
 ### 1.4 Small-sample methods
 
@@ -115,11 +115,11 @@ keeps every game can do this better than any public tracker.
 `apps/web/src/components/stats/chemistry-section.tsx`). Queries are in
 `packages/db/src/queries/chemistry.ts`.
 
-| Tab | Query | Rule |
-| --- | --- | --- |
-| Pair Win Matrix (`pair-win-matrix.tsx`) | `getPairWinMatrix` | Skaters with 5+ games. Win % of each pair. DNF games are not in the divisor. A "Min GP together" slider (1 to 25, starts at 3) dims cells below it. |
-| Best Pairs (`chemistry-tables.tsx`) | `getPlayerPairs` | Pairs with 5+ shared games. Record plus **team** goals for and against. Ranked by goal difference. |
-| Team With / Without (`chemistry-tables.tsx`) | `getPlayerWithWithoutSplits` | Team record with and without each player. 3+ games on each side. Sorted by the win % difference. |
+| Tab                                          | Query                        | Rule                                                                                                                                                |
+| -------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pair Win Matrix (`pair-win-matrix.tsx`)      | `getPairWinMatrix`           | Skaters with 5+ games. Win % of each pair. DNF games are not in the divisor. A "Min GP together" slider (1 to 25, starts at 3) dims cells below it. |
+| Best Pairs (`chemistry-tables.tsx`)          | `getPlayerPairs`             | Pairs with 5+ shared games. Record plus **team** goals for and against. Ranked by goal difference.                                                  |
+| Team With / Without (`chemistry-tables.tsx`) | `getPlayerWithWithoutSplits` | Team record with and without each player. 3+ games on each side. Sorted by the win % difference.                                                    |
 
 Faults in what is live:
 
@@ -190,17 +190,17 @@ game, standard deviation 2.93). NHL 27 3s **23**. NHL 26 6s 143, 3s 61.
 
 NHL 27 6s, skaters:
 
-| What | Number |
-| --- | --- |
-| Different human skaters | 66. Only **7** have 5+ games; 5 have 50+; 3 have 100+. |
-| Games with 5 regulars / 4 regulars and a guest / 4 regulars and an AI skater | 62 / 66 / 18 |
-| Defence slots played by guests | 58 rows, 46 different guests. Forward slots: 13 rows. |
-| Pairs (any position) with 5+ / 20+ / 50+ / 100+ shared games | 21 / 18 / 9 / 3 (the most: 123) |
-| Same two players in the same two positions, 10+ / 20+ / 30+ games | 33 / 19 / 8 (the most: 62) |
-| Forward trios (same 3 players in the same 3 slots) | 40 different. 6 with 5+ games, 3 with 20+. Top: 26, 22, 20, 15. |
-| Defence pairs (2 human D) | 57 different. 3 with 10+ games. Top: 14, 13, 10. None with 20+. |
-| Full 5-skater sets | 76 different in 152 games. 55 were used once. Top: 14 games. |
-| With / without a player (games) | 146/6, 136/16, 128/24, 97/55, 76/76, 51/101, 41/111 |
+| What                                                                         | Number                                                          |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Different human skaters                                                      | 66. Only **7** have 5+ games; 5 have 50+; 3 have 100+.          |
+| Games with 5 regulars / 4 regulars and a guest / 4 regulars and an AI skater | 62 / 66 / 18                                                    |
+| Defence slots played by guests                                               | 58 rows, 46 different guests. Forward slots: 13 rows.           |
+| Pairs (any position) with 5+ / 20+ / 50+ / 100+ shared games                 | 21 / 18 / 9 / 3 (the most: 123)                                 |
+| Same two players in the same two positions, 10+ / 20+ / 30+ games            | 33 / 19 / 8 (the most: 62)                                      |
+| Forward trios (same 3 players in the same 3 slots)                           | 40 different. 6 with 5+ games, 3 with 20+. Top: 26, 22, 20, 15. |
+| Defence pairs (2 human D)                                                    | 57 different. 3 with 10+ games. Top: 14, 13, 10. None with 20+. |
+| Full 5-skater sets                                                           | 76 different in 152 games. 55 were used once. Top: 14 games.    |
+| With / without a player (games)                                              | 146/6, 136/16, 128/24, 97/55, 76/76, 51/101, 41/111             |
 
 What the spread says:
 
@@ -219,35 +219,35 @@ Effort: **S** = one small card. **M** = one normal card with a design pass. **L*
 
 ### (a) From data we already store (no schema change)
 
-| # | Idea | What the user sees | Data | Honest at our size? | Effort |
-| --- | --- | --- | --- | --- | --- |
-| A1 | **Honest numbers kit** | Each rate shows its games, is pulled toward the team average, and says "too close to call" when it is. One DNF rule in all tabs. Guests are one group. | The live queries | Yes. This is the fix for the faults in 2.1. | S |
-| A2 | **Lines tab** | Most used forward trios and defence pairs: names, games, record, goals for and against a game. | `position` per game | Counts are exact. Records: 3 trios have 20+ games, no D pair has. Show rates for 10+ only. | M |
-| A3 | **Position pairs** | The matrix with a position filter: "C with LW", "D with D", "forward with D". | `position` per game | 19 combinations have 20+ games. Fair for the core, empty for the rest. | S-M |
-| A4 | **Partners block on a player page** | "With X: 93 games, 63%. Your points a game with X: 1.9. Without X: 1.4." Top 3 partners. | Per-player game stats | Better than win %: points and shots happen many times a game. 26 of 42 player-teammate cases have 15+ games on both sides; 15 have 30+. | M |
-| A5 | **Rink lineup picture** (the chelstats look) | A rink with our most used line. Links show games and record together, not a 0-100 score. | As A2 and A3 | The picture is honest if the label is games and record. | M-L |
-| A6 | **Full strength or not** | Record with 5 regulars, with a guest, with an AI skater. Which slot was empty. | Row count per game | 62 / 66 / 18 games. Says "no clear difference" today. | S |
-| A7 | **Tonight's line** on the game sheet | "This trio: 27th game together, 15-9-0 before tonight." | As A2 | A count plus a record. Honest. | S |
-| A8 | **Assist web, NHL 26** | A matrix: who set up whom. | `match_goal_events` | 111 linked goals, 16 pairs, top 18. A history piece. It will not grow. | S-M |
-| A9 | **Style fit tag** | "Sniper + Playmaker" on a pair card. | Archetypes | A label, not a result. Fun. Say so. | S |
-| A10 | **Game-night chemistry** | Record of each line per night, and "last 10 together". | Match dates | A few games a night (**guess**: 3 to 8). Trivia only. | S |
+| #   | Idea                                         | What the user sees                                                                                                                                     | Data                  | Honest at our size?                                                                                                                     | Effort |
+| --- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| A1  | **Honest numbers kit**                       | Each rate shows its games, is pulled toward the team average, and says "too close to call" when it is. One DNF rule in all tabs. Guests are one group. | The live queries      | Yes. This is the fix for the faults in 2.1.                                                                                             | S      |
+| A2  | **Lines tab**                                | Most used forward trios and defence pairs: names, games, record, goals for and against a game.                                                         | `position` per game   | Counts are exact. Records: 3 trios have 20+ games, no D pair has. Show rates for 10+ only.                                              | M      |
+| A3  | **Position pairs**                           | The matrix with a position filter: "C with LW", "D with D", "forward with D".                                                                          | `position` per game   | 19 combinations have 20+ games. Fair for the core, empty for the rest.                                                                  | S-M    |
+| A4  | **Partners block on a player page**          | "With X: 93 games, 63%. Your points a game with X: 1.9. Without X: 1.4." Top 3 partners.                                                               | Per-player game stats | Better than win %: points and shots happen many times a game. 26 of 42 player-teammate cases have 15+ games on both sides; 15 have 30+. | M      |
+| A5  | **Rink lineup picture** (the chelstats look) | A rink with our most used line. Links show games and record together, not a 0-100 score.                                                               | As A2 and A3          | The picture is honest if the label is games and record.                                                                                 | M-L    |
+| A6  | **Full strength or not**                     | Record with 5 regulars, with a guest, with an AI skater. Which slot was empty.                                                                         | Row count per game    | 62 / 66 / 18 games. Says "no clear difference" today.                                                                                   | S      |
+| A7  | **Tonight's line** on the game sheet         | "This trio: 27th game together, 15-9-0 before tonight."                                                                                                | As A2                 | A count plus a record. Honest.                                                                                                          | S      |
+| A8  | **Assist web, NHL 26**                       | A matrix: who set up whom.                                                                                                                             | `match_goal_events`   | 111 linked goals, 16 pairs, top 18. A history piece. It will not grow.                                                                  | S-M    |
+| A9  | **Style fit tag**                            | "Sniper + Playmaker" on a pair card.                                                                                                                   | Archetypes            | A label, not a result. Fun. Say so.                                                                                                     | S      |
+| A10 | **Game-night chemistry**                     | Record of each line per night, and "last 10 together".                                                                                                 | Match dates           | A few games a night (**guess**: 3 to 8). Trivia only.                                                                                   | S      |
 
 ### (b) Needs a small schema or worker change
 
-| # | Idea | What the user sees | Change | Honest at our size? | Effort |
-| --- | --- | --- | --- | --- | --- |
-| B1 | **Precomputed chemistry tables** | Nothing new. Pages keep the repo rule and stay fast. | New aggregate tables for pairs, trios, D pairs; the worker fills them after each game. | Same numbers. Do it when A2-A4 are live, not before. | M |
-| B2 | **Link more NHL 26 goal names** | A bigger assist web: up to about 200 goals in place of 111 (**guess**). | An identity review of the unlinked scorer and assist names. A data write on live: the operator's OK. | Still NHL 26 only. | S-M |
-| B3 | **Opponent strength** | "Record together against strong clubs." | Store the opponent's rank or record with each match. | It cuts each sample in 2 or 3. Too thin this season. | M |
-| B4 | **NHL 27 goal events from the engine** | An assist web that grows with each game. | The engine sends scorer and assists per goal; we store them in `match_goal_events`. | About 3 goals a game: 100 games give about 300 goals. Enough for the top pairs. | L (both repos) |
+| #   | Idea                                   | What the user sees                                                      | Change                                                                                               | Honest at our size?                                                             | Effort         |
+| --- | -------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------- |
+| B1  | **Precomputed chemistry tables**       | Nothing new. Pages keep the repo rule and stay fast.                    | New aggregate tables for pairs, trios, D pairs; the worker fills them after each game.               | Same numbers. Do it when A2-A4 are live, not before.                            | M              |
+| B2  | **Link more NHL 26 goal names**        | A bigger assist web: up to about 200 goals in place of 111 (**guess**). | An identity review of the unlinked scorer and assist names. A data write on live: the operator's OK. | Still NHL 26 only.                                                              | S-M            |
+| B3  | **Opponent strength**                  | "Record together against strong clubs."                                 | Store the opponent's rank or record with each match.                                                 | It cuts each sample in 2 or 3. Too thin this season.                            | M              |
+| B4  | **NHL 27 goal events from the engine** | An assist web that grows with each game.                                | The engine sends scorer and assists per goal; we store them in `match_goal_events`.                  | About 3 goals a game: 100 games give about 300 goals. Enough for the top pairs. | L (both repos) |
 
 ### (c) Needs video tracking from the engine repo
 
-| # | Idea | What the user sees | Needs | Honest? | Effort |
-| --- | --- | --- | --- | --- | --- |
-| C1 | **Pass network** | Passer to receiver: count, completion %, by player and by position. | Engine M4/M5: possession, passer and receiver names. | The best chemistry data there is: about 100+ passes a game. A few games give a real picture. | L |
-| C2 | **Who finds whom for shots** | Shot assists: the pass before each shot. | C1 plus shot events. | Good. Many more events than goals. | L |
-| C3 | **Unit play** | Zone exits and entries by the D pair or the forward line. | Engine events with positions. | Unknown until the engine measures it. | L |
+| #   | Idea                         | What the user sees                                                  | Needs                                                | Honest?                                                                                      | Effort |
+| --- | ---------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------ |
+| C1  | **Pass network**             | Passer to receiver: count, completion %, by player and by position. | Engine M4/M5: possession, passer and receiver names. | The best chemistry data there is: about 100+ passes a game. A few games give a real picture. | L      |
+| C2  | **Who finds whom for shots** | Shot assists: the pass before each shot.                            | C1 plus shot events.                                 | Good. Many more events than goals.                                                           | L      |
+| C3  | **Unit play**                | Zone exits and entries by the D pair or the forward line.           | Engine events with positions.                        | Unknown until the engine measures it.                                                        | L      |
 
 True on-ice splits are **not** possible and not needed: no line changes.
 
