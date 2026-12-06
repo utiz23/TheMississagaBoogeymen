@@ -1,6 +1,6 @@
 # Task: Game-day questions (light, goofy pre-game media in #chel)
 
-- **State:** Queued (starts when the card A live fixes are back: same press files)
+- **State:** Running
 - **Lane:** Discord (press)
 - **Risk:** medium (public bot text in #chel)
 - **Slug:** press-game-day (branch `work/press-game-day`, on top of `work/press-card-a`)
@@ -33,3 +33,4 @@
 ## Log
 
 - 2026-12-05 Lead3: written from the operator's "go game day" and the 12-05 call transcript (team part only).
+- 2026-12-05 Lead3: card A live fixes back (`3d3c3a7f`..`b5e4d1d8`); agent started on `work/press-game-day`.

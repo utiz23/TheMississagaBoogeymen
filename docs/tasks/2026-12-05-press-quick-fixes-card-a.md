@@ -38,3 +38,6 @@
   channel": a plain greeting to a reporter gets one short line; (4) Dex to Beav "No apology needed" right after the
   desk's condemnation: an apology for someone else's abuse is acknowledged, never waved off; (5) "Beev": names come
   from the Discord name in the request, never retyped. Build after the agent's commits, before the Lead real-model run.
+- 2026-12-05 Lead3: live fixes built (`3d3c3a7f` job threat, `a787045b` greeting, `109ce37f` severe always reacts,
+  `c889fb0c` apology, `87ad5aa8` name check, `b5e4d1d8` docs); discord 2038 pass; `PRESS_SCREEN_SYSTEM` pin
+  `06a5fa60`→`70694537`. Limits and incident memory are in memory (a restart forgets). Next: Lead real-model run.
