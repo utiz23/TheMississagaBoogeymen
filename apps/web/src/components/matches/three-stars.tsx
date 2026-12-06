@@ -1,39 +1,36 @@
 import { PlayerCardCompact } from '@/components/cards/player-card-compact'
-import { ArchetypePillCompact } from '@/components/ui/archetype-pill'
 import { PlayerLink } from '@/components/ui/player-link'
-import { formatPosition } from '@/lib/format'
-import {
-  RANK_NAME,
-  RANK_STARS,
-  podiumOrder,
-  statItems,
-  type StarRank,
-  type StarView,
-} from '@/lib/three-stars'
+import type { PlayerScoreEntry } from '@/lib/match-recap'
+import { RANK_NAME, podiumOrder, type StarView } from '@/lib/three-stars'
+import { AllPlayerScores } from './all-player-scores'
 import { MotionReveal } from './motion'
-import { BreakdownBar, SeasonDelta } from './performer-row'
-import { PositionPill } from './position-pill'
+import { StarGlyphs, StarName, StarScoreDetail, ourPlayerId } from './star-parts'
 
-// Three Stars — the module at the top of the game sheet's main column (task
-// 2026-12-06-three-stars-podium). Two parts in one grid:
+// Three Stars — the module at the top of the game sheet's main column, for a
+// game with no OCR data (task 2026-12-06-three-stars-podium). Three parts:
 //
 //   1. the podium: each star's house player card with this game's numbers, on a
 //      step, in the order 2nd · 1st · 3rd;
-//   2. one breakdown panel for each star: what the old star card showed (game
-//      score, season difference, stat line, where the score came from).
+//   2. one breakdown panel for each star: the large game score with the season
+//      difference, the stat line, and where the score came from. The card and
+//      the step already say who the star is (rank, name, number, position), so
+//      the panel does not say it again;
+//   3. "All player scores (N)": a closed drop-down with every ranked player.
 //
 // Wide (viewport above 640px): each panel sits under its own podium column, so
-// the panels also read 2nd · 1st · 3rd. Phone (640px and below): the podium on
-// top, then the panels in one stack in the order 1st, 2nd, 3rd. The panels are
-// in rank order in the DOM; `order` moves them under their columns when wide.
+// the panels also read 2nd · 1st · 3rd and need no label. Phone (640px and
+// below): the podium on top, then the panels in one stack in the order 1st,
+// 2nd, 3rd; each panel then starts with one short line (stars and name) that
+// says whose it is. The panels are in rank order in the DOM; `order` moves them
+// under their columns when wide.
 //
 // Card size follows the module's own width (container query): 176px cards from
 // 600px, 115px cards below, and a 0.88 zoom below 353px so three always
 // fit (three 115px cards and two 4px gaps need 353px).
 //
-// A server component. The Top Performers list in the rail is a different
-// module and does not change; the score bar and the season line are that
-// list's own components (performer-row.tsx), not copies.
+// A server component. The score bar, the season line and the rows of the
+// drop-down are the rail list's own components (performer-row.tsx,
+// performer-score-list.tsx), not copies.
 
 /**
  * One grid column for each star. Tailwind needs the class names whole, so each
@@ -49,7 +46,26 @@ const GRID_COLUMNS: Record<number, string> = {
 /** A panel's place under the podium when wide, by its podium column (0-2). */
 const PANEL_ORDER = ['min-[641px]:order-1', 'min-[641px]:order-2', 'min-[641px]:order-3']
 
-export function ThreeStars({ stars }: { stars: StarView[] }) {
+interface ThreeStarsProps {
+  /** `buildStarViews`: the stars in rank order. Empty: the module is left out. */
+  stars: StarView[]
+  /** Every ranked player (`buildAllTeamScores`), for the drop-down. */
+  allScores: PlayerScoreEntry[]
+  /** `performerKey` → season difference (`scoreDeltas`). */
+  scoreDeltas: Record<string, number>
+  /** The opponent's short name. */
+  opponentAbbrev: string
+  /** Players left out of the ranking for having no recorded stats. */
+  unrankedCount?: number | undefined
+}
+
+export function ThreeStars({
+  stars,
+  allScores,
+  scoreDeltas,
+  opponentAbbrev,
+  unrankedCount = 0,
+}: ThreeStarsProps) {
   if (stars.length === 0) return null
   const columns = podiumOrder(stars)
   return (
@@ -77,36 +93,15 @@ export function ThreeStars({ stars }: { stars: StarView[] }) {
           <StarPanel key={star.rank} star={star} column={columns.indexOf(star)} />
         ))}
       </div>
+      <AllPlayerScores
+        entries={allScores}
+        deltas={scoreDeltas}
+        opponentLabel={opponentAbbrev}
+        unrankedCount={unrankedCount}
+        className="border-t border-border"
+      />
     </section>
   )
-}
-
-// ─── Shared pieces ────────────────────────────────────────────────────────────
-
-/**
- * Star glyphs. `★` falls out of Barlow to a symbol font that sits small in its
- * box, so it is set larger than the 12px text next to it (as on the rail list).
- */
-function StarGlyphs({ rank, className = '' }: { rank: StarRank; className?: string }) {
-  const tone =
-    rank === 1
-      ? 'text-accent [text-shadow:0_0_8px_rgba(232,65,49,0.5)]'
-      : rank === 2
-        ? 'text-fg-1'
-        : 'text-fg-3'
-  return (
-    <span
-      aria-hidden
-      className={`font-condensed text-[15px] leading-none tracking-[-1px] ${tone} ${className}`}
-    >
-      {RANK_STARS[rank]}
-    </span>
-  )
-}
-
-/** Whether the star has a player record on our side (PlayerLink then decides the link). */
-function ourPlayerId(star: StarView): number | null {
-  return star.isBgm ? star.performer.playerId : null
 }
 
 // ─── Podium ───────────────────────────────────────────────────────────────────
@@ -181,7 +176,7 @@ function PodiumColumn({ star }: { star: StarView }) {
   )
 }
 
-// ─── Breakdown panel (the old star card's detail) ─────────────────────────────
+// ─── Breakdown panel ──────────────────────────────────────────────────────────
 
 function StarPanel({ star, column }: { star: StarView; column: number }) {
   const { rank, performer } = star
@@ -192,11 +187,6 @@ function StarPanel({ star, column }: { star: StarView; column: number }) {
       : rank === 2
         ? 'border-border [background:linear-gradient(180deg,rgba(235,235,235,0.04),var(--color-surface)_40%)]'
         : 'border-border bg-surface'
-  const posLabel = performer.position
-    ? formatPosition(performer.position)
-    : performer.isGoalie
-      ? 'G'
-      : null
 
   return (
     <article
@@ -208,132 +198,19 @@ function StarPanel({ star, column }: { star: StarView; column: number }) {
       {/* Its own reveal: on a phone the panels are a stack under the podium, so
           each score bar grows when its panel comes into view. */}
       <MotionReveal className="flex flex-1 flex-col">
-        {/* Rank label and stars */}
-        <div className="flex items-center gap-2 border-b border-border-subtle px-3 pb-2 pt-2.5">
-          <span
-            className={`font-condensed text-[12px] font-black uppercase tracking-[0.2em] ${
-              rank === 1 ? 'text-accent' : rank === 2 ? 'text-fg-2' : 'text-fg-4'
-            }`}
-          >
-            {RANK_NAME[rank]}
-          </span>
-          <StarGlyphs rank={rank} className="ml-auto flex-none" />
+        {/* Phone only, one line: whose panel this is. When wide the panel sits
+            under its own card and step, which already say it. */}
+        <div className="flex items-center gap-2 border-b border-border-subtle px-3 py-2 min-[641px]:hidden">
+          <StarGlyphs rank={rank} className="flex-none" />
+          <StarName
+            star={star}
+            className="font-condensed text-[14px] font-extrabold uppercase leading-tight tracking-[0.04em] text-fg-1"
+          />
         </div>
 
-        {/* Name (the same name as on the card) and this game's number */}
-        <div className="flex items-baseline gap-2 px-3 pt-3">
-          <StarName star={star} />
-          {performer.jerseyNumber !== null ? (
-            <span className="ml-auto flex-none font-condensed text-[15px] font-black leading-none tabular-nums text-fg-3">
-              <span aria-hidden className="pr-px text-[12px] font-bold text-fg-5">
-                #
-              </span>
-              <span className="sr-only">Number </span>
-              {performer.jerseyNumber}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Team, position, and the build used in this game (loadout only) */}
-        <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3 pt-2">
-          <span
-            className={`flex-none border px-[7px] py-0.5 font-condensed text-[12px] font-extrabold uppercase leading-none tracking-[0.16em] ${
-              star.isBgm
-                ? 'border-accent/50 bg-accent/10 text-accent'
-                : '[background:var(--opp-soft)] [border-color:var(--opp-line)] [color:var(--opp)]'
-            }`}
-          >
-            {star.teamLabel}
-          </span>
-          {posLabel !== null ? (
-            <PositionPill
-              label={posLabel}
-              position={performer.position}
-              isGoalie={performer.isGoalie}
-              tone="muted"
-            />
-          ) : null}
-          {performer.archetype !== null ? (
-            <ArchetypePillCompact archetype={performer.archetype} />
-          ) : null}
-        </div>
-
-        {/* Game score and the season difference */}
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border-subtle px-3 pb-3 pt-2.5">
-          <span
-            className={`font-condensed text-[56px] font-black leading-none tracking-tight tabular-nums ${
-              rank === 1 ? 'text-accent [text-shadow:0_0_14px_rgba(232,65,49,0.22)]' : 'text-fg-1'
-            }`}
-          >
-            {performer.score.toFixed(2)}
-          </span>
-          <div className="flex flex-col gap-0.5 pb-1.5">
-            <span className="font-condensed text-[12px] font-extrabold uppercase tracking-[0.2em] text-fg-5">
-              Game score
-            </span>
-            <SeasonDelta vsSeasonAvg={performer.vsSeasonAvg} isBgm={star.isBgm} />
-          </div>
-        </div>
-
-        {/* Stat line */}
-        <dl className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-3 pb-3.5 pt-1">
-          {statItems(performer).map((item) => (
-            <div key={item.label} className="flex flex-col gap-[3px]">
-              <dt className="font-condensed text-[12px] font-bold uppercase leading-none tracking-[0.14em] text-fg-5">
-                {item.label}
-              </dt>
-              <dd
-                className={`font-condensed text-[15px] font-extrabold leading-none tabular-nums ${
-                  item.tone === 'pos'
-                    ? 'text-win'
-                    : item.tone === 'neg'
-                      ? 'text-loss'
-                      : item.dim
-                        ? 'text-fg-3'
-                        : 'text-fg-1'
-                }`}
-              >
-                {item.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        {/* Where the score came from: the rail list's own bar and chips */}
-        <div className="mt-auto border-t border-border-subtle bg-background/40 px-3 pb-3 pt-2.5">
-          <BreakdownBar breakdown={performer.breakdown} score={performer.score} />
-        </div>
+        {/* The build is shown only here: the player card has no build on it. */}
+        <StarScoreDetail star={star} size="panel" showBuild />
       </MotionReveal>
     </article>
-  )
-}
-
-/**
- * The star's name: the same text as on its card. A team member links to the
- * player page (PlayerLink decides); a guest and an opponent are plain text.
- * The tooltip gives the full gamertag when the name is not the gamertag.
- */
-function StarName({ star }: { star: StarView }) {
-  const className =
-    'min-w-0 truncate font-condensed text-[17px] font-black uppercase leading-tight tracking-[0.04em] text-fg-1'
-  const playerId = ourPlayerId(star)
-  const gamertag = star.performer.gamertag
-  const title = star.name === gamertag ? undefined : gamertag
-  if (playerId !== null) {
-    return (
-      <PlayerLink
-        playerId={playerId}
-        className={`${className} underline-offset-4 transition-colors hover:text-accent-readable hover:underline`}
-        guestClassName={className}
-        {...(title === undefined ? {} : { title })}
-      >
-        {star.name}
-      </PlayerLink>
-    )
-  }
-  return (
-    <span className={className} title={title}>
-      {star.name}
-    </span>
   )
 }

@@ -18,11 +18,22 @@ interface PerformerScoreListProps {
   /** `performerKey` → season delta, for the rows that have one. */
   deltas: Record<string, number>
   opponentLabel: string
+  /**
+   * Every row is shown and there is no SHOW ALL button. For a caller that has
+   * its own open/close control around the list (all-player-scores.tsx). The
+   * rail's Top Performers list leaves it off: ranks 1-3, the rest behind SHOW ALL.
+   */
+  allRows?: boolean
 }
 
 const VISIBLE = 3
 
-export function PerformerScoreList({ entries, deltas, opponentLabel }: PerformerScoreListProps) {
+export function PerformerScoreList({
+  entries,
+  deltas,
+  opponentLabel,
+  allRows = false,
+}: PerformerScoreListProps) {
   const [showAll, setShowAll] = useState(false)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const idBase = useId()
@@ -30,7 +41,8 @@ export function PerformerScoreList({ entries, deltas, opponentLabel }: Performer
   if (entries.length === 0) return null
 
   const restId = `${idBase}-rest`
-  const hasRest = entries.length > VISIBLE
+  const visible = allRows ? entries.length : VISIBLE
+  const hasRest = entries.length > visible
 
   const renderRow = (entry: PlayerScoreEntry, index: number) => {
     const key = performerKey(entry)
@@ -53,14 +65,14 @@ export function PerformerScoreList({ entries, deltas, opponentLabel }: Performer
 
   return (
     <div>
-      {entries.slice(0, VISIBLE).map(renderRow)}
+      {entries.slice(0, visible).map(renderRow)}
 
       {hasRest ? (
         <>
           {/* Kept mounted so `aria-controls` always resolves, and so an open
               breakdown survives a collapse/expand of the ladder. */}
           <div id={restId} hidden={!showAll}>
-            {entries.slice(VISIBLE).map((entry, i) => renderRow(entry, i + VISIBLE))}
+            {entries.slice(visible).map((entry, i) => renderRow(entry, i + visible))}
           </div>
 
           <button

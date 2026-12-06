@@ -11,7 +11,70 @@ import type { CardRosterRow, CardSummaryInput } from '../components/cards/card-a
 import type { CardFront } from '../components/cards/card-model.ts'
 import { cardForGame } from './discord/game-card.ts'
 import type { LineupPositionKey } from './lineup-shape.ts'
-import { formatSavePct, formatSeconds, type TopPerformerWithDelta } from './match-recap.ts'
+import {
+  attachSeasonAvgs,
+  formatSavePct,
+  formatSeconds,
+  performerKey,
+  type PlayerScoreEntry,
+  type TopPerformerWithDelta,
+} from './match-recap.ts'
+
+// ─── Where the stars go on the game sheet ─────────────────────────────────────
+
+/**
+ * Whether the game has OCR data (operator, 2026-12-06): the page's lineup is
+ * the OCR loadout lineup, or the game has event timeline rows. Such a game
+ * needs the main column for the loadouts and the timeline.
+ */
+export function hasOcrData(game: {
+  /** `lineupsForMatch(...).variant`. */
+  lineupVariant: 'ocr' | 'boxScore'
+  /** How many event rows the game has (`getMatchEvents`). */
+  eventCount: number
+}): boolean {
+  return game.lineupVariant === 'ocr' || game.eventCount > 0
+}
+
+/**
+ * - `podium`: the Three Stars podium in the main column; the rail has no Top
+ *   Performers module. A game with stars and no OCR data.
+ * - `rail-tiles`: no podium; the rail's Top Performers module shows the stars
+ *   as tiles. A game with stars and OCR data.
+ * - `rail-list`: the plain ranked list in the rail, no stars shown as stars. A
+ *   game with ranked players and no stars: a DNF game.
+ * - `none`: no ranked player, so nothing to show.
+ */
+export type StarsPlacement = 'podium' | 'rail-tiles' | 'rail-list' | 'none'
+
+export function starsPlacement(game: {
+  hasOcr: boolean
+  /** `buildStarViews(...).length`: 0 for a DNF game. */
+  starCount: number
+  /** `buildAllTeamScores(...).length`. */
+  rankedCount: number
+}): StarsPlacement {
+  if (game.starCount > 0) return game.hasOcr ? 'rail-tiles' : 'podium'
+  return game.rankedCount > 0 ? 'rail-list' : 'none'
+}
+
+// ─── Season difference for every ranked player ────────────────────────────────
+
+/**
+ * `performerKey` → the difference from the player's season average, for every
+ * ranked player who has one (our players with an earlier game this title). The
+ * same formula as the stars' "vs season avg" (`attachSeasonAvgs`).
+ */
+export function scoreDeltas(
+  entries: readonly PlayerScoreEntry[],
+  seasonAvgs: Map<number, { avgScore: number; gp: number }>,
+): Record<string, number> {
+  const deltas: Record<string, number> = {}
+  for (const p of attachSeasonAvgs([...entries], seasonAvgs)) {
+    if (p.vsSeasonAvg !== null) deltas[performerKey(p)] = p.vsSeasonAvg
+  }
+  return deltas
+}
 
 // ─── Star rank ────────────────────────────────────────────────────────────────
 

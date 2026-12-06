@@ -32,6 +32,7 @@ import {
 } from '@/components/matches/game-sheet-mode'
 import { TopPerformers } from '@/components/matches/top-performers'
 import { ThreeStars } from '@/components/matches/three-stars'
+import { StarTiles } from '@/components/matches/star-tiles'
 import { DtwGauge } from '@/components/matches/dtw-gauge'
 import { TeamStats } from '@/components/matches/team-stats'
 import { ContextFooter } from '@/components/matches/context-footer'
@@ -54,7 +55,13 @@ import {
   wentToOvertime,
 } from '@/lib/match-recap'
 import { ladderFor } from '@/lib/lineup-shape'
-import { NO_STAR_CARD_DATA, buildStarViews } from '@/lib/three-stars'
+import {
+  NO_STAR_CARD_DATA,
+  buildStarViews,
+  hasOcrData,
+  scoreDeltas,
+  starsPlacement,
+} from '@/lib/three-stars'
 import { loadStarCardData } from '@/lib/three-stars-load'
 import { resolveOpponentColors } from '@/lib/opponent-colors'
 import { abbreviateTeamName } from '@/lib/format'
@@ -205,8 +212,9 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
 
   // Season-to-date player history for the "vs season avg" delta on the
   // Three Stars cards. BGM-only — opponents have no profile / history.
-  // In the same round trip: the card data for the Three Stars module (who is a
-  // team member, roster rows, card progress). A DNF game has no module, so it
+  // In the same round trip: the card data for the stars (who is a team member,
+  // roster rows, card progress): the podium's cards, and the one name each star
+  // shows on the podium and on the rail tiles. A DNF game has no stars, so it
   // reads nothing. The card look is the one at render time and this page is
   // `revalidate = false`, so a cached page keeps it; see loadStarCardData.
   const bgmPlayerIds = playerStats.map((p) => p.playerId)
@@ -244,14 +252,25 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   const lineupData = { bgm: lineupResult.bgm, opponent: lineupResult.opponent }
 
   const topPerformers = attachSeasonAvgs(starPerformers, seasonAvgs)
-  // Three Stars module: empty (no module) for a DNF game or a game with no ranked player.
-  const starViews = buildStarViews(
-    match,
-    topPerformers,
-    abbreviateTeamName(m.opponentName),
-    starCardData,
-  )
+  const opponentAbbrev = abbreviateTeamName(m.opponentName)
+  // The stars as the page shows them: empty for a DNF game or a game with no ranked player.
+  const starViews = buildStarViews(match, topPerformers, opponentAbbrev, starCardData)
   const allTeamScores = buildAllTeamScores(match, playerStatsForStars, opponentStatsForStars)
+  const unrankedCount =
+    playerStatsForStars.length + opponentStatsForStars.length - allTeamScores.length
+  // Season difference for every ranked player (the "All player scores" rows).
+  const allScoreDeltas = scoreDeltas(allTeamScores, seasonAvgs)
+  // Where the stars go (operator, 2026-12-06). A game with no OCR data: the
+  // podium in the main column and no Top Performers module in the rail. A game
+  // with OCR data (loadout lineups or timeline events): no podium, because the
+  // loadouts and the timeline need the main column; the rail's Top Performers
+  // module shows the stars as tiles. A DNF game has no stars: the plain ranked
+  // list stays in the rail.
+  const starsAt = starsPlacement({
+    hasOcr: hasOcrData({ lineupVariant, eventCount: matchEventRows.length }),
+    starCount: starViews.length,
+    rankedCount: allTeamScores.length,
+  })
   const possessionEdge = buildPossessionEdge(match)
   const boxScore = buildBoxScore(match, playerStats, opponentPlayerStats, periodSummaries)
   // Machine-readable copy of the game for scripts: the /api/v1/games/<id> object.
@@ -343,9 +362,17 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
           <div className="grid items-start gap-4 lg:grid-cols-4">
             <GameSheetPanel className="min-w-0 space-y-4 lg:col-span-3">
               {/* Three Stars — the card podium with one breakdown panel for
-              each star. The same in both modes. It renders nothing for a DNF
-              game. The rail's Top Performers list is a different module. */}
-              <ThreeStars stars={starViews} />
+              each star, then the "All player scores" drop-down. Only for a game
+              with no OCR data (see `starsAt`). The same in both modes. */}
+              {starsAt === 'podium' ? (
+                <ThreeStars
+                  stars={starViews}
+                  allScores={allTeamScores}
+                  scoreDeltas={allScoreDeltas}
+                  opponentAbbrev={opponentAbbrev}
+                  unrankedCount={unrankedCount}
+                />
+              ) : null}
 
               {/* Lineup · Scouting — one roster at a time (BGM|OPP switch), rows
               trail X-Factors or stat columns per the LOADOUTS|STATS mode. Rich
@@ -387,14 +414,26 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
               it, so the two columns end flush. Renaming it silently turns the
               sync off (the timeline then just runs to its natural height). */}
             <div data-gs-rail className="min-w-0 space-y-4">
-              <TopPerformers
-                performers={topPerformers}
-                allTeamScores={allTeamScores}
-                opponentLabel={match.opponentName}
-                unrankedCount={
-                  playerStatsForStars.length + opponentStatsForStars.length - allTeamScores.length
-                }
-              />
+              {/* Top Performers. A game with OCR data: the stars as tiles, then
+                the "All player scores" drop-down. A DNF game: the plain ranked
+                list. A game with the podium in the main column: nothing here. */}
+              {starsAt === 'rail-tiles' ? (
+                <StarTiles
+                  stars={starViews}
+                  allScores={allTeamScores}
+                  scoreDeltas={allScoreDeltas}
+                  opponentAbbrev={opponentAbbrev}
+                  unrankedCount={unrankedCount}
+                />
+              ) : null}
+              {starsAt === 'rail-list' ? (
+                <TopPerformers
+                  performers={topPerformers}
+                  allTeamScores={allTeamScores}
+                  opponentLabel={match.opponentName}
+                  unrankedCount={unrankedCount}
+                />
+              ) : null}
 
               {/* Deserve-to-win — arc gauge over the weighted possession model;
                 self-collapses when the match has no shots. */}

@@ -1,6 +1,7 @@
 import type { PlayerScoreEntry, TopPerformerWithDelta } from '@/lib/match-recap'
 import { performerKey } from '@/lib/match-recap'
 import { abbreviateTeamName } from '@/lib/format'
+import { UnrankedNote } from './all-player-scores'
 import { PerformerScoreList } from './performer-score-list'
 import { MotionReveal } from './motion'
 
@@ -48,13 +49,7 @@ export function TopPerformers({
           deltas={deltas}
           opponentLabel={abbreviateTeamName(opponentLabel)}
         />
-        {unrankedCount > 0 && (
-          <p className="px-3.5 pb-3 font-condensed text-[12px] tracking-[0.04em] text-fg-5">
-            {unrankedCount === 1
-              ? '1 player with no recorded stats isn’t ranked.'
-              : `${String(unrankedCount)} players with no recorded stats aren’t ranked.`}
-          </p>
-        )}
+        <UnrankedNote count={unrankedCount} />
       </MotionReveal>
     </section>
   )
