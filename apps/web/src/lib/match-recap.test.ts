@@ -376,6 +376,15 @@ void test('a goalie with no shots against is never a star', () => {
   assert.notEqual(ranked[0]?.gamertag, 'IDLE')
 })
 
+void test('inline stats carry the STORED goals against, not shots against minus saves', () => {
+  // An AI goalie's saves are derived, so the stored value can differ from SA − SV.
+  const derived = { ...goalieRow(1, 'AI', 27, 29), goalsAgainst: 3 }
+  const ranked = scores([derived, skaterRow(2, 'A', { goals: 1 })])
+  assert.equal(ranked.find((e) => e.gamertag === 'AI')?.stats.goalsAgainst, 3)
+  // A skater's row has no goalie numbers.
+  assert.equal(ranked.find((e) => e.gamertag === 'A')?.stats.goalsAgainst, null)
+})
+
 // ── Game sheet builds: this game's loadout only, never the profile archetype ──
 // (operator, 2026-12-05: the profile pill was read as the build used in the game)
 

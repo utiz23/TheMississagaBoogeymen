@@ -53,6 +53,11 @@ export interface PlayerScoreInlineStats {
   toiSeconds: number | null
   saves: number | null
   shotsAgainst: number | null
+  /**
+   * Stored goals against (goalies). Never SA − SV: an AI goalie's saves are
+   * derived, so the difference can be wrong. null when the game has none.
+   */
+  goalsAgainst: number | null
 }
 
 export interface PlayerScoreEntry {
@@ -669,6 +674,7 @@ function toEntry(
       toiSeconds: p.toiSeconds ?? null,
       saves: p.saves,
       shotsAgainst: p.shotsAgainst,
+      goalsAgainst: p.goalsAgainst,
     },
     jerseyNumber: p.jerseyNumber ?? null,
     archetype: p.archetype ?? null,
