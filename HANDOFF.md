@@ -59,7 +59,8 @@ closing lines, typing indicator, site names, opening at current pay. **Memory st
 (0092; 32 claims saved, waiting for the operator's review). Rules version 2026-12-03.2. Live-model test spend $4.53 of
 $25 (FO4). Trial talks 3 and 4 aborted. [Task](docs/tasks/2026-12-03-front-office-step1-build.md).
 **12-05:** `frontoffice` at `67bc73ec` = **talk v3** (AI decides from character card, dossier, journal; code keeps the
-limits; `FO_TALK_ENGINE=ladder` = v2; rollback `:rollback-he-2026-12-05-pre-v3`). [Task](docs/tasks/2026-12-05-front-office-talk-v3.md).
+limits; `FO_TALK_ENGINE=ladder` = v2; rollback `:rollback-he-2026-12-05-pre-v3`). **web** also at `67bc73ec` (admin
+shows the dossier and journal; `/roster/ai` live; rollback `web:rollback-he-2026-12-05-pre-v3`). [Task](docs/tasks/2026-12-05-front-office-talk-v3.md).
 
 **Earlier (detail in journals 2026-10/11):** 11-29 contracts v2 (0089/0090), bot memory step 1 (0091); 11-14 press bots,
 News Desk, Press Box, E1; 10-26 club-only badges; 10-09 member logins + admin tools (0065/0066); 10-08 player cards,
