@@ -50,6 +50,29 @@ void test('the trial case: 13 games at D and 13 at forward in the last 26', () =
   assert.equal(s.top, 'F')
 })
 
+void test('forward games by forward position: games and points a game at left wing, center and right wing', () => {
+  const list = [
+    // Older than the window of 10: never counted.
+    ...games(4, 'F', { slot: 'LW', goals: 3 }),
+    ...games(3, 'F', { slot: 'RW', goals: 1, assists: 1 }),
+    game('F', { slot: 'RW', goals: 1 }),
+    ...games(2, 'F', { slot: 'C', assists: 1 }),
+    // A forward game with no forward position: in group F, in no slot.
+    game('F', { goals: 1 }),
+    ...games(3, 'D', { assists: 1 }),
+  ]
+  const s = positionSplitOf(list, 10)
+  assert.equal(s.groups.F.games, 7)
+  assert.deepEqual(s.slots.RW, { slot: 'RW', games: 4, goals: 4, assists: 3, points: 7, ppg: 1.75 })
+  assert.deepEqual(s.slots.C, { slot: 'C', games: 2, goals: 0, assists: 2, points: 2, ppg: 1 })
+  assert.deepEqual(s.slots.LW, { slot: 'LW', games: 0, goals: 0, assists: 0, points: 0, ppg: null })
+  assert.equal(s.slots.LW.games + s.slots.C.games + s.slots.RW.games, s.groups.F.games - 1)
+  // A slot on a game that is not a forward game is not read.
+  const odd = positionSplitOf([game('D', { slot: 'RW', goals: 2 })])
+  assert.equal(odd.slots.RW.games, 0)
+  assert.equal(odd.groups.D.games, 1)
+})
+
 void test('only the last `window` games count, and fewer games than the window are all counted', () => {
   const list = [...games(5, 'D'), ...games(4, 'F', { goals: 1 })]
   const short = positionSplitOf(list, 4)

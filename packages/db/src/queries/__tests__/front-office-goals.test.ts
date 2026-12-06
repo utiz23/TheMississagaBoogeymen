@@ -471,6 +471,39 @@ void test('getPositionSplit: the counted games of the active title, the last gam
   assert.equal(all.games, 4)
 })
 
+void test('counted games carry the forward position: the SQL reads the position word, a forward row gives LW, C or RW', async () => {
+  const r = render(g.countedGamesSql(7, '2026-12-01T00:00:00Z'))
+  assert.match(r.text, /coalesce\(s\.position, p\.position\) as pos,/)
+  assert.match(r.text, /^select m\.played_at/)
+  assert.doesNotMatch(r.text, /\b(insert|update|delete)\b/i)
+  const row = (grp: string, pos: string | null) => ({ ...counted(grp, 1, 1, 1), pos })
+  assert.equal(g.gameFromRow(row('F', 'rightWing')).slot, 'RW')
+  assert.equal(g.gameFromRow(row('F', 'leftWing')).slot, 'LW')
+  assert.equal(g.gameFromRow(row('F', 'center')).slot, 'C')
+  // No forward position: a defence or goalie game, a missing word, an unknown word, an old row.
+  assert.equal('slot' in g.gameFromRow(row('D', 'defenseMen')), false)
+  assert.equal('slot' in g.gameFromRow(row('G', 'goalie')), false)
+  assert.equal('slot' in g.gameFromRow(row('F', null)), false)
+  assert.equal('slot' in g.gameFromRow(row('F', 'rover')), false)
+  assert.equal('slot' in g.gameFromRow(counted('F', 1, 1, 1)), false)
+  // A row the group rule calls D never gets a forward position, whatever the word says.
+  assert.equal('slot' in g.gameFromRow(row('D', 'rightWing')), false)
+
+  const rows = [
+    row('F', 'rightWing'),
+    { ...counted('F', 2, 1, 2), pos: 'rightWing' },
+    { ...counted('F', 0, 1, 3), pos: 'center' },
+    { ...counted('D', 0, 1, 4), pos: 'defenseMen' },
+    { ...counted('F', 1, 0, 5), pos: null },
+  ]
+  const s = router([['from player_match_stats s', rows]])
+  const split = await g.getPositionSplit(7, undefined, s.db as never)
+  assert.equal(split.groups.F.games, 4)
+  assert.deepEqual([split.slots.RW.games, split.slots.RW.points, split.slots.RW.ppg], [2, 5, 2.5])
+  assert.deepEqual([split.slots.C.games, split.slots.C.ppg], [1, 1])
+  assert.deepEqual([split.slots.LW.games, split.slots.LW.ppg], [0, null])
+})
+
 void test('club group totals: ONE statement, read-only, counted games of the active title, no AI goalie, grouped by position group', () => {
   const r = render(g.clubGroupTotalsSql(null))
   assert.match(

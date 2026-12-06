@@ -400,6 +400,8 @@ export interface CountedGame {
   pim: number
   /** The group he played: forward, defence or goalie. */
   position: 'F' | 'D' | 'G'
+  /** A forward game only: left wing, center or right wing. Absent when the game names none of them. */
+  slot?: 'LW' | 'C' | 'RW'
   saves: number
   shotsAgainst: number
 }

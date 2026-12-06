@@ -13,6 +13,7 @@ import {
   type DealTerms,
   type DeadlineCandidate,
   type FoContractType,
+  type ForwardSlot,
   type GoalPatch,
   type GoalRow,
   type GoalStatus,
@@ -258,7 +259,13 @@ const GROUP_SQL = sql`case
   when coalesce(s.position, p.position) = 'defenseMen' then 'D'
   else 'F' end`
 
+/**
+ * `pos` is the position word behind the group (`center`, `leftWing`, `rightWing`, `defenseMen`,
+ * `goalie`), by the same rule as the group: the game's own position, else the player's last one.
+ * A forward game reads its forward position from it.
+ */
 const GAME_COLUMNS = sql`m.played_at, s.goals, s.assists, s.pim, ${GROUP_SQL} as grp,
+  coalesce(s.position, p.position) as pos,
   coalesce(s.saves, 0) as saves, coalesce(s.shots_against, 0) as shots_against`
 
 export type GameRaw = {
@@ -268,17 +275,28 @@ export type GameRaw = {
   assists: number | string
   pim: number | string
   grp: string
+  pos?: string | null
   saves: number | string
   shots_against: number | string
 }
 
+const SLOT_OF: Readonly<Record<string, ForwardSlot>> = {
+  leftWing: 'LW',
+  center: 'C',
+  rightWing: 'RW',
+}
+
 export function gameFromRow(r: GameRaw): CountedGame {
+  const position = r.grp === 'G' ? 'G' : r.grp === 'D' ? 'D' : 'F'
+  // Only a forward game has a forward position; an unknown word gives none (the game stays F).
+  const slot = position === 'F' && typeof r.pos === 'string' ? SLOT_OF[r.pos] : undefined
   return {
     playedAt: isoOf(r.played_at),
     goals: num(r.goals),
     assists: num(r.assists),
     pim: num(r.pim),
-    position: r.grp === 'G' ? 'G' : r.grp === 'D' ? 'D' : 'F',
+    position,
+    ...(slot === undefined ? {} : { slot }),
     saves: num(r.saves),
     shotsAgainst: num(r.shots_against),
   }

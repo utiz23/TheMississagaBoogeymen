@@ -21,6 +21,11 @@ export interface StatsGame {
   goals: number
   assists: number
   position: 'F' | 'D' | 'G'
+  /**
+   * A forward game only: the forward position he played (left wing, center, right wing). Absent
+   * when the game is not a forward game, or when its position is not one of the three.
+   */
+  slot?: 'LW' | 'C' | 'RW'
   saves: number
   shotsAgainst: number
 }

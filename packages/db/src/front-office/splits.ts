@@ -2,7 +2,8 @@
 // random, no database. They hold no rule and decide nothing: a caller reads them and decides.
 //
 // 1. `positionSplitOf`: a player's recent counted games by position group (forward, defence,
-//    goalie), with his points a game in each group.
+//    goalie), with his points a game in each group, and his forward games by forward position
+//    (left wing, center, right wing).
 // 2. `clubNormsOf`: the club's points a game (and save percentage) per position group, from the
 //    totals of `listClubGroupNorms` in the query layer.
 // 3. `teamRecordSplitOf`: the team's record in the games the player played and in the games he did
@@ -14,6 +15,10 @@ import type { StatsGame } from './why.js'
 export const POSITION_GROUPS = ['F', 'D', 'G'] as const
 /** F = forward (center and both wings), D = defence, G = goalie. Same groups as `CountedGame`. */
 export type PositionGroup = (typeof POSITION_GROUPS)[number]
+
+export const FORWARD_SLOTS = ['LW', 'C', 'RW'] as const
+/** A forward position: left wing, center, right wing. Each is a part of group F. */
+export type ForwardSlot = (typeof FORWARD_SLOTS)[number]
 
 /** The default number of recent counted games a position split reads. */
 export const POSITION_SPLIT_WINDOW = 26
@@ -47,12 +52,30 @@ export interface GroupLine {
   savePct: number | null
 }
 
+/** One forward position in a player's recent games. */
+export interface SlotLine {
+  slot: ForwardSlot
+  /** Forward games he played at this position. */
+  games: number
+  goals: number
+  assists: number
+  /** Goals plus assists. */
+  points: number
+  /** Points a game at this position (2 decimals); null when he played no game at it. */
+  ppg: number | null
+}
+
 export interface PositionSplit {
   /** The number of recent games asked for. */
   window: number
   /** The games in the summary: `window`, or fewer when he has played fewer. */
   games: number
   groups: Record<PositionGroup, GroupLine>
+  /**
+   * His forward games (group F) by forward position. A forward game that names no forward
+   * position is in group F and in none of these, so the three can add up to fewer games than F.
+   */
+  slots: Record<ForwardSlot, SlotLine>
   /** The group with the most games (a tie goes to F, then D, then G); null with no game. */
   top: PositionGroup | null
 }
@@ -88,11 +111,29 @@ export function positionSplitOf(
     }
   }
   const groups: Record<PositionGroup, GroupLine> = { F: line('F'), D: line('D'), G: line('G') }
+  const slotLine = (slot: ForwardSlot): SlotLine => {
+    const g = recent.filter((x) => x.position === 'F' && x.slot === slot)
+    const goals = g.reduce((n, x) => n + x.goals, 0)
+    const assists = g.reduce((n, x) => n + x.assists, 0)
+    return {
+      slot,
+      games: g.length,
+      goals,
+      assists,
+      points: goals + assists,
+      ppg: g.length === 0 ? null : round((goals + assists) / g.length, 2),
+    }
+  }
+  const slots: Record<ForwardSlot, SlotLine> = {
+    LW: slotLine('LW'),
+    C: slotLine('C'),
+    RW: slotLine('RW'),
+  }
   let top: PositionGroup | null = null
   for (const g of POSITION_GROUPS) {
     if (groups[g].games > 0 && (top === null || groups[g].games > groups[top].games)) top = g
   }
-  return { window, games: recent.length, groups, top }
+  return { window, games: recent.length, groups, slots, top }
 }
 
 // ── 2. the club's norm per position group ───────────────────────────────────
