@@ -14,7 +14,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
  *
  * Two outcomes, both consumed by the caller:
  *
- *   natural <= available → FILL. The list is short; it stretches to the rail.
+ *   natural <= available → FILL. The list is short; it stretches to the rail
+ *                          (but never past MAX_FILL_RATIO of its own height).
  *   natural >  available → CLIP. The list is long; it is cut to the rail (but
  *                          never under MIN_AVAIL_PX) and a disclosure offers
  *                          the rest.
@@ -38,6 +39,14 @@ const WIDE_QUERY = '(min-width: 64rem)'
  * accepted cost.
  */
 const MIN_AVAIL_PX = 420
+
+/**
+ * Ceiling on a FILL, as a multiple of the list's own height. The rail of a game
+ * with OCR data has the star tiles in it and can be more than twice as tall as
+ * the timeline; a stretch that far leaves the timeline mostly empty. Past this
+ * the list stops growing, and the main column ends higher than the rail.
+ */
+const MAX_FILL_RATIO = 1.25
 
 /** Sub-pixel churn must not re-render, or a resize observer never settles. */
 const EPSILON_PX = 0.6
@@ -134,8 +143,12 @@ export function useRailSync({
       clip.style.overflow = kept.overflow
 
       // The floor never stretches a short list: a list shorter than the floor
-      // is shown at its own height (and is then not clipped at all).
-      const availPx = Math.max(target - chrome, Math.min(MIN_AVAIL_PX, naturalPx))
+      // is shown at its own height (and is then not clipped at all). The cap
+      // applies only when the rail is far taller than the list.
+      const availPx = Math.min(
+        Math.max(target - chrome, Math.min(MIN_AVAIL_PX, naturalPx)),
+        naturalPx * MAX_FILL_RATIO,
+      )
 
       // A DRIFT measure may only ever ADD space. The lineup module above this
       // one auto-walks, opening a row drawer roughly every nine seconds, which
