@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-05 05:04 CST** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-12-06** (Lead3). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -75,6 +75,10 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
   $60 · game posts after one worker pass · bot test channel off · workflow v2 adopted.
 
 ## 7. Decided (newest first, your words)
+
+- 2026-12-06 · pay rule: "keep" → fair-deal formula unchanged. Lead check: the formula already rates Stick Menace ($13.40M) above Silky ($13.35M); the lower opening came from the 12-04 "open at current" rule (his $12.85M 4-season deal = $12.575M on 6 seasons). "Position now" and "NHL 27 counts more" rejected.
+- 2026-12-06 · "approve" → contract box (2-row hero band) and AI fill-in cards for open depth chart slots merged (`d7670d01`); deploy waits for "deploy web".
+- 2026-12-06 · DtW: "No implement the findings, the 70/25/5/0" (operator's BTMA 431 study) → shots 70 · TOA 25 · faceoffs 5 · hits 0; bands stay 75/55/35 (Lead check on 319 games). "lets mock up some options for reintroducing the old 3 stars" → mock-up card.
 
 - 2026-12-05 · front office: "go live" after the operator's v3 trial talk 6 → trial talk 6 aborted, `FO_MODE=live` on HE (`.env.bak-2026-12-05-fo-live`), restarted; "have ray post the announcement post" → draft shown, "approved", Ray posted it in #chel.
 - 2026-12-05 · depth chart: "I didnt want a redo of the front end style or layout, only idea on how to change up the way its populated"; "I like B table, maybe make it a hidden drop down"; rink view shelved; "p3" → main position first, open slots filled with second-position cards (3+ games, at most 1 extra card a player), 0-game players last; "Depth by position" table in a closed drop-down under the chart.
