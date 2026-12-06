@@ -1,6 +1,6 @@
 /**
  * Tests for deriveTeamFaceoffPct — the team FO% used by matches.faceoff_pct,
- * which feeds the 0.20 faceoff term of the Deserve-to-Win model.
+ * which feeds the 0.05 faceoff term of the Deserve-to-Win model.
  *
  * EA never returns `aggregate.faceofftotal`, so the rate is reconstructed from
  * the per-player faceoff counters on both sides. Cases below mirror the shapes

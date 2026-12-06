@@ -87,7 +87,7 @@ Top → bottom, exactly as `page.tsx` renders them:
 | —   | Sub-nav            | `GameDetailNav` (in page.tsx)                           | "← All Games" / Prev / Next | adjacency query                      | never (shows disabled arrows)                    |
 | 1   | Hero scoreboard    | `HeroCard`                                              | _(none)_                    | EA match                             | never (it's the hero)                            |
 | 2   | Top Performers     | `TopPerformers` → `StarCard` ×3 + `ShowAllPlayerScores` | "Top Performers"            | player stats (game-score model)      | no players at all                                |
-| 3   | Deserve to Win     | `PossessionEdgeBar`                                     | "Deserve to Win"            | OCR-preferred shots/TOA/FO/hits      | shots **and** hits both 0                        |
+| 3   | Deserve to Win     | `PossessionEdgeBar`                                     | "Deserve to Win"            | shots/TOA/FO (hits: weight 0)        | total shots are 0                                |
 | 4   | Team Stats         | `TeamStats`                                             | "Team Stats"                | EA + OCR shots                       | no groups/rows                                   |
 | 5   | Lineup & Loadouts  | `LineupSection`                                         | "Lineup & Loadouts"         | OCR loadouts _or_ box-score fallback | never (always 6 rows)                            |
 | 6   | Box Score          | `BoxScore`                                              | "Box Score"                 | OCR per-period                       | no period rows                                   |
@@ -147,6 +147,11 @@ The three-star podium plus a collapsible full-roster score table.
 
 A "who deserved to win" analytics gauge. **Not a React client component** — uses native `<details>` + CSS.
 
+> **Weights changed 2026-12-06.** The score is now 70% shots, 25% time on attack, 5% faceoffs. Hits do not
+> count (weight 0), so the gauge has no hits row. No faceoff %: 75 / 25. No time on attack: 95% shots, 5%
+> faceoffs. Neither: shots only. The numbers and the screenshot in this section show the older weights. The
+> rule is in `buildPossessionEdge` (`apps/web/src/lib/match-recap.ts`).
+
 ![Deserve to Win + Team Stats](shots/sec-dtw-teamstats.png)
 
 - **Header:** "Deserve to Win · Weighted team totals" with a **SourceBadge** (green "OCR · post-game" dot).
@@ -159,7 +164,8 @@ A "who deserved to win" analytics gauge. **Not a React client component** — us
 - **Color logic:** winning side's % + gauge arc turn accent-red (with glow); coin-flip → both arcs amber; the
   result-match badge is green when the model agrees with reality, amber when it disagrees. Missing contributors
   render hatched "OCR missing" rows.
-- **Builder:** `buildPossessionEdge` — **returns null (hides section) when shots and hits are both 0.**
+- **Builder:** `buildPossessionEdge` — **returns null (hides section) when total shots are 0** (before
+  2026-12-06: when shots and hits were both 0).
 
 ### 4 · Team Stats — `team-stats.tsx`
 
