@@ -76,6 +76,10 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-06 · deploy review: "axe Pretend · set by the GM bloated info. Also there is deadspace above the bio, we could move everything up a bit … everything else is approved" → tag removed, bio follows the pills (`44926a2c`); web (contract box, AI fill-in, DtW 70/25/5/0) and frontoffice (live fixes 1: Beav's talk) deployed (rollback tags `rollback-he-2026-12-06-pre-dtw`, `rollback-he-2026-12-06-pre-fo-fixes1`).
+- 2026-12-06 · three stars: "I like the card podium, however I also want the detailed breakdown that A used to have"; panel header "is repetative and redundent"; old "detailed drop down … listed all players" wanted back; "remove it for games that do not have access to ocr data … rework the side version as well so it looks better and has all the information" → non-OCR games: podium + breakdown + all-players drop-down, no rail box; OCR games: no podium, reworked rail tiles. Card `2026-12-06-three-stars-podium.md`.
+- 2026-12-06 · Lead handover: "Start a fresh Lead chat and hand this one over … lets do that when able".
+
 - 2026-12-06 · pay rule: "keep" → fair-deal formula unchanged. Lead check: the formula already rates Stick Menace ($13.40M) above Silky ($13.35M); the lower opening came from the 12-04 "open at current" rule (his $12.85M 4-season deal = $12.575M on 6 seasons). "Position now" and "NHL 27 counts more" rejected.
 - 2026-12-06 · "approve" → contract box (2-row hero band) and AI fill-in cards for open depth chart slots merged (`d7670d01`); deploy waits for "deploy web".
 - 2026-12-06 · DtW: "No implement the findings, the 70/25/5/0" (operator's BTMA 431 study) → shots 70 · TOA 25 · faceoffs 5 · hits 0; bands stay 75/55/35 (Lead check on 319 games). "lets mock up some options for reintroducing the old 3 stars" → mock-up card.
