@@ -135,8 +135,8 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 ## Next 1-3 Actions
 
 1. **Front office is live (12-05):** watch the first player talks; deadline preview 01-05, run 01-12 17:00 (Season 2
-   ends 01-14). Waiting for the operator: web gate (game sheet pills, /stats without player tables, chemistry Lines
-   tab, depth chart P3), card A real-model run, game-day questions build.
+   ends 01-14). Web deployed 12-06 at `496487f9`. Waiting for the operator: card A + game-day real-model run, then
+   press deploy; Beav-talk fixes ("fix"); pay rule question (breakout seasons); contract box screenshot.
 2. **Operator review:** the 12-04 autonomous run ([summary](docs/tasks/2026-12-04-autonomous-run.md)): branches talk v2
    (+ goalie fix), send-down, portraits (green, gated); cast v2 paused WIP. Also the first game night with memory ON
    and the 32 claims at `/admin/press-box/memory`.
