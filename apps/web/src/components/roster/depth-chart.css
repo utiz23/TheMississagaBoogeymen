@@ -80,6 +80,9 @@
 .dc-head .legend .pip.dup i {
   background: #f59e0b;
 }
+.dc-head .legend .pip.ai i {
+  background: #52525b;
+}
 .dc-head .meta {
   display: flex;
   gap: 14px;
@@ -305,6 +308,143 @@
   color: #27272a;
 }
 
+/* AI fill-in card: a forward or defense slot with no player (AiFillCard in
+   depth-chart.tsx). One element at every tier: the frame is the slot's card
+   size (--card-w wide, as tall as .dc-empty, and the grid stretches it to the
+   row), and every inner size is a part of --card-w (--ai-u = 1% of the card
+   width), so it scales with the player cards. Muted on purpose: grey rule and
+   text at rest, red only on hover/focus. */
+.dc-ai {
+  --ai-u: calc(var(--card-w) / 100);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: var(--card-w);
+  min-height: 279px;
+  overflow: hidden;
+  border: 1px solid #2a2829;
+  border-radius: calc(var(--ai-u) * 8);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.022) 0 calc(var(--ai-u) * 3),
+      transparent calc(var(--ai-u) * 3) calc(var(--ai-u) * 7)
+    ),
+    linear-gradient(180deg, #1b191a, #111011);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.02) inset,
+    0 4px 10px rgba(0, 0, 0, 0.3);
+  color: var(--color-fg-4);
+  text-decoration: none;
+  transition:
+    border-color 240ms,
+    box-shadow 240ms,
+    transform 240ms;
+}
+.dc-ai:hover {
+  border-color: rgba(232, 65, 49, 0.5);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 8px 18px rgba(0, 0, 0, 0.4);
+  transform: translateY(-2px);
+}
+.dc-ai:focus-visible {
+  outline: 2px solid #e84131;
+  outline-offset: 3px;
+}
+.dc-ai-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: #3f3f46;
+  transition: background 240ms;
+}
+.dc-ai:hover .dc-ai-rule {
+  background: var(--color-accent);
+}
+/* Where a player card has its jersey number and position chip. */
+.dc-ai-head {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--ai-u) * 2.5);
+  padding: calc(var(--ai-u) * 6) calc(var(--ai-u) * 6) calc(var(--ai-u) * 5);
+  background: #0c0b0c;
+  box-shadow: 1px 1px 0 #2a2829;
+  border-bottom-right-radius: calc(var(--ai-u) * 7);
+}
+.dc-ai-mark {
+  font-size: max(14px, calc(var(--ai-u) * 19));
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  color: var(--color-fg-3);
+}
+.dc-ai-pos {
+  font-size: max(10px, calc(var(--ai-u) * 6.4));
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  padding: 0 calc(var(--ai-u) * 2.6);
+  border: 1px solid #3f3f46;
+  border-radius: 3px;
+  background: rgba(24, 24, 27, 0.9);
+  color: var(--color-fg-2);
+}
+.dc-ai-art {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dc-ai-art svg {
+  width: calc(var(--ai-u) * 38);
+  height: calc(var(--ai-u) * 38);
+  color: #2f2d30;
+}
+.dc-ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--ai-u) * 1.6);
+  padding: calc(var(--ai-u) * 5) calc(var(--ai-u) * 6) calc(var(--ai-u) * 6);
+  border-top: 1px solid rgba(63, 63, 70, 0.4);
+  background: rgba(0, 0, 0, 0.22);
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+}
+.dc-ai-tag {
+  font-size: max(10px, calc(var(--ai-u) * 6.4));
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  color: var(--color-fg-4);
+}
+.dc-ai-name {
+  font-size: max(11px, calc(var(--ai-u) * 9));
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--color-fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-ai-go {
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  color: var(--color-fg-5);
+  transition: color 240ms;
+}
+.dc-ai:hover .dc-ai-go {
+  color: var(--color-accent-readable);
+}
+
 /* Footer */
 .dc-foot {
   display: flex;
@@ -454,6 +594,9 @@
   .dc-goalies .dc-empty {
     scroll-snap-align: start;
   }
+  .dc-ai {
+    min-height: calc(var(--card-w) * var(--card-ratio));
+  }
   .dc-empty {
     min-height: calc(var(--card-w) * var(--card-ratio));
     border-radius: calc(var(--card-w) * 0.08);
@@ -524,6 +667,12 @@
   .dc-empty {
     font-size: 10px;
     letter-spacing: 0.1em;
+  }
+  .dc-ai-tag {
+    letter-spacing: 0.1em;
+  }
+  .dc-ai-go {
+    letter-spacing: 0.04em;
   }
   .dc-foot {
     padding: 12px 18px;
@@ -627,6 +776,22 @@
     padding: 0 3px;
   }
   .dc-empty span {
+    display: none;
+  }
+  /* 67px card: "AI", the position and "FILL-IN"; the whole card is the link. */
+  .dc-ai-head {
+    gap: 2px;
+    padding: 5px 4px 3px;
+  }
+  .dc-ai-panel {
+    padding: 3px 0 4px;
+  }
+  .dc-ai-tag {
+    letter-spacing: 0.04em;
+  }
+  .dc-ai-word,
+  .dc-ai-name,
+  .dc-ai-go {
     display: none;
   }
   .dc-foot {

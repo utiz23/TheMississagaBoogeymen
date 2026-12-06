@@ -30,6 +30,7 @@ import {
   getCardProgressForPlayers,
   getPositionSkaterStats,
   getAllTimePositionSkaterStats,
+  listAiRoster,
 } from '@eanhl/db/queries'
 import type { GoalieStatsRow, SkaterStatsRow } from '@eanhl/db/queries'
 import { DepthChart } from '@/components/roster/depth-chart'
@@ -52,6 +53,7 @@ import { liveSource, careerSource, ARCHIVE_CLUB_MEMBER_SOURCE } from '@/lib/stat
 import { resolveTitleFromSlug } from '@/lib/title-resolver'
 import type { BuiltDepthChart, ChartSlot } from '@/lib/depth-chart-build'
 import { buildRosterDepth } from '@/lib/roster-depth'
+import { aiFillChart, aiSkatersWithPosition, openSkaterSlotCount } from '@/lib/depth-chart-ai-fill'
 
 export const metadata: Metadata = { title: 'Roster — Club Stats' }
 
@@ -78,8 +80,15 @@ function pickFirst<T>(arr: T[], cmp: (a: T, b: T) => number): T | null {
   return best
 }
 
-/** The placed chart (lib/depth-chart-build.ts: main position first, then fill) as component props. */
-function chartProps(built: BuiltDepthChart<RosterRow>): DepthChartProps {
+/** The chart's player cards; null = no player has the slot. */
+interface PlayerChart {
+  forwards: { lw: DepthSlot | null; c: DepthSlot | null; rw: DepthSlot | null }[]
+  defense: { ld: DepthSlot | null; rd: DepthSlot | null }[]
+  goalies: (DepthSlot | null)[]
+}
+
+/** The placed chart (lib/depth-chart-build.ts: main position first, then fill) as player cards. */
+function chartProps(built: BuiltDepthChart<RosterRow>): PlayerChart {
   const slot = (s: ChartSlot<RosterRow> | null): DepthSlot | null =>
     s === null ? null : { player: s.player, isDepth: s.isDepth }
   return {
@@ -215,13 +224,32 @@ async function ActiveRoster({
   // for a title from before season cards began.
   const cardTitleId =
     (gameTitle.releaseOrder ?? 0) >= FIRST_CARD_RELEASE_ORDER ? gameTitle.id : undefined
-  const cardSummaries =
+  // A forward or defense slot with no player shows an AI fill-in card
+  // (lib/depth-chart-ai-fill.ts). The AI roster is read only when a slot is
+  // open, and only to name the AI skaters whose deal gives the slot's
+  // position; a failed read leaves the cards generic.
+  const hasOpenSlot = depth !== null && openSkaterSlotCount(depth.chart) > 0
+  const [cardSummaries, aiRoster] = await Promise.all([
     builtChart === null
       ? new Map<number, never>()
-      : await getCardProgressForPlayers(
+      : getCardProgressForPlayers(
           chartRows.map((r) => r.playerId),
           cardTitleId,
-        ).catch(() => new Map<number, never>())
+        ).catch(() => new Map<number, never>()),
+    hasOpenSlot ? settle('listAiRoster', () => listAiRoster(gameTitle.id)) : null,
+  ])
+  const aiFills =
+    depth === null
+      ? null
+      : aiFillChart(
+          depth.chart,
+          aiRoster?.status === 'ok'
+            ? aiSkatersWithPosition(aiRoster.data, {
+                id: gameTitle.id,
+                releaseOrder: gameTitle.releaseOrder,
+              })
+            : [],
+        )
   const withCard = (slot: DepthSlot | null): DepthSlot | null =>
     slot === null ? null : { ...slot, card: cardSummaries.get(slot.player.playerId) }
   const chart: DepthChartProps | null =
@@ -229,12 +257,15 @@ async function ActiveRoster({
       ? null
       : {
           ...builtChart,
-          forwards: builtChart.forwards.map((l) => ({
-            lw: withCard(l.lw),
-            c: withCard(l.c),
-            rw: withCard(l.rw),
+          forwards: builtChart.forwards.map((l, i) => ({
+            lw: withCard(l.lw) ?? aiFills?.forwards[i]?.lw ?? null,
+            c: withCard(l.c) ?? aiFills?.forwards[i]?.c ?? null,
+            rw: withCard(l.rw) ?? aiFills?.forwards[i]?.rw ?? null,
           })),
-          defense: builtChart.defense.map((p) => ({ ld: withCard(p.ld), rd: withCard(p.rd) })),
+          defense: builtChart.defense.map((p, i) => ({
+            ld: withCard(p.ld) ?? aiFills?.defense[i]?.ld ?? null,
+            rd: withCard(p.rd) ?? aiFills?.defense[i]?.rd ?? null,
+          })),
           goalies: builtChart.goalies.map(withCard),
         }
 
