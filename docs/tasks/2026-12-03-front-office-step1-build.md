@@ -218,3 +218,9 @@ Choices and questions:
 - 2026-12-04 02:28 Lead3: operator "open at current" → FIX-G item 4: opening = max(92% of C, current cap hit) when current ≤ C; current > C (underperforming) → 92% of C, below the current deal, with a plain reason in Ray's line.
 
 - 2026-12-04 03:03 Lead3: FIX-G merged (`2d875b1d`..`3260cf54`) and deployed to press + frontoffice (rollback `:rollback-he-2026-12-04-pre-fixg`): screen reads "what I make" as the in-game contract; an off-limits talk message gets one neutral Ray line (max 1 per 2 min); typing indicator for front office and press reporters; Sully answers a real @mention; opening at current pay (K ≤ C → max(92% C, K); C < K ≤ hi → C; K > hi → 92% C with a plain reason). Discord 1930, db front-office 161. Trial talk 4 aborted. Talk v2 started.
+- 2026-12-05 23:01 Lead3: **GO LIVE.** Operator's v3 trial talk 6 (22:52-22:57; Sully opened with the defence norm, Ray
+  answered with the forward gap, "$16M" asked for a reason, the two-position argument moved both deals a step, trial
+  Accept wrote nothing). Operator: "go live". Talk 6 aborted (admin `abortTalk`, audited), 0 open talks;
+  HE `.env` backed up to `.env.bak-2026-12-05-fo-live`, `FO_MODE=live`, `frontoffice` recreated: started (live), 5
+  bots, switches ON, Ray in 13 of 13 threads. Announcement drafted, operator "approved", posted by Ray in #chel
+  (message 1578999795886854196). Deadline preview 01-05, run 01-12 17:00.
