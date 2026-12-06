@@ -521,11 +521,6 @@ async function ArchiveRoster({
       <p className="text-sm text-zinc-500">
         Club-scoped roster from reviewed CLUBS → MEMBERS captures — what each member produced for
         the BGM in {gameTitle.name}. Depth chart unavailable — match-level data was not captured.
-        Broader player-card season totals (which can include other-club games) live on the{' '}
-        <Link prefetch href={`/stats?title=${gameTitle.slug}`} className="text-zinc-400 underline">
-          /stats
-        </Link>{' '}
-        page.
       </p>
 
       <Panel className="flex flex-wrap divide-y divide-zinc-800 sm:flex-nowrap sm:divide-x sm:divide-y-0">
