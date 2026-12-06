@@ -455,6 +455,7 @@ async function exec(
           ...(step.assists === undefined ? {} : { assists: step.assists }),
           ...(step.pim === undefined ? {} : { pim: step.pim }),
           ...(step.position === undefined ? {} : { position: step.position }),
+          ...(step.slot === undefined ? {} : { slot: step.slot }),
           ...(step.saves === undefined ? {} : { saves: step.saves }),
           ...(step.shotsAgainst === undefined ? {} : { shotsAgainst: step.shotsAgainst }),
           ...(step.lastDaysAgo === undefined ? {} : { lastDaysAgo: step.lastDaysAgo }),

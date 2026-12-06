@@ -315,6 +315,8 @@ export function gamesAt(
     assists?: number
     pim?: number
     position?: 'F' | 'D' | 'G'
+    /** A forward game: the forward position (left wing, center, right wing). */
+    slot?: 'LW' | 'C' | 'RW'
     saves?: number
     shotsAgainst?: number
     lastDaysAgo?: number
@@ -331,6 +333,7 @@ export function gamesAt(
       assists: o.assists ?? 1,
       pim: o.pim ?? 0,
       position: o.position ?? 'F',
+      ...(o.slot === undefined || (o.position ?? 'F') !== 'F' ? {} : { slot: o.slot }),
       saves: o.saves ?? 0,
       shotsAgainst: o.shotsAgainst ?? 0,
     })

@@ -121,6 +121,8 @@ export interface Step extends ScriptFields {
   assists?: number
   pim?: number
   position?: 'F' | 'D' | 'G'
+  /** `do: games`, a forward game: the forward position (left wing, center, right wing). */
+  slot?: 'LW' | 'C' | 'RW'
   saves?: number
   shotsAgainst?: number
   lastDaysAgo?: number
@@ -292,6 +294,7 @@ const STEP_KEYS = new Set([
   'assists',
   'pim',
   'position',
+  'slot',
   'saves',
   'shotsAgainst',
   'lastDaysAgo',

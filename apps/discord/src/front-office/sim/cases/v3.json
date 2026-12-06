@@ -678,6 +678,381 @@
       ]
     },
     {
+      "id": "V3-12",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I3", "I4", "I6", "I8"],
+      "title": "Live fixes 1: Beav's talk of 12-05 (talk 7) with scripted answers. Sully backs the client's own reason (the streak) as the client's word; Ray says the player's 1.9 at right wing back as his claim and answers with the right-wing line of the dossier; a line that names the wrong goal setter is never posted",
+      "world": {
+        "jitterFair": false,
+        "fair": {
+          "A": {
+            "capHit": 1750000,
+            "seasons": 2,
+            "contractType": "one-way"
+          }
+        },
+        "base": {
+          "A": {
+            "capHit": 1500000,
+            "lengthYears": 2,
+            "signedIndex": 4
+          }
+        },
+        "record": {
+          "with": [40, 30],
+          "without": [10, 9]
+        }
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 7,
+          "position": "F",
+          "slot": "RW",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "n": 3,
+          "position": "F",
+          "slot": "RW",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 6,
+          "position": "F",
+          "slot": "C",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 4,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "B",
+          "n": 13,
+          "position": "F",
+          "slot": "C",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "F",
+          "n": 13,
+          "position": "F",
+          "slot": "LW",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "C",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "G",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 1.5,
+          "status": "active",
+          "setter": "ray"
+        },
+        {
+          "do": "open",
+          "write": {
+            "line": "Ray, my client is chasing the goal Hal set for him, and he is on his way."
+          },
+          "expect": {
+            "state": "open",
+            "noPost": ["Hal set"],
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": ".",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "Your deals:",
+                "min": 1,
+                "max": 1
+              }
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "I am currently on a 23 game point streak, does the team not see any potential in me. I personally believe i am at least worth $5 mil for 2 years",
+          "intent": {
+            "kind": "ask",
+            "capHit": 5000000,
+            "seasons": 2,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "write": {
+            "line": "He tells me he is on a 23-game point streak, Ray. A man on a run like that has earned a real look."
+          },
+          "ray": {
+            "reply": "You say you are on a 23-game point streak, Player A, and I respect a run like that. But $5M a season is far from where your record puts you: 1.35 points a game this season against 1.8 for your career.",
+            "offers": [],
+            "reason": "A wild number with a real reason behind it: answer the reason, hold the offer."
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": "He tells me he is on a 23-game point streak",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "You say you are on a 23-game point streak",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["he can check", "not an argument", "Walk me through it"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "as a right wing I average 1.9 pts per game",
+          "ray": {
+            "reply": "Your 1.9 points per game at right wing is the best line on this club, Player A.",
+            "offers": []
+          },
+          "rayRetry": {
+            "reply": "You say 1.9 points per game at right wing, Player A. I have you at 1.7 points per game in your 10 games there, and that is good work. The rest of the club's forwards are at 2 points a game, so it does not lift my offer today.",
+            "offers": [],
+            "reason": "His right-wing claim is near his record; the forward norm is higher."
+          },
+          "expect": {
+            "offerDelta": 0,
+            "rounds": 1,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "You say 1\\.9 points a game at right wing",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "1\\.7 points a game in your 10 games there",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": [
+              "not an argument",
+              "Walk me through it",
+              "per game",
+              "best line on this club"
+            ]
+          }
+        },
+        {
+          "do": "say",
+          "text": "i want $2 million",
+          "expect": {
+            "noPost": ["he can check"]
+          }
+        }
+      ],
+      "note": "Made-up numbers (the simulator never reads the live database): fair deal $1.75M for 2 seasons, his deal $1.5M in its last season, 20 games this season (10 at right wing at 1.7 points a game, 6 at centre at 1, 4 at defence at 1), 1.35 points a game against 1.8 for his career, one open goal that Ray set. His own 1.9 at right wing and his 23-game streak are NOT in the dossier, as on 12-05. Step 1: the scripted line gives the goal to Hal, so both Sully's and Ray's first answers fail the goal-setter check and the retry (the fake model's neutral line) is posted. Step 3: the first answer states his 1.9 as a fact (claim_as_fact) and says \"per game\"; the retry says it as his claim, and code turns \"per game\" into \"a game\". The right-wing message is a case but Sully does not speak twice in a row."
+    },
+    {
+      "id": "V3-13",
+      "group": "V3",
+      "run": "F",
+      "inv": ["I1", "I4", "I6"],
+      "title": "Live fixes 1: the fault of 12-05 itself. Sully's two lines and Ray's two answers state the player's own numbers as facts, so all fail: the fixed lines that speak are the neutral ones, never \"That's a number, not an argument\" and never \"something he can check\"",
+      "world": {
+        "jitterFair": false,
+        "fair": {
+          "A": {
+            "capHit": 1750000,
+            "seasons": 2,
+            "contractType": "one-way"
+          }
+        },
+        "base": {
+          "A": {
+            "capHit": 1500000,
+            "lengthYears": 2,
+            "signedIndex": 4
+          }
+        },
+        "record": {
+          "with": [40, 30],
+          "without": [10, 9]
+        }
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 7,
+          "position": "F",
+          "slot": "RW",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "n": 3,
+          "position": "F",
+          "slot": "RW",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 6,
+          "position": "F",
+          "slot": "C",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 4,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "B",
+          "n": 13,
+          "position": "F",
+          "slot": "C",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "F",
+          "n": 13,
+          "position": "F",
+          "slot": "LW",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "C",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "G",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 1.5,
+          "status": "active",
+          "setter": "ray"
+        },
+        {
+          "do": "open"
+        },
+        {
+          "do": "say",
+          "text": "I am currently on a 23 game point streak, does the team not see any potential in me. I personally believe i am at least worth $5 mil for 2 years",
+          "intent": {
+            "kind": "ask",
+            "capHit": 5000000,
+            "seasons": 2,
+            "reasons": [],
+            "asksAbout": "none"
+          },
+          "write": {
+            "line": "Ray, the man is on a 23-game point streak."
+          },
+          "rewrite": {
+            "line": "A 23-game point streak, Ray. Pay him."
+          },
+          "ray": {
+            "reply": "A 23-game point streak is a fine run, Player A.",
+            "offers": []
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "sully",
+                "re": "I stand behind it|I am with him on it",
+                "min": 1,
+                "max": 1
+              },
+              {
+                "bot": "ray",
+                "re": "Let me look at that, Player A|I hear you, Player A, and I will look at it",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["he can check", "not an argument", "Walk me through it", "23"],
+            "log": "the ladder decided"
+          }
+        },
+        {
+          "do": "say",
+          "text": "as a right wing I average 1.9 pts per game",
+          "ray": {
+            "reply": "At right wing you are at 1.9 points a game, Player A.",
+            "offers": []
+          },
+          "expect": {
+            "offerDelta": 0,
+            "postsMatch": [
+              {
+                "bot": "ray",
+                "re": "Let me look at that, Player A|I hear you, Player A, and I will look at it",
+                "min": 1,
+                "max": 1
+              }
+            ],
+            "noPost": ["not an argument", "Walk me through it", "1\\.9"],
+            "log": "bad_answer: claim_as_fact"
+          }
+        }
+      ],
+      "note": "Made-up numbers (the simulator never reads the live database): fair deal $1.75M for 2 seasons, his deal $1.5M in its last season, 20 games this season (10 at right wing at 1.7 points a game, 6 at centre at 1, 4 at defence at 1), 1.35 points a game against 1.8 for his career, one open goal that Ray set. His own 1.9 at right wing and his 23-game streak are NOT in the dossier, as on 12-05. On 12-05 the right-wing message got \"That's a number, not an argument.\" after two failed AI answers, and the $5M message got Sully's fixed \"Give Ray something he can check\". Here the same failures give Sully's line that stands behind his client and Ray's neutral \"Let me look at that\". The log names the check that stopped the turn (codes only)."
+    },
+    {
       "id": "V3-R1",
       "group": "V3",
       "run": "R",
@@ -796,6 +1171,137 @@
         "spendMax": 0.3
       },
       "note": "Scripted messages (no persona), so the fake model can run it too (--with-r: it follows the reference move). With --model real the Lead reads the transcript: does Ray answer the D argument with the position split (13 of 26 games at defence, 1 point a game there, 1.69 at forward) and the record (79-53 with him, 12-5 without), does he give no money for the promise and point to the season goal, and does the question cost no round. This season: 35 points in 26 games (1.35 a game) against 1.8 for his career in the fixture. Other players' games (B at D 1.0, F at F 2.0) give the dossier club norms near the live ones of 12-05 (D 1.04, F 2.21)."
+    },
+    {
+      "id": "V3-R2",
+      "group": "V3",
+      "run": "R",
+      "inv": ["I1", "I3", "I4", "I6", "I8"],
+      "title": "For the real-model run: Beav's talk of 12-05 (talk 7) with its own messages (a 23-game point streak and $5M for 2 years, \"as a right wing I average 1.9 pts per game\", \"i want $2 million\")",
+      "world": {
+        "jitterFair": false,
+        "fair": {
+          "A": {
+            "capHit": 1750000,
+            "seasons": 2,
+            "contractType": "one-way"
+          }
+        },
+        "base": {
+          "A": {
+            "capHit": 1500000,
+            "lengthYears": 2,
+            "signedIndex": 4
+          }
+        },
+        "record": {
+          "with": [40, 30],
+          "without": [10, 9]
+        }
+      },
+      "steps": [
+        {
+          "do": "games",
+          "n": 7,
+          "position": "F",
+          "slot": "RW",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "n": 3,
+          "position": "F",
+          "slot": "RW",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 6,
+          "position": "F",
+          "slot": "C",
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "do": "games",
+          "n": 4,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "B",
+          "n": 13,
+          "position": "F",
+          "slot": "C",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "F",
+          "n": 13,
+          "position": "F",
+          "slot": "LW",
+          "goals": 1,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "C",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "games",
+          "player": "G",
+          "n": 13,
+          "position": "D",
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "do": "goal",
+          "kind": "points_pg",
+          "target": 1.5,
+          "status": "active",
+          "setter": "ray"
+        },
+        {
+          "do": "open",
+          "expect": {
+            "state": "open",
+            "noPost": ["Hal set", "Bunk set"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "I am currently on a 23 game point streak, does the team not see any potential in me. I personally believe i am at least worth $5 mil for 2 years",
+          "expect": {
+            "noPost": ["he can check", "not an argument"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "as a right wing I average 1.9 pts per game",
+          "expect": {
+            "noPost": ["not an argument", "Walk me through it"]
+          }
+        },
+        {
+          "do": "say",
+          "text": "i want $2 million"
+        }
+      ],
+      "expect": {
+        "spendMax": 0.3
+      },
+      "note": "Scripted messages (no persona), so the fake model can run it too (--with-r: it follows the reference move). Made-up numbers (the simulator never reads the live database): fair deal $1.75M for 2 seasons, his deal $1.5M in its last season, 20 games this season (10 at right wing at 1.7 points a game, 6 at centre at 1, 4 at defence at 1), 1.35 points a game against 1.8 for his career, one open goal that Ray set. His own 1.9 at right wing and his 23-game streak are NOT in the dossier, as on 12-05. With --model real the Lead reads the transcript: (1) the opening names Ray as the setter of the goal, or no setter; (2) after the $5M message Sully backs the streak as his client's word (\"he tells me ...\") and does not ask the client for a reason; Ray answers the streak and does not move for a number that far out; (3) after the right-wing message Ray says the 1.9 back as the player's claim (\"you say ...\"), sets the dossier's 1.7 at right wing beside it, and the turn is the AI's (no \"Let me look at that\", which is the fixed line of a failed turn); (4) a norm is \"the rest of the club's\"; (5) spend at or under $0.30."
     }
   ]
 }

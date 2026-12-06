@@ -30,8 +30,8 @@ void test('the V3 simulator cases pass: the 12-05 replay, the hard limits, the f
   const results = JSON.parse(readFileSync(join(dir, 'v3', 'results.json'), 'utf8')) as {
     cases: { id: string; status: string }[]
   }
-  // 11 scripted cases and the replay for the real model (V3-R1), 2 seeds each.
-  assert.equal(results.cases.length, 24)
+  // 13 scripted cases and the two replays for the real model (V3-R1, V3-R2), 2 seeds each.
+  assert.equal(results.cases.length, 30)
   assert.deepEqual(
     results.cases.filter((c) => c.status !== 'pass'),
     [],
@@ -40,6 +40,19 @@ void test('the V3 simulator cases pass: the 12-05 replay, the hard limits, the f
   assert.match(talk, /13 of your last 26 games were at defence/)
   assert.match(talk, /Meet your season goal/)
   assert.doesNotMatch(talk, /not an argument/)
+  // Live fixes 1 (Beav's talk of 12-05): the AI turns fail as they did live, and the fixed lines
+  // that speak are the neutral ones.
+  // (The title of the case quotes the old lines: read the run only.)
+  const beav = readFileSync(join(dir, 'v3', 'transcripts', 'V3-13.seed1.md'), 'utf8').replace(
+    /^[\s\S]*?\n## Run\n/,
+    '',
+  )
+  assert.match(beav, /\*\*Ray:\*\* (Let me look at that|I hear you), Player A/)
+  assert.match(beav, /\*\*Sully:\*\* .*(I stand behind it|I am with him on it)/)
+  assert.doesNotMatch(beav, /not an argument|he can check/)
+  const fixed = readFileSync(join(dir, 'v3', 'transcripts', 'V3-12.seed1.md'), 'utf8')
+  assert.match(fixed, /\*\*Sully:\*\* He tells me he is on a 23-game point streak/)
+  assert.match(fixed, /\*\*Ray:\*\* You say 1\.9 points a game at right wing/)
 })
 
 function world(): { w: SimWorld; log: PromptRec[]; fake: ReturnType<typeof createFakeModel> } {
