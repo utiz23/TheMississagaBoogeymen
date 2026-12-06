@@ -279,9 +279,9 @@
 /* The pills themselves are the shared chassis (ui/chassis-pill.css,
    ui/archetype-pill.css); see roster/hero-pills.tsx. */
 
-/* Bottom cluster — bio + role tabs anchored to the bottom of col-id */
+/* Bottom cluster — bio, contract and role tabs follow the pills directly (operator, 2026-12-06:
+   no dead space above the bio); any spare height of the column stays below them. */
 .ph-bottom {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;

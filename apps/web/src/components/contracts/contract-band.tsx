@@ -1,5 +1,4 @@
 import { contractBand, type BandFact, type BandTone } from '@/lib/contracts/band'
-import { PRETEND_TAG } from '@/lib/contracts/format'
 import type { PlayerContractState } from '@/lib/contracts/view'
 
 /**
@@ -9,7 +8,8 @@ import type { PlayerContractState } from '@/lib/contracts/view'
  *
  * Compact since 2026-12-06: two dense rows, so the band fits in the free room of the hero's
  * middle column and the hero keeps the height the stat ledger gives it. The words are in
- * `lib/contracts/band.ts`; this file only lays them out.
+ * `lib/contracts/band.ts`; this file only lays them out. No "pretend" tag (operator, 2026-12-06:
+ * "bloated info").
  */
 
 /** Frame, left edge, chip and big value, per state. */
@@ -46,13 +46,6 @@ const FACT_TONE: Record<BandFact['tone'], string> = {
   amber: 'text-otl',
 }
 
-/**
- * In a narrow band (the phone hero) the heading, the big value and the chip do not fit on one row.
- * The big value and the chip then go after the "pretend" label: row 1 = heading + label, row 2 =
- * value + chip. That is one row less than each of them on its own row.
- */
-const NARROW_SECOND = '@max-[260px]:order-1'
-
 export function ContractBand({ state }: { state: PlayerContractState }) {
   const band = contractBand(state)
   if (band === null) return null
@@ -69,7 +62,7 @@ export function ContractBand({ state }: { state: PlayerContractState }) {
         </span>
         {band.lead !== null && (
           <span
-            className={`${NARROW_SECOND} font-condensed text-[22px] font-extrabold uppercase leading-none ${tone.lead}`}
+            className={`font-condensed text-[22px] font-extrabold uppercase leading-none ${tone.lead}`}
             title={band.lead.label}
           >
             <span className="sr-only">{band.lead.label}: </span>
@@ -77,12 +70,9 @@ export function ContractBand({ state }: { state: PlayerContractState }) {
           </span>
         )}
         <span
-          className={`${NARROW_SECOND} px-1.5 py-[3px] font-condensed text-[10px] font-extrabold uppercase leading-none tracking-[0.12em] ${tone.chip}`}
+          className={`px-1.5 py-[3px] font-condensed text-[10px] font-extrabold uppercase leading-none tracking-[0.12em] ${tone.chip}`}
         >
           {band.chip}
-        </span>
-        <span className="ml-auto font-condensed text-[10px] uppercase leading-none tracking-[0.1em] text-fg-4">
-          {PRETEND_TAG}
         </span>
       </div>
       {band.sentence ? (
