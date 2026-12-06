@@ -87,7 +87,7 @@ function SlotName({ slot, short }: { slot: LineSlot; short: boolean }) {
       guestClassName={NAME_CLASS}
       title={slot.gamertag}
     >
-      {short ? displayAlias(slot.playerName, slot.gamertag) : slot.gamertag}
+      {short ? displayAlias(slot.playerName, slot.gamertag) : (slot.playerName ?? slot.gamertag)}
     </PlayerLink>
   )
 }
