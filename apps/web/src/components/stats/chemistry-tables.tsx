@@ -403,7 +403,7 @@ export function BestPairsTable({ rows }: BestPairsTableProps) {
 
 // ─── Empty state ───────────────────────────────────────────────────────────
 
-function ChemistryEmpty({ message }: { message: string }) {
+export function ChemistryEmpty({ message }: { message: string }) {
   return (
     <BroadcastPanel
       intensity="soft"

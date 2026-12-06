@@ -14,6 +14,7 @@ import {
   getPlayerWithWithoutSplits,
   getPlayerPairs,
   getPairWinMatrix,
+  getLineChemistry,
   getHistoricalClubTeamStats,
   getHistoricalClubTeamStatsBatch,
   getLiveTeamStatsByMode,
@@ -27,6 +28,7 @@ import { RecordStrip } from '@/components/home/record-strip'
 import { WithWithoutTable, BestPairsTable } from '@/components/stats/chemistry-tables'
 import { ChemistrySection } from '@/components/stats/chemistry-section'
 import { PairWinMatrix } from '@/components/stats/pair-win-matrix'
+import { LinesTab, type LinesTabResult } from '@/components/stats/lines-tab'
 import { TeamHistoryTable, TeamHistoryUnavailable } from '@/components/stats/team-history-table'
 import { TitleSelector, ModeFilter, EmptyState } from '@/components/title-selector'
 import { resolveTitleFromSlug } from '@/lib/title-resolver'
@@ -156,6 +158,17 @@ async function ActiveStats({
     teamGoalieAggregates = null
   }
 
+  // Lines tab of the chemistry section. Its own failure boundary: a failed read
+  // shows "not available" in that tab and the rest of the page is unaffected.
+  // Null = a mode with no lines (3s).
+  const linesResult: LinesTabResult = await getLineChemistry(gameTitle.id, gameMode).then(
+    (lines) => ({ status: 'ok' as const, lines }),
+    (error: unknown) => {
+      console.error('[stats] Lines tab unavailable', error)
+      return { status: 'error' as const }
+    },
+  )
+
   const offenseHasData = teamShotAggregates?.shotsIce.some((v) => v > 0) ?? false
   const defenseHasData = teamGoalieAggregates?.shotsIce.some((v) => v > 0) ?? false
   // A title/mode with no games shows the empty state alone, not empty modules under it.
@@ -239,6 +252,13 @@ async function ActiveStats({
             <ChemistrySection
               withWithout={<WithWithoutTable rows={withWithoutRows} />}
               bestPairs={<BestPairsTable rows={pairRows} />}
+              lines={
+                <LinesTab
+                  result={linesResult}
+                  titleName={gameTitle.name}
+                  allModes={gameMode === null}
+                />
+              }
               matrix={
                 <PairWinMatrix
                   data={pairWinMatrix}

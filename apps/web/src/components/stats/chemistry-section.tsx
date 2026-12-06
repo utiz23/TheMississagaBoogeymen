@@ -3,12 +3,12 @@
 import { useId, useState, type ReactNode } from 'react'
 import { SectionHeader } from '@/components/ui/section-header'
 
-type TabId = 'with-without' | 'best-pairs' | 'matrix'
+type TabId = 'with-without' | 'best-pairs' | 'matrix' | 'lines'
 
 interface Tab {
   id: TabId
   label: string
-  /** Tab text on phones (≤720px), where the long label wraps to 3 lines. */
+  /** Tab text below 1024px, where 4 long labels do not fit on one line. */
   short: string
   description: string
 }
@@ -32,6 +32,12 @@ const TABS: Tab[] = [
     short: 'With / w/o',
     description: 'Per-player team-record split — games with vs without each player',
   },
+  {
+    id: 'lines',
+    label: 'Lines',
+    short: 'Lines',
+    description: 'Forward lines and defence pairs — games together, record and goals',
+  },
 ]
 
 interface Props {
@@ -41,19 +47,20 @@ interface Props {
   withWithout: ReactNode
   bestPairs: ReactNode
   matrix: ReactNode
+  lines: ReactNode
 }
 
 /**
- * Tabbed Chemistry section. Three sub-tables (pair matrix, best pairs,
- * with/without) used to stack as separate `<ChemistrySection>` blocks; here
- * they share a single section header + tab bar so the page reads as one
- * coherent chemistry module instead of three.
+ * Tabbed Chemistry section. Four views (pair matrix, best pairs, with/without,
+ * lines); the first three used to stack as separate `<ChemistrySection>`
+ * blocks. Here they share a single section header + tab bar so the page reads
+ * as one coherent chemistry module.
  *
  * The Pair Win Matrix is the default tab — it's the most polished view and
- * the broadest answer to "how does this roster mesh." The other two are
+ * the broadest answer to "how does this roster mesh." The others are
  * deeper drilldowns surfaced on demand.
  */
-export function ChemistrySection({ withWithout, bestPairs, matrix }: Props) {
+export function ChemistrySection({ withWithout, bestPairs, matrix, lines }: Props) {
   const [active, setActive] = useState<TabId>('matrix')
   const idBase = useId()
   // The lookup falls back to a hard-coded default rather than asserting non-null,
@@ -93,8 +100,9 @@ export function ChemistrySection({ withWithout, bestPairs, matrix }: Props) {
                 'flex-1 px-4 py-3 font-condensed text-sm font-bold uppercase tracking-[0.20em] transition-colors',
                 // Phone (≤720px — Tailwind's max-[721px] means width < 721):
                 // single-line short labels at 44px tap height, hairline
-                // separators (design pair-win-matrix-mobile).
-                'max-[721px]:min-h-11 max-[721px]:px-1.5 max-[721px]:py-0 max-[721px]:text-xs max-[721px]:tracking-[0.14em]',
+                // separators (design pair-win-matrix-mobile). The tracking is
+                // tight so 4 tabs stay on one line at 390px.
+                'max-[721px]:min-h-11 max-[721px]:px-1 max-[721px]:py-0 max-[721px]:text-xs max-[721px]:tracking-[0.08em]',
                 'max-[721px]:border-r max-[721px]:border-r-zinc-700 max-[721px]:last:border-r-0',
                 'border-b-2 -mb-px',
                 isActive
@@ -102,8 +110,8 @@ export function ChemistrySection({ withWithout, bestPairs, matrix }: Props) {
                   : 'border-transparent text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200',
               ].join(' ')}
             >
-              <span className="max-[721px]:hidden">{t.label}</span>
-              <span className="min-[721px]:hidden">{t.short}</span>
+              <span className="max-lg:hidden">{t.label}</span>
+              <span className="lg:hidden">{t.short}</span>
             </button>
           )
         })}
@@ -115,6 +123,7 @@ export function ChemistrySection({ withWithout, bestPairs, matrix }: Props) {
         {active === 'matrix' ? matrix : null}
         {active === 'best-pairs' ? bestPairs : null}
         {active === 'with-without' ? withWithout : null}
+        {active === 'lines' ? lines : null}
       </div>
     </section>
   )

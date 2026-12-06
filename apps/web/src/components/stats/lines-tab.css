@@ -1,0 +1,5 @@
+/* Lines tab: the "Show all" toggle (lines-show-all.tsx) sets data-expanded on
+   the wrapper; rows and cards past the top few carry .lines-extra. */
+.lines-reveal[data-expanded='false'] .lines-extra {
+  display: none;
+}
