@@ -1,6 +1,6 @@
 # Task: Depth chart revamp: 3 layout options to preview
 
-- **State:** Running
+- **State:** Picked P3; build on `work/depth-chart-p3`
 - **Lane:** Web (`apps/web` only: new preview routes and new components; no change to `/roster` yet)
 - **Risk:** low (preview routes on a branch; never merged as previews)
 - **Slug:** depth-chart-options (branch `work/depth-chart-options`)
@@ -36,3 +36,7 @@ them skaters). On a phone the full grid shrinks to number tiles.
   rules (P1 main only, P2 best fit, P3 main first then fill with unshown players, P4 at most 2 cards a player; 0-game
   players after players with games) plus B's depth-by-position table in a closed drop-down under the chart. C shelved
   (code stays on the branch).
+- 2026-12-05 Lead3: round 2 built (`5abba4c4`, `214ffd89`, `63fd35ab`): P1-P4 on the live `DepthChart` + closed
+  "Depth by position" drop-down; on 12-05 data P1 = P2 (10 cards, 0-game players on Line 2), P3/P4 17 cards, at most
+  2 a player, 0-game players on Line 4. Operator: "p3". Build for `/roster` started on `work/depth-chart-p3` (on top
+  of `work/chemistry-lines`, which sits on `work/web-gamesheet-stats`); preview routes are not shipped.
