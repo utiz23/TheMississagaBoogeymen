@@ -403,6 +403,10 @@ journal. The press cards reuse them.
 5. **Card E: the world reacts and starts things (R7, R8, R9).** The three Ready tasks (conduct
    ladder, media scenes, send-down threat) built on the cards, then the daily desk meeting. This
    card can be split in two.
+   - **Added 12-05 (operator, live #chel):** Sully as players' PR agent in the press channel ("his purpose");
+     public contract claims get an answer once the front office is live (12-05: "the GM knows im up for the
+     supermax after this season, hes writing the check as we speak" got nothing): Ray/Dot reply in character
+     without private talk numbers, Sully backs his client, reporters may quote the claim in the next scrum.
 
 ## 5. Decisions for the operator
 
