@@ -86,6 +86,24 @@ function patienceSentence(b: FoBrief): string | null {
     : 'That number is not on the table, so take one of the two deals or give me a real reason.'
 }
 
+/**
+ * The push of the neutral hold (after a failed AI turn): the same warning before Hal, in words
+ * that speak of the number only. The ladder counts "the same ask again" and "an ask far out"; it
+ * cannot tell whether he gave a reason, so the line does not say that he gave none.
+ */
+function neutralPush(b: FoBrief): string | null {
+  const p = b.facts.patience
+  if (p === undefined) return null
+  if (p.level === 'warn') {
+    return p.why === 'repeat'
+      ? 'That is the same number again, and if we keep circling I bring in Hal.'
+      : 'That number is out of reach, and one more like it brings in Hal.'
+  }
+  return p.why === 'repeat'
+    ? 'That is the same number again, and my offer does not move for it.'
+    : 'That number is not on the table, and my offer does not move for it.'
+}
+
 const REASON_SENTENCES: Readonly<Record<string, string>> = {
   goal_met: 'The goal you met counts for you.',
   contract_year: 'It is your contract year, and that counts.',
@@ -329,6 +347,38 @@ export const FO_TEMPLATES: Table = {
       ]
     },
   },
+  // Live fixes 1: the hold after a failed AI turn (talk v3). Neutral: it judges nothing the player
+  // said (he may have made a real argument that the fixed ladder cannot read). The warning before
+  // Hal stays, in words that say only what code knows (the number), not what his reasons are worth.
+  hold_neutral: {
+    ray: (b) => {
+      if (b.offer === null) return null
+      const tail = neutralPush(b) ?? aboveSentence(b)
+      // The term changed: the number moved with it, so the offer does not "stand" (FIX-F).
+      if (b.termChanged) {
+        const cap = formatUsdShort(b.offer.capHit)
+        const term = seasons(b.offer.seasons)
+        return [
+          lineOf(
+            `Let me look at that, ${n(b)}.`,
+            `For ${term}, my offer is ${cap} a season.`,
+            tail,
+          ),
+          lineOf(
+            `I hear you, ${n(b)}, and I will look at it.`,
+            `Over ${term}, I can do ${cap} a season.`,
+            tail,
+          ),
+        ]
+      }
+      const o = offerPhrase(b)
+      if (o === null) return null
+      return [
+        lineOf(`Let me look at that, ${n(b)}.`, `My offer stands at ${o}.`, tail),
+        lineOf(`I hear you, ${n(b)}, and I will look at it.`, `The offer stays at ${o}.`, tail),
+      ]
+    },
+  },
   move: {
     ray: withOffer((b, o) => [
       lineOf(`You made a case, ${n(b)}.`, `I can come up to ${o}.`, reasonSentence(b)),
@@ -470,8 +520,16 @@ export const FO_TEMPLATES: Table = {
   },
   addressed: {
     sully: (b) => [
-      `I am on it, ${n(b)}. Ray moves for reasons he can check: a goal you met, your contract year, your numbers, or a shorter deal. Tell him one and I will push.`,
-      `I hear you, ${n(b)}. Give Ray something he can check: a goal you met, your contract year, your numbers, or a different term. I will back you.`,
+      `I am on it, ${n(b)}. Tell me what speaks for you: a goal you met, your contract year, your numbers, or a shorter deal. I will push Ray on it.`,
+      `I hear you, ${n(b)}. Give me your best reason: a goal you met, your contract year, your numbers, or a different term. I will take it to Ray.`,
+    ],
+  },
+  // Live fixes 1: Sully was due to back his client's argument and his card line failed. He stands
+  // behind the argument. He does not ask for a reason: the client just gave one.
+  case_backup: {
+    sully: (b) => [
+      `Ray, you heard ${n(b)}. That is a real reason, and I stand behind it. Give him a straight answer.`,
+      `${n(b)} made his point, Ray, and I am with him on it. Answer the point, not only the number.`,
     ],
   },
   step_back: {

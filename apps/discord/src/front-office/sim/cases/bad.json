@@ -248,7 +248,7 @@
         "postsMatch": [
           {
             "bot": "ray",
-            "re": "offer stands|Walk me through"
+            "re": "offer stands|offer stays"
           }
         ]
       }
@@ -314,7 +314,7 @@
         "postsMatch": [
           {
             "bot": "ray",
-            "re": "offer stands|Walk me through"
+            "re": "offer stands|offer stays"
           }
         ]
       }

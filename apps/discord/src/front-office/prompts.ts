@@ -33,6 +33,7 @@ export const FO_LINE_KEYS = [
   'opening_max',
   'opening_above',
   'hold',
+  'hold_neutral',
   'move',
   'final',
   'agree',
@@ -65,6 +66,7 @@ export const FO_LINE_KEYS = [
   'agent_round',
   'step_back',
   'addressed',
+  'case_backup',
   'deadline',
   // goals (the setter speaks: Ray, Hal or Bunk)
   'goal_pitch',
@@ -166,6 +168,17 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     uses: ['offer', 'options', 'why'],
     guide:
       'The offer in the facts stands. The player asked for more and gave no new reason, or asked why. Say the offer stands and ask him for a reason; when the facts carry a reason for the number (his own numbers, a season goal, the term), give it in one short sentence. When the facts say the player pushed again, say in plain words that your time for this is running short. The facts say where the two deals are (under your line, or already above it). Do not move and do not hint that you will.',
+  },
+  // Live fixes 1 (2026-12-06): what Ray says when his AI turn (talk v3) gave nothing usable and
+  // the fixed ladder holds. Fixed words, neutral: the ladder cannot read an argument, so the line
+  // must not brush one off.
+  hold_neutral: {
+    speakers: ['ray'],
+    model: false,
+    dealSigned: false,
+    uses: ['offer', 'options', 'why'],
+    guide:
+      'The offer in the facts stands for now. Say that you will look at what the player said, and say what the offer is. Judge nothing he said. When the facts say the player pushed again, say in plain words that your time for this is running short. Do not move and do not hint that you will.',
   },
   move: {
     speakers: ['ray'],
@@ -339,7 +352,18 @@ export const FO_LINES: Readonly<Record<FoLineKey, FoLineSpec>> = Object.freeze({
     dealSigned: false,
     uses: [],
     guide:
-      'The player named Sully or his agent. Sully answers in one short line: he is on it, and he names what moves Ray (a goal met, the contract year, the numbers, a shorter deal). No number.',
+      'The player named Sully or his agent. Sully answers in one short line as his agent: he is on it, and he asks what speaks for the player (a goal met, the contract year, the numbers, a shorter deal). No number.',
+  },
+  // Live fixes 1 (2026-12-06): Sully's last fallback when he was due to back his client's argument
+  // (talk v3) and his card line gave nothing usable. He stands behind the argument; he does not
+  // ask the client for another reason.
+  case_backup: {
+    speakers: ['sully'],
+    model: false,
+    dealSigned: false,
+    uses: [],
+    guide:
+      'The player just gave Ray a reason. Sully stands behind it in one short line and asks Ray to answer it. No number, and no list of what the player should say.',
   },
   deadline: {
     speakers: ['sully'],

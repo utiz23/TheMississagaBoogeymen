@@ -300,11 +300,13 @@ void test('Sully, addressed: one in-voice line with no number, no promise, no de
   assert.ok(
     variants.some((t) =>
       t.startsWith(
-        'I am on it, Player A. Ray moves for reasons he can check: a goal you met, your contract year, your numbers, or a shorter deal. Tell him one and I will push.',
+        'I am on it, Player A. Tell me what speaks for you: a goal you met, your contract year, your numbers, or a shorter deal. I will push Ray on it.',
       ),
     ),
   )
   for (const t of variants) {
+    // Live fixes 1: an agent's words, not the rule book's ("something he can check").
+    assert.doesNotMatch(t, /\bcheck/i, t)
     assert.doesNotMatch(t, /\d/, t)
     assert.deepEqual(lineProblems(t, briefContext(brief)), [], t)
   }

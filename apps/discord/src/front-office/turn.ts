@@ -1556,7 +1556,9 @@ async function runTurnBody(
   const view: FoDecisionView = decision
   if (card !== null && sullySpokeFirst) {
     // Talk v3: Sully speaks before Ray (for his client in agent mode, when called, or to back a case).
-    const key: FoLineKey = sullyPre === 'agent' ? 'agent_round' : 'addressed'
+    // His fixed line when the card line failed: a backed case never gets the "tell me a reason" line.
+    const key: FoLineKey =
+      sullyPre === 'agent' ? 'agent_round' : sullyPre === 'case' ? 'case_backup' : 'addressed'
     await speak(rt, c, {
       speaker: 'sully',
       key,
@@ -1632,7 +1634,11 @@ async function runTurnBody(
   }
 
   // Ray: not when Dot's answer was the whole reply, and not when the cap stopped the deal.
-  const rayKey = RAY_KEY[decision.stance]
+  // After a failed AI turn (talk v3) a hold is the neutral fixed line: the ladder cannot read an
+  // argument, so its "that's a number, not an argument" would brush off a player who made one.
+  const ladderKey = RAY_KEY[decision.stance]
+  const rayKey: FoLineKey | null =
+    card !== null && card.decision === null && ladderKey === 'hold' ? 'hold_neutral' : ladderKey
   const dotWasTheAnswer = dotSpoke && decision.stance === 'reply_only' && rayReply === null
   if (rayKey !== null && capBlocked === null && !dotWasTheAnswer) {
     // Talk v2: the reasons Ray may give (his own numbers when asked why; the push when patience fell),
