@@ -161,3 +161,65 @@ void test('overrides: models, poll interval, Chel role, monthly limit', () => {
   assert.ok(bad.ok)
   assert.equal(bad.config.chelRoleId, CHEL_ROLE_ID)
 })
+
+// ── media scenes (task press-fo-media) ───────────────────────────────────────
+
+const MEDIA_ENV = { ...FULL_ENV, PRESS_TOKEN_BARLOW: 'SECRET-PRESS-barlow' }
+
+void test('FO_MEDIA_MODE unset ⇒ media off (fail closed); the rest of the config is unchanged', () => {
+  for (const v of [undefined, '', 'on', 'TRIAL', ' live', 'true', '1']) {
+    const r = loadFoConfig({ ...FULL_ENV, FO_MODE: 'live', FO_MEDIA_MODE: v })
+    assert.ok(r.ok, `FO_MEDIA_MODE=${String(v)}`)
+    assert.equal(r.config.media?.mode, 'off', `FO_MEDIA_MODE=${String(v)}`)
+    assert.equal(r.config.mode, 'live')
+  }
+})
+
+void test('FO_MEDIA_MODE=trial ⇒ scenes post only in the test channel, also when the front office is live', () => {
+  for (const foMode of [undefined, 'live']) {
+    const r = loadFoConfig({ ...MEDIA_ENV, FO_MODE: foMode, FO_MEDIA_MODE: 'trial' })
+    assert.ok(r.ok)
+    assert.equal(r.config.media?.mode, 'trial')
+    assert.equal(r.config.media?.channelId, TEST_CH)
+  }
+})
+
+void test('FO_MEDIA_MODE=live needs FO_MODE=live too; with a trial front office it is trial (test channel)', () => {
+  const live = loadFoConfig({ ...MEDIA_ENV, FO_MODE: 'live', FO_MEDIA_MODE: 'live' })
+  assert.ok(live.ok)
+  assert.equal(live.config.media?.mode, 'live')
+  assert.equal(live.config.media?.channelId, LIVE_CH)
+  const trial = loadFoConfig({ ...MEDIA_ENV, FO_MEDIA_MODE: 'live' })
+  assert.ok(trial.ok)
+  assert.equal(trial.config.media?.mode, 'trial')
+  assert.equal(trial.config.media?.channelId, TEST_CH)
+})
+
+void test('media trial with no valid test channel ⇒ media off with a problem that names the variable only', () => {
+  const r = loadFoConfig({
+    ...MEDIA_ENV,
+    FO_MODE: 'live',
+    FO_MEDIA_MODE: 'trial',
+    FO_TEST_CHANNEL_ID: 'not-an-id',
+  })
+  assert.ok(r.ok, 'a media problem never stops the front office')
+  assert.equal(r.config.media?.mode, 'off')
+  assert.deepEqual(r.config.media?.problems, ['FO_TEST_CHANNEL_ID is unset or not a Discord ID'])
+})
+
+void test('media reads the reporter tokens (PRESS_TOKEN_*); a missing one is skipped, a token is never in a problem', () => {
+  const r = loadFoConfig({
+    ...FULL_ENV,
+    FO_MEDIA_MODE: 'trial',
+    PRESS_TOKEN_BARLOW: 'SECRET-PRESS-barlow',
+    PRESS_TOKEN_MERCER: '  ',
+  })
+  assert.ok(r.ok)
+  assert.deepEqual(r.config.media?.reporterTokens, { barlow: 'SECRET-PRESS-barlow' })
+  assert.deepEqual(r.config.media?.problems, [])
+  const none = loadFoConfig({ ...FULL_ENV, FO_MEDIA_MODE: 'trial' })
+  assert.ok(none.ok)
+  assert.equal(none.config.media?.mode, 'off')
+  assert.deepEqual(none.config.media?.problems, ['no PRESS_TOKEN_* reporter token is set'])
+  assert.ok(!JSON.stringify(none.config.media).includes('SECRET'))
+})

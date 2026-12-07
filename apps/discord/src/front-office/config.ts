@@ -1,3 +1,4 @@
+import { REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import { amountOr, intOr, trimSlash } from '../env-parse.ts'
 import { CHEL_ROLE_ID } from '../press/config.ts'
 
@@ -20,6 +21,23 @@ export const FO_BOT_NAMES: Readonly<Record<FoBotId, string>> = {
 }
 
 export type FoMode = 'trial' | 'live'
+
+/**
+ * Media scenes (task press-fo-media): a reporter questions Ray, Bunk, Sully or Hal in a short public
+ * thread. `FO_MEDIA_MODE`: `off` (default, fail closed), `trial` (the test channel only) or `live`.
+ * Live needs the front office itself live (`FO_MODE=live`); else it is trial.
+ */
+export type FoMediaMode = 'off' | 'trial' | 'live'
+
+export interface FoMediaConfig {
+  mode: FoMediaMode
+  /** The only channel a scene posts in (and threads under it): the test channel in trial. */
+  channelId: string
+  /** The reporters' own bot tokens (`PRESS_TOKEN_<ID>`); a reporter without one never asks. */
+  reporterTokens: Partial<Record<ReporterId, string>>
+  /** Why media is off although it was asked for (variable names only, never a value). */
+  problems: string[]
+}
 
 export interface FoConfig {
   mode: FoMode
@@ -53,6 +71,8 @@ export interface FoConfig {
   rayModel?: string
   /** Talk v3: the most AI turns of Ray per talk (`FO_MAX_AI_TURNS`, default 14): a spend stop. */
   maxAiTurns?: number
+  /** Media scenes. Absent (a test fake) = off. */
+  media?: FoMediaConfig
 }
 
 type Env = Record<string, string | undefined>
@@ -63,6 +83,47 @@ const DISCORD_ID_RE = /^[0-9]{17,20}$/
 /** Live only on exactly `live`. Anything else is trial (fail-closed). */
 export function foMode(env: Env): FoMode {
   return env['FO_MODE'] === 'live' ? 'live' : 'trial'
+}
+
+/** Media: `live` only on exactly `live` with a live front office; `trial` on `trial` (or `live` in a trial front office); else off. */
+export function foMediaMode(env: Env, mode: FoMode): FoMediaMode {
+  const v = env['FO_MEDIA_MODE']
+  if (v === 'live') return mode === 'live' ? 'live' : 'trial'
+  return v === 'trial' ? 'trial' : 'off'
+}
+
+/** The env variable of one reporter's token, e.g. `PRESS_TOKEN_BARLOW` (the press service's). */
+export const pressTokenVar = (id: ReporterId): string => `PRESS_TOKEN_${id.toUpperCase()}`
+
+/**
+ * The media part of the config. A problem never stops the front office: media is off and the
+ * problem (a variable name) is logged once by the service.
+ */
+export function loadFoMediaConfig(env: Env, mode: FoMode, liveChannelId: string): FoMediaConfig {
+  const asked = foMediaMode(env, mode)
+  const reporterTokens: Partial<Record<ReporterId, string>> = {}
+  for (const id of REPORTER_IDS) {
+    const t = env[pressTokenVar(id)]?.trim() ?? ''
+    if (t !== '') reporterTokens[id] = t
+  }
+  const off = (problems: string[]): FoMediaConfig => ({
+    mode: 'off',
+    channelId: '',
+    reporterTokens: {},
+    problems,
+  })
+  if (asked === 'off') return off([])
+  const problems: string[] = []
+  let channelId = liveChannelId
+  if (asked === 'trial') {
+    channelId = env['FO_TEST_CHANNEL_ID']?.trim() ?? ''
+    if (!DISCORD_ID_RE.test(channelId))
+      problems.push('FO_TEST_CHANNEL_ID is unset or not a Discord ID')
+  }
+  if (Object.keys(reporterTokens).length === 0)
+    problems.push('no PRESS_TOKEN_* reporter token is set')
+  if (problems.length > 0) return off(problems)
+  return { mode: asked, channelId, reporterTokens, problems: [] }
 }
 
 /** The env variable of one bot's token, e.g. `FO_TOKEN_RAY`. */
@@ -126,6 +187,7 @@ export function loadFoConfig(
       talkEngine: env['FO_TALK_ENGINE']?.trim() === 'ladder' ? 'ladder' : 'cards',
       rayModel: env['FO_RAY_MODEL']?.trim() || env['FO_MODEL']?.trim() || 'claude-sonnet-5-5',
       maxAiTurns: Math.max(1, intOr(env['FO_MAX_AI_TURNS'], 14)),
+      media: loadFoMediaConfig(env, mode, channelId),
     },
   }
 }
