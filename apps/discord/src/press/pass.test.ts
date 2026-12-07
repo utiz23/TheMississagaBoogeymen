@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { MemberReturn } from '@eanhl/db/news'
 import { runPressPass } from './pass.ts'
 import {
   NOW,
@@ -590,4 +591,80 @@ void test('CF2: the ping limit and the GM rules still apply to a big moment (3 p
   }
   await runPressPass(t.deps, config('live'))
   assert.equal(pings(t.sent).length, 0)
+})
+
+// ── A long-absence return is a big moment (operator, 2026-12-06) ─────────────
+
+const RETURN_FOUND = (over: Partial<MemberReturn> = {}): MemberReturn => ({
+  playerId: 1,
+  name: 'Skater A',
+  matchId: 90001,
+  playedAt: new Date('2026-10-12T20:00:00Z'),
+  previousMatchId: 3394,
+  gapDays: 36,
+  clubGamesMissed: 48,
+  long: true,
+  ...over,
+})
+const withReturns = (t: ReturnType<typeof setup>, found: MemberReturn[]): void => {
+  Object.assign(t.store, {
+    returnsOf: async (ids: readonly number[]) =>
+      new Map(ids.map((id) => [id, found.filter((f) => f.matchId === id)] as const)),
+  })
+}
+
+void test('return: a long-absence return is a big moment: the scrum opens at big and the picked player is pinged', async () => {
+  const t = setup()
+  withReturns(t, [RETURN_FOUND()])
+  liveRecap(t.store)
+  await runPressPass(t.deps, config('live'))
+  assert.equal(t.store.scrums[0]!.buzzLevel, 'big')
+  assert.equal(t.store.people.length, 1)
+  assert.equal(t.store.people[0]!.requestedBy, 'auto')
+  assert.equal(pings(t.sent).length, 1)
+})
+
+void test('return: a short gap is no big moment (the scrum opens at quiet, nobody is pinged)', async () => {
+  const t = setup()
+  withReturns(t, [RETURN_FOUND({ long: false, gapDays: 12, clubGamesMissed: 5 })])
+  liveRecap(t.store)
+  await runPressPass(t.deps, config('live'))
+  assert.equal(t.store.scrums[0]!.buzzLevel, 'quiet')
+  assert.equal(t.store.people.length, 0)
+})
+
+void test('return: a return of a player who is not on the sheet is no big moment', async () => {
+  const t = setup()
+  withReturns(t, [RETURN_FOUND({ playerId: 4242, name: 'Guest' })])
+  liveRecap(t.store)
+  await runPressPass(t.deps, config('live'))
+  assert.equal(t.store.scrums[0]!.buzzLevel, 'quiet')
+  assert.equal(t.store.people.length, 0)
+})
+
+void test('return: a return never lowers a game that is already historic, and a Club Finals huge stays huge', async () => {
+  const hist = setup({ response: bigResponse() })
+  withReturns(hist, [RETURN_FOUND()])
+  liveRecap(hist.store)
+  await runPressPass(hist.deps, config('live'))
+  assert.equal(hist.store.scrums[0]!.buzzLevel, 'historic')
+
+  const t = setup()
+  withReturns(t, [RETURN_FOUND()])
+  t.store.clubFinals.set(90001, { ...FINALS_BASE, round: 4, isFinal: true })
+  liveRecap(t.store)
+  await runPressPass(t.deps, config('live'))
+  assert.equal(t.store.scrums[0]!.buzzLevel, 'huge')
+})
+
+void test('return: a failed read is logged and the scrum is made as before (quiet, no ping)', async () => {
+  const t = setup()
+  Object.assign(t.store, {
+    returnsOf: () => Promise.reject(new Error('relation does not exist')),
+  })
+  liveRecap(t.store)
+  await runPressPass(t.deps, config('live'))
+  assert.equal(t.store.scrums[0]!.buzzLevel, 'quiet')
+  assert.equal(t.store.people.length, 0)
+  assert.ok(t.logs.some((l) => l.includes('return state not read')))
 })

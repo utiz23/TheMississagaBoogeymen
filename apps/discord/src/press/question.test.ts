@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { MemberReturn } from '@eanhl/db/news'
 import type { ModelCall } from '../news/writer.ts'
 import { oct12Response } from '../news/test-fixtures.ts'
 import { runPressPass } from './pass.ts'
@@ -471,6 +472,61 @@ void test('L3: a failed read of the pinned storyline leaves the question as befo
   assert.ok(!write.user.includes('The hits gap'))
   assert.equal(
     t.sent.at(-1)!.msg.content,
+    `<@${USER_A}> Skater A, what changed after the first period?`,
+  )
+})
+
+// ── A long-absence return (operator, 2026-12-06) ─────────────────────────────
+
+const RETURN_FOUND: MemberReturn = {
+  playerId: 1,
+  name: 'Skater A',
+  matchId: 90001,
+  playedAt: new Date('2026-10-12T20:00:00Z'),
+  previousMatchId: 3394,
+  gapDays: 36,
+  clubGamesMissed: 48,
+  long: true,
+}
+
+void test('return: the scrum question gets the return as a desk note with the counted numbers', async () => {
+  const reqs: Parameters<ModelCall>[0][] = []
+  const t = setup({
+    model: capturingModel(reqs, 'Skater A, how did it feel to be back after 36 days?'),
+  })
+  const personId = await scrumWithPerson(t)
+  Object.assign(t.store, {
+    returnsOf: async () => new Map([[90001, [RETURN_FOUND]]]),
+  })
+  await startScrumQuestion(t.deps, config('live'), personId)
+  const write = reqs.find((r) => r.purpose === 'write')!
+  assert.ok(
+    write.user.includes(
+      'Return: Skater A is back after a long absence. He missed 48 club games and had been out for 36 days.',
+    ),
+  )
+})
+
+void test('return: a short gap or a failed read leaves the question as before', async () => {
+  const reqs: Parameters<ModelCall>[0][] = []
+  const t = setup({ model: capturingModel(reqs, 'Skater A, what changed after the first period?') })
+  const personId = await scrumWithPerson(t)
+  Object.assign(t.store, {
+    returnsOf: async () => new Map([[90001, [{ ...RETURN_FOUND, long: false }]]]),
+  })
+  await startScrumQuestion(t.deps, config('live'), personId)
+  assert.ok(!reqs.find((r) => r.purpose === 'write')!.user.includes('Return:'))
+
+  const reqs2: Parameters<ModelCall>[0][] = []
+  const t2 = setup({
+    model: capturingModel(reqs2, 'Skater A, what changed after the first period?'),
+  })
+  const personId2 = await scrumWithPerson(t2)
+  Object.assign(t2.store, { returnsOf: () => Promise.reject(new Error('boom')) })
+  await startScrumQuestion(t2.deps, config('live'), personId2)
+  assert.ok(!reqs2.find((r) => r.purpose === 'write')!.user.includes('Return:'))
+  assert.equal(
+    t2.sent.at(-1)!.msg.content,
     `<@${USER_A}> Skater A, what changed after the first period?`,
   )
 })

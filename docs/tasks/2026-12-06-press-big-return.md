@@ -1,6 +1,6 @@
 # Task: A long-absent player's return game is a "Big" event
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Discord (news + press + memory) and Queries (`packages/db/src/news/memory/`)
 - **Risk:** medium (what teammates see on a game night; no migration, no live write)
 - **Slug:** big-return (branch `work/big-return`, worktree `.claude/worktrees/big-return`)
@@ -62,6 +62,12 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-06 Lead4: written from the operator's message. Resume: create the worktree, read `club-finals.ts` and how
   `press/pass.ts` applies its floor, then build `return-moment.ts`.
+- 2026-12-06 task agent: State Running. Built: `detect-absence.ts` (`isLongAbsence` 20 games + 21 nights, `scanReturns`,
+  `returnsOfMatches`, importance 5 for a long return), `return-moment.ts` (+ test), prompts/cycle/press pass/question
+  wiring through an OPTIONAL `returnsOf` store method. Found: the real stores (`news/store.ts`, `press/store.ts`) are
+  outside "May edit", so the live wiring (`returnsOf: await createReturnsReader()`) needs the Lead's OK. Found: Joey's
+  game 3413 has 19 missed club games (30 nights) = NOT long under the 20-game rule. Resume: cycle/press/question tests,
+  dry run, checks.
 
 ## Report (task agent fills when state = Verify)
 

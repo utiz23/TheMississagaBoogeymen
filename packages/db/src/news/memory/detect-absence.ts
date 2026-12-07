@@ -66,9 +66,37 @@ export function detectAbsences(input: AbsenceInput): MemoryEventDraft[] {
   return out
 }
 
-/** A game that ends a gap of 10+ nights, with a club game inside the gap. */
-export function detectReturns(input: AbsenceInput): MemoryEventDraft[] {
-  const out: MemoryEventDraft[] = []
+/**
+ * A long absence (operator, 2026-12-06): the member missed this many club games of the title AND this
+ * many nights passed since his previous game. A return after a long absence is a Big event.
+ */
+export const LONG_ABSENCE_MIN_CLUB_GAMES = 20
+export const LONG_ABSENCE_MIN_DAYS = 21
+/** Importance of a return after a long absence; any other return keeps 3. */
+export const LONG_RETURN_IMPORTANCE = 5
+
+export function isLongAbsence(gapDays: number, clubGamesMissed: number): boolean {
+  return gapDays >= LONG_ABSENCE_MIN_DAYS && clubGamesMissed >= LONG_ABSENCE_MIN_CLUB_GAMES
+}
+
+/** One game that ends a gap of 10+ nights, with a club game inside the gap. All numbers are counted from the input. */
+export interface MemberReturn {
+  playerId: number
+  name: string
+  matchId: number
+  playedAt: Date
+  previousMatchId: number
+  /** Edmonton nights from his previous game to this one. */
+  gapDays: number
+  /** Counted club games of the title played between his previous game and this one. */
+  clubGamesMissed: number
+  /** `isLongAbsence(gapDays, clubGamesMissed)`. */
+  long: boolean
+}
+
+/** Every return in the input, per member in game order. The one source of `detectReturns` and `returnsOfMatches`. */
+export function scanReturns(input: AbsenceInput): MemberReturn[] {
+  const out: MemberReturn[] = []
   for (const member of input.members) {
     const games = sortedAsc(member.games)
     for (let i = 1; i < games.length; i++) {
@@ -79,28 +107,56 @@ export function detectReturns(input: AbsenceInput): MemoryEventDraft[] {
       const clubGamesMissed = clubGamesBetween(input.clubGames, prev.playedAt, game.playedAt)
       if (clubGamesMissed < 1) continue
       out.push({
-        dedupeKey: `return_game:${member.playerId}:${game.matchId}`,
-        kind: 'return_game',
-        source: 'game_data',
-        trust: 'fact',
-        occurredAt: game.playedAt,
-        night: nightKey(game.playedAt),
+        playerId: member.playerId,
+        name: member.name,
         matchId: game.matchId,
-        gameTitleId: input.gameTitleId,
-        subjectPlayerIds: [member.playerId],
-        subjectClub: false,
-        subjectReporter: null,
-        summary: `${member.name} is back after ${gapDays} days away`,
-        data: {
-          returnMatchId: game.matchId,
-          previousMatchId: prev.matchId,
-          gapDays,
-          clubGamesMissed,
-        },
-        importance: 3,
-        expiresAt: null,
+        playedAt: game.playedAt,
+        previousMatchId: prev.matchId,
+        gapDays,
+        clubGamesMissed,
+        long: isLongAbsence(gapDays, clubGamesMissed),
       })
     }
   }
   return out
+}
+
+/** The returns that happened in the given games (a map by match id; matches with none are absent). */
+export function returnsOfMatches(
+  input: AbsenceInput,
+  matchIds: readonly number[],
+): Map<number, MemberReturn[]> {
+  const wanted = new Set(matchIds)
+  const out = new Map<number, MemberReturn[]>()
+  for (const r of scanReturns(input)) {
+    if (!wanted.has(r.matchId)) continue
+    out.set(r.matchId, [...(out.get(r.matchId) ?? []), r])
+  }
+  return out
+}
+
+/** A game that ends a gap of 10+ nights, with a club game inside the gap. Importance 5 after a long absence, else 3. */
+export function detectReturns(input: AbsenceInput): MemoryEventDraft[] {
+  return scanReturns(input).map((r) => ({
+    dedupeKey: `return_game:${r.playerId}:${r.matchId}`,
+    kind: 'return_game' as const,
+    source: 'game_data' as const,
+    trust: 'fact' as const,
+    occurredAt: r.playedAt,
+    night: nightKey(r.playedAt),
+    matchId: r.matchId,
+    gameTitleId: input.gameTitleId,
+    subjectPlayerIds: [r.playerId],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: `${r.name} is back after ${r.gapDays} days away`,
+    data: {
+      returnMatchId: r.matchId,
+      previousMatchId: r.previousMatchId,
+      gapDays: r.gapDays,
+      clubGamesMissed: r.clubGamesMissed,
+    },
+    importance: r.long ? LONG_RETURN_IMPORTANCE : 3,
+    expiresAt: null,
+  }))
 }

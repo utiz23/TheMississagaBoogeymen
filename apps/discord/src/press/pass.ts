@@ -27,6 +27,12 @@ import type {
 } from '@eanhl/db/queries'
 import { acceptButton, type BotMessage } from '../bot-rest.ts'
 import { applyFinalsFloor, type ClubFinalsFacts } from '../club-finals.ts'
+import {
+  applyReturnFloor,
+  returnsOnSheet,
+  type ReturnFacts,
+  type ReturnsOf,
+} from '../return-moment.ts'
 import { benchGameOf, nameBench, personColumns, type BenchPort } from './bench.ts'
 import { payloadForItem, toBotMessage } from '../news/messages.ts'
 import type { ModelCall } from '../news/writer.ts'
@@ -83,6 +89,11 @@ export interface PressStore {
    * without it means no Club Finals moments (the scrum is as before).
    */
   getClubFinalsBadge?(matchId: number): Promise<ClubFinalsFacts | null>
+  /**
+   * A member's return after a long absence (operator, 2026-12-06): the memory detector's returns of
+   * these games (by match id). Optional: a store without it means no return moments (the scrum is as before).
+   */
+  returnsOf?: ReturnsOf
   /**
    * Press Box L3: the storyline the GM pinned (never a closed or unpinned one), or null. Optional: a
    * store without it (or a database with no storyline table yet) means no suggested angle in the
@@ -380,7 +391,20 @@ export async function runPressPass(
         log(`[press] scrums: ${tag}: Club Finals state not read, none used (${reason(err)})`)
       }
     }
-    const plan = applyFinalsFloor(planBuzz(game, res.facts), game, finals)
+    // A member back after a long absence is a big moment too (same floor): the picked player is pinged.
+    let returns: ReturnFacts[] = []
+    if (store.returnsOf !== undefined) {
+      try {
+        returns = returnsOnSheet((await store.returnsOf([matchId])).get(matchId) ?? [], game)
+      } catch (err: unknown) {
+        log(`[press] scrums: ${tag}: return state not read, none used (${reason(err)})`)
+      }
+    }
+    const plan = applyReturnFloor(
+      applyFinalsFloor(planBuzz(game, res.facts), game, finals),
+      game,
+      returns,
+    )
     const asks = await store.gmAsksForMatch(matchId, trial)
     const gmAsk = (await store.gmAskForMatch(matchId, trial)) ?? asks[0]?.playerId ?? null
 

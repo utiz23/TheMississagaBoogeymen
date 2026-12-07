@@ -113,6 +113,14 @@ import {
   type ClubFinalsFacts,
 } from '../club-finals.ts'
 import {
+  applyReturnFloor,
+  returnNumbers,
+  returnsOnSheet,
+  returnTrusted,
+  type ReturnFacts,
+  type ReturnsOf,
+} from '../return-moment.ts'
+import {
   NewsRetryableError,
   NewsStopError,
   budgetLeft,
@@ -194,6 +202,15 @@ export function finalsKeysOf(
   return out
 }
 
+/** The numbers of two optional sets together, or null when both are empty or absent. */
+function unionNumbers(
+  a: ReadonlySet<number> | null,
+  b: ReadonlySet<number> | null,
+): ReadonlySet<number> | null {
+  const all = new Set([...(a ?? []), ...(b ?? [])])
+  return all.size === 0 ? null : all
+}
+
 /** The memory block's numbers together with the Club Finals numbers, or undefined when there are none. */
 function extraNumbersOf(
   finals: ReadonlySet<number> | null,
@@ -223,6 +240,8 @@ function alreadyGiven(parts: {
   pinned?: PinnedStoryline | null
   rels?: readonly RelationshipStory[]
   finalsAttempts?: readonly number[]
+  /** Players whose return the writer's prompt already tells (the memory must not repeat it). */
+  returnPlayerIds?: readonly number[]
   gmNotes?: readonly PressNote[]
 }): MemoryAsk['already'] {
   const idOf = new Map(parts.facts.people.map((p) => [p.name, p.playerId]))
@@ -238,7 +257,7 @@ function alreadyGiven(parts: {
       }),
     ),
     finalsAttempts: new Set(parts.finalsAttempts ?? []),
-    returnPlayerIds: new Set<number>(),
+    returnPlayerIds: new Set(parts.returnPlayerIds ?? []),
     contractPlayerIds: new Set<number>(),
     gmNoteIds: new Set((parts.gmNotes ?? []).map((n) => n.id)),
   }
@@ -340,6 +359,11 @@ export interface NewsStore {
    * (or a database with no Club Finals table yet) means no Club Finals facts and no extra weight.
    */
   clubFinalsOf?(matchIds: readonly number[]): Promise<Map<number, ClubFinalsFacts>>
+  /**
+   * A member's return after a long absence (operator, 2026-12-06): the memory detector's returns of
+   * these games (by match id). Optional: a store without it means no return facts and no extra weight.
+   */
+  returnsOf?: ReturnsOf
   /**
    * Press Box L3: the storyline the GM pinned (never a closed or unpinned one), or null. Optional: a
    * store without it (or a database with no storyline table yet) means no suggested angle.
@@ -1005,13 +1029,23 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
         continue
       }
       const finals = await finalsOfGame(game.matchId, tag)
-      const plan = applyFinalsFloor(planBuzz(game, res.facts), game, finals)
+      const returns = await returnsOfGame(game, tag)
+      const plan = applyReturnFloor(
+        applyFinalsFloor(planBuzz(game, res.facts), game, finals),
+        game,
+        returns,
+      )
       // A Discord rate limit during the send ends the pass but must not cost the game its
       // articles (their jobs are only created here): write them, then stop (I2).
-      if ((await writeGame(jobId, tag, res, game, plan, finals)) === 'end' && !sendingStopped) {
+      if (
+        (await writeGame(jobId, tag, res, game, plan, finals, returns)) === 'end' &&
+        !sendingStopped
+      ) {
         return 'end'
       }
-      if ((await gameArticles(res, game, plan, plan.articles, finals)) === 'end') return 'end'
+      if ((await gameArticles(res, game, plan, plan.articles, finals, returns)) === 'end') {
+        return 'end'
+      }
       if (sendingStopped) return 'end'
     }
     // Big-game articles whose job failed earlier (C3a.8): written again under the cap.
@@ -1029,8 +1063,15 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
       const game = res.facts.games.find((g) => String(g.matchId) === matchKey)
       if (game === undefined) continue
       const finals = await finalsOfGame(game.matchId, `game ${matchKey!}`)
-      const plan = applyFinalsFloor(planBuzz(game, res.facts), game, finals)
-      if ((await gameArticles(res, game, plan, [kind as GameArticleKind], finals)) === 'end') {
+      const returns = await returnsOfGame(game, `game ${matchKey!}`)
+      const plan = applyReturnFloor(
+        applyFinalsFloor(planBuzz(game, res.facts), game, finals),
+        game,
+        returns,
+      )
+      if (
+        (await gameArticles(res, game, plan, [kind as GameArticleKind], finals, returns)) === 'end'
+      ) {
         return 'end'
       }
     }
@@ -1044,6 +1085,32 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
    */
   async function finalsOfGame(matchId: number, tag: string): Promise<ClubFinalsFacts | null> {
     return (await finalsOfGames([matchId], tag)).get(matchId) ?? null
+  }
+
+  /**
+   * A member's return after a long absence: the counted facts for the players on this game's sheet. Flavour
+   * and weight: a read error is logged and the game is written without it.
+   */
+  async function returnsOfGame(game: NewsGameFacts, tag: string): Promise<ReturnFacts[]> {
+    return (await returnsOfGames([game], tag)).get(game.matchId) ?? []
+  }
+
+  async function returnsOfGames(
+    games: readonly NewsGameFacts[],
+    tag: string,
+  ): Promise<Map<number, ReturnFacts[]>> {
+    const out = new Map<number, ReturnFacts[]>()
+    if (store.returnsOf === undefined || games.length === 0) return out
+    try {
+      const found = await store.returnsOf(games.map((g) => g.matchId))
+      for (const g of games) {
+        const r = returnsOnSheet(found.get(g.matchId) ?? [], g)
+        if (r.length > 0) out.set(g.matchId, r)
+      }
+    } catch (err: unknown) {
+      log(`${tag}: return state not read, none used (${message(err)})`)
+    }
+    return out
   }
 
   async function finalsOfGames(
@@ -1141,10 +1208,12 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     game: NewsGameFacts,
     plan: BuzzPlan,
     finals: ClubFinalsFacts | null,
+    returns: readonly ReturnFacts[],
   ): Promise<Step> {
     const { facts, forbiddenNames } = res
     const night = facts.key // a game sheet's key is its night (R12)
     const finalsEntries = finals === null ? [] : [{ opponent: null, facts: finals }]
+    const returnEntries = returns.length === 0 ? [] : [{ opponent: null, returns }]
     const now = deps.now()
     // The job is claimed: any error before the write must mark it failed, never leave it pending.
     let posts: PostAssignment[]
@@ -1185,12 +1254,17 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
         facts,
         pinned,
         finalsAttempts: finals === null ? [] : [finals.attempt],
+        returnPlayerIds: returns.map((r) => r.playerId),
       }),
       tag,
     )
-    const finalsOnly = finals === null ? null : finalsNumbers([finals])
+    const finalsOnly = unionNumbers(
+      finals === null ? null : finalsNumbers([finals]),
+      returns.length === 0 ? null : returnNumbers(returns),
+    )
     const trustedLines = [
       ...(finals === null ? [] : finalsTrusted(finalsEntries)),
+      ...returnTrusted(returnEntries),
       ...memoryTrusted(memory),
     ]
     const written = await write(jobId, tag, {
@@ -1202,6 +1276,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           ...ctx,
           takes: takes.filter((t) => offered.flat().includes(t.id)),
           ...(finals === null ? {} : { clubFinals: finalsEntries }),
+          ...(returns.length === 0 ? {} : { returns: returnEntries }),
           ...(pinned === null ? {} : { pinned }),
           ...(memory === null ? {} : { memory }),
         },
@@ -1317,11 +1392,13 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     plan: BuzzPlan,
     kinds: readonly GameArticleKind[],
     finals: ClubFinalsFacts | null,
+    returns: readonly ReturnFacts[],
   ): Promise<Step> {
     if (kinds.length === 0) return 'go'
     const { facts, forbiddenNames } = res
     const night = facts.key
     const finalsEntries = finals === null ? [] : [{ opponent: null, facts: finals }]
+    const returnEntries = returns.length === 0 ? [] : [{ opponent: null, returns }]
     const now = deps.now()
     let writers: { kind: GameArticleKind; reporter: ReporterId }[]
     try {
@@ -1370,12 +1447,17 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           facts,
           pinned,
           finalsAttempts: finals === null ? [] : [finals.attempt],
+          returnPlayerIds: returns.map((r) => r.playerId),
         }),
         tag,
       )
-      const finalsOnly = finals === null ? null : finalsNumbers([finals])
+      const finalsOnly = unionNumbers(
+        finals === null ? null : finalsNumbers([finals]),
+        returns.length === 0 ? null : returnNumbers(returns),
+      )
       const trustedLines = [
         ...(finals === null ? [] : finalsTrusted(finalsEntries)),
+        ...returnTrusted(returnEntries),
         ...memoryTrusted(memory),
       ]
       const written = await write(jobId, tag, {
@@ -1387,6 +1469,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
             ...ctx,
             takes: mine,
             ...(finals === null ? {} : { clubFinals: finalsEntries }),
+            ...(returns.length === 0 ? {} : { returns: returnEntries }),
             ...(pinned === null ? {} : { pinned }),
             ...(memory === null ? {} : { memory }),
           },
@@ -1782,6 +1865,8 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     let background: BackgroundLine[] = []
     /** Club Finals (CF2): CF1's stored state of the night's games, named by opponent (night recaps). */
     let clubFinals: { opponent: string | null; facts: ClubFinalsFacts }[] = []
+    /** A member's return after a long absence: the counted facts of the night's games, named by opponent (night recaps). */
+    let returnEntries: { opponent: string | null; returns: readonly ReturnFacts[] }[] = []
     /** Press Box L3: the GM's pinned storyline as a suggested angle (night recaps). */
     let pinned: PinnedStoryline | null = null
     /** Bot memory (step 1): what the desk remembers for this recap or feature, or null. */
@@ -1829,6 +1914,14 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           return f === undefined ? [] : [{ opponent: g.opponentName, facts: f }]
         })
       }
+      // A return is flavour and weight: when it cannot be read, the recap is written without it.
+      if (kind === 'night') {
+        const byMatch = await returnsOfGames(facts.games, tag)
+        returnEntries = facts.games.flatMap((g) => {
+          const r = byMatch.get(g.matchId)
+          return r === undefined ? [] : [{ opponent: g.opponentName, returns: r }]
+        })
+      }
       // The pinned storyline is flavour: when it cannot be read, the recap is written without it.
       if (kind === 'night') pinned = await pinnedFor(res, tag)
       // A relationship is flavour: when it cannot be read, the piece is written without it.
@@ -1853,6 +1946,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
           pinned,
           rels,
           finalsAttempts: clubFinals.map((c) => c.facts.attempt),
+          returnPlayerIds: returnEntries.flatMap((e) => e.returns.map((r) => r.playerId)),
           gmNotes: press?.gmNotes ?? [],
         }),
         tag,
@@ -1867,6 +1961,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
         ...(rels.length === 0 ? {} : { relationships: rels }),
         ...(background.length === 0 ? {} : { background }),
         ...(clubFinals.length === 0 ? {} : { clubFinals }),
+        ...(returnEntries.length === 0 ? {} : { returns: returnEntries }),
         ...(pinned === null ? {} : { pinned }),
         ...(memory === null ? {} : { memory }),
       }
@@ -1887,6 +1982,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     if (feature === null) {
       const nightTrusted = trustedWithRelationships(press, rels, background, [
         ...finalsTrusted(clubFinals),
+        ...returnTrusted(returnEntries),
         ...memoryTrusted(memory),
       ])
       const written = await write(jobId, tag, {
@@ -1903,7 +1999,10 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
               ? {}
               : { press: { quotes: press.quotes, gmNotes: press.gmNotes.map((n) => n.note) } }),
             ...extraNumbersField(
-              clubFinals.length === 0 ? null : finalsNumbers(clubFinals.map((c) => c.facts)),
+              unionNumbers(
+                clubFinals.length === 0 ? null : finalsNumbers(clubFinals.map((c) => c.facts)),
+                returnNumbers(returnEntries.flatMap((e) => e.returns)),
+              ),
               memory,
             ),
           }),

@@ -19,6 +19,7 @@ import {
 import type { PinnedStoryline, PressNote, PressQuote } from '@eanhl/db/queries'
 import { memoryBlock } from '../memory/format.ts'
 import { finalsBlock, type ClubFinalsFacts } from '../club-finals.ts'
+import { returnBlock, type ReturnFacts } from '../return-moment.ts'
 import { ANGLE_TEXT, type PostAssignment } from './assign.ts'
 import { isBench, quoteSpeaker } from './press-material.ts'
 
@@ -237,6 +238,12 @@ export interface DeskContext {
    * state (CF1), in game order. A night sheet names each game by its opponent. None when absent.
    */
   clubFinals?: readonly { opponent: string | null; facts: ClubFinalsFacts }[]
+  /**
+   * A member's return after a long absence (20+ club games and 21+ nights; operator, 2026-12-06): the
+   * counted facts of the sheet's games that have one, in game order. A night sheet names each game by its
+   * opponent. None when absent.
+   */
+  returns?: readonly { opponent: string | null; returns: readonly ReturnFacts[] }[]
   /**
    * Press Box L3: the storyline the GM pinned, as a SUGGESTED angle (already checked against the sheet's
    * forbidden names). It sits beside the finals, the press room and the confirmed background and
@@ -585,6 +592,8 @@ export function buildGameUserPrompt(args: {
   if (threads !== null) lines.push('', threads)
   const finals = finalsBlock(ctx.clubFinals ?? [])
   if (finals !== null) lines.push('', finals)
+  const returned = returnBlock(ctx.returns ?? [])
+  if (returned !== null) lines.push('', returned)
   const pinned = pinnedStorylineBlock(ctx.pinned)
   if (pinned !== null) lines.push('', pinned)
   const memory = memoryBlock(ctx.memory ?? null, 'game_post')
@@ -726,6 +735,8 @@ export function buildArticleUserPrompt(args: {
   if (threads !== null) lines.push('', threads)
   const finals = finalsBlock(ctx.clubFinals ?? [])
   if (finals !== null) lines.push('', finals)
+  const returned = returnBlock(ctx.returns ?? [])
+  if (returned !== null) lines.push('', returned)
   const pinned = pinnedStorylineBlock(ctx.pinned)
   if (pinned !== null) lines.push('', pinned)
   const memory = memoryBlock(ctx.memory ?? null, 'night')
@@ -772,6 +783,8 @@ export function buildGameArticleUserPrompt(args: {
   if (threads !== null) lines.push('', threads)
   const finals = finalsBlock(ctx.clubFinals ?? [])
   if (finals !== null) lines.push('', finals)
+  const returned = returnBlock(ctx.returns ?? [])
+  if (returned !== null) lines.push('', returned)
   const pinned = pinnedStorylineBlock(ctx.pinned)
   if (pinned !== null) lines.push('', pinned)
   const memory = memoryBlock(ctx.memory ?? null, 'game_article')

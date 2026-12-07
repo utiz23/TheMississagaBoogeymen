@@ -20,6 +20,7 @@ import {
   detectFeuds,
   detectReturns,
   deriveStorylines,
+  returnsOfMatches,
   importGmNotes,
   planClaimChecks,
   reconcileStorylines,
@@ -42,6 +43,7 @@ import type {
   StorylineDraft,
 } from '@eanhl/db/news'
 import { crudeHit } from '../news/crude.ts'
+import type { ReturnsOf } from '../return-moment.ts'
 
 type PressLevel = 'full' | 'easy' | 'out'
 
@@ -329,5 +331,21 @@ export async function createDbMemoryStore(): Promise<MemoryStore> {
     listMemoryEvents: q.listMemoryEvents,
     listMemoryStorylines: q.listMemoryStorylines,
     applyStorylinePlan: q.applyStorylinePlan,
+  }
+}
+
+/**
+ * The news desk's and the press's reader of long-absence returns (operator, 2026-12-06): the memory
+ * detector's own input (`loadAbsenceInput`, read-only) and its own scan (`returnsOfMatches`), so the desk
+ * and the memory journal never disagree. Wire it as `returnsOf` of the news and press stores. The db module
+ * is imported lazily so a test never opens a pool. A game outside the detector's window (the previous club
+ * season of the active title on) has no return.
+ */
+export async function createReturnsReader(now: () => Date = () => new Date()): Promise<ReturnsOf> {
+  const q = await import('@eanhl/db/queries')
+  return async (matchIds) => {
+    if (matchIds.length === 0) return new Map()
+    const input = await q.loadAbsenceInput(now())
+    return input === null ? new Map() : returnsOfMatches(input, matchIds)
   }
 }

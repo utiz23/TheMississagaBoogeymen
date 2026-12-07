@@ -12,6 +12,7 @@ import {
   REPORTER_IDS,
   REPORTERS,
   planBuzz,
+  type MemberReturn,
   type MemoryForWriter,
   type MemoryStoryline,
   type NewsFactsResponse,
@@ -19,6 +20,7 @@ import {
   type ReporterId,
 } from '@eanhl/db/news'
 import { FINALS_START, type ClubFinalsFacts } from '../club-finals.ts'
+import { RETURN_START } from '../return-moment.ts'
 import { WebhookOutcomeUnknownError } from '../webhook.ts'
 import { MEMORY_START } from '../memory/format.ts'
 import {
@@ -2990,6 +2992,245 @@ void test('CF2: a night recap names each Club Finals game by its opponent and ma
     prompt.includes('The game against WestKent Creamers: Game 7 of The Final in Attempt 18'),
   )
   assert.ok(!prompt.includes('The game against Shake N Bake'))
+})
+
+// ── A long-absence return is a Big event (operator, 2026-12-06) ─────────────
+
+/** The memory detector's return of the sheet's player 1 (live game 3447 shape: 36 nights, 48 club games). */
+const RETURN_FOUND = (matchId: number, over: Partial<MemberReturn> = {}): MemberReturn => ({
+  playerId: 1,
+  name: 'Skater A',
+  matchId,
+  playedAt: new Date('2026-10-12T20:00:00Z'),
+  previousMatchId: 3394,
+  gapDays: 36,
+  clubGamesMissed: 48,
+  long: true,
+  ...over,
+})
+
+function returnHarness(
+  found: (matchId: number) => MemberReturn[],
+  deps: Partial<NewsDeps> = {},
+  moreStore: Partial<NewsStore> = {},
+) {
+  const asked: (readonly number[])[] = []
+  const h = harness({
+    candidates: [701],
+    store: {
+      ...moreStore,
+      returnsOf: async (ids) => {
+        asked.push(ids)
+        return new Map(ids.map((id) => [id, found(id)] as const).filter(([, r]) => r.length > 0))
+      },
+    },
+    deps: { writer: longWriter, ...deps },
+  })
+  return { h, asked }
+}
+
+void test('return: a long-absence return makes a normal game big: 3-5 posts and a game story, and the writers get the facts', async () => {
+  const users: string[] = []
+  const { h, asked } = returnHarness((id) => [RETURN_FOUND(id)], {
+    writer: async (req) => {
+      users.push(req.user)
+      return longWriter(req)
+    },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  assert.deepEqual(logs(h.events), [])
+  assert.deepEqual(asked[0], [701])
+  const { posts, articles } = gameItems(h)
+  assert.ok(posts.length >= 3 && posts.length <= 5)
+  assert.equal(articles.length, 1)
+  assert.equal(articles[0]!.featureKind, null) // the game story
+  const facts =
+    'Skater A is back after a long absence. He missed 48 club games and had been out for 36 days.'
+  const prompts = users.filter((u) => u.includes(RETURN_START))
+  assert.equal(prompts.length, 2) // the posts request and the game story request
+  assert.ok(prompts.every((u) => u.includes(facts)))
+})
+
+void test('return: a short gap changes nothing (normal: 2 posts, no article, no return block)', async () => {
+  const users: string[] = []
+  const { h } = returnHarness(
+    (id) => [RETURN_FOUND(id, { long: false, gapDays: 12, clubGamesMissed: 5 })],
+    {
+      writer: async (req) => {
+        users.push(req.user)
+        return longWriter(req)
+      },
+    },
+  )
+  await runNewsCycle(h.deps, h.opts)
+  const { posts, articles } = gameItems(h)
+  assert.equal(posts.length, 2)
+  assert.equal(articles.length, 0)
+  assert.ok(users.every((u) => !u.includes(RETURN_START)))
+})
+
+void test('return: a return of a player who is not on the sheet (guest, AI goalie) changes nothing', async () => {
+  const { h } = returnHarness((id) => [RETURN_FOUND(id, { playerId: 4242, name: 'Guest' })])
+  await runNewsCycle(h.deps, h.opts)
+  const { posts, articles } = gameItems(h)
+  assert.equal(posts.length, 2)
+  assert.equal(articles.length, 0)
+})
+
+void test('return: the stored numbers (48 games, 36 days) pass the number check; without the return the same text fails', async () => {
+  const writer: ModelCall = async (req) => {
+    if (req.schema === GAME_POSTS_SCHEMA) {
+      const r = await longWriter(req)
+      const j = r.json as { posts: { text: string }[] }
+      return {
+        ...r,
+        json: {
+          posts: j.posts.map((p) => ({
+            ...p,
+            text: 'Skater A is back after 36 days and 48 club games.',
+          })),
+        },
+      }
+    }
+    return longWriter(req)
+  }
+  const withReturn = returnHarness((id) => [RETURN_FOUND(id)], { writer })
+  await runNewsCycle(withReturn.h.deps, withReturn.h.opts)
+  assert.equal(withReturn.h.jobs.get('game:701')?.status, 'done')
+  const without = returnHarness(() => [], { writer })
+  await runNewsCycle(without.h.deps, without.h.opts)
+  assert.equal(without.h.jobs.get('game:701')?.status, 'failed')
+  assert.match(without.h.jobs.get('game:701')?.error ?? '', /is not on the fact sheet/)
+})
+
+void test('return: the review gets the return as a true desk note', async () => {
+  const reviews: string[] = []
+  const { h } = returnHarness((id) => [RETURN_FOUND(id)], {
+    writer: async (req) => {
+      if (req.schema === REVIEW_SCHEMA) reviews.push(req.user)
+      return longWriter(req)
+    },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  assert.ok(reviews.length >= 1)
+  assert.ok(
+    reviews.every((u) =>
+      u.includes('Club tracker: Skater A is back after a long absence. He missed 48 club games'),
+    ),
+  )
+})
+
+void test('return: a Club Finals huge game stays huge and the writers get both blocks', async () => {
+  const users: string[] = []
+  const h = harness({
+    candidates: [701],
+    store: {
+      clubFinalsOf: async (ids) => new Map(ids.map((id) => [id, FINALS_ELIMINATED] as const)),
+      returnsOf: async (ids) => new Map(ids.map((id) => [id, [RETURN_FOUND(id)]] as const)),
+    },
+    deps: {
+      writer: async (req) => {
+        users.push(req.user)
+        if (req.schema === GAME_POSTS_SCHEMA) {
+          const r = await longWriter(req)
+          const j = r.json as { posts: { text: string }[] }
+          return {
+            ...r,
+            json: {
+              posts: j.posts.map((p) => ({ ...p, text: 'Game 7 of the final in attempt 18.' })),
+            },
+          }
+        }
+        return longWriter(req)
+      },
+    },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  const { posts, articles } = gameItems(h)
+  assert.ok(posts.length >= 6 && posts.length <= 8)
+  assert.equal(articles.length, 2)
+  assert.ok(users[0]!.includes(FINALS_START))
+  assert.ok(users[0]!.includes(RETURN_START))
+})
+
+void test('return: a read error is logged and the game is written as before', async () => {
+  const h = harness({
+    candidates: [701],
+    store: {
+      returnsOf: async () => {
+        throw new Error('relation does not exist')
+      },
+    },
+    deps: { writer: longWriter },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  assert.ok(logs(h.events).some((l) => l.includes('return state not read, none used')))
+  assert.equal(h.jobs.get('game:701')?.status, 'done')
+  assert.equal(gameItems(h).posts.length, 2)
+})
+
+void test('return: a failed big-game article retried later keeps its return weight and facts', async () => {
+  const users: string[] = []
+  let failArticles = true
+  const { h } = returnHarness((id) => [RETURN_FOUND(id)], {
+    writer: async (req) => {
+      if (req.schema === ARTICLE_SCHEMA) {
+        users.push(req.user)
+        if (failArticles) {
+          const r = await goodWriter(req)
+          return { ...r, json: { ...(r.json as object), paragraphs: ['Too short.'] } }
+        }
+      }
+      return longWriter(req)
+    },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('game_article:701:game')?.status, 'failed')
+  failArticles = false
+  h.state.candidates = []
+  h.deps.store.listGameArticleRetries = async () => ['701:game']
+  users.length = 0
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('game_article:701:game')?.status, 'done')
+  assert.ok(users[0]!.includes(RETURN_START))
+})
+
+void test('return: a night recap names each return game by its opponent and may use the numbers', async () => {
+  const users: string[] = []
+  const h = harness({
+    store: {
+      returnsOf: async (ids) =>
+        new Map(ids.filter((id) => id === 90002).map((id) => [id, [RETURN_FOUND(id)]] as const)),
+    },
+    deps: {
+      writer: async (req) => {
+        users.push(req.user)
+        const r = await goodWriter(req)
+        if (req.schema !== ARTICLE_SCHEMA) return r
+        return {
+          ...r,
+          json: { ...(r.json as object), paragraphs: [`${FILLER} He missed 48 club games.`] },
+        }
+      },
+    },
+  })
+  h.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 91 * MIN) }]
+  h.state.nightGames['2026-10-12'] = 2
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('night:2026-10-12')?.status, 'done')
+  const prompt = users.find((u) => u.includes('whole night'))!
+  assert.ok(prompt.includes(RETURN_START))
+  assert.ok(
+    prompt.includes('The game against WestKent Creamers: Skater A is back after a long absence'),
+  )
+  assert.ok(!prompt.includes('The game against Shake N Bake: Skater A is back'))
+})
+
+void test('return: the memory loader is told the return is already in the prompt', async () => {
+  const m = memoryStore(MEM)
+  const { h } = returnHarness((id) => [RETURN_FOUND(id)], {}, m.store)
+  await runNewsCycle(h.deps, h.opts)
+  assert.deepEqual([...m.asks[0]!.already.returnPlayerIds], [1])
 })
 
 // ── Press Box L3: the pinned storyline is a suggested angle ─────────────────

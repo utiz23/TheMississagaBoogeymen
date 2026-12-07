@@ -654,3 +654,28 @@ Deploy `press` only. No migration, no new switch. `PRESS_TEST_CHANNEL_ID` must b
   `deleteTestNewsItems` removes it with the rest of the test rows.
 - **Not covered:** fan reactions and wire replies on the test recap do nothing (by design: they would
   call the model). Interviews are not part of it.
+
+## A long-absence return is a Big event (task press-big-return, 2026-12-06)
+
+Deploy `news` and `press` (and `memory` if it runs as its own service). No migration, no new switch.
+
+- **Rule:** a member's game is a "long-absence return" when he missed 20 or more counted club games of
+  the title AND 21 or more Edmonton nights passed since his previous game (`isLongAbsence`,
+  `packages/db/src/news/memory/detect-absence.ts`). Members only: a guest, an AI goalie or a player who
+  is not on the game's sheet never counts. The numbers come from the memory detector (`scanReturns`), so
+  the desk, the scrum and the memory journal agree.
+- **Effect:** the game gets at least the **Big** news level (3 to 5 posts and a game story), the same
+  floor as a Club Finals round win. A higher level from another rule stays (Club Finals "huge",
+  historic). A game that ended early stays quiet. The scrum opens with a ping for the picked player (the
+  press uses the same floor). The writers get a RETURN block with one fact line: "<name> is back after a
+  long absence. He missed N club games and had been out for D days." The scrum question gets the same
+  line as a desk note. The memory `return_game` event has importance 5 (3 for a short gap).
+- **A short gap changes nothing.** Example (live data): Joey Flopfish's game 3413 had 30 nights but only
+  19 missed club games, so it is not a long return. Z Wang's game 3447 (36 nights, 48 club games) is.
+- **Limit:** the detector reads games from the start of the previous club season of the active title. A
+  return whose previous game is older than that is not seen.
+- **Wiring:** set `returnsOf` on the news store (`news/store.ts`) and the press store (`press/store.ts`)
+  to `await createReturnsReader()` (`apps/discord/src/memory/pass.ts`, read-only). A store without
+  `returnsOf` behaves as before (no return facts, no extra weight).
+- **To check after the deploy:** the next return game (the log line "return state not read" must not
+  appear); the game's posts show 3 to 5 posts, and the scrum recap pings the picked player.

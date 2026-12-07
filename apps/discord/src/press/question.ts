@@ -1,6 +1,7 @@
 import { REPORTERS, type RelLevel, type NewsFactsResponse, type ReporterId } from '@eanhl/db/news'
 import type { NewsGmAskRow, NewsScrumRow, ScrumPersonDetail } from '@eanhl/db/queries'
 import { finalsFactLines, finalsMoment, type FinalsMoment } from '../club-finals.ts'
+import { returnPressNotes, returnsOnSheet } from '../return-moment.ts'
 import { crudeHit } from '../news/crude.ts'
 import { containsName } from '../news/fact-check.ts'
 import { answerButton, type BotMessage } from '../bot-rest.ts'
@@ -278,6 +279,18 @@ export async function scrumAskContext(
       moment = null
     }
   }
+  // A member back after a long absence: the counted facts as true desk notes. A read error leaves them
+  // out: the question is written as before.
+  let returnNotes: string[] = []
+  const sheetGame = res.facts.games.find((g) => g.matchId === scrum.matchId)
+  if (store.returnsOf !== undefined && scrum.matchId !== null && sheetGame !== undefined) {
+    try {
+      const found = await store.returnsOf([scrum.matchId])
+      returnNotes = returnPressNotes(returnsOnSheet(found.get(scrum.matchId) ?? [], sheetGame))
+    } catch {
+      returnNotes = []
+    }
+  }
   // Press Box L3: the pinned storyline as a suggested angle. A read error leaves it out: the question
   // is written as before.
   let angle: { title: string; angle: string } | null = null
@@ -333,7 +346,7 @@ export async function scrumAskContext(
       ...(onSheet.bench === undefined ? {} : { bench: onSheet.bench }),
     },
     // "Go easy" means no criticism: a critical note is never used for them.
-    gmNotes: [...notes.map((n) => n.note), ...finalsNotes],
+    gmNotes: [...notes.map((n) => n.note), ...finalsNotes, ...returnNotes],
     ...(moment === null ? {} : { moment }),
     ...(angle === null ? {} : { angle }),
     takes: res.takes,
