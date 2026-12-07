@@ -5,8 +5,9 @@ Reference pattern: a star's
 long injury return in 2011 (daily watch, jersey colour as news, GM and coach say nothing, lineup guessing, "washed?"
 debate, morning-of confirmation, big first game). Real names of real players never appear in the posts.
 
-**Status (2026-12-07):** map drafted. Phase 1 waits for "approve phase 1". Phase 2 waits for the operator's "go" (Joey
-plays that night; expected Friday 12-11). Phase 3 is written after the game from the real stat line.
+**Status (2026-12-07 00:51):** Phase 1 approved and armed on Hotel-Echo (job `joey-return`). Phase 2 waits for the
+operator's "go" (expected Friday 12-11). Phase 3 is written after the game from the real stat line. Three Mercer
+replies to Gord (Q8) wait for an OK and are not in the job.
 
 ## Facts (live data, read-only, 2026-12-07)
 
