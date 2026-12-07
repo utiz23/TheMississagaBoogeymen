@@ -1,21 +1,20 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 00:15** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 00:24** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question                                                                                                                                                                                                                                                                                                            | My advice                                                              | Waiting costs                           |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| Q7  | Big return: merge and deploy `news` + `press`? A member back after 20+ counted club games (DNF games not counted) and 21+ nights gets a Big game (story + 3–5 posts), the scrum opens with a ping and he is the pick. Dry run: Z Wang's return (game 3447) quiet → Big; normal games unchanged. Joey qualifies now. | Yes, before Joey's first game back. Say "merge and deploy big return". | Joey's return game gets normal coverage |
-| Q5  | Joey content for the next game night: pick from the options menu in the Lead chat (modelled on a star's 2011 return: watch countdown, GM/coach non-answers, agent PR, numbers, debate, return-night confirmation, owner toast). Then say "go" when the night is on.                                                 | Pick 5–7 before the games, 4–5 for the return night.                   | nothing is posted                       |
+| ID  | Question                                                                                                                                                                                                                                                            | My advice                                            | Waiting costs     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------- |
+| Q5  | Joey content for the next game night: pick from the options menu in the Lead chat (modelled on a star's 2011 return: watch countdown, GM/coach non-answers, agent PR, numbers, debate, return-night confirmation, owner toast). Then say "go" when the night is on. | Pick 5–7 before the games, 4–5 for the return night. | nothing is posted |
 
 ## 2. Right now
 
 | What                               | State                                                                                                                                                                                                          |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Joey's return = Big                | Built and checked (Verifier: 48 games / 36 days on Z Wang's return, exact). Waits for your OK (Q7).                                                                                                            |
+| Joey's return = Big                | LIVE since 00:24 (`news`, `press`): a member back after 20+ counted club games and 21+ nights gets a Big game, the scrum pings him and he is the pick. Rollback `:rollback-he-2026-12-07-pre-big-return`.      |
 | Reporters ask the front office     | Task agent building it (started 12-07). Switch off by default; a dry run, then my real-model samples, then your OK.                                                                                            |
 | Joey return content                | Moved to the **next game night** (noon job cancelled 00:14, nothing posted). Waits for your pick (Q5) and your "go". Ready: Barlow wire, Bunk scrum, Quill, Pettibone, Rink, Vale (rewrite).                   |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                           |
@@ -69,6 +68,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-07 · "q7 merge and deploy big return" → merged `fc4fe629`, `news` + `press` deployed 00:24. "q5 approved" (Lead's picks + Bunk scrum + Vale); "brenana tost idea declined"; "I like the gm statement"; debate wanted: "is he washed, or is he still the best player on the team?" vs "he's washed, Menace is the best player". New card: when we play (days, times), then a coach/GM "who's ready tonight?" ping.
 - 2026-12-07 · "Lets use sidney crosbys return in the early 2010s as a reference, Give me more content options"; "lets plan this for next game night instead. Ill give you the go ahead when I know its happening" → noon job cancelled (nothing posted), options menu given.
 - 2026-12-07 · "make the bunk interaction a \"scrum it self\" ~3 questions that he answers"; "keep it in the main channel" → the single question replaced by a 3-question scrum in #chel (job re-armed 00:11; posts only with your OK of the text).
 - 2026-12-07 · "lets schedule it for noon tommorow" → job armed 00:07 on HE for 12:00 (`docker` container `joey-pregame`, files `~/eanhl-oneoff/joey-pregame-2026-12-07/`). "I dont like ricos story … could be better. Its allowed to be longer" → rewrite shown. "update the storyline" → Joey IR angle: own last game October eighth, the November games on his account were Silky (audit line written; old text kept by the Lead).

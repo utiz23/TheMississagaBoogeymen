@@ -1,6 +1,6 @@
 # Task: A long-absent player's return game is a "Big" event
 
-- **State:** Verify
+- **State:** Deployed 2026-12-07 00:24 (`news`, `press` at `fc4fe629`; rollback `:rollback-he-2026-12-07-pre-big-return`)
 - **Lane:** Discord (news + press + memory) and Queries (`packages/db/src/news/memory/`)
 - **Risk:** medium (what teammates see on a game night; no migration, no live write)
 - **Slug:** big-return (branch `work/big-return`, worktree `.claude/worktrees/big-return`)
@@ -136,3 +136,4 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   the operator played 3413-3420); on 2026-12-07 that is 29 nights out and 64 counted club games since, so he
   qualifies when he plays on or after 12-08 (21 nights is long met already). If the 11-07/11-08 games are NOT his, the
   previous game is 3391 and he qualifies by a wide margin.
+- 2026-12-07 00:24 Lead4: Verifier pass with notes (48 / 36 exact on 3447; counted games exclude DNF). Lead re-ran checks after rebase: prettier clean, db build + typecheck, detect-absence 17/17, discord typecheck + 2069/2069, web typecheck exit 0. Operator "q7 merge and deploy big return" → merged ff `fc4fe629`, pushed; no open scrum (last closed 20:58) or interview (10 expired); HE: rollback tags `news`/`press` `:rollback-he-2026-12-07-pre-big-return`, built, `up -d --no-deps news press`; both started (live, 9 bots), no errors. Note: "club games" = counted games (DNF not counted). Done; watch Joey's return night.
