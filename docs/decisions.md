@@ -1,12 +1,14 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 01:00** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 01:14** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-Nothing right now.
+| ID  | Question                                                                                                                                                                                                                                            | My advice                                                | Without an answer |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------- |
+| Q9  | Who's-ready ping built (Verify): sample text, tag list (7 incl. Z Wang) and card in the Lead chat. OK to merge? Ray asks only if a Club Finals attempt had a game in the last 14 days. Then deploy `frontoffice` in trial (test channel, no pings). | Merge, deploy in trial, test on Friday or with `/ready`. | not merged        |
 
 ## 2. Right now
 
