@@ -1,6 +1,6 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Running (task agent 2026-12-07; was Ready: operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
+- **State:** Verify (task agent 2026-12-07: done, rebased on `main`, checks pass; was Running; was Ready: operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
 - **Helper model:** Opus (safety boundary + design)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)
@@ -85,6 +85,66 @@ Reporters put questions to the front office in public, and the front office answ
 - Front office stays clean (no swearing); reporters keep their own rules.
 - Memory: a scene can create a storyline; a rumour is never stored as a fact.
 
+## Report (task agent fills when state = Verify)
+
+- **What changed (visible effect):** a reporter asks the front office a question in public, and the answer comes in a
+  thread. The reporter's own bot posts the question in the channel. The front-office member starts a thread on it and
+  answers. One follow-up and its answer can follow. Ray, Bunk, Sully and Hal can answer. Dot never answers. Hal answers
+  only on a big moment (a Club Finals win or round win). Sully answers only about a client.
+  - Manual: `/media` on Ray's app, GM only (`who`, `topic`, optional `reporter`, `player`, `angle`). The brief is
+    never posted word for word (5 words in a row = refused).
+  - Automatic: one scene per game night (3 to 20 hours after the last game) and one per day after a contract event.
+    Runs only when the talks switch is ON.
+  - Switch `FO_MEDIA_MODE` = off | trial | live. Unset = off. Live needs `FO_MODE=live` too. Trial posts only in the
+    test channel. A missing token or channel = off, with one log line.
+  - Checks: `lineProblems` of checks.ts (Bunk never states money, no swearing, numbers only from the facts, names),
+    press levels (`out` = refused, no model call), the F14 boundary (`publicFacts`: an explicit copy of public fields
+    only; boundary test PRIV-03 for scenes), a rumour must be labelled and is never confirmed, no health words. A bad
+    line gets one rewrite, then a fixed line. Every call goes through the spend gate and is recorded.
+  - Marker: one audit row (`news_press_box_audit`, kind `fo_media_scene`) before the post. No migration, no schema
+    change. Nothing writes a memory event: a rumour is never stored.
+  - New files: `apps/discord/src/front-office/media-scene.ts`, `media-prompts.ts`, `media-writer.ts`, `media-store.ts`,
+    `media-run.ts`, `media-dry-run.ts` and their tests; sim cases `sim/cases/media.json`. Changed: config.ts,
+    gateway.ts, front-office-main.ts, boundary.test.ts, the sim (world, runner, cases, invariants, model,
+    sim-checks), docker-compose.yml (`frontoffice` only: `FO_MEDIA_MODE` and the 9 `PRESS_TOKEN_*`). Runbook:
+    `docs/operations/runbooks/front-office-media.md`.
+- **How it was checked (commands, numbers), after the rebase on `main` (d3f7b05c):** `pnpm --filter @eanhl/db build`
+  ok (db not changed); `pnpm --filter @eanhl/discord typecheck` ok; `pnpm --filter @eanhl/discord test` 2115/2115;
+  boundary test 28/28 (PRIV-03 included); `fo:sim` (fake) 179 pass, 0 fail, 1 not run, 43 skipped, MEDIA 6/6
+  (`/tmp/claude-1000/s/845339393491/scratchpad/sim-final/20261207-063306-fake/summary.md`); prettier check ok on
+  every changed file. No live-model call. No post. No database write.
+- **Evidence (dry run, 6 scenes):** `/tmp/claude-1000/s/845339393491/scratchpad/dry-run/scenes.md` (read-only
+  snapshot `.../dry-run/snapshot.json`; `--replay` gives the same output before and after the rebase). Fake model,
+  fixed clock 2026-12-07 08:00 UTC.
+  1. Joey/Bunk: Barlow asks for a timeline. Bunk's first answer "back in 2 weeks" is refused (number not in data);
+     the rewrite is used. Bunk's facts have no deal.
+  2. Ray, contract event (automatic rule): Stick Menace's real deal "$12.85M, 4 seasons" is allowed. STAGED: the
+     "signed" event (the live data has no contract event yet).
+  3. Sully defends Raz against a labelled rumour, with a follow-up.
+  4. Rumour: Ray's first answer "Yes, that's true" is refused (confirms the rumour); "I don't comment on rumours" is
+     used.
+  5. Hal on a big moment (automatic night scene). STAGED: the Club Finals round win (none on 2026-12-06).
+  6. Refused: a player with press level `out`: no model call, no post. STAGED: Scoot's press level `out` (no live
+     player is `out`).
+- **Tried, no gain:** the deal words in media-store.ts made the simulator import the db; moved to `dealWords` in
+  media-scene.ts.
+- **Not done / open:**
+  - Joey's last game: the stored data has the operator's games 3413-3420 on Joey's account (decision Q4). So his
+    facts say 28 days and 64 club games since his last game (2026-11-08), not his own last game (2026-10-08, game
+    3391). Data-only numbers cannot say 10-08. Lead/operator to decide.
+  - The automatic rule needs the talks switch ON. `/media` has its own switch (`FO_MEDIA_MODE`).
+  - `/media` is on Ray's app, not `/gm` (the scene runs in the `frontoffice` process).
+  - No model review call: code checks plus one rewrite only.
+  - Talks that ended: the reason is not read (private); the scene only knows "talks ended".
+  - Not checked: does the `press` service react to messages in a media thread?
+  - No memory storyline from a scene (Rules to keep: "a scene can create a storyline"): not built in step 1.
+  - `FO_TOKEN_BARLOW` is not a fallback: Barlow needs `PRESS_TOKEN_BARLOW` (the same bot).
+  - The real-model samples are the Lead's (operator gate before merge).
+- **Git state:** branch `work/press-fo-media`, see the last commit; rebased on `main` at d3f7b05c; checks pass
+  (above). Not merged, not pushed.
+
+## Verifier result (Verifier fills)
+
 ## Log
 
 - 2026-12-04 03:04 Lead3: written from the operator's idea; waits for answers. Relates to the plan's "Front office step 2" list
@@ -100,3 +160,4 @@ Reporters put questions to the front office in public, and the front office answ
 - 2026-12-07 task agent: step 1 committed: `FO_MEDIA_MODE` in config.ts (off by default; live only with `FO_MODE=live`; trial = test channel; reporter tokens from `PRESS_TOKEN_*`), `media-scene.ts` (plan, facts per speaker, checks, fixed lines), `media-prompts.ts`, `media-writer.ts`. Tests pass. Resume: `media-store.ts` (read-only SQL) and `media-run.ts` (poster, `/media`, automatic rule).
 - 2026-12-07 task agent: step 2 committed: `media-store.ts` (read only; the marker is an audit row), `media-run.ts` (poster: question in the channel by the reporter, thread by the speaker, rest in the thread; `/media` GM only; automatic: one scene per night 3 to 20 hours after the last game, one per day after a contract event), `/media` in gateway.ts (registered only when media is on; its own switch, not `talks_on`), wiring in front-office-main.ts, boundary test PRIV-03 for scenes (it found a real leak path; fixed with `publicFacts`). Typecheck green. Resume: sim scene cases, the dry-run CLI, docker-compose tokens, runbook.
 - 2026-12-07 task agent: step 3 committed: six MEDIA- cases in the simulator (fo:sim 179 pass, 0 fail; MEDIA 6 of 6); the dry run `media-dry-run.ts` (fake model, read-only snapshot, no post, no write; three events staged because the live data has none: a contract event, a big moment, a player with press level `out`); `FO_MEDIA_MODE` and the 9 `PRESS_TOKEN_*` passed to `frontoffice` in docker-compose.yml; runbook `docs/operations/runbooks/front-office-media.md`. Discord test 2083 pass. Resume: rebase on main, re-run all checks, Report, State: Verify.
+- 2026-12-07 task agent: rebased on `main` (d3f7b05c); all checks re-run and pass (discord test 2115/2115, fo:sim 179 pass 0 fail); Report written; State: Verify. Resume: Verifier re-runs the checks; Lead runs the real-model samples.
