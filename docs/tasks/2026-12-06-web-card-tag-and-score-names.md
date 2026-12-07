@@ -1,6 +1,6 @@
 # Task: Card money tag without the "pretend" tooltip; site names in the all-player-scores table
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Web
 - **Risk:** low
 - **Slug:** card-tag-score-names (branch `work/card-tag-score-names`, worktree `.claude/worktrees/card-tag-score-names`)
@@ -39,11 +39,12 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Log
 
 - 2026-12-06 Lead4: task written from the operator's Q1/Q2 answers. Resume: create the worktree, make both changes, checks, screenshots, Report, state Verify.
+- 2026-12-06 task agent: both changes made, checks green, screenshots taken, rebased on 9a86f6aa. State Verify.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+- **What changed (visible effect):** (1) The money tag on the player card has no `title` tooltip any more; the tag, its look and its place are the same. (2) The "All player scores" table shows the star-card name for every row: the site name for a member, else the gamertag; opponent rows are unchanged. Game 250: "Z Wang" (was MrHomiecide). The aria-label of the score button uses the same name. How: `scoreRowNames` (new, `match-recap.ts`) builds a `performerKey` -> name map in `games/[id]/page.tsx` with the star cards' own `starDisplayName` and the roster rows already loaded; it goes through `three-stars.tsx` to `all-player-scores.tsx`. No `packages/db` change, no new query. PRETEND_TAG / PRETEND_LINE left as they are.
+- **How it was checked (commands, numbers):** `prettier --check` on the 6 changed web files: clean. `pnpm --filter web typecheck`: clean. `pnpm --filter web test:unit`: 1208 pass, 0 fail (one new test for `scoreRowNames`). All re-run after the rebase. Dev server on the live DB through a read-only tunnel (port 3005, `default_transaction_read_only=on`), Chromium by script. Game 250 and game 3489 (NHL 27), at 390 and 1440 wide, table open: the names read from the page for the table rows equal the star card names (250: Z Wang, Silky, shadowassault20; 3489: Matteo Lehmann, Stick Menace, Erb); other members show site names (Jonas Wagner, Erb, Stick Menace), guests/opponents show gamertags (XZ4RKY, RAIDERS G7, FrankBomb11 ...). /roster/2 (Silky, $13.4M tag visible): 0 elements with a "Pretend" title, at 390 and 1440. Screenshots in `/tmp/claude-1000/s/845339393491/scratchpad/shots/`: g250-390.png, g250-1440.png, g3489-390.png, g3489-1440.png, player2-390.png, player2-1440.png. Dev server and tunnel stopped; URL file deleted. No DB write; no `web build`.
+- **Tried, no gain:** Playwright MCP could not start (no Chrome at /opt/google/chrome; the fix needs sudo), so I used playwright-core with the cached Chromium instead.
+- **Not done:** Nothing from the task. Note: the section screenshots show the sticky site header over the podium (a screenshot artefact of element capture, not a page bug).
+- **Git state:** branch `work/card-tag-score-names`, rebased on `main` at 9a86f6aa; checks pass. Code commit af707fc6; the report is in the next commit.
