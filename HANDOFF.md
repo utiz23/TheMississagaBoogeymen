@@ -52,16 +52,18 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 ## Latest Verified Checkpoint
 
-**2026-12-03/04 (HE; journal 2026-12):** web, news, press at `7740f925`+, new **`frontoffice` service in TRIAL**
-(0093 on live; `FO_MODE=trial`, test channel only; rollback tags `:rollback-he-2026-12-0[34]-pre-*`): front office
-step 1 (talks, goals, deadline run 01-12 17:00, announcements, `/admin/front-office`), admin hub + account menu, clear
-closing lines, typing indicator, site names, opening at current pay. **Memory step 2** live with claim switches OFF
-(0092; 32 claims saved, waiting for the operator's review). Rules version 2026-12-03.2. Live-model test spend $4.53 of
-$25 (FO4). Trial talks 3 and 4 aborted. [Task](docs/tasks/2026-12-03-front-office-step1-build.md).
+**2026-12-03/04 (HE; journal 2026-12):** `frontoffice` service added (0093; step 1: talks, goals, deadline run
+01-12 17:00, announcements, `/admin/front-office`); memory step 2 live with claim switches OFF (0092; 32 claims wait for
+the operator). Live-model test spend $4.53 of $25 (FO4). [Task](docs/tasks/2026-12-03-front-office-step1-build.md).
 **12-05:** front office **LIVE** (`FO_MODE=live`); talk v3 (AI decides from card, dossier, journal; code keeps limits;
 `FO_TALK_ENGINE=ladder` = v2). **12-06:** frontoffice at `1530a428` (live fixes 1; rollback
 `:rollback-he-2026-12-06-pre-fo-fixes1`); **web at `0efbbb93`**: DtW 70/25/5/0, contract band, AI fill-in on the depth
 chart, three stars podium on every game + the old all-player-scores table (rollback `web:rollback-he-2026-12-06-pre-podium`).
+**12-07 (Lead4):** web at `97628f6b` (card tag + score names, pregame card page), news + press at `fc4fe629` (Joey-style
+return = Big), frontoffice at `97628f6b` with the **who's-ready ping in TRIAL** (`READY_PING_MODE=trial`: Fri/Sat 16:30,
+test channel, nobody pinged; `/ready` on Bunk; rollback `:rollback-he-2026-12-07-pre-ready` for web + frontoffice).
+**Joey return job** `joey-return` on HE (`~/eanhl-oneoff/joey-return-2026-12/`): Phase 1 armed (posts Mon 12:00 to Thu
+17:32); Phase 2 needs `phase2_ok` after the operator's "go". [Content map](docs/planning/2026-12-07-joey-return-content.md).
 
 **Earlier (detail in journals 2026-10/11):** 11-29 contracts v2 (0089/0090), bot memory step 1 (0091); 11-14 press bots,
 News Desk, Press Box, E1; 10-26 club-only badges; 10-09 member logins + admin tools (0065/0066); 10-08 player cards,
@@ -135,10 +137,12 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Next 1-3 Actions
 
-Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions Q1–Q3 on `docs/decisions.md`.
+Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions: `docs/decisions.md`.
 
-1. **Front office is live (12-05):** watch player talks; deadline preview 01-05, run 01-12 17:00 (Season 2 ends 01-14).
-2. **Card A** (`work/press-card-a`): Lead real-model run on 3 past nights, then the operator's OK for `press` + `news`
-   (`NEWS_RULES_VERSION` bump); then game-day questions (`work/press-game-day`, switch off by default).
-3. **Branches waiting on the operator:** reporter portraits (screenshots), send-down threat (4 lines); cast v2 paused WIP.
-   Then Ready tasks: /gm for Chel; argument mode + same-position compare (after cast v2); conduct ladder + media (0094).
+1. **Joey's return (expected Fri 12-11):** watch Phase 1 posts in #chel; on the operator's "go" show the final Phase 2
+   texts, move the times if the night is not Friday, then `touch phase2_ok`. After the game: 3–4 Phase 3 pieces from the
+   real stat line (Big game story is automatic).
+2. **Who's-ready ping:** first trial in the test channel (Fri 16:30 or `/ready`); then the operator's live OK
+   (`READY_PING_MODE=live`, tags in #chel).
+3. **Media scenes** (`work/press-fo-media`, Verify): rebase, Lead real-model samples (FO4 budget), operator questions,
+   then merge + `frontoffice` deploy OK. Also waiting: Card A, reporter portraits, send-down threat; Ready tasks on the board.

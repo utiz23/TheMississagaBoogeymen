@@ -1,6 +1,6 @@
 # Task: "Who's ready to play tonight?" ping on probable game nights
 
-- **State:** Merged 2026-12-07 (`43f8ee02`); deploy in trial on the operator's OK
+- **State:** Deployed in TRIAL 2026-12-07 (`frontoffice` + `web` at `97628f6b`); live needs the operator's OK
 - **Lane:** Discord (front office or press service)
 - **Risk:** medium-high (bots @-mention real players; turning a poster on is High, guide section 7)
 - **Slug:** whos-ready-ping (branch `work/whos-ready-ping`)
@@ -134,3 +134,7 @@ Sample card image (5 players in): `/tmp/claude-1000/s/845339393491/scratchpad/re
   too narrow, accepted. Re-run: discord 2111/2111, web pregame 3/3, db ready-ping 1/1, typecheck db/discord/web clean,
   prettier clean. Live `front_office_settings`: talks/goals/deadline all ON. Operator saw text, tag list and card:
   "merge and deploy in trial". Merged `43f8ee02` (rebased over a docs-only commit).
+- 2026-12-07 01:49 Lead4: deployed on HE (operator "merge and deploy in trial"): `READY_PING_MODE=trial` in `.env`
+  (backup `.env.bak-2026-12-07-pre-ready`), rollback `:rollback-he-2026-12-07-pre-ready` (web, frontoffice). Logs: "ready
+  ping: trial (test channel, nobody is pinged)", "/ready registered on Bunk" (Bunk's only command; Ray's set is separate).
+  Site 200. Nothing posted.

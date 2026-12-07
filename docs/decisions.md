@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 01:45** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 01:49** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -15,6 +15,7 @@ Nothing right now.
 | When we play                       | Map done (`docs/planning/2026-12-07-play-times-map.md`, checked by a Verifier): Saturday and Friday are the main nights; first game ~18:00 (Fri 18:24, Sat 18:51); Friday 2 of the last 8 weeks, Saturday 4 of 4. Next: the "who's ready tonight?" ping, 6 questions for you. |
 | Joey's return = Big                | LIVE since 00:24 (`news`, `press`): a member back after 20+ counted club games and 21+ nights gets a Big game, the scrum pings him and he is the pick. Rollback `:rollback-he-2026-12-07-pre-big-return`.                                                                     |
 | Reporters ask the front office     | Task agent building it (started 12-07). Switch off by default; a dry run, then my real-model samples, then your OK.                                                                                                                                                           |
+| Who's ready ping                   | TRIAL since 12-07 01:50 (`frontoffice`): Fri/Sat 16:30 in the bot test channel, nobody pinged; `/ready` (GM) posts one now. Live in #chel needs your OK.                                                                                                                      |
 | Joey return content                | Phase 1 LIVE (job `joey-return` on HE, armed 00:51): 19 posts Mon 12:00 to Thu 17:30. Phase 2 (13 posts, Friday) waits for your "go" on game day. Texts: `docs/planning/2026-12-07-joey-return-content.md`. Cancel: `docker rm -f joey-return`.                               |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                                                                                          |
 | Web on Hotel-Echo                  | At `1dd965b9` (12-06 late): card tag without "pretend", site names in the all-player-scores table, plus the 12-06 podium, DtW, contract band, depth chart. Rollback `web:rollback-he-2026-12-06-pre-card-tag`.                                                                |
@@ -67,7 +68,7 @@ Nothing right now.
 
 ## 7. Decided (newest first, your words)
 
-- 2026-12-07 01:45 · Q9 "merge and deploy in trial" · "Do not post anything tonight, its early morning" → ping merged `43f8ee02`; trial deploy of `frontoffice` (+ `web` for the card page) follows; nothing to post tonight.
+- 2026-12-07 01:45 · Q9 "merge and deploy in trial" · "Do not post anything tonight, its early morning" → ping merged `43f8ee02`; `frontoffice` + `web` deployed 01:49 in trial (rollback `:rollback-he-2026-12-07-pre-ready`); nothing posted.
 - 2026-12-07 01:00 · "add the Mercer replies" (Q8) → 3 Mercer replies to Gord in the job (Mon 17:30, Thu 17:32, Fri 16:12); job restarted, nothing posted yet.
 - 2026-12-07 · "we can test this in the bot test channel, But DO NOT PING anybody" · "i agree this only works fridays and saturdays" → ping task: Friday + Saturday only; trial in the bot test channel with no mentions; build started.
 - 2026-12-07 00:56 · Who's-ready ping: "Bunk or sometimes ray (special nights like club finals) / all players who played a game this year (nhl27) / Players can drop reactions … / After we get 4-5 players bunk realeses his lineup card (use the same system as the post game posts) / Lets time the posts for 4-5pm edmonton time" → task Ready (Lead defaults: 16:30, Saturday by the 4-of-8-weeks rule, card at 5 in or 4 at start time, no opt-out).
