@@ -1,19 +1,22 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-06 18:32** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-06 23:50** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question  | My advice | Waiting costs |
-| --- | --------- | --------- | ------------- |
-| -   | none open | -         | -             |
+| ID  | Question                                                                                                                                                                                       | My advice                                                                                                                                 | Waiting costs                     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Q4  | Were games 3413–3420 (11-07 and 11-08) you on Joey's account? Data: his account at center/left wing (your spots), your own account in none of them; Joey's own last game is 10-08 (game 3391). | Confirm; then reporters say Joey last played 10-08 (stats stay on Joey, your 11-14 rule).                                                 | the Joey pieces wait              |
+| Q5  | Post the Joey pieces in #chel: Rico Vale's rumour column + Barlow's question and Bunk's answer (drafts in the Lead chat, Lead-written, one-off).                                               | Post after you approve the text.                                                                                                          | nothing                           |
+| Q6  | Start the "media scenes with the front office" build now (Ready since 12-04; it was waiting for talk v2, now replaced by v3). The Joey question is its first test.                             | Yes, with my defaults: one scene a game night + one after a contract event; any reporter asks; short thread in #chel. Test channel first. | no system reporter ↔ coach scenes |
 
 ## 2. Right now
 
 | What                               | State                                                                                                                                                              |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Joey return content                | Drafts written (data checked read-only on live). Waits for Q4 and Q5.                                                                                              |
 | Card tag + score names (Q1, Q2)    | Task agent working: no "pretend" tooltip on the card; site names in the scores table. Then your OK for a `web` deploy.                                             |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                               |
 | Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`. |
