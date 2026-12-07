@@ -1,6 +1,6 @@
 # Task: "Who's ready to play tonight?" ping on probable game nights
 
-- **State:** Ready (map done; operator answered 2026-12-07 01:0x, see below)
+- **State:** Ready (map done; operator answered 2026-12-07, see below; task agent started 2026-12-07)
 - **Lane:** Discord (front office or press service)
 - **Risk:** medium-high (bots @-mention real players; turning a poster on is High, guide section 7)
 - **Slug:** whos-ready-ping (branch `work/whos-ready-ping`)
@@ -33,12 +33,16 @@ Operator's words: "Bunk or sometimes ray (special nights like club finals) / all
 
 ## Lead defaults (the operator may change them)
 
-- **Which nights:** the probable-night rule from the map (`docs/planning/2026-12-07-play-times-map.md`): a weekday with
-  a game night in 4 or more of the last 8 weeks, worked out from the live data each week. Today that is Saturday only.
-  A one-off command for the operator (`/gm ready`, GM only) posts the ping on any other night.
+- **Which nights:** Friday and Saturday only (operator 2026-12-07: "i agree this only works fridays and saturdays"). The
+  map's 4-of-the-last-8-weeks rule is not used. A GM-only command (`/gm ready`) posts the ping on demand (for tests and
+  odd nights), in the current mode.
 - **Opt-out:** none in this task (not asked for). A later task can add one.
 - **Not enough players:** if fewer than 4 are in by the usual start time, nothing more is posted.
-- **Switch:** `READY_PING_MODE` off / dry / live, default off.
+- **Switch:** `READY_PING_MODE` off / trial / live, default off.
+- **Trial (operator 2026-12-07: "we can test this in the bot test channel, But DO NOT PING anybody"):** trial posts go
+  to the bot test channel (`FO_TEST_CHANNEL_ID`) and **ping nobody**: names are plain text (no `<@id>`), and every
+  message sends `allowed_mentions: { parse: [] }`. A test must prove that no trial message holds a mention. Only `live`
+  writes `<@id>` mentions, in #chel.
 
 ## Scope and paths
 
@@ -52,7 +56,7 @@ Operator's words: "Bunk or sometimes ray (special nights like club finals) / all
 
 - Tests: probable-night rule (weekday counts against the map's numbers), tag list (members with NHL 27 games only),
   reaction count to card (5 at once; 4 at start time; never two cards), Ray on a Club Finals night, timing in Edmonton
-  time across a DST change.
+  time across a DST change, Friday/Saturday only, trial = no mention anywhere in the payload.
 - `pnpm --filter @eanhl/discord test`, typecheck for discord and web, prettier.
 - A dry run that prints the ping text, the tag list and the card image path for next Saturday from the live data
   (read-only).
@@ -67,3 +71,4 @@ Merge and deploy are the operator's OK.
 - 2026-12-07 Lead4: proposed from the operator's idea; waits for step 1 and the answers.
 - 2026-12-07 Lead4: operator answered (Bunk / Ray on Club Finals nights, all NHL 27 members, reactions, lineup card at
   4-5 in, 16:00-17:00). Scope, paths and checks added. State Ready.
+- 2026-12-07 Lead4: nights = Friday and Saturday; trial in the bot test channel with no pings (operator).
