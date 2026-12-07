@@ -74,18 +74,24 @@ export function scrumCandidates(
 
 /**
  * The player a scrum asks: the one the GM asked for (if a candidate); else
- * the subject of the heaviest top fact; else the lowest star; else the most
+ * a member back after a long absence (`returnerIds`, if a candidate: never "out", never without a
+ * Discord ID, because `scrumCandidates` drops those); else the subject of the heaviest top fact; else the lowest star; else the most
  * points; ties go to the lower player id.
  */
 export function pickScrumPlayer(
   candidates: Candidate[],
   topFacts: NewsTopFact[],
   gmAsked: number | null,
+  returnerIds: readonly number[] = [],
 ): Candidate | null {
   if (candidates.length === 0) return null
   if (gmAsked !== null) {
     const asked = candidates.find((c) => c.playerId === gmAsked)
     if (asked !== undefined) return asked
+  }
+  for (const id of returnerIds) {
+    const returned = candidates.find((c) => c.playerId === id)
+    if (returned !== undefined) return returned
   }
   for (const fact of topFacts) {
     if (fact.subject === null) continue

@@ -74,6 +74,7 @@ import { repliesDbStore } from './replies-db.ts'
 import { testScrumDbStore } from './test-scrum-db.ts'
 import { boxRequestDbStore } from './box-requests-db.ts'
 import type { PressStore } from './pass.ts'
+import { returnsFromDb } from '../memory/pass.ts'
 
 /** The press store on the database (the `@eanhl/db` queries). */
 export const pressDbStore: PressStore = {
@@ -103,6 +104,8 @@ export const pressDbStore: PressStore = {
   getNewsItem: getAdminNewsItem,
   // Club Finals (CF2): CF1's stored state (migration 0083); a failure is caught by the caller.
   getClubFinalsBadge,
+  // A member back after a long absence (2026-12-06): the memory detector's returns; a failure is caught by the caller.
+  returnsOf: returnsFromDb,
   // Press Box L3: the pinned storyline (migration 0085); a failure is caught by the caller.
   getPinnedStoryline,
   listRecapItemsWithoutScrum,

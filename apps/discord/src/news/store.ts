@@ -58,6 +58,7 @@ import {
   type MemoryLoadDeps,
 } from '../memory/load.ts'
 import { finalsKeysOf, type NewsStore } from './cycle.ts'
+import { returnsFromDb } from '../memory/pass.ts'
 
 /**
  * A reply is the second post of the same game job, so its target is among the
@@ -142,6 +143,8 @@ export const newsDbStore: NewsStore = {
   addRelationshipPoints,
   // Club Finals (CF2): CF1's stored state of games (migration 0083); a failure is caught by the caller.
   clubFinalsOf: (matchIds) => getClubFinalsBadges(matchIds),
+  // A member back after a long absence (2026-12-06): the memory detector's returns; a failure is caught by the caller.
+  returnsOf: returnsFromDb,
   // Press Box L3: the pinned storyline (migration 0085); a failure is caught by the caller.
   getPinnedStoryline,
   // Bot memory (step 1, migration 0091): a failure (or the switch OFF) means no memory; the loader never throws.

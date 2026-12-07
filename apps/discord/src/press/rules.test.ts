@@ -117,6 +117,41 @@ void test('pickScrumPlayer: gmAsked wins over everything', () => {
   assert.equal(p?.playerId, 2)
 })
 
+void test('pickScrumPlayer: a long-absence returner is picked before the top fact and the stars (gmAsked still first)', () => {
+  const list = [
+    cand({ playerId: 1, name: 'A', star: 1, points: 5 }),
+    cand({ playerId: 2, name: 'B' }),
+    cand({ playerId: 3, name: 'C' }),
+  ]
+  assert.equal(pickScrumPlayer(list, [topFact('A')], null, [2])?.playerId, 2)
+  assert.equal(pickScrumPlayer(list, [topFact('A')], 3, [2])?.playerId, 3)
+  // No return: the normal order, exactly as before.
+  assert.equal(pickScrumPlayer(list, [topFact('A')], null, [])?.playerId, 1)
+  assert.equal(pickScrumPlayer(list, [topFact('A')], null)?.playerId, 1)
+})
+
+void test('pickScrumPlayer: a returner who is not a candidate (press level "out", no Discord ID) gives the normal pick', () => {
+  const list = [cand({ playerId: 1, name: 'A', star: 1 }), cand({ playerId: 2, name: 'B' })]
+  assert.equal(pickScrumPlayer(list, [], null, [99])?.playerId, 1)
+  // An "out" player is not in `facts.people`, so `scrumCandidates` drops him before the pick.
+  const facts = oct12Facts('game')
+  const game = facts.games[0]!
+  const ids = new Map(game.players.map((p) => [p.playerId, String(p.playerId)] as const))
+  const outId = game.players[0]!.playerId
+  const without = { ...facts, people: facts.people.filter((p) => p.playerId !== outId) }
+  const candidates = scrumCandidates(game, without, ids)
+  assert.ok(!candidates.some((c) => c.playerId === outId))
+  assert.notEqual(pickScrumPlayer(candidates, [], null, [outId])?.playerId, outId)
+})
+
+void test('pickScrumPlayer: an "easy" (Go easy) returner is still picked', () => {
+  const list = [
+    cand({ playerId: 1, name: 'A', star: 1 }),
+    cand({ playerId: 2, name: 'B', pressLevel: 'easy' }),
+  ]
+  assert.equal(pickScrumPlayer(list, [], null, [2])?.playerId, 2)
+})
+
 void test('pickScrumPlayer: gmAsked not among candidates falls back to the normal order', () => {
   const list = [
     cand({ playerId: 1, name: 'A', star: 2 }),

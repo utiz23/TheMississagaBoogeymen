@@ -669,7 +669,9 @@ Deploy `news` and `press` (and `memory` if it runs as its own service). No migra
   historic). A game that ended early stays quiet. The scrum opens with a ping for the picked player (the
   press uses the same floor). The writers get a RETURN block with one fact line: "<name> is back after a
   long absence. He missed N club games and had been out for D days." The scrum question gets the same
-  line as a desk note. The memory `return_game` event has importance 5 (3 for a short gap).
+  line as a desk note. The returning member is the preferred scrum pick (after a GM ask, before the top
+  fact), unless he is "Leave me out" or has no linked Discord ID (then the normal pick). No automatic
+  interview: the GM starts it with `/gm interview`. The memory `return_game` event has importance 5 (3 for a short gap).
 - **A short gap changes nothing.** Example (live data): Joey Flopfish's game 3413 had 30 nights but only
   19 missed club games, so it is not a long return. Z Wang's game 3447 (36 nights, 48 club games) is.
 - **Limit:** the detector reads games from the start of the previous club season of the active title. A

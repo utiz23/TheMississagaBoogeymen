@@ -1,6 +1,6 @@
 # Task: A long-absent player's return game is a "Big" event
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord (news + press + memory) and Queries (`packages/db/src/news/memory/`)
 - **Risk:** medium (what teammates see on a game night; no migration, no live write)
 - **Slug:** big-return (branch `work/big-return`, worktree `.claude/worktrees/big-return`)
@@ -28,7 +28,9 @@ Joey or those games.
 - **May edit:** `packages/db/src/news/memory/detect-absence.ts` and its test; `apps/discord/src/memory/pass.ts`;
   `apps/discord/src/news/cycle.ts`, `apps/discord/src/news/buzz-tuning.ts`, `apps/discord/src/news/prompts.ts` and their
   tests; `apps/discord/src/press/pass.ts`, `apps/discord/src/press/rules.ts`, `apps/discord/src/press/question.ts`,
-  `apps/discord/src/press/asker.ts` and their tests; a new `apps/discord/src/return-moment.ts` (+ test) modelled on
+  `apps/discord/src/press/asker.ts` and their tests;
+  `apps/discord/src/news/store.ts` and `apps/discord/src/press/store.ts` (+ their tests) (Lead OK 2026-12-07);
+  `apps/discord/src/press/rules.ts` (`pickScrumPlayer`) and `rules.test.ts` (Lead OK 2026-12-07); a new `apps/discord/src/return-moment.ts` (+ test) modelled on
   `apps/discord/src/club-finals.ts` (`finalsFloor`, `applyFinalsFloor`, `isFinalsBigMoment`); the news desk runbook
   section in `docs/operations/runbooks/news-desk-bots-setup.md`; this task file
 - **Shared paths needed (Lead OK required):** none
@@ -48,7 +50,9 @@ Joey or those games.
 - **Done when:** a member's first game after a long absence (rule above) gets news level ≥ big and opens the scrum with a
   ping; the return fact line names the player and the number of club games and days he was out, from data; memory
   `return_game` importance is 5 for a long absence and 3 otherwise; unit tests cover: long gap → big, short gap → normal,
-  guest/AI goalie → nothing, finals huge stays huge; all checks green.
+  guest/AI goalie → nothing, finals huge stays huge; **(Lead OK 2026-12-07)** on a long-return game the returning member is
+  the preferred scrum pick (after a GM ask), unless he is "out" or not a candidate (then the normal pick), normal games
+  unchanged, and `news/store.ts` + `press/store.ts` pass `returnsOf: returnsFromDb`; all checks green.
   Reason: a starter coming back after weeks out is the story of the night, the same size as a playoff round win.
 - **Not done if:** a normal game changes level; a guest or AI goalie triggers it; a number in the fact line is not from data.
 - **Tolerance for the Verifier:** the club-games-missed and days-out numbers match a read-only SQL count exactly.
@@ -72,29 +76,32 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   Lead's OK to edit `apps/discord/src/news/store.ts` and `apps/discord/src/press/store.ts` (add `returnsOf: returnsFromDb`,
   import from `../memory/pass.ts`). Until then the code is a no-op on live (a store without `returnsOf` = as before).
   Resume: Lead says OK (or applies the 2 lines), then merge and deploy `news` + `press`.
+- 2026-12-07 task agent: Lead OK received (Lead4): store.ts files wired (`returnsOf: returnsFromDb`); scope added: the returner
+  is the preferred scrum pick (`pickScrumPlayer` 4th argument, used by `press/pass.ts` only). No automatic interview.
+  Window limit stays as is (see Not done). Tests, dry run, checks done. State Verify. Resume: Lead merges, then deploy `news` + `press` with the operator's OK.
 
 ## Report (task agent fills when state = Verify)
 
 - **What changed (visible effect):** a long-absence return (20+ missed club games AND 21+ nights, members on the game's
   sheet only) lifts the game to at least Big: 3 to 5 posts + a game story; the scrum opens and the picked player is
   pinged; writers (posts, game articles, night recap) get a RETURN block, the review gets it as a true desk note, the
-  scrum question gets a `Return:` desk note; numbers are allowed in the fact check. Memory `return_game` importance is
+  scrum question gets a `Return:` desk note; the returning member is the preferred scrum pick (after a GM ask, before the top fact), unless "out" or not a candidate; numbers are allowed in the fact check. Memory `return_game` importance is
   5 for a long return, 3 otherwise. Higher levels (Club Finals huge, historic) stay; an early-ended game stays quiet;
   no return data or a read error = as before. New: `apps/discord/src/return-moment.ts`; `returnsFromDb` in
   `memory/pass.ts`; `isLongAbsence`/`scanReturns`/`returnsOfMatches` in `detect-absence.ts`.
 - **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build` + `typecheck` ok; detect-absence test
   (dist, by name) 17/17; `@eanhl/discord` typecheck ok, test 2065/2065; `web typecheck` ok; prettier
   check ok on all changed files (repo-wide `format:check` is red from 37 old unrelated files, not touched).
-  Dry run (real live data read-only, fixture sheet, no model, no post): `/tmp/claude-1000/s/845339393491/scratchpad/dryrun-return-output.txt`.
+  Dry run (real live data read-only, fixture sheet, no model, no post; script `/tmp/claude-1000/s/845339393491/scratchpad/dryrun-return.ts`, run from `apps/discord/src`): `/tmp/claude-1000/s/845339393491/scratchpad/dryrun-return-output.txt`.
   Game 3447 (Z Wang, 36 nights, 48 club games): quiet 1 post -> big 3 posts + game story, scrum ping false -> true, fact
-  line "Z Wang is back after a long absence. He missed 48 club games and had been out for 36 days." Normal game 3448: no
+  line (scrum pick before Skater A, after Z Wang) "Z Wang is back after a long absence. He missed 48 club games and had been out for 36 days." Normal game 3448: no
   change. Game 3413 (Joey, 30 nights, **19** club games): NOT long, no change. Matches the live memory events
   (`return_game:11:3447` gapDays 36, clubGamesMissed 48) and an independent SQL count (`q2.sql` in the scratchpad).
 - **Tried, no gain:** a DB reader inside `return-moment.ts` (breaks the front-office simulator's "no db import" test);
   moved to `memory/pass.ts`.
-- **Not done:** the live wiring in `news/store.ts` and `press/store.ts` (outside "May edit"). Real fact sheet for the
+- **Not done:** the detector window (previous club season of the active title on): a return whose previous game is older is not seen (Lead 2026-12-07: leave as is). Real fact sheet for the
   dry run (needs the web app); the base level in the dry run is the test fixture's, only the return numbers are real.
-  Picking the returning player for the scrum (today `pickScrumPlayer` is unchanged). No new GM switch.
+  No automatic interview (the GM starts it with /gm interview). No new GM switch. `/scrum random` and `/scrum @player` (interactions.ts) keep the normal pick.
 - **Git state:** branch `work/big-return`, see the last commit; rebased on `main` at c02a2ced; checks pass (above)
 
 ## Verifier result (Verifier fills)

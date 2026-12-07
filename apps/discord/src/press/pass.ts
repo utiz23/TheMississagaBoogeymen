@@ -417,6 +417,7 @@ export async function runPressPass(
       scrumCandidates(game, res.facts, discordIds),
       res.facts.topFacts,
       gmAsk,
+      returns.map((r) => r.playerId),
     )
     const night = item.night ?? game.night
     const setHeat = await heatFor(night)

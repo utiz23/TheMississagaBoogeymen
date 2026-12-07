@@ -668,3 +668,21 @@ void test('return: a failed read is logged and the scrum is made as before (quie
   assert.equal(t.store.people.length, 0)
   assert.ok(t.logs.some((l) => l.includes('return state not read')))
 })
+
+void test('return: the returning member is the scrum pick and is pinged (a normal big game picks someone else)', async () => {
+  const normal = setup()
+  normal.store.clubFinals.set(90001, { ...FINALS_BASE, roundWinsAfter: 4, roundWon: true })
+  liveRecap(normal.store)
+  await runPressPass(normal.deps, config('live'))
+  const normalPick = normal.store.people[0]!.playerId
+  const other = normalPick === 2 ? 1 : 2
+
+  const t = setup()
+  withReturns(t, [RETURN_FOUND({ playerId: other, name: 'Skater' })])
+  liveRecap(t.store)
+  await runPressPass(t.deps, config('live'))
+  assert.equal(t.store.scrums[0]!.buzzLevel, 'big')
+  assert.equal(t.store.people.length, 1)
+  assert.equal(t.store.people[0]!.playerId, other)
+  assert.notEqual(other, normalPick)
+})
