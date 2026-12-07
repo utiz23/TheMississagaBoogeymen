@@ -1,40 +1,31 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-06** (Lead3). All tasks: `docs/board.md`.
+Last update: **2026-12-06 18:32** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question  | My advice | Waiting costs |
-| --- | --------- | --------- | ------------- |
-| -   | none open | -         | -             |
+| ID  | Question                                                                                                                                                            | My advice                                                                                      | Waiting costs |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------- |
+| Q1  | The player card's money tag still shows a "Pretend contract, set by the GM" tooltip. You removed the same tag from the hero band (12-06). Remove it on the card?    | Remove it (same reason as the hero band). Small web fix; ships with the next `web` deploy.     | nothing       |
+| Q2  | The all-player-scores table on the game sheet shows gamertags; the star cards show site names (game 250: "MrHomiecide" vs "Z Wang"). Which one?                     | Site names, as on the star cards (your 11-29 rule: "stats tables use names").                  | nothing       |
+| Q3  | Clean-up: remove 15 old worktrees and branches whose work is all in `main` or is mock-up only (`docs/board.md`, last table, plus `feat/news-desk`). Say "clean up". | Yes. I checked each one: no uncommitted files, every commit already in `main` or mock-up only. | nothing       |
 
 ## 2. Right now
 
-| What                                            | State                                                                                                                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Game Score page                                 | LIVE since 21:21 at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                  |
-| Argument mode                                   | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                    |
-| /gm for the Chel role                           | Ready: waits for a task agent (P2 line from the Lead).                                                                                                                    |
-| Records task                                    | LIVE since 17:35: reporters lead with single-game club records and personal bests (3s and 6s apart).                                                                      |
-| Reporters in chel                               | LIVE: reporters answer messages that name them, @mention them or tag their bot role; they pick what needs an answer; politics allowed, neutral, reaction only.            |
-| Pretend contracts                               | v2 LIVE: 27 proposed deals (with in-depth "why", admin only) wait on `/admin/contracts`. Press "Approve all". Your 7 old deals show until then.                           |
-| Contracts design options                        | A design agent adds hero and player-card options to the mockup canvas. Then you pick.                                                                                     |
-| Nav dropdowns                                   | LIVE since 16:52: smoother Stats/Roster menus; Roster menu lists all 15 members (This season / Past members, jersey order).                                               |
-| Interview fix                                   | LIVE since 00:00: a GM topic is question 1. Mike offered interview 5 (Lyle Bergstrom, 52 PIM game) at 00:01.                                                              |
-| Press bots                                      | LIVE in the game channel (typed answers, own threads, panel scrums, interviews, replies, bench, test scrums)                                                              |
-| T9 relationships + T10 Talk fix                 | LIVE since 2026-11-14                                                                                                                                                     |
-| E1 live events                                  | LIVE since 14:12, Tailscale only (port 3100). Waits for the engine's sender (E2).                                                                                         |
-| Worker watchdog                                 | LIVE since 14:12: a stuck worker restarts itself within 15 minutes; EA requests stop after 30 s                                                                           |
-| Press Box L1                                    | LIVE since 14:01 at `/admin/press-box` (sign in first). The board is empty until relationships build up on game nights.                                                   |
-| Press Box L2 (player dossiers + AI profiles)    | LIVE since 14:55 at `/admin/press-box/players`. "Write" makes an AI profile (about $0.05).                                                                                |
-| Press Box L3 (storylines + takes editor)        | LIVE since 18:54 at `/admin/press-box/storylines` (the takes editor moved here from /admin/news).                                                                         |
-| Press Box L4 (reporter editor)                  | LIVE since 19:36 at `/admin/press-box/reporters`. All 4 Press Box parts are live.                                                                                         |
-| /gm ask fix                                     | LIVE since 19:27: your text is a private brief by default; word for word only with `exact`. Yoma's old request is closed.                                                 |
-| Player background                               | LIVE: B1 (blank fact sheets, your editor) and B2 (17:12). **The switch is OFF**: turn it on in the Press Box overview when you want the bots to ask background questions. |
-| News Desk name + Press Box in your account menu | LIVE since 14:15                                                                                                                                                          |
-| Backup hardening                                | LIVE since 03:42 (lock proven; this week's weekly copy made); I check the 11-15 03:00 run                                                                                 |
+| What                               | State                                                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                               |
+| Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`. |
+| Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                  |
+| Card A (press + news quick fixes)  | Built on a branch. Next: my real-model run on 3 past nights, then your OK for a `press` + `news` deploy.                                                           |
+| Game-day questions                 | Built on a branch (switch off by default). After card A: dry run, then your OK for a `press` deploy.                                                               |
+| Waiting on branches for your check | Reporter portraits (look at screenshots, then `web` deploy). Send-down threat (read Bunk's 4 lines; ping or not). Cast v2 is paused, not finished.                 |
+| Memory step 2                      | Live with both claim switches OFF. 32 claims wait at `/admin/press-box/memory`: turn "Claims: extract" on, review, then "Claims: to writers" on.                   |
+| Ready, waiting for a task agent    | /gm for the Chel role; argument mode and same-position compare (after cast v2); conduct ladder + media scenes (together, migration 0094).                          |
+| Your pick (brainstorms done)       | Line chemistry: what else to build. Mythical cards: which option. Contracts mock-ups on the canvas.                                                                |
+| Game Score page                    | LIVE at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                       |
 
 ## 3. Your to-dos (only you can do these)
 
@@ -42,16 +33,16 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
   whose label says 192.168.1.254) answers for the router's address and cuts Hotel-Echo's internet. Hotel-Echo has a
   **temporary pin** to the real hub (`70:3e:76:64:e5:c2`); a Hotel-Echo restart drops it. Test: unplug the Boost,
   tell the Lead "boost unplugged"; the Lead removes the pin and checks. Or say "make the pin permanent".
-- **Anthropic workspace limit:** set it to $100 a month to match the news desk cap ($100 on
-  Hotel-Echo since 11-13; scrums stop at $80). November so far: $15.17.
+- **Private recording transcript (12-05):** a copy of the team recording transcript (with private family talk) is in
+  Lead3's scratch folder on the main PC. Nobody uses it. Say "delete the transcript" and I delete it.
 
 ## 4. Can start when you say so
 
-| Item                                        | Size  | Note                                                                           |
-| ------------------------------------------- | ----- | ------------------------------------------------------------------------------ |
-| Remove the merged `feat/news-desk` worktree | tiny  | Clean-up only.                                                                 |
-| Contribution Wheel hydration warning        | small | Old warning in the browser console; no visible fault.                          |
-| Prettier red on 8 old files                 | tiny  | `pnpm format:check` fails on old docs and 2 code files; no effect on the site. |
+| Item                                 | Size  | Note                                                                                        |
+| ------------------------------------ | ----- | ------------------------------------------------------------------------------------------- |
+| Contribution Wheel hydration warning | small | Old warning in the browser console; no visible fault.                                       |
+| Prettier red on 8 old files          | tiny  | `pnpm format:check` fails on old docs and 2 code files; no effect on the site.              |
+| Phone lineup rows                    | small | On a phone, long names overlap the numbers in the game sheet lineup (on live before 12-06). |
 
 ## 5. Watch (no action now)
 

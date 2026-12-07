@@ -135,9 +135,10 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Next 1-3 Actions
 
+Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions Q1–Q3 on `docs/decisions.md`.
+
 1. **Front office is live (12-05):** watch player talks; deadline preview 01-05, run 01-12 17:00 (Season 2 ends 01-14).
-   Waiting for the operator: card A + game-day real-model run, then press deploy (`NEWS_RULES_VERSION` bump).
-2. **Operator review:** the 12-04 autonomous run ([summary](docs/tasks/2026-12-04-autonomous-run.md)): branches talk v2
-   (+ goalie fix), send-down, portraits (green, gated); cast v2 paused WIP. Also the first game night with memory ON
-   and the 32 claims at `/admin/press-box/memory`.
-3. Engine: AIP1 (AI positions) table → a read-only "AI fill-in roster" page; period import when WX1 re-runs.
+2. **Card A** (`work/press-card-a`): Lead real-model run on 3 past nights, then the operator's OK for `press` + `news`
+   (`NEWS_RULES_VERSION` bump); then game-day questions (`work/press-game-day`, switch off by default).
+3. **Branches waiting on the operator:** reporter portraits (screenshots), send-down threat (4 lines); cast v2 paused WIP.
+   Then Ready tasks: /gm for Chel; argument mode + same-position compare (after cast v2); conduct ladder + media (0094).
