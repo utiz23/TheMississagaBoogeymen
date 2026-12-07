@@ -13,7 +13,6 @@ import {
   NO_STAR_CARD_DATA,
   buildStarViews,
   cardPositionKey,
-  hasOcrData,
   podiumOrder,
   scoreDeltas,
   starDisplayName,
@@ -477,40 +476,23 @@ void test('goalie stat line: values the game did not record are dashes, never ze
 
 // ─── Where the stars go ───────────────────────────────────────────────────────
 
-void test('OCR data: the OCR loadout lineup, or timeline events, or both', () => {
-  assert.equal(hasOcrData({ lineupVariant: 'boxScore', eventCount: 0 }), false)
-  assert.equal(hasOcrData({ lineupVariant: 'ocr', eventCount: 0 }), true)
-  assert.equal(hasOcrData({ lineupVariant: 'boxScore', eventCount: 1 }), true)
-  assert.equal(hasOcrData({ lineupVariant: 'ocr', eventCount: 40 }), true)
-})
-
-void test('no OCR data: the podium in the main column, nothing in the rail', () => {
-  assert.equal(starsPlacement({ hasOcr: false, starCount: 3, rankedCount: 9 }), 'podium')
+void test('a game with stars: the podium in the main column, nothing in the rail', () => {
+  assert.equal(starsPlacement({ starCount: 3, rankedCount: 9 }), 'podium')
   // Fewer than three stars is still a podium.
-  assert.equal(starsPlacement({ hasOcr: false, starCount: 1, rankedCount: 1 }), 'podium')
+  assert.equal(starsPlacement({ starCount: 1, rankedCount: 1 }), 'podium')
 })
 
-void test('OCR data: no podium, the stars are tiles in the rail', () => {
-  assert.equal(starsPlacement({ hasOcr: true, starCount: 3, rankedCount: 12 }), 'rail-tiles')
-  assert.equal(starsPlacement({ hasOcr: true, starCount: 2, rankedCount: 2 }), 'rail-tiles')
-})
-
-void test('a DNF game has no stars: the plain list in the rail, with or without OCR data', () => {
-  assert.equal(starsPlacement({ hasOcr: false, starCount: 0, rankedCount: 7 }), 'rail-list')
-  assert.equal(starsPlacement({ hasOcr: true, starCount: 0, rankedCount: 7 }), 'rail-list')
+void test('a DNF game has no stars: the plain list in the rail', () => {
+  assert.equal(starsPlacement({ starCount: 0, rankedCount: 7 }), 'rail-list')
 })
 
 void test('no ranked player: nothing to show', () => {
-  assert.equal(starsPlacement({ hasOcr: false, starCount: 0, rankedCount: 0 }), 'none')
-  assert.equal(starsPlacement({ hasOcr: true, starCount: 0, rankedCount: 0 }), 'none')
+  assert.equal(starsPlacement({ starCount: 0, rankedCount: 0 }), 'none')
 })
 
 void test('the placement of a real DNF game follows from buildStarViews', () => {
   const stars = buildStarViews(DNF, [member, opponent, guest], 'OPP', data)
-  assert.equal(
-    starsPlacement({ hasOcr: false, starCount: stars.length, rankedCount: 3 }),
-    'rail-list',
-  )
+  assert.equal(starsPlacement({ starCount: stars.length, rankedCount: 3 }), 'rail-list')
 })
 
 // ─── Season difference for every ranked player ────────────────────────────────

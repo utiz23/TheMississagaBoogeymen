@@ -32,7 +32,6 @@ import {
 } from '@/components/matches/game-sheet-mode'
 import { TopPerformers } from '@/components/matches/top-performers'
 import { ThreeStars } from '@/components/matches/three-stars'
-import { StarTiles } from '@/components/matches/star-tiles'
 import { DtwGauge } from '@/components/matches/dtw-gauge'
 import { TeamStats } from '@/components/matches/team-stats'
 import { ContextFooter } from '@/components/matches/context-footer'
@@ -55,13 +54,7 @@ import {
   wentToOvertime,
 } from '@/lib/match-recap'
 import { ladderFor } from '@/lib/lineup-shape'
-import {
-  NO_STAR_CARD_DATA,
-  buildStarViews,
-  hasOcrData,
-  scoreDeltas,
-  starsPlacement,
-} from '@/lib/three-stars'
+import { NO_STAR_CARD_DATA, buildStarViews, scoreDeltas, starsPlacement } from '@/lib/three-stars'
 import { loadStarCardData } from '@/lib/three-stars-load'
 import { resolveOpponentColors } from '@/lib/opponent-colors'
 import { abbreviateTeamName } from '@/lib/format'
@@ -260,14 +253,10 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
     playerStatsForStars.length + opponentStatsForStars.length - allTeamScores.length
   // Season difference for every ranked player (the "All player scores" rows).
   const allScoreDeltas = scoreDeltas(allTeamScores, seasonAvgs)
-  // Where the stars go (operator, 2026-12-06). A game with no OCR data: the
-  // podium in the main column and no Top Performers module in the rail. A game
-  // with OCR data (loadout lineups or timeline events): no podium, because the
-  // loadouts and the timeline need the main column; the rail's Top Performers
-  // module shows the stars as tiles. A DNF game has no stars: the plain ranked
-  // list stays in the rail.
+  // Where the stars go (operator, 2026-12-06): every game with stars has the
+  // podium in the main column and no Top Performers module in the rail. A DNF
+  // game has no stars: the plain ranked list stays in the rail.
   const starsAt = starsPlacement({
-    hasOcr: hasOcrData({ lineupVariant, eventCount: matchEventRows.length }),
     starCount: starViews.length,
     rankedCount: allTeamScores.length,
   })
@@ -362,8 +351,8 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
           <div className="grid items-start gap-4 lg:grid-cols-4">
             <GameSheetPanel className="min-w-0 space-y-4 lg:col-span-3">
               {/* Three Stars — the card podium with one breakdown panel for
-              each star, then the "All player scores" drop-down. Only for a game
-              with no OCR data (see `starsAt`). The same in both modes. */}
+              each star, then the "All player scores" drop-down. Every game with
+              stars (see `starsAt`). The same in both modes. */}
               {starsAt === 'podium' ? (
                 <ThreeStars
                   stars={starViews}
@@ -414,18 +403,8 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
               it, so the two columns end flush. Renaming it silently turns the
               sync off (the timeline then just runs to its natural height). */}
             <div data-gs-rail className="min-w-0 space-y-4">
-              {/* Top Performers. A game with OCR data: the stars as tiles, then
-                the "All player scores" drop-down. A DNF game: the plain ranked
-                list. A game with the podium in the main column: nothing here. */}
-              {starsAt === 'rail-tiles' ? (
-                <StarTiles
-                  stars={starViews}
-                  allScores={allTeamScores}
-                  scoreDeltas={allScoreDeltas}
-                  opponentAbbrev={opponentAbbrev}
-                  unrankedCount={unrankedCount}
-                />
-              ) : null}
+              {/* Top Performers: only for a DNF game, as the plain ranked list.
+                A game with stars has the podium in the main column instead. */}
               {starsAt === 'rail-list' ? (
                 <TopPerformers
                   performers={topPerformers}

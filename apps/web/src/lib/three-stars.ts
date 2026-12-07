@@ -23,38 +23,22 @@ import {
 // ─── Where the stars go on the game sheet ─────────────────────────────────────
 
 /**
- * Whether the game has OCR data (operator, 2026-12-06): the page's lineup is
- * the OCR loadout lineup, or the game has event timeline rows. Such a game
- * needs the main column for the loadouts and the timeline.
- */
-export function hasOcrData(game: {
-  /** `lineupsForMatch(...).variant`. */
-  lineupVariant: 'ocr' | 'boxScore'
-  /** How many event rows the game has (`getMatchEvents`). */
-  eventCount: number
-}): boolean {
-  return game.lineupVariant === 'ocr' || game.eventCount > 0
-}
-
-/**
  * - `podium`: the Three Stars podium in the main column; the rail has no Top
- *   Performers module. A game with stars and no OCR data.
- * - `rail-tiles`: no podium; the rail's Top Performers module shows the stars
- *   as tiles. A game with stars and OCR data.
+ *   Performers module. Every game with stars, with or without OCR data
+ *   (operator, 2026-12-06: "the main rail version for all games").
  * - `rail-list`: the plain ranked list in the rail, no stars shown as stars. A
  *   game with ranked players and no stars: a DNF game.
  * - `none`: no ranked player, so nothing to show.
  */
-export type StarsPlacement = 'podium' | 'rail-tiles' | 'rail-list' | 'none'
+export type StarsPlacement = 'podium' | 'rail-list' | 'none'
 
 export function starsPlacement(game: {
-  hasOcr: boolean
   /** `buildStarViews(...).length`: 0 for a DNF game. */
   starCount: number
   /** `buildAllTeamScores(...).length`. */
   rankedCount: number
 }): StarsPlacement {
-  if (game.starCount > 0) return game.hasOcr ? 'rail-tiles' : 'podium'
+  if (game.starCount > 0) return 'podium'
   return game.rankedCount > 0 ? 'rail-list' : 'none'
 }
 

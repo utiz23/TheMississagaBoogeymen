@@ -8,7 +8,7 @@ import { SeasonDelta } from './performer-row'
 import { StarGlyphs, StarScoreBody, StarScoreHead, ourPlayerId } from './star-parts'
 
 // Three Stars — the module at the top of the game sheet's main column, for a
-// game with no OCR data (task 2026-12-06-three-stars-podium). Three parts:
+// game with stars, OCR data or not (task 2026-12-06-three-stars-podium). Three parts:
 //
 //   1. the podium: each star's house player card with this game's numbers, on a
 //      step, in the order 2nd · 1st · 3rd;
@@ -191,7 +191,7 @@ function StarPanel({ star, column }: { star: StarView; column: number }) {
     >
       {/* Wide only: the score stays open under its step. */}
       <div className="hidden min-[641px]:block">
-        <StarScoreHead star={star} size="compact" showBuild />
+        <StarScoreHead star={star} showBuild />
       </div>
 
       {/* A native <details>: no client code, and it works before the scripts load. */}
