@@ -71,3 +71,19 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - **Tried, no gain:** "3 of 8" rule (24 pings in 35 days, 46% hit rate: too noisy); "2 of 4" rule (27% hit rate); "5 of 8" (the 60% idea; 75% hit rate but only 3 of 13 nights caught).
 - **Not done:** Cause of the quiet stretch 2026-10-13 to 11-04 (one night) not checked against worker logs. No Verifier run yet (the task claims numbers: the Lead decides). Start times are estimated (end minus 25 minutes).
 - **Git state:** branch `work/play-times-map`, rebased on `main` (see the Lead message for the hash), prettier check pass.
+
+## Verifier result
+
+- **Verifier:** independent run, 2026-12-07 (own SQL, read-only on live, `default_transaction_read_only=on`). Numbers got before the document was read.
+- **Ran:** my own CTE chain on NHL 27 matches (`game_titles.slug = 'nhl27'`): sort by `played_at` (game end); a new chain when the gap to the previous end is 90 minutes or more; chains whose first game falls on the same evening (05:00 to 05:00, Edmonton) joined into one night; start = end minus 25 minutes; weekday = weekday of the first start. Member nights from `player_match_stats` rows per night. Also: Joey's rows with and without matches 3413 to 3420; 6s/3s mix per night; heat map by weekday and start hour.
+- **Got:**
+  - 181 games, 40 chains, 37 game nights. Games per weekday (Mon to Sun): 14, 11, 9, 17, 42, 66, 22 (sum 181). Nights per weekday: 4, 2, 3, 5, 8, 10, 5.
+  - Median first start: all nights 18:01 (middle 50% 17:27 to 18:50); Saturday 18:51; Friday 18:24. Other weekdays: Mon 17:48, Tue 18:01, Wed 17:55, Thu 18:01, Sun 16:10. Games per night (median): all 4, Sat 6, Fri 4.5.
+  - Last 8 whole weeks (2026-10-12 to 12-06): Saturday 5 nights, Friday 2 nights. Last 4 weeks: Saturday 4, Friday 1. All 13 whole weeks: Saturday 9, Friday 7. Saturday median first start in the last 8 weeks: 18:35.
+  - Nights played out of 37: Silky (2) 35, Stick Menace (3) 35, Erb (1) 32, Beev (8) 21, Raz (6) 20, Z Wang (11) 13. Last 8 weeks (of 15 nights): Silky 15, Stick Menace 15, Erb 14, Beev 12, Raz 5.
+  - Joey (5): 60 rows in NHL 27, 52 without games 3413 to 3420; his last own game 2026-10-08 19:31. Nights played without those games: 16 of the 20 nights up to 10-08. Games 3413 to 3420 are 8 NHL 27 games on 2026-11-07 and 11-08; Joey has a row in each, Silky has none (so "credited to Silky" changes no number: he played other games those nights).
+  - Mode: 158 games 6s, 23 games 3s. Nights: 27 only 6s, 3 only 3s, 7 both (3s on 10 nights).
+  - Heat map (weekday by start hour) from my SQL equals the document table cell by cell; rows sum to 181.
+- **Compared with claim:** Every count equals the document (181 / 40 / 37; weekday nights and games; Sat 5 and Fri 2 in the last 8 weeks; all member night counts; Joey 52 games, 16 of 20 nights, 8 excluded games; mode split; heat map). Medians equal to the minute or within one minute (document shows 18:01, 18:51, 18:24; mine 18:01:14, 18:51:47, 18:24:54). Every `[Qxx]` reference in the document has a block in the appendix. Times are in America/Edmonton and say so. `pnpm exec prettier --check` on the two files passes. Not re-run by me: the back-test of the ping rule (section 8.1), NHL 26 section 10, and the ping-time table (arithmetic on the medians above: Saturday 18:51 minus 120 minutes is 16:51, rounded down to 16:30, as the document says).
+- **Notes (no effect on the verdict):** (1) Section 9 says Joey's "own numbers cover 20 nights up to 2026-10-08"; the correct reading is 16 played of 20 nights up to that date (section 6.1 says it right). (2) "Credited to Silky" is only a labelling choice: Silky has no rows in games 3413 to 3420.
+- **Verdict:** pass with notes
