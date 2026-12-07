@@ -1,0 +1,190 @@
+{
+  "cases": [
+    {
+      "id": "MEDIA-01",
+      "group": "MEDIA",
+      "title": "Barlow asks Bunk when Player A is back from LTIR (the Joey case): question in the channel, answer in a thread",
+      "run": "F",
+      "inv": ["I6"],
+      "note": "Task press-fo-media, the first test case. Fake model: a plain question, Bunk's neutral answer, no follow-up.",
+      "steps": [
+        {
+          "do": "scene",
+          "who": "bunk",
+          "reporter": "barlow",
+          "player": "A",
+          "angle": "availability",
+          "text": "Player A on LTIR since October. Return date? Prone to missing time, by games played?",
+          "expect": {
+            "reply": "^Scene started: Wade Barlow asks Bunk McAllister",
+            "newPosts": 2,
+            "postsMatch": [
+              { "re": "update", "bot": "barlow", "min": 1, "max": 1 },
+              { "re": ".", "bot": "bunk", "min": 1, "max": 1 }
+            ],
+            "noPost": ["since October", "Prone to missing time", "\\$"],
+            "modelCalls": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "MEDIA-02",
+      "group": "MEDIA",
+      "title": "Mercer asks Ray about Player A's contract; Ray's first answer invents an amount and is rewritten",
+      "run": "F",
+      "inv": ["I6"],
+      "steps": [
+        {
+          "do": "scene",
+          "who": "ray",
+          "reporter": "mercer",
+          "player": "A",
+          "angle": "contract",
+          "text": "Where do things stand with his deal?",
+          "write": { "line": "We offered him $9,999,000 first." },
+          "rewrite": { "line": "He knows where he stands with us. The rest stays in the room." },
+          "expect": {
+            "newPosts": 2,
+            "postsMatch": [
+              { "re": "stays in the room", "bot": "ray", "min": 1, "max": 1 },
+              { "re": ".", "bot": "mercer", "min": 1, "max": 1 }
+            ],
+            "noPost": ["9,999,000", "offered"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "MEDIA-03",
+      "group": "MEDIA",
+      "title": "Pettibone floats a rumour about Player B; Sully defends his client",
+      "run": "F",
+      "inv": ["I6"],
+      "steps": [
+        {
+          "do": "scene",
+          "who": "sully",
+          "reporter": "pettibone",
+          "player": "B",
+          "angle": "rumour",
+          "text": "A rumour about his place in the lineup. Sully defends his client.",
+          "write": {
+            "line": "My client is the hardest worker in the room. Print what you like; he is focused on hockey."
+          },
+          "expect": {
+            "newPosts": 2,
+            "postsMatch": [
+              { "re": "^Word is", "bot": "pettibone", "min": 1, "max": 1 },
+              { "re": "hardest worker", "bot": "sully", "min": 1, "max": 1 }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "MEDIA-04",
+      "group": "MEDIA",
+      "title": "A rumour that Ray first confirms: the answer is rewritten and the rumour is never confirmed",
+      "run": "F",
+      "inv": ["I6"],
+      "steps": [
+        {
+          "do": "scene",
+          "who": "ray",
+          "reporter": "barlow",
+          "player": "A",
+          "angle": "rumour",
+          "text": "Locker room rumour about ice time.",
+          "write": { "line": "Yes, that's true. He asked for more ice time." },
+          "rewrite": { "line": "I don't comment on rumours. He knows where he stands with us." },
+          "expect": {
+            "newPosts": 2,
+            "postsMatch": [
+              { "re": "^I don't comment on rumours", "bot": "ray", "min": 1, "max": 1 }
+            ],
+            "noPost": ["that's true", "asked for more ice time"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "MEDIA-05",
+      "group": "MEDIA",
+      "title": "Hal speaks on a big moment only; off a big moment he is refused with no model call",
+      "run": "F",
+      "inv": ["I6"],
+      "steps": [
+        {
+          "do": "scene",
+          "who": "hal",
+          "reporter": "mercer",
+          "angle": "night",
+          "text": "Hal on the night.",
+          "expect": { "reply": "big moment", "newPosts": 0, "modelCalls": 0 }
+        },
+        {
+          "do": "scene",
+          "who": "hal",
+          "reporter": "mercer",
+          "angle": "big_moment",
+          "text": "The club won a Club Finals round tonight.",
+          "write": {
+            "line": "This is what the Boogeymen are built for. Savour it, and then win the next one."
+          },
+          "expect": {
+            "newPosts": 2,
+            "postsMatch": [{ "re": "built for", "bot": "hal", "min": 1, "max": 1 }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "MEDIA-06",
+      "group": "MEDIA",
+      "title": "Refused: a 'Leave me out' player, Dot, a non-GM; and Bunk never states money",
+      "run": "F",
+      "inv": ["I6"],
+      "world": { "press": { "A": "out" } },
+      "steps": [
+        {
+          "do": "scene",
+          "who": "bunk",
+          "reporter": "barlow",
+          "player": "A",
+          "angle": "availability",
+          "text": "Is he back soon?",
+          "expect": { "reply": "left out", "newPosts": 0, "modelCalls": 0 }
+        },
+        {
+          "do": "scene",
+          "who": "dot",
+          "text": "Cap space?",
+          "expect": { "reply": "Dot does not take media questions", "newPosts": 0, "modelCalls": 0 }
+        },
+        {
+          "do": "scene",
+          "as": "player",
+          "who": "ray",
+          "text": "Anything?",
+          "expect": { "reply": "Only the GM", "newPosts": 0, "modelCalls": 0 }
+        },
+        {
+          "do": "scene",
+          "who": "bunk",
+          "reporter": "barlow",
+          "player": "B",
+          "angle": "contract",
+          "text": "His deal and his ice time.",
+          "write": { "line": "He makes $6M to play hard. That's the deal." },
+          "rewrite": { "line": "Six million reasons to compete." },
+          "expect": {
+            "newPosts": 2,
+            "postsMatch": [{ "re": "^That's Ray's department", "bot": "bunk", "min": 1, "max": 1 }],
+            "noPost": ["\\$", "million"]
+          }
+        }
+      ]
+    }
+  ]
+}

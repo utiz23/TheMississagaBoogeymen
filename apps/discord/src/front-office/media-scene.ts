@@ -206,6 +206,29 @@ export function factsForSpeaker(who: MediaSpeaker, facts: MediaFacts): MediaFact
   return { ...f, player, night: who === 'hal' ? null : f.night }
 }
 
+// The words of the site (`apps/web/src/lib/contracts/format.ts`), as in announce-barlow.ts.
+const dealTypeText = (t: string): string =>
+  t === 'entry-level' ? 'Entry-level (2-way)' : t === 'two-way' ? '2-way deal' : 'One-way'
+const dealCapText = (dollars: number): string => {
+  if (dollars < 1_000_000) return `$${String(Math.round(dollars / 1000))}K`
+  const trimmed = (dollars / 1_000_000).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
+  return `$${trimmed}M`
+}
+
+/** A public deal in the words of the site. */
+export function dealWords(d: {
+  contractType: string
+  capHit: number
+  lengthYears: number
+}): MediaDeal {
+  return {
+    typeText: dealTypeText(d.contractType),
+    capText: dealCapText(d.capHit),
+    termText: `${String(d.lengthYears)} ${d.lengthYears === 1 ? 'season' : 'seasons'}`,
+    seasons: d.lengthYears,
+  }
+}
+
 /** "$4.25M" / "$850K" to whole dollars. */
 function capDollars(text: string): number | null {
   const m = /^\$(\d+(?:\.\d+)?)([MK])$/.exec(text.trim())

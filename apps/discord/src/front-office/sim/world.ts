@@ -18,6 +18,15 @@ import type { BotMessage } from '../../bot-rest.ts'
 import type { MessageInput } from '../../press/gateway.ts'
 import { createAnnouncer, type Announcer } from '../announce.ts'
 import type { FoBotId, FoConfig } from '../config.ts'
+import {
+  createMediaRuntime,
+  postScene,
+  type MediaCommandOptions,
+  type MediaRuntime,
+} from '../media-run.ts'
+import { dealWords } from '../media-scene.ts'
+import type { MediaStore } from '../media-store.ts'
+import { foRecorder, spendGate } from '../spend.ts'
 import type { FoDiscordOps } from '../discord-ops.ts'
 import { createFoRuntime, type FoRuntime } from '../flow.ts'
 import { testConfig } from '../flow-testkit.ts'
@@ -74,7 +83,8 @@ export type Actor = 'player' | 'mate' | 'operator' | 'stranger' | 'bot'
 export interface PostRec {
   n: number
   at: string
-  bot: FoBotId | 'barlow'
+  /** A front office bot, or a reporter (Barlow's write-ups; the reporter of a media scene). */
+  bot: FoBotId | string
   channel: string
   content: string
   /** The custom ids of the buttons of the post (a term sheet, a goal pitch). */
@@ -132,6 +142,10 @@ export class SimWorld {
   readonly ops: FoDiscordOps
   readonly failThread = { on: false }
   private threadN = 1000
+  /** Media scenes (task press-fo-media): the runtime, its threads and its markers. */
+  media!: MediaRuntime
+  readonly mediaThreads = new Set<string>()
+  readonly mediaMarkers: { target: string; summary: string }[] = []
 
   constructor(o: WorldOptions) {
     this.spec = o.spec
@@ -194,7 +208,7 @@ export class SimWorld {
     }
   }
 
-  private record(bot: FoBotId | 'barlow', channel: string, msg: BotMessage): string {
+  private record(bot: FoBotId | string, channel: string, msg: BotMessage): string {
     const id = `m${String(++this.n)}`
     const buttons: string[] = []
     for (const row of (msg.components ?? []) as { components?: { custom_id?: string }[] }[]) {
@@ -254,7 +268,48 @@ export class SimWorld {
         onPick: (ctx, r) => this.rt.handlers.onPick(ctx, r),
         onDotPick: (ctx, r) => this.rt.handlers.onDotPick(ctx, r),
         onGoalAccept: (ctx, r) => this.goalInt.onAccept({ userId: ctx.userId, goalId: r.goalId }),
+        onMedia: async (ctx, o) => ({ text: await this.media.onCommand(ctx.userId, o) }),
       },
+    })
+    // Media scenes, wired like front-office-main.ts: trial, the front office channel, three
+    // reporters with a token, the real spend gate and recorder over the in-memory store.
+    this.media = createMediaRuntime({
+      media: {
+        mode: 'trial',
+        channelId: this.config.channelId,
+        reporterTokens: { barlow: 'sim', mercer: 'sim', pettibone: 'sim' },
+        problems: [],
+      },
+      gmUserId: GM_USER,
+      store: this.mediaStore(),
+      call: this.models.main,
+      gate: (estimate) =>
+        spendGate({ store: this.ms.store, now: () => this.clock.now() }, null, estimate, {
+          phase: 'new',
+        }),
+      record: foRecorder(this.ms.announce),
+      post: (scene) =>
+        postScene(
+          {
+            foOps: {
+              send: (bot, channel, msg) => this.ops.send(bot, channel, msg),
+              thread: async (bot, channel, messageId, name) => {
+                const id = await this.ops.thread(bot, channel, messageId, name)
+                this.mediaThreads.add(id)
+                return id
+              },
+            },
+            reporters: {
+              send: async (r, channel, msg) => this.record(r, channel, msg),
+              remember: () => undefined,
+            },
+            channelId: this.config.channelId,
+            sleep: async () => undefined,
+          },
+          scene,
+        ),
+      log,
+      now: () => this.clock.now(),
     })
     this.msg = createFoMessageRouter({
       deps: foDeps,
@@ -415,6 +470,84 @@ export class SimWorld {
       guildId: GUILD,
       roleIds: u.roles,
     })
+  }
+
+  /** `/media` through the real router; waits until the scene is written and posted. */
+  async mediaCommand(options: MediaCommandOptions, as: Actor = 'operator'): Promise<Reply> {
+    const u = this.userOf(as)
+    const clean = Object.fromEntries(
+      Object.entries(options).filter((e): e is [string, string] => typeof e[1] === 'string'),
+    )
+    const r = await this.deliver({
+      type: 'command',
+      name: 'media',
+      userId: u.userId,
+      guildId: GUILD,
+      roleIds: u.roles,
+      options: clean,
+    })
+    await this.media.idle()
+    return r
+  }
+
+  /** The media store over the in-memory world: fixed public games numbers, the approved deal. */
+  private mediaStore(): MediaStore {
+    const st = this.ms.st
+    const row = (p: { id: number; name: string; pressLevel: 'full' | 'easy' | 'out' }) => ({
+      id: p.id,
+      name: p.name,
+      pressLevel: p.pressLevel,
+    })
+    return {
+      findPlayer: async (q) => {
+        const k = q.trim().toLowerCase()
+        const hits = [...st.players.values()].filter(
+          (p) => p.name.toLowerCase() === k || p.gamertag.toLowerCase() === k,
+        )
+        return hits.length === 1 && hits[0] !== undefined ? row(hits[0]) : null
+      },
+      playerRow: async (id) => {
+        const p = st.players.get(id)
+        return p === undefined ? null : row(p)
+      },
+      playerFacts: async (id) => {
+        const p = st.players.get(id)
+        if (p === undefined) return null
+        const c = this.ms.mem.contracts.find((x) => x.playerId === id && x.status === 'approved')
+        return {
+          name: p.name,
+          pressLevel: p.pressLevel,
+          titles: [
+            { title: 'NHL 27', gamesPlayed: 40, clubGames: 90 },
+            { title: 'NHL 26', gamesPlayed: 150, clubGames: 200 },
+          ],
+          daysSinceLastGame: 12,
+          clubGamesSinceLastGame: 20,
+          says: ['he has been on IR'],
+          deal:
+            c === undefined
+              ? null
+              : dealWords({
+                  contractType: c.contractType,
+                  capHit: c.capHit,
+                  lengthYears: c.lengthYears,
+                }),
+        }
+      },
+      lastNight: async () => null,
+      nightPlayers: async () => [],
+      bigMoment: async () => null,
+      awayPlayers: async () => [],
+      contractEvents: async () => [],
+      hasMarker: async (t) => this.mediaMarkers.some((m) => m.target === t),
+      recentMarkers: async (n) =>
+        this.mediaMarkers
+          .map((m) => m.summary)
+          .reverse()
+          .slice(0, n),
+      addMarker: async (target, summary) => void this.mediaMarkers.push({ target, summary }),
+      rosterNames: async () => [...st.players.values()].flatMap((p) => [p.name, p.gamertag]),
+    }
   }
 
   private async deliver(input: FoInteractionInput): Promise<Reply> {

@@ -799,6 +799,7 @@ export class Monitor {
       const known = new Set<string>([w.config.channelId])
       for (const t of w.ms.st.talks.values()) if (t.threadId !== null) known.add(t.threadId)
       for (const g of w.ms.st.goals) if (g.threadId !== null) known.add(g.threadId)
+      for (const t of w.mediaThreads) known.add(t)
       this.count(
         'L',
         known.has(p.channel),

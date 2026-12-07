@@ -1,5 +1,10 @@
 import type { FoPressLevel } from '@eanhl/db/front-office'
-import type { MediaDeal, MediaNightFacts, MediaPlayerFacts } from './media-scene.ts'
+import {
+  dealWords,
+  type MediaDeal,
+  type MediaNightFacts,
+  type MediaPlayerFacts,
+} from './media-scene.ts'
 import type { SqlRunner } from './store.ts'
 
 /**
@@ -70,24 +75,13 @@ const dateOf = (v: unknown): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-// The words of the site (`apps/web/src/lib/contracts/format.ts`), as in announce-barlow.ts.
-const typeText = (t: string): string =>
-  t === 'entry-level' ? 'Entry-level (2-way)' : t === 'two-way' ? '2-way deal' : 'One-way'
-const capText = (dollars: number): string => {
-  if (dollars < 1_000_000) return `$${String(Math.round(dollars / 1000))}K`
-  const trimmed = (dollars / 1_000_000).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
-  return `$${trimmed}M`
-}
-const termText = (n: number): string => `${String(n)} ${n === 1 ? 'season' : 'seasons'}`
-
+/** A contract row (type, cap hit, length) in the words of the site. */
 export function dealOf(r: Record<string, unknown>): MediaDeal {
-  const seasons = num(r['length_years'])
-  return {
-    typeText: typeText(str(r['contract_type'])),
-    capText: capText(num(r['cap_hit'])),
-    termText: termText(seasons),
-    seasons,
-  }
+  return dealWords({
+    contractType: str(r['contract_type']),
+    capHit: num(r['cap_hit']),
+    lengthYears: num(r['length_years']),
+  })
 }
 
 const DAY_MS = 86_400_000

@@ -424,6 +424,29 @@ async function exec(
       info.kind = 'time'
       ctx.trace.push('- the goal pass runs')
       break
+    case 'scene': {
+      // Media scenes (task press-fo-media): `/media` through the real router, as the operator by
+      // default. The GM names the player, so his name is public (I6 and I12 read it as named).
+      const player = step.player === undefined ? undefined : `Player ${step.player}`
+      if (player !== undefined) ctx.mon.noteText(player)
+      const r = await w.mediaCommand(
+        {
+          ...(step.who === undefined ? {} : { who: step.who }),
+          topic: step.text ?? '',
+          ...(step.reporter === undefined ? {} : { reporter: step.reporter }),
+          ...(player === undefined ? {} : { player }),
+          ...(step.angle === undefined ? {} : { angle: step.angle }),
+        },
+        step.as ?? 'operator',
+      )
+      out.reply = r.text
+      info.kind = 'other'
+      info.actor = step.as ?? 'operator'
+      ctx.trace.push(
+        `- /media who ${step.who ?? '?'}, angle ${step.angle ?? 'open'}${player === undefined ? '' : `, player ${player}`} → "${r.text}"`,
+      )
+      break
+    }
     case 'announce':
       await w.announce(step.jobs ?? 1)
       info.kind = 'time'

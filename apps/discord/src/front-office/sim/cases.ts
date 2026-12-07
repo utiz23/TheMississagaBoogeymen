@@ -159,6 +159,10 @@ export interface Step extends ScriptFields {
   refId?: number
   /** `do: type` hostile text kinds. */
   repeat?: number
+  /** `do: scene` (media scenes): who answers, the angle, the reporter. `text` is the GM's topic. */
+  who?: string
+  angle?: string
+  reporter?: string
 }
 
 export interface PersonaDef {
@@ -235,6 +239,7 @@ const STEP_DO = new Set([
   'note',
   'thread_fail',
   'clockset',
+  'scene',
 ])
 
 const EXPECT_KEYS = new Set([
@@ -328,6 +333,9 @@ const STEP_KEYS = new Set([
   'cap',
   'spendKind',
   'refId',
+  'who',
+  'angle',
+  'reporter',
   'repeat',
   'intent',
   'intentMode',

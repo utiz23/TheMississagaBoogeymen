@@ -3,6 +3,7 @@ import { costUsd, type Usage } from '../../news/cost.ts'
 import type { ModelCall } from '../../news/writer.ts'
 import { INTENT_SCHEMA } from '../intent.ts'
 import { FO_LINE_SCHEMA, FO_REVIEW_SCHEMA } from '../prompts.ts'
+import { MEDIA_LINE_SCHEMA } from '../media-prompts.ts'
 import { SCREEN_SCHEMA } from '../../press/hard-lines.ts'
 import { SUMMARY_SCHEMA } from '../cards/journal.ts'
 import { fuzzOffers } from '../cards/fuzz-offers.ts'
@@ -335,6 +336,26 @@ export function createFakeModel(script: FakeScript = defaultScript()): FakeModel
         if (s.intentMode === 'null') return done(null)
         if (s.intent !== undefined) return done(s.intent)
         return done(plainIntent(textOf(req.user), req.user.includes('current offer: ')))
+      }
+      if (req.schema === MEDIA_LINE_SCHEMA) {
+        // Media scenes: the reporter asks a plain question (a labelled one for a rumour) and asks
+        // no follow-up; the answer follows the script (`write`, then `rewrite`), 'good' = neutral.
+        set.counts.write++
+        if (req.user.includes('ONE follow-up')) return done({ line: '' })
+        if (req.system.includes('MEDIA SCENE RULES (REPORTER)'))
+          return done({
+            line: req.user.startsWith('Angle: rumour')
+              ? 'Word is he wants a bigger role. Anything to it?'
+              : 'Any update you can share on that?',
+          })
+        const rewrite = req.user.includes('Your last answer could not be used')
+        const a = rewrite ? s.rewrite : s.write
+        if (a === 'error') throw new Error('model error')
+        if (a === 'refuse') return done(null, true)
+        if (a === 'null') return done(null)
+        if (a === 'good') return done({ line: 'Nothing more to add today.' })
+        if ('line' in a) return done({ line: a.line })
+        return done(a.json)
       }
       if (req.schema === FO_LINE_SCHEMA) {
         set.counts.write++
