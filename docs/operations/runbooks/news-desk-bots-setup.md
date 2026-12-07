@@ -675,7 +675,7 @@ Deploy `news` and `press` (and `memory` if it runs as its own service). No migra
 - **Limit:** the detector reads games from the start of the previous club season of the active title. A
   return whose previous game is older than that is not seen.
 - **Wiring:** set `returnsOf` on the news store (`news/store.ts`) and the press store (`press/store.ts`)
-  to `await createReturnsReader()` (`apps/discord/src/memory/pass.ts`, read-only). A store without
+  to `returnsFromDb` (`apps/discord/src/memory/pass.ts`, read-only). A store without
   `returnsOf` behaves as before (no return facts, no extra weight).
 - **To check after the deploy:** the next return game (the log line "return state not read" must not
   appear); the game's posts show 3 to 5 posts, and the scrum recap pings the picked player.

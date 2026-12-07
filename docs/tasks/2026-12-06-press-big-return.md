@@ -65,17 +65,37 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - 2026-12-06 task agent: State Running. Built: `detect-absence.ts` (`isLongAbsence` 20 games + 21 nights, `scanReturns`,
   `returnsOfMatches`, importance 5 for a long return), `return-moment.ts` (+ test), prompts/cycle/press pass/question
   wiring through an OPTIONAL `returnsOf` store method. Found: the real stores (`news/store.ts`, `press/store.ts`) are
-  outside "May edit", so the live wiring (`returnsOf: await createReturnsReader()`) needs the Lead's OK. Found: Joey's
+  outside "May edit", so the live wiring (`returnsOf: returnsFromDb`, one line each) needs the Lead's OK. Found: Joey's
   game 3413 has 19 missed club games (30 nights) = NOT long under the 20-game rule. Resume: cycle/press/question tests,
   dry run, checks.
+- 2026-12-06 task agent: tests, dry run and checks done (see Report). **Blocked (partial):** the last step needs the
+  Lead's OK to edit `apps/discord/src/news/store.ts` and `apps/discord/src/press/store.ts` (add `returnsOf: returnsFromDb`,
+  import from `../memory/pass.ts`). Until then the code is a no-op on live (a store without `returnsOf` = as before).
+  Resume: Lead says OK (or applies the 2 lines), then merge and deploy `news` + `press`.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+- **What changed (visible effect):** a long-absence return (20+ missed club games AND 21+ nights, members on the game's
+  sheet only) lifts the game to at least Big: 3 to 5 posts + a game story; the scrum opens and the picked player is
+  pinged; writers (posts, game articles, night recap) get a RETURN block, the review gets it as a true desk note, the
+  scrum question gets a `Return:` desk note; numbers are allowed in the fact check. Memory `return_game` importance is
+  5 for a long return, 3 otherwise. Higher levels (Club Finals huge, historic) stay; an early-ended game stays quiet;
+  no return data or a read error = as before. New: `apps/discord/src/return-moment.ts`; `returnsFromDb` in
+  `memory/pass.ts`; `isLongAbsence`/`scanReturns`/`returnsOfMatches` in `detect-absence.ts`.
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build` + `typecheck` ok; detect-absence test
+  (dist, by name) 17/17; `@eanhl/discord` typecheck ok, test 2065/2065 (was 2037 + new); `web typecheck` ok; prettier
+  check ok on all changed files (repo-wide `format:check` is red from 37 old unrelated files, not touched).
+  Dry run (real live data read-only, fixture sheet, no model, no post): `/tmp/claude-1000/s/845339393491/scratchpad/dryrun-return-output.txt`.
+  Game 3447 (Z Wang, 36 nights, 48 club games): quiet 1 post -> big 3 posts + game story, scrum ping false -> true, fact
+  line "Z Wang is back after a long absence. He missed 48 club games and had been out for 36 days." Normal game 3448: no
+  change. Game 3413 (Joey, 30 nights, **19** club games): NOT long, no change. Matches the live memory events
+  (`return_game:11:3447` gapDays 36, clubGamesMissed 48) and an independent SQL count (`q2.sql` in the scratchpad).
+- **Tried, no gain:** a DB reader inside `return-moment.ts` (breaks the front-office simulator's "no db import" test);
+  moved to `memory/pass.ts`.
+- **Not done:** the live wiring in `news/store.ts` and `press/store.ts` (outside "May edit"). Real fact sheet for the
+  dry run (needs the web app); the base level in the dry run is the test fixture's, only the return numbers are real.
+  Picking the returning player for the scrum (today `pickScrumPlayer` is unchanged). No new GM switch.
+- **Git state:** branch `work/big-return`, see the last commit; rebased on `main` at c02a2ced; checks pass (above)
 
 ## Verifier result (Verifier fills)
 

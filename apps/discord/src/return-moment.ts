@@ -147,6 +147,6 @@ export function returnPressNotes(returns: readonly ReturnFacts[]): string[] {
 
 /**
  * What a store gives the news desk and the press: the detector's returns of some games, by match id. The
- * real reader is `createReturnsReader` in memory/pass.ts (this file stays free of database imports).
+ * real reader is `returnsFromDb` in memory/pass.ts (this file stays free of database imports).
  */
 export type ReturnsOf = (matchIds: readonly number[]) => Promise<Map<number, MemberReturn[]>>

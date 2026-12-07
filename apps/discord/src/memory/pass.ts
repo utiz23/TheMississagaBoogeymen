@@ -341,11 +341,9 @@ export async function createDbMemoryStore(): Promise<MemoryStore> {
  * is imported lazily so a test never opens a pool. A game outside the detector's window (the previous club
  * season of the active title on) has no return.
  */
-export async function createReturnsReader(now: () => Date = () => new Date()): Promise<ReturnsOf> {
+export const returnsFromDb: ReturnsOf = async (matchIds) => {
+  if (matchIds.length === 0) return new Map()
   const q = await import('@eanhl/db/queries')
-  return async (matchIds) => {
-    if (matchIds.length === 0) return new Map()
-    const input = await q.loadAbsenceInput(now())
-    return input === null ? new Map() : returnsOfMatches(input, matchIds)
-  }
+  const input = await q.loadAbsenceInput(new Date())
+  return input === null ? new Map() : returnsOfMatches(input, matchIds)
 }
