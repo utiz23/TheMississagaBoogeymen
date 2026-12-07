@@ -13,6 +13,8 @@
  * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD, READY_PING_MODE (off unless exactly `trial` or `live`; the
  * "who's ready to play tonight?" ping, front-office/ready.ts). Optional: FO_TOKEN_BARLOW (Wade Barlow's signing
  * write-ups; without it Ray and Hal still post and Barlow is skipped with one log line).
+ * Media scenes (task press-fo-media): FO_MEDIA_MODE (`off` unless `trial` or `live`; live needs
+ * FO_MODE=live) and the reporters' PRESS_TOKEN_* (a reporter without a token never asks).
  */
 import type { FoSettings } from '@eanhl/db/front-office'
 import {
@@ -30,6 +32,7 @@ import {
   readyStep,
   type ReadyRuntime,
 } from './front-office/ready-wire.ts'
+import { MEDIA_OFF_TEXT, mediaStep, type MediaRuntime } from './front-office/media-run.ts'
 import { createSendDownStep, type SendDownDeps } from './front-office/send-down.ts'
 import { runFoService } from './front-office/service.ts'
 import { isTalkStore } from './front-office/store.ts'
@@ -59,6 +62,8 @@ let announcer: Announcer | null = null
 let deadline: DeadlineDeps | null = null
 // Set once the Discord side has started and READY_PING_MODE is trial or live: the "who's ready" ping.
 let ready: ReadyRuntime | null = null
+// Set once the Discord side has started, when FO_MEDIA_MODE is trial or live: media scenes.
+let media: MediaRuntime | null = null
 
 runFoService({
   env: process.env,
@@ -75,6 +80,7 @@ runFoService({
     },
     ...announceSteps(() => announcer),
     readyStep(() => ready),
+    mediaStep(() => media),
   ],
   // Imported after the config check so a misconfigured host never opens a DB pool.
   loadStore: async (config, onSettingsError) => {
@@ -155,6 +161,35 @@ runFoService({
         return null
       },
     )
+    // Media scenes (task press-fo-media): their own ops, locked to the media channel (the test
+    // channel in trial, also when the front office itself is live).
+    if (config.media !== undefined && config.media.mode !== 'off') {
+      const { loadMediaStore } = await import('./front-office/media-store.ts')
+      const { createMediaRuntime, mediaPosterFor, postScene } =
+        await import('./front-office/media-run.ts')
+      const { foRecorder, spendGate } = await import('./front-office/spend.ts')
+      const poster = mediaPosterFor(
+        config,
+        restFoDiscordOps({ ...config, channelId: config.media.channelId }, log),
+        sleep,
+      )
+      if (poster !== null) {
+        media = createMediaRuntime({
+          media: config.media,
+          gmUserId: config.gmUserId,
+          store: await loadMediaStore(),
+          call,
+          gate: (estimate) => spendGate({ store, now: deps.now }, null, estimate, { phase: 'new' }),
+          record: foRecorder(store),
+          post: (scene) => postScene(poster, scene),
+          log,
+          now: deps.now,
+        })
+        log(`[frontoffice] media scenes on (${config.media.mode})`)
+      }
+    } else if (config.media !== undefined && config.media.problems.length > 0) {
+      log(`[frontoffice] media scenes off: ${config.media.problems.join('; ')}`)
+    }
     const route = gateway.createFoRouter({
       deps,
       config,
@@ -164,6 +199,9 @@ runFoService({
         ...runtime.handlers,
         onGoalAccept: (ctx, r) =>
           wired.interactions.onAccept({ userId: ctx.userId, goalId: r.goalId }),
+        onMedia: async (ctx, options) => ({
+          text: media === null ? MEDIA_OFF_TEXT : await media.onCommand(ctx.userId, options),
+        }),
       },
     })
     const clients = await gateway.startFoClients(config, log)
@@ -179,7 +217,7 @@ runFoService({
     }
     const ray = clients.get('ray')
     if (ray !== undefined) {
-      gateway.registerFoCommands(ray, config.guildId, log)
+      gateway.registerFoCommands(ray, config.guildId, log, { media: media !== null })
       gateway.attachFoMessages(
         ray,
         gateway.createFoMessageRouter({

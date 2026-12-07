@@ -598,3 +598,62 @@ void test('isolation: a message in a front office thread is not answered by the 
   assert.deepEqual(t.threads, [])
   assert.deepEqual(t.modelCalls, [])
 })
+
+// ── /media (task press-fo-media) ─────────────────────────────────────────────
+
+void test('/media is registered only when media scenes are on; its options: who (4 choices, no Dot), topic, reporter, player, angle', () => {
+  assert.deepEqual(
+    commandDefinitions({ media: false }).map((d) => d.name),
+    ['deal'],
+  )
+  const defs = commandDefinitions({ media: true })
+  assert.deepEqual(
+    defs.map((d) => d.name),
+    ['deal', 'media'],
+  )
+  const media = defs[1]!
+  const opts = (media.options ?? []) as {
+    name: string
+    required?: boolean
+    choices?: { value: string }[]
+  }[]
+  assert.deepEqual(
+    opts.map((o) => [o.name, o.required === true]),
+    [
+      ['who', true],
+      ['topic', true],
+      ['reporter', false],
+      ['player', false],
+      ['angle', false],
+    ],
+  )
+  assert.deepEqual(
+    opts[0]!.choices!.map((c) => c.value),
+    ['ray', 'bunk', 'sully', 'hal'],
+  )
+  assert.equal(opts[2]!.choices!.length, 9)
+})
+
+void test('/media goes to its handler with its options, whatever the talks switch; no handler = "not open yet"', async () => {
+  const seen: unknown[] = []
+  const handlers: FoHandlers = {
+    onMenu: async () => ({ text: 'menu' }),
+    onAccept: async () => ({ text: 'a' }),
+    onNotYet: async () => ({ text: 'n' }),
+    onMedia: async (ctx, o) => {
+      seen.push([ctx.userId, o])
+      return { text: 'Scene started.' }
+    },
+  }
+  const logs: string[] = []
+  const { store } = fakeStore(SETTINGS_ALL_OFF)
+  const route = createFoRouter({ deps: deps(store, logs), config: cfg('live'), handlers })
+  const t = port()
+  await route(cmd(GM, { name: 'media', options: { who: 'bunk', topic: 'His return' } }), t.p)
+  assert.equal(t.edits[0]!.content, 'Scene started.')
+  assert.deepEqual(seen, [[GM, { who: 'bunk', topic: 'His return' }]])
+  const bare = createFoRouter({ deps: deps(store, logs), config: cfg('live') })
+  const u = port()
+  await bare(cmd(GM, { name: 'media', options: {} }), u.p)
+  assert.equal(u.edits[0]!.content, NOT_OPEN_TEXT)
+})

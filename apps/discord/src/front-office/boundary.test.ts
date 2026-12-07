@@ -62,6 +62,9 @@ import {
   type FoBriefInput,
 } from './prompts.ts'
 import { foTemplateLine, writeFoLine } from './writer.ts'
+import { mediaFoSystem, mediaReporterSystem, mediaUserPrompt } from './media-prompts.ts'
+import { MEDIA_ANGLES, MEDIA_SPEAKERS, type MediaFacts, type SceneRequest } from './media-scene.ts'
+import { writeScene } from './media-writer.ts'
 import { oct12Response } from '../news/test-fixtures.ts'
 import {
   EMPTY_DESK_CONTEXT,
@@ -571,6 +574,57 @@ void test('PRIV-03: every front office line, every speaker: the system, writer a
       assertClean(JSON.stringify(down), `${key}/${speaker}/${level} (template)`)
     }
   }
+})
+
+void test('PRIV-03 (media scenes): private values on any object of a scene request reach no prompt and no posted line, for every speaker and angle', async () => {
+  const clean: MediaFacts = {
+    player: {
+      name: 'Player A',
+      pressLevel: 'full',
+      titles: [{ title: 'NHL 27', gamesPlayed: 40, clubGames: 90 }],
+      daysSinceLastGame: 12,
+      clubGamesSinceLastGame: 20,
+      says: ['he has been on IR'],
+      deal: { typeText: 'One-way', capText: '$2.5M', termText: '2 seasons', seasons: 2 },
+    },
+    night: { games: 3, wins: 2, losses: 1, otl: 0, goalsFor: 9, goalsAgainst: 6 },
+    bigMoment: 'won a Club Finals round',
+    contractEvent: 'signed',
+  }
+  let scenes = 0
+  for (const who of MEDIA_SPEAKERS) {
+    for (const angle of MEDIA_ANGLES) {
+      const req = poison({
+        who,
+        angle,
+        reporter: 'barlow',
+        brief: 'A brief from the desk.',
+        facts: clean,
+        seed: 1,
+      } as SceneRequest)
+      for (const step of ['question', 'answer', 'followup', 'answer2'] as const) {
+        assertClean(mediaUserPrompt(step, req, []), `media ${who}/${angle}/${step}`)
+      }
+      assertClean(mediaReporterSystem(req) + mediaFoSystem(req), `media ${who} systems`)
+      const m = recordingModel((r) =>
+        r.user.includes('ONE follow-up')
+          ? { line: '' }
+          : { line: r.system.includes('(REPORTER)') ? 'Any news on that?' : 'Nothing to add.' },
+      )
+      const out = await writeScene({
+        req,
+        call: m.call,
+        gate: () => Promise.resolve({ ok: true }),
+        record: () => Promise.resolve(0.01),
+      })
+      assertClean(textOfReqs(m.reqs), `media ${who}/${angle} (model requests)`)
+      if (out.ok) {
+        scenes++
+        for (const l of out.lines) assertClean(l.text, `media ${who}/${angle} (posted)`)
+      }
+    }
+  }
+  assert.ok(scenes >= 15, `scenes written: ${String(scenes)}`)
 })
 
 void test('PRIV-03: a decision made of private values is cut down to the public part before any prompt', () => {

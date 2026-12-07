@@ -140,19 +140,70 @@ export function planScene(req: SceneRequest): { ok: true } | { ok: false; why: S
 }
 
 /**
+ * A copy of the facts with the public fields ONLY (like `makeBrief` of prompts.ts): a wider object
+ * that carries more (a snapshot, a note, another talk) through a cast loses it here, so nothing
+ * but these fields can reach a prompt (boundary.test.ts pins that).
+ */
+export function publicFacts(f: MediaFacts): MediaFacts {
+  const p = f.player
+  const n = f.night
+  return {
+    player:
+      p === null
+        ? null
+        : {
+            name: p.name,
+            pressLevel: p.pressLevel,
+            titles: p.titles.map((t) => ({
+              title: t.title,
+              gamesPlayed: t.gamesPlayed,
+              clubGames: t.clubGames,
+            })),
+            daysSinceLastGame: p.daysSinceLastGame,
+            clubGamesSinceLastGame: p.clubGamesSinceLastGame,
+            says: p.says.map((s) => String(s)),
+            deal:
+              p.deal === null
+                ? null
+                : {
+                    typeText: p.deal.typeText,
+                    capText: p.deal.capText,
+                    termText: p.deal.termText,
+                    seasons: p.deal.seasons,
+                  },
+          },
+    night:
+      n === null
+        ? null
+        : {
+            games: n.games,
+            wins: n.wins,
+            losses: n.losses,
+            otl: n.otl,
+            goalsFor: n.goalsFor,
+            goalsAgainst: n.goalsAgainst,
+          },
+    bigMoment: f.bigMoment,
+    contractEvent: f.contractEvent,
+  }
+}
+
+/**
  * The facts one speaker's scene may see (the reporter of that scene sees the same, so a question
- * never asks Bunk for a number he may not say). Bunk: no money. Hal: no number at all.
+ * never asks Bunk for a number he may not say). Bunk: no money. Hal: no number at all. Always a
+ * public copy (`publicFacts`).
  */
 export function factsForSpeaker(who: MediaSpeaker, facts: MediaFacts): MediaFacts {
-  if (who !== 'bunk' && who !== 'hal') return facts
-  const p = facts.player
+  const f = publicFacts(facts)
+  if (who !== 'bunk' && who !== 'hal') return f
+  const p = f.player
   const player =
     p === null
       ? null
       : who === 'bunk'
         ? { ...p, deal: null }
         : { ...p, deal: null, titles: [], daysSinceLastGame: null, clubGamesSinceLastGame: null }
-  return { ...facts, player, night: who === 'hal' ? null : facts.night }
+  return { ...f, player, night: who === 'hal' ? null : f.night }
 }
 
 /** "$4.25M" / "$850K" to whole dollars. */

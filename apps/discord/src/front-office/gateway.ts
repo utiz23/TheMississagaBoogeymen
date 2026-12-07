@@ -7,6 +7,7 @@ import {
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js'
 import type { FoSettings, NegotiationRow } from '@eanhl/db/front-office'
+import { REPORTERS, REPORTER_IDS } from '@eanhl/db/news'
 import { intentsRefused } from '../press/gateway.ts'
 import type { MessageInput } from '../press/gateway.ts'
 import { messageFromRaw } from '../press/replies-raw.ts'
@@ -145,12 +146,76 @@ export function menuComponents(): unknown[] {
   ]
 }
 
-/** The guild command on Ray's application. Everyone sees it; the router checks the role. */
-export function commandDefinitions(): RESTPostAPIChatInputApplicationCommandsJSONBody[] {
+const STRING_OPTION = 3
+
+/**
+ * The guild commands on Ray's application. Everyone sees `/deal`; the router checks the role.
+ * `/media` (task press-fo-media) is registered only while media scenes are on; its handler lets
+ * only the GM through.
+ */
+export function commandDefinitions(
+  opts: { media: boolean } = { media: false },
+): RESTPostAPIChatInputApplicationCommandsJSONBody[] {
+  const deal: RESTPostAPIChatInputApplicationCommandsJSONBody = {
+    name: 'deal',
+    description: 'Talk to the front office about your contract',
+  }
+  if (!opts.media) return [deal]
+  const choices = (vs: readonly { name: string; value: string }[]) => vs.map((v) => ({ ...v }))
   return [
+    deal,
     {
-      name: 'deal',
-      description: 'Talk to the front office about your contract',
+      name: 'media',
+      description: 'GM only: a reporter questions the front office in public',
+      options: [
+        {
+          type: STRING_OPTION,
+          name: 'who',
+          description: 'Who answers',
+          required: true,
+          choices: choices([
+            { name: 'Ray (GM)', value: 'ray' },
+            { name: 'Bunk (coach)', value: 'bunk' },
+            { name: 'Sully (agent)', value: 'sully' },
+            { name: 'Hal (owner, big moments only)', value: 'hal' },
+          ]),
+        },
+        {
+          type: STRING_OPTION,
+          name: 'topic',
+          description: 'Your brief for the reporter (an idea; it is never posted word for word)',
+          required: true,
+          max_length: 1000,
+        },
+        {
+          type: STRING_OPTION,
+          name: 'reporter',
+          description: 'Who asks (default: picked)',
+          required: false,
+          choices: REPORTER_IDS.map((id) => ({ name: REPORTERS[id].name, value: id })),
+        },
+        {
+          type: STRING_OPTION,
+          name: 'player',
+          description: 'The player it is about (gamertag or site name)',
+          required: false,
+          max_length: 64,
+        },
+        {
+          type: STRING_OPTION,
+          name: 'angle',
+          description: 'What it is about (default: open)',
+          required: false,
+          choices: choices([
+            { name: 'Availability (LTIR, time away)', value: 'availability' },
+            { name: 'Contract', value: 'contract' },
+            { name: 'Rumour (made up, labelled)', value: 'rumour' },
+            { name: 'The last game night', value: 'night' },
+            { name: 'Big moment (Hal)', value: 'big_moment' },
+            { name: 'Open (the brief only)', value: 'open' },
+          ]),
+        },
+      ],
     },
   ]
 }
@@ -206,6 +271,8 @@ export interface FoHandlers {
   onGoalAccept?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'goal' }>): Promise<FoReply>
   /** A teammate button of "Ask Dot" (F9). */
   onDotPick?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'dot' }>): Promise<FoReply>
+  /** `/media` (task press-fo-media): the GM's scene. Its own switch (`FO_MEDIA_MODE`), not `talks_on`. */
+  onMedia?(ctx: FoCtx, options: Readonly<Record<string, string>>): Promise<FoReply>
 }
 
 export const SKELETON_HANDLERS: FoHandlers = {
@@ -230,6 +297,8 @@ export type FoInteractionInput =
       userId: string
       guildId: string | null
       roleIds: string[]
+      /** The string options of the command (`/media`). */
+      options?: Record<string, string>
     }
 
 /** The responses the router uses. Every reply is private (ephemeral). */
@@ -257,12 +326,26 @@ export function createFoRouter(args: {
 
   interface Plan {
     kind: string
-    /** The switch that must be ON (a goal press needs `goals_on`, everything else `talks_on`). */
-    needs?: 'goalsOn'
+    /**
+     * The switch that must be ON (a goal press needs `goals_on`, everything else `talks_on`).
+     * `none`: the command has its own switch (`/media`: `FO_MEDIA_MODE`).
+     */
+    needs?: 'goalsOn' | 'none'
     run: (ctx: FoCtx) => Promise<FoReply>
   }
   function plan(input: FoInteractionInput): Plan | null {
     if (input.type === 'command') {
+      if (input.name === 'media') {
+        const options = input.options ?? {}
+        return {
+          kind: 'media',
+          needs: 'none',
+          run: (ctx) =>
+            h.onMedia === undefined
+              ? Promise.resolve({ text: NOT_OPEN_TEXT })
+              : h.onMedia(ctx, options),
+        }
+      }
       if (input.name !== 'deal') return null
       return {
         kind: 'deal',
@@ -331,7 +414,7 @@ export function createFoRouter(args: {
         return
       }
       const settings = await deps.store.getSettings()
-      if (!settings[p.needs ?? 'talksOn']) {
+      if (p.needs !== 'none' && !settings[p.needs ?? 'talksOn']) {
         await port.editReply({ content: CLOSED_TEXT })
         done = true
         return
@@ -459,7 +542,16 @@ function adapt(i: Interaction): { input: FoInteractionInput; port: FoInteraction
   const base = { userId: i.user.id, guildId: i.guildId, roleIds }
   const input: FoInteractionInput = i.isButton()
     ? { type: 'button', customId: i.customId, ...base }
-    : { type: 'command', name: i.commandName, ...base }
+    : {
+        type: 'command',
+        name: i.commandName,
+        ...base,
+        options: Object.fromEntries(
+          i.options.data
+            .filter((o) => typeof o.value === 'string')
+            .map((o) => [o.name, String(o.value)]),
+        ),
+      }
   const port: FoInteractionPort = {
     deferReply: async () => {
       await i.deferReply({ flags: EPHEMERAL })
@@ -585,9 +677,14 @@ export async function startFoClients(
 }
 
 /** Put the command set on the guild (one PUT: a restart is idempotent). Waits for Ray's first ready. */
-export function registerFoCommands(ray: Client, guildId: string, log: (m: string) => void): void {
+export function registerFoCommands(
+  ray: Client,
+  guildId: string,
+  log: (m: string) => void,
+  opts: { media: boolean } = { media: false },
+): void {
   const put = (c: Client<true>) => {
-    c.application.commands.set(commandDefinitions(), guildId).then(
+    c.application.commands.set(commandDefinitions(opts), guildId).then(
       (set) => log(`[frontoffice] commands registered (${String(set.size)})`),
       (err: unknown) => log(`[frontoffice] command registration failed: ${reason(err)}`),
     )
