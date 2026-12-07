@@ -14,20 +14,21 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 2. Right now
 
-| What                               | State                                                                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Joey return content                | Drafts written (data checked read-only on live). Waits for Q4 and Q5.                                                                                              |
-| Card tag + score names (Q1, Q2)    | Task agent working: no "pretend" tooltip on the card; site names in the scores table. Then your OK for a `web` deploy.                                             |
-| Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                               |
-| Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`. |
-| Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                  |
-| Card A (press + news quick fixes)  | Built on a branch. Next: my real-model run on 3 past nights, then your OK for a `press` + `news` deploy.                                                           |
-| Game-day questions                 | Built on a branch (switch off by default). After card A: dry run, then your OK for a `press` deploy.                                                               |
-| Waiting on branches for your check | Reporter portraits (look at screenshots, then `web` deploy). Send-down threat (read Bunk's 4 lines; ping or not). Cast v2 is paused, not finished.                 |
-| Memory step 2                      | Live with both claim switches OFF. 32 claims wait at `/admin/press-box/memory`: turn "Claims: extract" on, review, then "Claims: to writers" on.                   |
-| Ready, waiting for a task agent    | /gm for the Chel role; argument mode and same-position compare (after cast v2); conduct ladder + media scenes (together, migration 0094).                          |
-| Your pick (brainstorms done)       | Line chemistry: what else to build. Mythical cards: which option. Contracts mock-ups on the canvas.                                                                |
-| Game Score page                    | LIVE at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                       |
+| What                               | State                                                                                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Joey's return = Big                | Task agent working: a member back after 20+ club games and 21+ days out gets a Big game (story, 3–5 posts, scrum ping) and a top memory event. Then a dry run for you, then your OK for `news` + `press`. |
+| Joey return content                | Drafts written (data checked read-only on live). Waits for Q4 and Q5.                                                                                                                                     |
+| Card tag + score names (Q1, Q2)    | Task agent working: no "pretend" tooltip on the card; site names in the scores table. Then your OK for a `web` deploy.                                                                                    |
+| Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                      |
+| Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`.                                        |
+| Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                         |
+| Card A (press + news quick fixes)  | Built on a branch. Next: my real-model run on 3 past nights, then your OK for a `press` + `news` deploy.                                                                                                  |
+| Game-day questions                 | Built on a branch (switch off by default). After card A: dry run, then your OK for a `press` deploy.                                                                                                      |
+| Waiting on branches for your check | Reporter portraits (look at screenshots, then `web` deploy). Send-down threat (read Bunk's 4 lines; ping or not). Cast v2 is paused, not finished.                                                        |
+| Memory step 2                      | Live with both claim switches OFF. 32 claims wait at `/admin/press-box/memory`: turn "Claims: extract" on, review, then "Claims: to writers" on.                                                          |
+| Ready, waiting for a task agent    | /gm for the Chel role; argument mode and same-position compare (after cast v2); conduct ladder + media scenes (together, migration 0094).                                                                 |
+| Your pick (brainstorms done)       | Line chemistry: what else to build. Mythical cards: which option. Contracts mock-ups on the canvas.                                                                                                       |
+| Game Score page                    | LIVE at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                                                              |
 
 ## 3. Your to-dos (only you can do these)
 
@@ -69,6 +70,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-06 · Joey's return: "Classify this as a \"Big\" event, as arguably the teams best player is returning" → task `2026-12-06-press-big-return.md` (Lead default rule: 20+ club games and 21+ days out). Also: you played on Joey's account "for a couple games" (data: likely 3413–3420, Q4).
 - 2026-12-06 · "Q1 remove, Q2 site names, clean up" → task `2026-12-06-web-card-tag-and-score-names.md` (Ready); 14 old worktrees and 14 merged branches removed.
 
 - 2026-12-06 · deploy review: "axe Pretend · set by the GM bloated info. Also there is deadspace above the bio, we could move everything up a bit … everything else is approved" → tag removed, bio follows the pills (`44926a2c`); web (contract box, AI fill-in, DtW 70/25/5/0) and frontoffice (live fixes 1: Beav's talk) deployed (rollback tags `rollback-he-2026-12-06-pre-dtw`, `rollback-he-2026-12-06-pre-fo-fixes1`).

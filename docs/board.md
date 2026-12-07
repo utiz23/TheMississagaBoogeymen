@@ -51,6 +51,7 @@ Limits: 3 task agents at once (operator 2026-11-14); 3 open operator decisions. 
 | [Media scenes with the front office (not Dot)](tasks/2026-12-04-press-front-office-media.md)                                  | Discord                    | medium-high | Ready (12-04; rumours free, press levels kept)                                | after talk v2                                                                               |
 | [Conduct ladder: ugly behaviour becomes a storyline with consequences](tasks/2026-12-04-conduct-ladder.md)                    | Discord + DB + Web         | medium-high | Ready (approved 12-04)                                                        | after talk v2, with the media scenes; migration 0094                                        |
 | [Card money tag without "pretend"; site names in the scores table](tasks/2026-12-06-web-card-tag-and-score-names.md)          | Web                        | low         | Ready (operator 12-06: Q1, Q2)                                                | task agent (Sonnet); then `web` deploy (operator OK)                                        |
+| [A long-absent player's return game is "Big" (Joey)](tasks/2026-12-06-press-big-return.md)                                    | Discord + Queries          | medium      | Ready (operator 12-06)                                                        | task agent (Sonnet); dry-run gate; `news` + `press` deploy before Joey's first game back    |
 
 ## Branches and worktrees from before v2
 
