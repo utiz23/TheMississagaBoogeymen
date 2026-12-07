@@ -1,14 +1,12 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 00:56** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 01:00** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question                                                                                                                         | My advice              | Waiting costs |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------- |
-| Q8  | Three Mercer replies to Gord (Mon 17:30, Thu 17:32, Fri 16:12; texts in the Lead chat), so Mercer answers Gord's pro-Joey notes. | Yes: it balances Gord. | left out      |
+Nothing right now.
 
 ## 2. Right now
 
@@ -17,7 +15,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | When we play                       | Map done (`docs/planning/2026-12-07-play-times-map.md`, checked by a Verifier): Saturday and Friday are the main nights; first game ~18:00 (Fri 18:24, Sat 18:51); Friday 2 of the last 8 weeks, Saturday 4 of 4. Next: the "who's ready tonight?" ping, 6 questions for you. |
 | Joey's return = Big                | LIVE since 00:24 (`news`, `press`): a member back after 20+ counted club games and 21+ nights gets a Big game, the scrum pings him and he is the pick. Rollback `:rollback-he-2026-12-07-pre-big-return`.                                                                     |
 | Reporters ask the front office     | Task agent building it (started 12-07). Switch off by default; a dry run, then my real-model samples, then your OK.                                                                                                                                                           |
-| Joey return content                | Phase 1 LIVE (job `joey-return` on HE, armed 00:51): 17 posts Mon 12:00 to Thu 17:30. Phase 2 (12 posts, Friday) waits for your "go" on game day. Texts: `docs/planning/2026-12-07-joey-return-content.md`. Cancel: `docker rm -f joey-return`.                               |
+| Joey return content                | Phase 1 LIVE (job `joey-return` on HE, armed 00:51): 19 posts Mon 12:00 to Thu 17:30. Phase 2 (13 posts, Friday) waits for your "go" on game day. Texts: `docs/planning/2026-12-07-joey-return-content.md`. Cancel: `docker rm -f joey-return`.                               |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                                                                                          |
 | Web on Hotel-Echo                  | At `1dd965b9` (12-06 late): card tag without "pretend", site names in the all-player-scores table, plus the 12-06 podium, DtW, contract band, depth chart. Rollback `web:rollback-he-2026-12-06-pre-card-tag`.                                                                |
 | Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                                                                                             |
@@ -69,6 +67,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-07 01:00 · "add the Mercer replies" (Q8) → 3 Mercer replies to Gord in the job (Mon 17:30, Thu 17:32, Fri 16:12); job restarted, nothing posted yet.
 - 2026-12-07 · "we can test this in the bot test channel, But DO NOT PING anybody" · "i agree this only works fridays and saturdays" → ping task: Friday + Saturday only; trial in the bot test channel with no mentions; build started.
 - 2026-12-07 00:56 · Who's-ready ping: "Bunk or sometimes ray (special nights like club finals) / all players who played a game this year (nhl27) / Players can drop reactions … / After we get 4-5 players bunk realeses his lineup card (use the same system as the post game posts) / Lets time the posts for 4-5pm edmonton time" → task Ready (Lead defaults: 16:30, Saturday by the 4-of-8-weeks rule, card at 5 in or 4 at start time, no opt-out).
 - 2026-12-07 · "approve phase 1" → job `joey-return` armed 00:51 on HE with Phase 1 (17 posts, incl. the washed debate, Ray as a reply to Barlow, Bunk's Tuesday scrum, Gord Mon "healthy scratch" + Thu pro-Joey notes). Before that: Ray "a little to open" → option 2 "maybe as a reply to a question"; "gord provocation" → "I like a3 and a4", Gord "pro flopfish … anti menace and erb"; "balance this with mercer being anti joey" → Q8.
