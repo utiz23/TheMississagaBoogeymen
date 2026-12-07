@@ -1,6 +1,6 @@
 # Task: "Who's ready to play tonight?" ping on probable game nights
 
-- **State:** Proposed (needs step 1, `2026-12-07-docs-play-times-map.md`, and the operator's answers below)
+- **State:** Ready (map done; operator answered 2026-12-07 01:0x, see below)
 - **Lane:** Discord (front office or press service)
 - **Risk:** medium-high (bots @-mention real players; turning a poster on is High, guide section 7)
 - **Slug:** whos-ready-ping (branch `work/whos-ready-ping`)
@@ -11,21 +11,59 @@
 
 ## Goal and visible result
 
-On a probable game night, about one to two hours before the usual start, Bunk (coach) or Ray (GM) posts once in #chel,
-@-mentions the members likely to be available that night, and asks who is ready to play. Players answer (a reply or a
-button). The post can show who is in.
+On a probable game night, between 16:00 and 17:00 Edmonton time, Bunk (coach) posts once in #chel, @-mentions every
+member who played an NHL 27 game, and asks who is ready to play tonight. Players answer with a reaction (in / out).
+When enough players are in, Bunk posts the night's lineup card: an image made the same way as the post-game lineup card.
 
-## Open questions (operator)
+## Operator answers (2026-12-07)
 
-1. **Who asks:** Bunk, Ray, or by turns? (Lead advice: Bunk; it is a coach's job.)
-2. **When:** how long before the usual start? Every probable night, or only some weekdays?
-3. **Who is tagged:** members with a high share of that weekday's nights (step 1 gives the numbers), or all regulars?
-   Joey while he is away?
-4. **Answers:** a reply in words, or buttons ("In" / "Late" / "Out")? Does the post update with a count?
-5. **Opt-out:** a player can stop being tagged (like press levels)?
-6. **Link to other features:** a "not enough players" line, the game-day questions task
-   (`2026-12-05-press-game-day-questions.md`), the bench voices.
+Operator's words: "Bunk or sometimes ray (special nights like club finals) / all players who played a game this year
+(nhl27) / Players can drop reactions if they are playing or not / After we get 4-5 players bunk realeses his lineup card
+(use the same system as the post game posts) / Lets time the posts for 4-5pm edmonton time."
+
+1. **Who asks:** Bunk. Ray asks instead on special nights: a Club Finals attempt in progress (from the stored Club Finals
+   data, `apps/discord/src/club-finals.ts` / `getClubFinalsBadge`: the latest game is inside an open round).
+2. **When:** one post between 16:00 and 17:00 America/Edmonton. Lead default: 16:30.
+3. **Who is tagged:** every member (not guests, not AI goalies) with at least one NHL 27 game. Joey included.
+4. **Answers:** reactions on the post: ✅ playing, ❌ not playing. No buttons, no replies needed.
+5. **Lineup card:** when 5 players react ✅, Bunk replies to his post with a lineup card image, rendered like the
+   post-game lineup card (`apps/discord/src/render.ts` `renderLineup`: a web internal page, screenshotted). The pregame
+   card shows the players who are in (their player cards), with no game stats. Lead default: if only 4 are in at the
+   night's usual start time, the card goes out with 4. One card a night; a later ✅ does not post a second card.
+
+## Lead defaults (the operator may change them)
+
+- **Which nights:** the probable-night rule from the map (`docs/planning/2026-12-07-play-times-map.md`): a weekday with
+  a game night in 4 or more of the last 8 weeks, worked out from the live data each week. Today that is Saturday only.
+  A one-off command for the operator (`/gm ready`, GM only) posts the ping on any other night.
+- **Opt-out:** none in this task (not asked for). A later task can add one.
+- **Not enough players:** if fewer than 4 are in by the usual start time, nothing more is posted.
+- **Switch:** `READY_PING_MODE` off / dry / live, default off.
+
+## Scope and paths
+
+- **May edit:** `apps/discord/src/front-office/**` (Bunk and Ray are front office bots), `apps/discord/src/render.ts`,
+  `apps/web/src/app/internal/discord/**` (a pregame lineup page next to the post-game one), `packages/db/src/queries/**`
+  (read-only queries: NHL 27 members, probable nights, Club Finals state), `docker-compose.yml` (the switch only),
+  `docs/operations/runbooks/**`, this task file.
+- **Do not:** write to the live database; tag guests; post anywhere but #chel; change the post-game lineup card.
+
+## Checks
+
+- Tests: probable-night rule (weekday counts against the map's numbers), tag list (members with NHL 27 games only),
+  reaction count to card (5 at once; 4 at start time; never two cards), Ray on a Club Finals night, timing in Edmonton
+  time across a DST change.
+- `pnpm --filter @eanhl/discord test`, typecheck for discord and web, prettier.
+- A dry run that prints the ping text, the tag list and the card image path for next Saturday from the live data
+  (read-only).
+
+## Done when
+
+Tests pass, the dry run shows the right players and time, and the operator has seen a sample ping and a sample card.
+Merge and deploy are the operator's OK.
 
 ## Log
 
 - 2026-12-07 Lead4: proposed from the operator's idea; waits for step 1 and the answers.
+- 2026-12-07 Lead4: operator answered (Bunk / Ray on Club Finals nights, all NHL 27 members, reactions, lineup card at
+  4-5 in, 16:00-17:00). Scope, paths and checks added. State Ready.

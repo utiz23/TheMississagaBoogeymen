@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 00:55** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 00:56** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -69,6 +69,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-07 00:56 · Who's-ready ping: "Bunk or sometimes ray (special nights like club finals) / all players who played a game this year (nhl27) / Players can drop reactions … / After we get 4-5 players bunk realeses his lineup card (use the same system as the post game posts) / Lets time the posts for 4-5pm edmonton time" → task Ready (Lead defaults: 16:30, Saturday by the 4-of-8-weeks rule, card at 5 in or 4 at start time, no opt-out).
 - 2026-12-07 · "approve phase 1" → job `joey-return` armed 00:51 on HE with Phase 1 (17 posts, incl. the washed debate, Ray as a reply to Barlow, Bunk's Tuesday scrum, Gord Mon "healthy scratch" + Thu pro-Joey notes). Before that: Ray "a little to open" → option 2 "maybe as a reply to a question"; "gord provocation" → "I like a3 and a4", Gord "pro flopfish … anti menace and erb"; "balance this with mercer being anti joey" → Q8.
 - 2026-12-07 · "q7 merge and deploy big return" → merged `fc4fe629`, `news` + `press` deployed 00:24. "q5 approved" (Lead's picks + Bunk scrum + Vale); "brenana tost idea declined"; "I like the gm statement"; debate wanted: "is he washed, or is he still the best player on the team?" vs "he's washed, Menace is the best player". New card: when we play (days, times), then a coach/GM "who's ready tonight?" ping.
 - 2026-12-07 · "Lets use sidney crosbys return in the early 2010s as a reference, Give me more content options"; "lets plan this for next game night instead. Ill give you the go ahead when I know its happening" → noon job cancelled (nothing posted), options menu given.
