@@ -1,6 +1,6 @@
 # Task: Deserve-to-Win reweight to 70/25/5/0
 
-- **State:** Running
+- **State:** Done (web deployed 12-06)
 - **Lane:** Web (`apps/web/src/lib/match-recap.ts` DtW, its tests, every copy of the weights or their wording)
 - **Risk:** low (display score only; no DB change)
 - **Slug:** dtw-reweight (branch `work/dtw-reweight`)
@@ -37,3 +37,4 @@ Showing DtW as a calibrated win chance (study recommendation 2) — operator did
 ## Log
 
 - 2026-12-06 Lead3: written; band check done (above); agent started.
+- 2026-12-06 Lead3: DtW weights 70/25/5/0 merged (`c99fc1c7`, `5c867215`); web deployed 12-06 (rollback `web:rollback-he-2026-12-06-pre-dtw`).

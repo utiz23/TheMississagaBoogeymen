@@ -1,6 +1,6 @@
 # Task: Three stars podium with the full breakdown on the game sheet
 
-- **State:** Running
+- **State:** Done (deployed 2026-12-06)
 - **Lane:** Web (`apps/web` game sheet `/games/[id]`: a new three-stars module and what it needs)
 - **Risk:** low–medium (live page; read-only data)
 - **Slug:** three-stars-podium (branch `work/three-stars-podium`)
@@ -34,3 +34,5 @@ line (skater G A +/- SOG HITS/FO% TOI; goalie SV SA SV% GA), "where the score ca
 ## Log
 
 - 2026-12-06 Lead3: written; agent started.
+- 2026-12-06 Lead3: built (case A podium / case B rail tiles). Operator: "more compact, hide some things in drop downs" + "the old, more detailed all player scores". Star panels now score + season difference, the rest in "Score details"; the old table (show-all-player-scores.tsx, phase 6) is back with the factor table per row. `8f7b3cdf`, typecheck + 1209 tests pass, no side scroll at 360/390/1440. Waits for "approve podium".
+- 2026-12-06 Lead3: operator "approve podium, lets have the main rail version for all games, not just non ocr". OCR games now get the podium too; rail star tiles removed. Merged `0efbbb93`, pushed; web deployed on HE (rollback `eanhl-team-website-web:rollback-he-2026-12-06-pre-podium`). Live check: /games/3489 and /games/250 at 360/390/1440 — podium, 11-row table, no side scroll.

@@ -1,6 +1,6 @@
 # Task: Depth chart: fill open slots with AI
 
-- **State:** Running
+- **State:** Done (web deployed 12-06)
 - **Lane:** Web (`apps/web` depth chart only)
 - **Risk:** low
 - **Slug:** depth-chart-ai-fill (branch `work/depth-chart-ai-fill`)
@@ -18,3 +18,4 @@ without guessing, use the name; otherwise a generic AI card. Never put an AI goa
 ## Log
 
 - 2026-12-06 Lead3: written; agent started.
+- 2026-12-06 Lead3: merged (`1e70ed0a`, `d7670d01`); web deployed 12-06.

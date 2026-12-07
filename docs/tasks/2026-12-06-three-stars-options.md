@@ -1,6 +1,6 @@
 # Task: Three stars of the game — options to bring them back
 
-- **State:** Running
+- **State:** Done (option C picked; build card 2026-12-06-three-stars-podium)
 - **Lane:** Web, mock-ups only (`apps/web/src/app/preview/three-stars/**` in the worktree; no change to live pages)
 - **Risk:** low (local only)
 - **Slug:** three-stars-options (branch `work/three-stars-options`)
@@ -26,3 +26,4 @@ At least one option close to the old cards. Keep the Top Performers list unless 
 ## Log
 
 - 2026-12-06 Lead3: written; agent started.
+- 2026-12-06 Lead3: operator picked C (card podium) plus A's detail; built and deployed in the podium task. Mock-up branch `work/three-stars-options` is not merged (preview route only).

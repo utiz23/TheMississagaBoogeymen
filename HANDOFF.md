@@ -6,7 +6,7 @@ documents, not here.
 
 - **Launch plan** (the active checklist):
   [`docs/planning/operational-v1-roadmap.md`](docs/planning/operational-v1-roadmap.md)
-- Work diary: [`docs/journal/2026-11.md`](docs/journal/2026-11.md) (October: [`2026-10.md`](docs/journal/2026-10.md))
+- Work diary: [`docs/journal/2026-12.md`](docs/journal/2026-12.md) (earlier: [`2026-11.md`](docs/journal/2026-11.md), [`2026-10.md`](docs/journal/2026-10.md))
 - Previous handoffs, archived unchanged: full Proton/E3 backup state in
   [`handoff-history-2026-10-05.md`](docs/archive/handoff-history-2026-10-05.md);
   the full 10-05 launch checkpoint in
@@ -58,9 +58,10 @@ step 1 (talks, goals, deadline run 01-12 17:00, announcements, `/admin/front-off
 closing lines, typing indicator, site names, opening at current pay. **Memory step 2** live with claim switches OFF
 (0092; 32 claims saved, waiting for the operator's review). Rules version 2026-12-03.2. Live-model test spend $4.53 of
 $25 (FO4). Trial talks 3 and 4 aborted. [Task](docs/tasks/2026-12-03-front-office-step1-build.md).
-**12-05:** front office **LIVE** (`FO_MODE=live`, announced by Ray in #chel); `frontoffice` at `67bc73ec` = **talk v3** (AI decides from character card, dossier, journal; code keeps the
-limits; `FO_TALK_ENGINE=ladder` = v2; rollback `:rollback-he-2026-12-05-pre-v3`). **web** also at `67bc73ec` (admin
-shows the dossier and journal; `/roster/ai` live; rollback `web:rollback-he-2026-12-05-pre-v3`). [Task](docs/tasks/2026-12-05-front-office-talk-v3.md).
+**12-05:** front office **LIVE** (`FO_MODE=live`); talk v3 (AI decides from card, dossier, journal; code keeps limits;
+`FO_TALK_ENGINE=ladder` = v2). **12-06:** frontoffice at `1530a428` (live fixes 1; rollback
+`:rollback-he-2026-12-06-pre-fo-fixes1`); **web at `0efbbb93`**: DtW 70/25/5/0, contract band, AI fill-in on the depth
+chart, three stars podium on every game + the old all-player-scores table (rollback `web:rollback-he-2026-12-06-pre-podium`).
 
 **Earlier (detail in journals 2026-10/11):** 11-29 contracts v2 (0089/0090), bot memory step 1 (0091); 11-14 press bots,
 News Desk, Press Box, E1; 10-26 club-only badges; 10-09 member logins + admin tools (0065/0066); 10-08 player cards,
@@ -134,9 +135,8 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Next 1-3 Actions
 
-1. **Front office is live (12-05):** watch the first player talks; deadline preview 01-05, run 01-12 17:00 (Season 2
-   ends 01-14). Web deployed 12-06 at `496487f9`. Waiting for the operator: card A + game-day real-model run, then
-   press deploy; Beav-talk fixes ("fix"); pay rule question (breakout seasons); contract box screenshot.
+1. **Front office is live (12-05):** watch player talks; deadline preview 01-05, run 01-12 17:00 (Season 2 ends 01-14).
+   Waiting for the operator: card A + game-day real-model run, then press deploy (`NEWS_RULES_VERSION` bump).
 2. **Operator review:** the 12-04 autonomous run ([summary](docs/tasks/2026-12-04-autonomous-run.md)): branches talk v2
    (+ goalie fix), send-down, portraits (green, gated); cast v2 paused WIP. Also the first game night with memory ON
    and the 32 claims at `/admin/press-box/memory`.

@@ -1,6 +1,6 @@
 # Task: Front office live fixes, round 1 (from the first live talks of 12-05)
 
-- **State:** Running
+- **State:** Deployed 12-06 (watch the next talks)
 - **Lane:** Discord (`apps/discord/src/front-office/` only; the dossier SQL if the position split needs LW/C/RW)
 - **Risk:** medium (live bot)
 - **Slug:** fo-live-fixes-1 (branch `work/fo-live-fixes-1`)
@@ -35,3 +35,4 @@
 ## Log
 
 - 2026-12-06 Lead3: written from the operator's "fix" and the 4 live talks; agent started.
+- 2026-12-06 Lead3: merged (`057d3f26`..`1530a428`); frontoffice deployed 12-06 (rollback `:rollback-he-2026-12-06-pre-fo-fixes1`).
