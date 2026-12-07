@@ -6,16 +6,15 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question                                                                                                                                                            | My advice                                                                                      | Waiting costs |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------- |
-| Q1  | The player card's money tag still shows a "Pretend contract, set by the GM" tooltip. You removed the same tag from the hero band (12-06). Remove it on the card?    | Remove it (same reason as the hero band). Small web fix; ships with the next `web` deploy.     | nothing       |
-| Q2  | The all-player-scores table on the game sheet shows gamertags; the star cards show site names (game 250: "MrHomiecide" vs "Z Wang"). Which one?                     | Site names, as on the star cards (your 11-29 rule: "stats tables use names").                  | nothing       |
-| Q3  | Clean-up: remove 15 old worktrees and branches whose work is all in `main` or is mock-up only (`docs/board.md`, last table, plus `feat/news-desk`). Say "clean up". | Yes. I checked each one: no uncommitted files, every commit already in `main` or mock-up only. | nothing       |
+| ID  | Question  | My advice | Waiting costs |
+| --- | --------- | --------- | ------------- |
+| -   | none open | -         | -             |
 
 ## 2. Right now
 
 | What                               | State                                                                                                                                                              |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Card tag + score names (Q1, Q2)    | Task agent working: no "pretend" tooltip on the card; site names in the scores table. Then your OK for a `web` deploy.                                             |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                               |
 | Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`. |
 | Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                  |
@@ -66,6 +65,8 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
   $60 · game posts after one worker pass · bot test channel off · workflow v2 adopted.
 
 ## 7. Decided (newest first, your words)
+
+- 2026-12-06 · "Q1 remove, Q2 site names, clean up" → task `2026-12-06-web-card-tag-and-score-names.md` (Ready); 14 old worktrees and 14 merged branches removed.
 
 - 2026-12-06 · deploy review: "axe Pretend · set by the GM bloated info. Also there is deadspace above the bio, we could move everything up a bit … everything else is approved" → tag removed, bio follows the pills (`44926a2c`); web (contract box, AI fill-in, DtW 70/25/5/0) and frontoffice (live fixes 1: Beav's talk) deployed (rollback tags `rollback-he-2026-12-06-pre-dtw`, `rollback-he-2026-12-06-pre-fo-fixes1`).
 - 2026-12-06 · three stars: "I like the card podium, however I also want the detailed breakdown that A used to have"; panel header "is repetative and redundent"; old "detailed drop down … listed all players" wanted back; "remove it for games that do not have access to ocr data … rework the side version as well so it looks better and has all the information" → non-OCR games: podium + breakdown + all-players drop-down, no rail box; OCR games: no podium, reworked rail tiles. Card `2026-12-06-three-stars-podium.md`.
