@@ -1,6 +1,6 @@
 # Task: Map when the team plays (days and times)
 
-- **State:** Verify
+- **State:** Merged 2026-12-07 00:33 (`7ffe3bf8`)
 - **Lane:** Docs (read-only data analysis)
 - **Risk:** low (read-only queries, one planning document)
 - **Slug:** play-times-map (branch `work/play-times-map`, worktree `.claude/worktrees/play-times-map`)
@@ -87,3 +87,4 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - **Compared with claim:** Every count equals the document (181 / 40 / 37; weekday nights and games; Sat 5 and Fri 2 in the last 8 weeks; all member night counts; Joey 52 games, 16 of 20 nights, 8 excluded games; mode split; heat map). Medians equal to the minute or within one minute (document shows 18:01, 18:51, 18:24; mine 18:01:14, 18:51:47, 18:24:54). Every `[Qxx]` reference in the document has a block in the appendix. Times are in America/Edmonton and say so. `pnpm exec prettier --check` on the two files passes. Not re-run by me: the back-test of the ping rule (section 8.1), NHL 26 section 10, and the ping-time table (arithmetic on the medians above: Saturday 18:51 minus 120 minutes is 16:51, rounded down to 16:30, as the document says).
 - **Notes (no effect on the verdict):** (1) Section 9 says Joey's "own numbers cover 20 nights up to 2026-10-08"; the correct reading is 16 played of 20 nights up to that date (section 6.1 says it right). (2) "Credited to Silky" is only a labelling choice: Silky has no rows in games 3413 to 3420.
 - **Verdict:** pass with notes
+- 2026-12-07 00:33 Lead4: path check (2 files, both in May edit), prettier clean, Verifier pass with notes (counts exact, medians within 1 min). Merged ff `7ffe3bf8`. Done. Step 2: `2026-12-07-discord-whos-ready-ping.md`.
