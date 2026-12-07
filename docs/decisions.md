@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-06 23:56** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 00:00** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -17,9 +17,8 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Joey's return = Big                | Task agent working: a member back after 20+ club games and 21+ days out gets a Big game (story, 3–5 posts, scrum ping) and a top memory event. Then a dry run for you, then your OK for `news` + `press`.         |
 | Joey return content                | Before his game back: 4 wires + coach question + Vale story (Q5). After it: Big game (task) + your `/gm ask` and `/gm interview` for Joey + a coach question (Lead draft, or the media scenes build if Q6 = yes). |
-| Card tag + score names (Q1, Q2)    | Merged (`43b99d47`): no "pretend" tooltip on the card; site names in the all-player-scores table. Say "deploy web" to ship it.                                                                                    |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                              |
-| Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`.                                                |
+| Web on Hotel-Echo                  | At `1dd965b9` (12-06 late): card tag without "pretend", site names in the all-player-scores table, plus the 12-06 podium, DtW, contract band, depth chart. Rollback `web:rollback-he-2026-12-06-pre-card-tag`.    |
 | Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                                 |
 | Card A (press + news quick fixes)  | Built on a branch. Next: my real-model run on 3 past nights, then your OK for a `press` + `news` deploy.                                                                                                          |
 | Game-day questions                 | Built on a branch (switch off by default). After card A: dry run, then your OK for a `press` deploy.                                                                                                              |
@@ -69,6 +68,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-07 · "deploy web" → card tag + score names live (00:00), checked live. "show me the content before you post it, at least the pregame stuff". "start the build that lets reporters question the front office" → media scenes task started.
 - 2026-12-06 · Q4 "sounds about right" → games 3413–3420 were you on Joey's account; Joey's own last game is 10-08 (stats stay on Joey). Joey package: "maybe 3-5 wires plus a story pre his game back. a question to the coach like you had"; "the same after his first game back +request for scrum and interview".
 - 2026-12-06 · Joey's return: "Classify this as a \"Big\" event, as arguably the teams best player is returning" → task `2026-12-06-press-big-return.md` (Lead default rule: 20+ club games and 21+ days out). Also: you played on Joey's account "for a couple games" (data: likely 3413–3420, Q4).
 - 2026-12-06 · "Q1 remove, Q2 site names, clean up" → task `2026-12-06-web-card-tag-and-score-names.md` (Ready); 14 old worktrees and 14 merged branches removed.
