@@ -29,6 +29,8 @@ interface AllPlayerScoresProps {
   entries: PlayerScoreEntry[]
   /** `performerKey` → season difference (three-stars.ts `scoreDeltas`). */
   deltas: Record<string, number>
+  /** `performerKey` → the name the star cards show. A row not in it shows its gamertag. */
+  names: Record<string, string>
   /** The opponent's short name, for the team chip. */
   opponentLabel: string
   /** Players left out for having no recorded stats. */
@@ -41,6 +43,7 @@ const RANK_STARS = ['★★★', '★★', '★']
 export function AllPlayerScores({
   entries,
   deltas,
+  names,
   opponentLabel,
   unrankedCount = 0,
   className = '',
@@ -106,6 +109,7 @@ export function AllPlayerScores({
                 <ScoreRow
                   key={`${key}#${i.toString()}`}
                   entry={entry}
+                  displayName={names[key] ?? entry.gamertag}
                   rank={i + 1}
                   opponentLabel={opponentLabel}
                   vsSeasonAvg={deltas[key] ?? null}
@@ -153,6 +157,7 @@ const CELL = 'px-2 py-2 font-condensed text-[13px] tabular-nums first:pl-3.5 las
 
 function ScoreRow({
   entry,
+  displayName,
   rank,
   opponentLabel,
   vsSeasonAvg,
@@ -161,6 +166,7 @@ function ScoreRow({
   onToggle,
 }: {
   entry: PlayerScoreEntry
+  displayName: string
   rank: number
   opponentLabel: string
   vsSeasonAvg: number | null
@@ -192,7 +198,7 @@ function ScoreRow({
   const dash = <span className="text-fg-6">—</span>
   const name = (
     <span className="block truncate font-condensed text-[13px] font-extrabold uppercase tracking-[0.03em] text-fg-1">
-      {entry.gamertag}
+      {displayName}
     </span>
   )
 
@@ -279,7 +285,7 @@ function ScoreRow({
             type="button"
             aria-expanded={isOpen}
             aria-controls={panelId}
-            aria-label={`${entry.gamertag}: game score ${entry.score.toFixed(2)}. Show where it came from`}
+            aria-label={`${displayName}: game score ${entry.score.toFixed(2)}. Show where it came from`}
             onClick={(e) => {
               e.stopPropagation()
               onToggle()

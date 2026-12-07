@@ -56,6 +56,8 @@ interface ThreeStarsProps {
   allScores: PlayerScoreEntry[]
   /** `performerKey` → season difference (`scoreDeltas`). */
   scoreDeltas: Record<string, number>
+  /** `performerKey` → the name the star cards show (`scoreRowNames`). */
+  scoreNames: Record<string, string>
   /** The opponent's short name. */
   opponentAbbrev: string
   /** Players left out of the ranking for having no recorded stats. */
@@ -66,6 +68,7 @@ export function ThreeStars({
   stars,
   allScores,
   scoreDeltas,
+  scoreNames,
   opponentAbbrev,
   unrankedCount = 0,
 }: ThreeStarsProps) {
@@ -99,6 +102,7 @@ export function ThreeStars({
       <AllPlayerScores
         entries={allScores}
         deltas={scoreDeltas}
+        names={scoreNames}
         opponentLabel={opponentAbbrev}
         unrankedCount={unrankedCount}
         className="border-t border-border"

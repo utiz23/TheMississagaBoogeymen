@@ -695,6 +695,24 @@ export function performerKey(
     : `opp:${entry.eaPlayerId ?? entry.gamertag}`
 }
 
+/**
+ * The name each row of the "All player scores" table shows, by `performerKey`.
+ * `nameOf` is the star cards' own rule (`starDisplayName`), so a player has the
+ * same name in the table and on his star card. Only a row whose name differs
+ * from its gamertag is listed: a row not in the map shows its gamertag.
+ */
+export function scoreRowNames(
+  entries: readonly PlayerScoreEntry[],
+  nameOf: (entry: PlayerScoreEntry) => string,
+): Record<string, string> {
+  const names: Record<string, string> = {}
+  for (const entry of entries) {
+    const name = nameOf(entry)
+    if (name !== entry.gamertag) names[performerKey(entry)] = name
+  }
+  return names
+}
+
 export function buildAllTeamScores(
   match: Pick<Match, 'result' | 'scoreFor' | 'scoreAgainst'>,
   bgm: PlayerStat[],

@@ -259,7 +259,6 @@ export function CardFront({
         </span>
         {card.contract !== undefined && card.contract !== null && (
           <span
-            title="Pretend contract, set by the GM"
             style={{
               position: 'absolute',
               right: '10px',

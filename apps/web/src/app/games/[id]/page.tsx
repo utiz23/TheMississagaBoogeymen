@@ -44,6 +44,7 @@ import { SeriesPanel } from '@/components/club-finals/series-panel'
 import { Panel } from '@/components/ui/panel'
 import {
   buildAllTeamScores,
+  scoreRowNames,
   applyLoadoutOverrides,
   buildBoxScore,
   lineupsForMatch,
@@ -54,7 +55,13 @@ import {
   wentToOvertime,
 } from '@/lib/match-recap'
 import { ladderFor } from '@/lib/lineup-shape'
-import { NO_STAR_CARD_DATA, buildStarViews, scoreDeltas, starsPlacement } from '@/lib/three-stars'
+import {
+  NO_STAR_CARD_DATA,
+  buildStarViews,
+  scoreDeltas,
+  starDisplayName,
+  starsPlacement,
+} from '@/lib/three-stars'
 import { loadStarCardData } from '@/lib/three-stars-load'
 import { resolveOpponentColors } from '@/lib/opponent-colors'
 import { abbreviateTeamName } from '@/lib/format'
@@ -249,6 +256,14 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
   // The stars as the page shows them: empty for a DNF game or a game with no ranked player.
   const starViews = buildStarViews(match, topPerformers, opponentAbbrev, starCardData)
   const allTeamScores = buildAllTeamScores(match, playerStatsForStars, opponentStatsForStars)
+  // The same name as the star cards (the site name on our side, else the gamertag).
+  const allScoreNames = scoreRowNames(allTeamScores, (e) =>
+    starDisplayName(
+      e.side,
+      e.playerId === null ? null : (starCardData.rosterById.get(e.playerId)?.playerName ?? null),
+      e.gamertag,
+    ),
+  )
   const unrankedCount =
     playerStatsForStars.length + opponentStatsForStars.length - allTeamScores.length
   // Season difference for every ranked player (the "All player scores" rows).
@@ -358,6 +373,7 @@ export default async function GameDetailPage({ params, searchParams }: Props) {
                   stars={starViews}
                   allScores={allTeamScores}
                   scoreDeltas={allScoreDeltas}
+                  scoreNames={allScoreNames}
                   opponentAbbrev={opponentAbbrev}
                   unrankedCount={unrankedCount}
                 />

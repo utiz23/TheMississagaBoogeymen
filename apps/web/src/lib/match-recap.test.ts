@@ -15,6 +15,7 @@ import {
   DTW_FULL_WEIGHTS,
   DTW_WEIGHT_SETS,
   lineupsForMatch,
+  scoreRowNames,
   starsForMatch,
 } from './match-recap.ts'
 
@@ -479,4 +480,24 @@ void test('lineupsForMatch: the box-score lineup shows no build from the profile
   assert.equal(r.variant, 'boxScore')
   assert.equal(r.bgm[0]?.playerNumber, 85)
   assert.equal(r.bgm[0]?.buildClassCanonical, null)
+})
+
+void test('scoreRowNames lists only rows whose name differs from the gamertag, keyed by performerKey', () => {
+  const base = {
+    eaPlayerId: null,
+    position: null,
+    isGoalie: false,
+    score: 0,
+    statLine: '',
+    breakdown: [],
+    jerseyNumber: null,
+    archetype: null,
+  }
+  const entries = [
+    { ...base, side: 'bgm', playerId: 2, gamertag: 'MrHomiecide' },
+    { ...base, side: 'bgm', playerId: 9, gamertag: 'GuestOne' },
+    { ...base, side: 'opp', playerId: null, eaPlayerId: '55', gamertag: 'Rival' },
+  ] as unknown as Parameters<typeof scoreRowNames>[0]
+  const names = scoreRowNames(entries, (e) => (e.playerId === 2 ? 'Z Wang' : e.gamertag))
+  assert.deepEqual(names, { 'bgm:2': 'Z Wang' })
 })
