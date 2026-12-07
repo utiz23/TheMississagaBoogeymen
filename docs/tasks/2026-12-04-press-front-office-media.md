@@ -1,10 +1,11 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Ready (starts after talk v2; Lead defaults for 2-4, operator may change)
+- **State:** Ready (operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
+- **Helper model:** Opus (safety boundary + design)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)
 - **Slug:** press-fo-media (branch `work/press-fo-media`)
-- **Operator approval:** pending (idea given 2026-12-04: "add media interactions with the front office (minus dot).
+- **Operator approval:** 2026-12-07 (build start); idea given 2026-12-04: "add media interactions with the front office (minus dot).
   For example, someone asks the gm when Joey is coming off LTIR and if he is now injury prone (compares the amount of
   games played in the past to now), or locker room rumors (can be made up)")
 - **Operator gate before merge:** yes (sample scenes, real-model run)
@@ -30,6 +31,52 @@ Reporters put questions to the front office in public, and the front office answ
 3. **Who asks:** any reporter, or a fixed pairing (e.g. Gord asks Bunk, Mercer asks Ray)?
 4. **Where:** #chel (live) as a short scene thread, like scrums?
 
+## Build scope (step 1, Lead 2026-12-07)
+
+- **Manual trigger (GM only):** a command with `who` (ray | bunk | sully | hal), `topic` (free text: the GM's brief, never
+  posted word for word), optional `reporter` and `player`. The reporter asks one question in his/her own voice, the front
+  office character answers in character, and the reporter may ask one follow-up that the character answers. It posts as a
+  short scene thread in the channel of the mode (test channel in trial). First test case: Joey Flopfish's return (Barlow
+  asks Bunk; real data: his own last game 2026-10-08, game 3391; games 3413–3420 on his account were the operator).
+- **Automatic:** at most one scene per game night (after the night's press work) and one after a contract event
+  (signing, breakdown, deadline). Any reporter may ask; Dot never answers; Hal only on big moments.
+- **Switch:** `FO_MEDIA_MODE=off | trial | live`, default `off` (fail closed). Trial posts only in the test channel.
+- **Checks reused:** `front-office/checks.ts` line checks (Bunk never talks money, no swearing), press levels
+  (`full` only for critical, `easy` mild, `out` never), the private-negotiation boundary (F14 tests extended to scenes),
+  the news fact check for numbers. A rumour is labelled as a rumour and is never stored as a fact.
+
+## Paths
+
+- **May edit:** new files `apps/discord/src/front-office/media-*.ts` (+ tests); `apps/discord/src/front-office/config.ts`,
+  `service.ts`, `gateway.ts`, `prompts.ts`, `boundary.test.ts` and their tests; `apps/discord/src/front-office-main.ts`
+  (+ test); `apps/discord/src/front-office/sim/**` (scene cases); `apps/discord/src/press/gm.ts` and its test only if the
+  trigger lives in `/gm`; new files under `packages/db/src/front-office/` for read-only data (Queries lane: name the
+  consumers); `docker-compose.yml` only to pass existing reporter tokens to the `frontoffice` service; a new runbook
+  `docs/operations/runbooks/front-office-media.md`; this task file
+- **Shared paths needed (Lead OK required):** none
+- **Must not touch:** `packages/db/src/schema/`, `packages/db/migrations/` (if a table is needed: stop, write the plan in
+  the Log, the operator decides); `apps/discord/src/press/pass.ts`, `press/asker.ts`, `press/question.ts`,
+  `press/rules.ts`, `apps/discord/src/news/*` (the big-return task edits them now: import, do not change);
+  everything else
+
+## Checks
+
+- `pnpm format:check` on changed files; `pnpm --filter @eanhl/db build` + `typecheck` if `packages/db` changed;
+  `pnpm --filter @eanhl/discord typecheck`; `pnpm --filter @eanhl/discord test`; the front office simulator
+  (`fo:sim`) with the new scene cases and the old cases still 0 fail; `pnpm --filter web typecheck` if `packages/db` changed.
+- **No live-model calls** (cost): the fake model only. The Lead runs the real-model samples.
+- **Evidence:** a dry run (fake model, read-only data snapshot) of 6 scenes: the Joey/Bunk test case, a contract event
+  for Ray, a Sully defence, a rumour that Ray deflects, a Hal big-moment line, and one refused case (an `out` player).
+
+## Done when (written before the work starts)
+
+- **Done when:** the manual trigger and the automatic rule produce scene threads in trial mode (dry-run evidence); every
+  number in a scene comes from data; Bunk never states money; no private negotiation state appears (boundary tests);
+  press levels are obeyed; `FO_MEDIA_MODE` defaults to off; all checks green.
+  Reason: the operator wants reporters to put the team's real questions (a player's return, a deal, a rumour) to the
+  front office in public, with the front office's own voices, and without leaking the private talks.
+- **Not done if:** a scene posts in live mode without the switch; Dot speaks; a rumour is stored as a fact.
+
 ## Rules to keep
 
 - Every number from data (games played by title, LTIR/IR from the roster pin and claims); nothing invented except a
@@ -47,3 +94,5 @@ Reporters put questions to the front office in public, and the front office answ
 - 2026-12-04 Lead3: guide for tone and situations: `docs/research/2026-12-04-media-blowups-guide.md` (real NHL blowups as patterns; real names never in prompts).
 
 - 2026-12-04 Lead3: operator: the media-blowup patterns also guide how bots answer PLAYERS (call out curt answers, snap back, refuse one player, walk out, ending a talk). See the "Bots responding to players" table in `docs/research/2026-12-04-media-blowups-guide.md`.
+
+- 2026-12-07 Lead4: operator "start the build that lets reporters question the front office". Scope, paths, checks and done-when written (above). Resume: task agent creates `work/press-fo-media`, reads `front-office/voices.ts`, `checks.ts`, `boundary.test.ts`, `announce-barlow.ts`, then designs the scene module.
