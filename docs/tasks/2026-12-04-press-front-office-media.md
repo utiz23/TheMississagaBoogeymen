@@ -1,6 +1,6 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Ready (operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
+- **State:** Running (task agent 2026-12-07; was Ready: operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
 - **Helper model:** Opus (safety boundary + design)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)
@@ -96,3 +96,4 @@ Reporters put questions to the front office in public, and the front office answ
 - 2026-12-04 Lead3: operator: the media-blowup patterns also guide how bots answer PLAYERS (call out curt answers, snap back, refuse one player, walk out, ending a talk). See the "Bots responding to players" table in `docs/research/2026-12-04-media-blowups-guide.md`.
 
 - 2026-12-07 Lead4: operator "start the build that lets reporters question the front office". Scope, paths, checks and done-when written (above). Resume: task agent creates `work/press-fo-media`, reads `front-office/voices.ts`, `checks.ts`, `boundary.test.ts`, `announce-barlow.ts`, then designs the scene module.
+- 2026-12-07 task agent: worktree `.claude/worktrees/press-fo-media` on `work/press-fo-media` made; install and builds pass. Read voices, checks, boundary test, announce-barlow, config, service, gateway, main, the sim. Data snapshot (read-only): Joey = player 5, press level `full`; NHL 27: 60 games on his account, NHL 26: 180; memory has his claim "he has been on IR for a couple months" (trust `claim`). Design: new files `media-scene.ts` (pure: who may answer, facts, checks, templates), `media-prompts.ts`, `media-writer.ts` (fake-model testable), `media-store.ts` (read-only SQL over the `SqlRunner` of announce-store; scene markers are `fo_media_scene` audit rows, so no new table), `media-run.ts` (poster, `/media` handler, automatic rule). Trigger: a new `/media` command on Ray's app (GM only), not `/gm`, because the scene runs in the `frontoffice` process. Resume: config + `media-scene.ts` test-first.
