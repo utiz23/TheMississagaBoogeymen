@@ -1,6 +1,6 @@
 # Task: Card money tag without the "pretend" tooltip; site names in the all-player-scores table
 
-- **State:** Verify
+- **State:** Merged 2026-12-06 23:53 (`43b99d47`); deploy `web` waits for the operator's OK
 - **Lane:** Web
 - **Risk:** low
 - **Slug:** card-tag-score-names (branch `work/card-tag-score-names`, worktree `.claude/worktrees/card-tag-score-names`)
@@ -48,3 +48,4 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - **Tried, no gain:** Playwright MCP could not start (no Chrome at /opt/google/chrome; the fix needs sudo), so I used playwright-core with the cached Chromium instead.
 - **Not done:** Nothing from the task. Note: the section screenshots show the sticky site header over the podium (a screenshot artefact of element capture, not a page bug).
 - **Git state:** branch `work/card-tag-score-names`, rebased on `main` at 9a86f6aa; checks pass. Code commit af707fc6; the report is in the next commit.
+- 2026-12-06 23:53 Lead4: merge checks: paths all in May edit; rebased on main; prettier clean, web typecheck clean, web test:unit 1208/1208; screenshots g250/g3489/player2 at 390 and 1440 looked at (table names = star card names, guests and opponents keep gamertags, no pretend title). Merged ff `43b99d47`. Resume: `web` deploy on the operator's OK.

@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-06 23:50** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-06 23:53** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -18,7 +18,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Joey's return = Big                | Task agent working: a member back after 20+ club games and 21+ days out gets a Big game (story, 3–5 posts, scrum ping) and a top memory event. Then a dry run for you, then your OK for `news` + `press`. |
 | Joey return content                | Drafts written (data checked read-only on live). Waits for Q4 and Q5.                                                                                                                                     |
-| Card tag + score names (Q1, Q2)    | Task agent working: no "pretend" tooltip on the card; site names in the scores table. Then your OK for a `web` deploy.                                                                                    |
+| Card tag + score names (Q1, Q2)    | Merged (`43b99d47`): no "pretend" tooltip on the card; site names in the all-player-scores table. Say "deploy web" to ship it.                                                                            |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                      |
 | Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`.                                        |
 | Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                         |
