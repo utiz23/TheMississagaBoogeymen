@@ -1,6 +1,6 @@
 # Task: "Who's ready to play tonight?" ping on probable game nights
 
-- **State:** Ready (map done; operator answered 2026-12-07, see below; task agent started 2026-12-07)
+- **State:** Verify (built and checked 2026-12-07; operator gate before merge still open)
 - **Lane:** Discord (front office or press service)
 - **Risk:** medium-high (bots @-mention real players; turning a poster on is High, guide section 7)
 - **Slug:** whos-ready-ping (branch `work/whos-ready-ping`)
@@ -72,3 +72,60 @@ Merge and deploy are the operator's OK.
 - 2026-12-07 Lead4: operator answered (Bunk / Ray on Club Finals nights, all NHL 27 members, reactions, lineup card at
   4-5 in, 16:00-17:00). Scope, paths and checks added. State Ready.
 - 2026-12-07 Lead4: nights = Friday and Saturday; trial in the bot test channel with no pings (operator).
+- 2026-12-07 task agent: branch `work/whos-ready-ping` and worktree made from main 50b22d9d; read the front office, gateway, render and Club Finals code.
+- 2026-12-07 task agent: read-only queries added (`packages/db/src/queries/ready-ping.ts`); state is kept in audit lines (no schema change).
+- 2026-12-07 task agent: clock rules, texts, REST layer, service, wiring, `/ready` command (on Bunk's application), pregame web page and `renderPregame` built, with tests.
+- 2026-12-07 task agent: dry run on live data (read-only tunnel) done; sample card rendered from a dev server on live data (read-only); nothing posted to Discord.
+- 2026-12-07 task agent: runbook and the `READY_PING_MODE` switch in docker-compose added; rebased on main; checks run; State = Verify.
+- Resume: the Lead repeats the checks and the path check, then shows the operator the sample ping and card. Merge and deploy are the operator's OK.
+
+## Report
+
+**What changed**
+
+- `packages/db/src/queries/ready-ping.ts` (+ test): `listReadyPingMembers` (members with a player page, minus AI goalies, with a game in the title), `getActiveGameTitleId`, `getOpenClubFinalsAttempt`, `listReadyAudit`. Read-only. Exported from `queries/index.ts`.
+- `apps/discord/src/front-office/ready-time.ts`, `ready-text.ts`, `ready-rest.ts`, `ready.ts`, `ready-store.ts`, `ready-wire.ts`, `ready-dry-run.ts` (+ tests, `ready-testkit.ts`): the whole feature. Hooks into existing files are small: `front-office-main.ts` (+22 lines: one step, one runtime, the Bunk command), `render.ts` (+`renderPregame`), `docker-compose.yml` (+`READY_PING_MODE`, 5 lines).
+- `apps/web/src/app/internal/discord/pregame/page.tsx` and `apps/web/src/lib/discord/pregame.ts` (+ test): the pregame card page. The post-game lineup page is not changed.
+- `docs/operations/runbooks/whos-ready-ping.md`: switch, test steps, go-live, limits.
+- No `gateway.ts`, `service.ts` or schema edit, so a rebase with `work/press-fo-media` should only touch `docker-compose.yml` and `front-office-main.ts` (both small, separate hunks).
+
+**Choices to know**
+
+- **Reactions: polling the REST reaction list**, not gateway events. The front office clients have fixed intents (Bunk has Guilds only); reaction events need a new intent, partials for uncached messages and a memory of the open post. Polling needs none: the 15 s poll step reads two small lists per open ping, and the state is in the audit lines, so a restart loses nothing.
+- **State = audit lines** (`news_press_box_audit`, kinds `fo_ready_*`, through `auditFo`), because a new table is a Database-lane change. A claim line is written before any send and never retried: a crash can lose a post but not double it. Key = `<Edmonton date>:<mode>`; trial and live do not share state.
+- **Runs only while `talks_on` is ON** (the service steps need one of the three switches; this one uses `talksOn`). Say if you want a separate switch (needs a DB change).
+- **Ray's rule:** newest Club Finals attempt has status `active` AND its last game is at most 14 days old (`FINALS_OPEN_DAYS`). Live data today: attempt 3 is `active` but its last game was 2026-11-15, so by the strict rule Ray would ask every night; with the 14-day limit Bunk asks. Operator may want a different limit.
+- **Usual start for the 4-player card:** Friday 18:30, Saturday 19:00 (play-times map: 18:24 and 18:51, rounded up). A ping posted late (a test) waits 30 minutes first.
+- Both ✅ and ❌ from one member counts as out. Only tagged members count (a stranger's ✅ is ignored). A ping lives for its own evening (after local midnight no card).
+- `/ready` (GM only, on Bunk's application, any day) posts a ping now with its own key. It is registered with Bunk's token; if Bunk's invite has no `applications.commands` scope the log says so and only that command is missing.
+- Ping text is fixed (no model call). Trial text starts with "[TRIAL: nobody is pinged]".
+
+**Checks (all in the worktree, rebased on main)**
+
+- `pnpm --filter @eanhl/discord test`: 2111 pass, 0 fail (42 of them new: ready-time 10, ready 21, ready-rest 7, ready-wire 4). `pnpm --filter web test:unit`: 1211 pass (3 new). `pnpm --filter @eanhl/db test`: 452 pass; `ready-ping.test.js` by name: 1 pass.
+- Typecheck clean: `@eanhl/db`, `@eanhl/discord`, `web`. Prettier clean on every changed file (`pnpm format:check` lists 8 old files outside this diff, unchanged by me). `pnpm lint` not used (red repo-wide).
+- Tests that prove the rules: Friday/Saturday only (all 7 weekdays); window 16:30 to 17:00; DST (spring 2027-03-14 and autumn 2027-11-07: 16:30 follows local time, start-time card follows local time); one ping a night and across a restart; tag list (live pings exactly the members with a Discord ID, guests and AI goalies absent: the SQL test pins the member rule); 5 in = card at once, 4 in = card only at the start time, 3 in = nothing, a 6th ✅ and later polls never post a second card, card write lost then restart = still one card; ❌ cancels ✅; Ray on a fresh Club Finals night, Bunk on a stale one; **no-ping rule**: a trial ping and card carry `allowed_mentions: {parse: []}` and no `<@`, `@everyone`, `@here`, checked in the service output and in the captured HTTP bodies (JSON and multipart), a trial text with a mention is refused before it leaves, hostile names are stripped.
+
+**Dry run (live data, read-only tunnel with `default_transaction_read_only=on`; nothing sent, nothing written)**
+
+`node apps/discord/dist/front-office/ready-dry-run.js --date 2026-12-12 --render`
+
+Tag list (7 members, all with a Discord ID): Stick Menace, Silky, Erb, Beev, Raz, Joey Flopfish, Z Wang. Joey is in. AI goalies (Lehmann, Wagner) and the guests are out. Bunk asks (no fresh Club Finals attempt).
+
+Trial text (allowed_mentions `{"parse":[]}`):
+
+```
+[TRIAL: nobody is pinged]
+Saturday night. Who is ready to play tonight?
+Stick Menace, Silky, Erb, Beev, Raz, Joey Flopfish and Z Wang
+✅ if you are playing. ❌ if you are not. When 5 of you are in, Bunk posts the lineup.
+```
+
+Live text: same, with `<@id>` for the same 7 members; `allowed_mentions` `{"parse":[],"users":[the 7 ids]}`. Card post (both modes, never pings): `Lineup for tonight. 5 in: Stick Menace, Silky, Erb, Beev and Raz.`
+
+Sample card image (5 players in): `/tmp/claude-1000/s/845339393491/scratchpad/ready-preview/pregame-2026-12-12.png` (compact player cards, 3 + 2, no game stats).
+
+**Not done**
+
+- Not deployed, not turned on, nothing posted to Discord. Not tried on the real Discord (the `/ready` registration and the reaction endpoints are tested against a fake only). First real test = trial in the test channel after a deploy (runbook).
+- No opt-out, no "last 8 weeks" rule (as agreed). Lint not run as a gate.

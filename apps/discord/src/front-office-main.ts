@@ -10,7 +10,8 @@
  * (trial unless exactly `live`), FO_TOKEN_RAY|DOT|BUNK|HAL|SULLY, FO_GUILD_ID, FO_TEST_CHANNEL_ID,
  * FO_LIVE_CHANNEL_ID, FO_GM_USER_ID, FO_CHEL_ROLE_ID, FO_MODEL, FO_FAST_MODEL, FO_RAY_MODEL,
  * FO_TALK_ENGINE (`cards` unless exactly `ladder`), FO_MAX_AI_TURNS, FO_CARDS_DIR,
- * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD. Optional: FO_TOKEN_BARLOW (Wade Barlow's signing
+ * FO_POLL_INTERVAL_MS, NEWS_MONTHLY_LIMIT_USD, READY_PING_MODE (off unless exactly `trial` or `live`; the
+ * "who's ready to play tonight?" ping, front-office/ready.ts). Optional: FO_TOKEN_BARLOW (Wade Barlow's signing
  * write-ups; without it Ray and Hal still post and Barlow is skipped with one log line).
  */
 import type { FoSettings } from '@eanhl/db/front-office'
@@ -23,6 +24,12 @@ import {
 import type { GoalsRuntime } from './front-office/goals-wire.ts'
 import { createDeadlineStep, type DeadlineDeps } from './front-office/deadline.ts'
 import { createGoalPassStep, scoreOpenGoalsAt } from './front-office/goals-pass.ts'
+import {
+  attachReadyCommand,
+  createReadyRuntime,
+  readyStep,
+  type ReadyRuntime,
+} from './front-office/ready-wire.ts'
 import { runFoService } from './front-office/service.ts'
 import { isTalkStore } from './front-office/store.ts'
 
@@ -47,6 +54,8 @@ let talks: { pass: (settings: FoSettings) => Promise<void> } | null = null
 let announcer: Announcer | null = null
 // Set once the Discord side has started: the deadline default run (F11).
 let deadline: DeadlineDeps | null = null
+// Set once the Discord side has started and READY_PING_MODE is trial or live: the "who's ready" ping.
+let ready: ReadyRuntime | null = null
 
 runFoService({
   env: process.env,
@@ -61,6 +70,7 @@ runFoService({
       run: (settings) => talks?.pass(settings) ?? Promise.resolve(),
     },
     ...announceSteps(() => announcer),
+    readyStep(() => ready),
   ],
   // Imported after the config check so a misconfigured host never opens a DB pool.
   loadStore: async (config, onSettingsError) => {
@@ -131,6 +141,14 @@ runFoService({
       scoreGoals: (at) => scoreOpenGoalsAt(wired.deps, at),
       sleep,
     }
+    // The "who's ready to play tonight?" ping (task whos-ready-ping): off unless READY_PING_MODE.
+    // A problem here never stops the rest of the front office from starting.
+    ready = await createReadyRuntime({ env: process.env, config, log }).catch(
+      (err: unknown): null => {
+        log(`[frontoffice] ready ping: not running: ${reason(err)}`)
+        return null
+      },
+    )
     const route = gateway.createFoRouter({
       deps,
       config,
@@ -144,6 +162,15 @@ runFoService({
     })
     const clients = await gateway.startFoClients(config, log)
     for (const client of clients.values()) gateway.attachFoRouter(client, route)
+    const bunk = clients.get('bunk')
+    if (ready !== null && bunk !== undefined) {
+      attachReadyCommand(bunk, {
+        guildId: config.guildId,
+        gmUserId: config.gmUserId,
+        runtime: ready,
+        log,
+      })
+    }
     const ray = clients.get('ray')
     if (ray !== undefined) {
       gateway.registerFoCommands(ray, config.guildId, log)

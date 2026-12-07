@@ -280,6 +280,11 @@ services:
       FO_LIVE_CHANNEL_ID: ${FO_LIVE_CHANNEL_ID:-}
       FO_GM_USER_ID: ${FO_GM_USER_ID:-}
       FO_CHEL_ROLE_ID: ${FO_CHEL_ROLE_ID:-}
+      # "Who's ready to play tonight?" ping (Bunk, or Ray on a Club Finals night): Friday and Saturday
+      # 16:30 Edmonton. Off unless exactly `trial` (test channel, pings NOBODY) or `live` (#chel,
+      # pings the members; needs FO_MODE=live). Runs while the talks switch is ON. Runbook:
+      # docs/operations/runbooks/whos-ready-ping.md
+      READY_PING_MODE: ${READY_PING_MODE:-}
     depends_on:
       db:
         condition: service_healthy

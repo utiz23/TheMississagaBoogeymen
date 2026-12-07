@@ -79,6 +79,25 @@ export const renderLineup = (o: {
     selector: '#discord-lineup',
   })
 
+/**
+ * Tonight's pregame lineup: the players who are in, each on their normal compact card (no game
+ * stats). Same screenshot route as `renderLineup`; its own web page, the post-game one is unchanged.
+ */
+export const renderPregame = (o: {
+  webBaseUrl: string
+  token: string
+  titleId: number
+  playerIds: readonly number[]
+  timeoutMs: number
+}): Promise<Uint8Array> =>
+  renderElement({
+    webBaseUrl: o.webBaseUrl,
+    token: o.token,
+    timeoutMs: o.timeoutMs,
+    path: `/internal/discord/pregame?title=${String(o.titleId)}&players=${o.playerIds.join(',')}`,
+    selector: '#discord-pregame',
+  })
+
 /** One unlock's graphic: the full card (scale 3), transparent. */
 export const renderUnlock = (o: {
   webBaseUrl: string
