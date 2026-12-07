@@ -1,14 +1,12 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 01:14** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 01:45** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question                                                                                                                                                                                                                                            | My advice                                                | Without an answer |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------- |
-| Q9  | Who's-ready ping built (Verify): sample text, tag list (7 incl. Z Wang) and card in the Lead chat. OK to merge? Ray asks only if a Club Finals attempt had a game in the last 14 days. Then deploy `frontoffice` in trial (test channel, no pings). | Merge, deploy in trial, test on Friday or with `/ready`. | not merged        |
+Nothing right now.
 
 ## 2. Right now
 
@@ -69,6 +67,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-07 01:45 · Q9 "merge and deploy in trial" · "Do not post anything tonight, its early morning" → ping merged `43f8ee02`; trial deploy of `frontoffice` (+ `web` for the card page) follows; nothing to post tonight.
 - 2026-12-07 01:00 · "add the Mercer replies" (Q8) → 3 Mercer replies to Gord in the job (Mon 17:30, Thu 17:32, Fri 16:12); job restarted, nothing posted yet.
 - 2026-12-07 · "we can test this in the bot test channel, But DO NOT PING anybody" · "i agree this only works fridays and saturdays" → ping task: Friday + Saturday only; trial in the bot test channel with no mentions; build started.
 - 2026-12-07 00:56 · Who's-ready ping: "Bunk or sometimes ray (special nights like club finals) / all players who played a game this year (nhl27) / Players can drop reactions … / After we get 4-5 players bunk realeses his lineup card (use the same system as the post game posts) / Lets time the posts for 4-5pm edmonton time" → task Ready (Lead defaults: 16:30, Saturday by the 4-of-8-weeks rule, card at 5 in or 4 at start time, no opt-out).

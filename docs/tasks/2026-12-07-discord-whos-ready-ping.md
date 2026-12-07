@@ -1,6 +1,6 @@
 # Task: "Who's ready to play tonight?" ping on probable game nights
 
-- **State:** Verify (built and checked 2026-12-07; operator gate before merge still open)
+- **State:** Merged 2026-12-07 (`43f8ee02`); deploy in trial on the operator's OK
 - **Lane:** Discord (front office or press service)
 - **Risk:** medium-high (bots @-mention real players; turning a poster on is High, guide section 7)
 - **Slug:** whos-ready-ping (branch `work/whos-ready-ping`)
@@ -129,3 +129,8 @@ Sample card image (5 players in): `/tmp/claude-1000/s/845339393491/scratchpad/re
 
 - Not deployed, not turned on, nothing posted to Discord. Not tried on the real Discord (the `/ready` registration and the reaction endpoints are tested against a fake only). First real test = trial in the test channel after a deploy (runbook).
 - No opt-out, no "last 8 weeks" rule (as agreed). Lint not run as a gate.
+- 2026-12-07 01:45 Lead4: merge check. Paths: all in "May edit" except `apps/discord/src/front-office-main.ts` (the wiring)
+  and `apps/web/src/lib/discord/pregame.ts` (+ test, next to the post-game helper): both needed; the Lead's path list was
+  too narrow, accepted. Re-run: discord 2111/2111, web pregame 3/3, db ready-ping 1/1, typecheck db/discord/web clean,
+  prettier clean. Live `front_office_settings`: talks/goals/deadline all ON. Operator saw text, tag list and card:
+  "merge and deploy in trial". Merged `43f8ee02` (rebased over a docs-only commit).
