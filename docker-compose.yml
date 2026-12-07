@@ -285,6 +285,18 @@ services:
       # pings the members; needs FO_MODE=live). Runs while the talks switch is ON. Runbook:
       # docs/operations/runbooks/whos-ready-ping.md
       READY_PING_MODE: ${READY_PING_MODE:-}
+      # Media scenes (runbook docs/operations/runbooks/front-office-media.md): off | trial | live.
+      # Unset = off. The reporters post their questions over REST with the press bots' tokens.
+      FO_MEDIA_MODE: ${FO_MEDIA_MODE:-}
+      PRESS_TOKEN_BARLOW: ${PRESS_TOKEN_BARLOW:-}
+      PRESS_TOKEN_VOSS: ${PRESS_TOKEN_VOSS:-}
+      PRESS_TOKEN_MERCER: ${PRESS_TOKEN_MERCER:-}
+      PRESS_TOKEN_HALBERD: ${PRESS_TOKEN_HALBERD:-}
+      PRESS_TOKEN_VALE: ${PRESS_TOKEN_VALE:-}
+      PRESS_TOKEN_QUILL: ${PRESS_TOKEN_QUILL:-}
+      PRESS_TOKEN_RINK: ${PRESS_TOKEN_RINK:-}
+      PRESS_TOKEN_PETTIBONE: ${PRESS_TOKEN_PETTIBONE:-}
+      PRESS_TOKEN_BERGSTROM: ${PRESS_TOKEN_BERGSTROM:-}
     depends_on:
       db:
         condition: service_healthy
