@@ -83,7 +83,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   no return data or a read error = as before. New: `apps/discord/src/return-moment.ts`; `returnsFromDb` in
   `memory/pass.ts`; `isLongAbsence`/`scanReturns`/`returnsOfMatches` in `detect-absence.ts`.
 - **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build` + `typecheck` ok; detect-absence test
-  (dist, by name) 17/17; `@eanhl/discord` typecheck ok, test 2065/2065 (was 2037 + new); `web typecheck` ok; prettier
+  (dist, by name) 17/17; `@eanhl/discord` typecheck ok, test 2065/2065; `web typecheck` ok; prettier
   check ok on all changed files (repo-wide `format:check` is red from 37 old unrelated files, not touched).
   Dry run (real live data read-only, fixture sheet, no model, no post): `/tmp/claude-1000/s/845339393491/scratchpad/dryrun-return-output.txt`.
   Game 3447 (Z Wang, 36 nights, 48 club games): quiet 1 post -> big 3 posts + game story, scrum ping false -> true, fact
