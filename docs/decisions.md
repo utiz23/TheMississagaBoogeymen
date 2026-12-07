@@ -14,6 +14,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 | What                               | State                                                                                                                                                                                                          |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When we play (new card)            | Task agent mapping game nights by weekday and hour (read-only data). Then the "who's ready tonight?" ping: 6 questions for you, after the map.                                                                 |
 | Joey's return = Big                | LIVE since 00:24 (`news`, `press`): a member back after 20+ counted club games and 21+ nights gets a Big game, the scrum pings him and he is the pick. Rollback `:rollback-he-2026-12-07-pre-big-return`.      |
 | Reporters ask the front office     | Task agent building it (started 12-07). Switch off by default; a dry run, then my real-model samples, then your OK.                                                                                            |
 | Joey return content                | Moved to the **next game night** (noon job cancelled 00:14, nothing posted). Waits for your pick (Q5) and your "go". Ready: Barlow wire, Bunk scrum, Quill, Pettibone, Rink, Vale (rewrite).                   |
