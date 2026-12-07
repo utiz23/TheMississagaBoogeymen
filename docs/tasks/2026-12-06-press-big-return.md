@@ -106,7 +106,33 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 ## Verifier result (Verifier fills)
 
-- **Ran:**
-- **Got:**
-- **Compared with claim:**
-- **Verdict:** pass | fail | pass with notes
+- **Ran:** (2026-12-07, Verifier, own numbers first) read-only SQL on the live db (`default_transaction_read_only=on`;
+  scratchpad `verifier/v1.sql`, `v2.sql`, `v3.sql`): for match 3447 / player 11 and match 3413 / player 5, the previous game
+  in the same title (NHL 27, title 7), the club games of that title strictly between the two games, and the Edmonton
+  calendar nights between the two dates; counted both ways (all games, and "counted" = `result <> 'DNF'`, the repo's counted-game
+  rule in `news-memory-sources.ts`). Code checks on `work/big-return`: `@eanhl/db` build + typecheck; detect-absence test
+  `node --test packages/db/dist/news/memory/detect-absence.test.js`; `@eanhl/discord` typecheck + test. Read
+  `return-moment.ts`, the `detect-absence.ts` diff, `pickScrumPlayer`, the two store lines, and the floor calls in
+  `cycle.ts` and `press/pass.ts`.
+- **Got:** Player 11 (MrHomiecide / Z Wang), match 3447: previous game 3394 (2026-10-09 21:34), 36 Edmonton nights,
+  club games between: 48 counted (result <> DNF) + 4 DNF = 52 all. Player 5 (Joey), match 3413: previous game 3391
+  (2026-10-08 19:31), 30 nights, club games between: 19 counted + 2 DNF = 21 all. Both players are on the sheet of the
+  asked game; neither is an AI goalie. Checks: db build + typecheck ok; detect-absence test 17/17; discord typecheck ok,
+  test 2069/2069 (the Report says 2065; the branch has 4 more tests since, not a failure).
+- **Compared with claim:** 3447: claim 48 games / 36 nights = mine 48 / 36 (exact, counted rule). 3413: claim 19 / 30 =
+  mine 19 / 30 (exact, counted rule). The claim uses the repo's counted-game rule (DNF games are not club games). Note:
+  with a raw count (DNF included) the numbers are 52 and 21, and Joey's game 3413 would be long (21 >= 20). The rule text
+  in the task says "club games" without saying DNF; the code and the live memory events use the counted rule, so the
+  desk and the journal agree. Code vs rule: thresholds `>= 21` nights and `>= 20` games (`isLongAbsence`): ok. Members
+  only: the detector input takes members only (member condition, no AI goalie, not pinned, no AI deal) and
+  `returnsOnSheet` drops anyone not on the sheet: ok. Floor only goes up (`applyReturnFloor`, level order check) and runs
+  after `applyFinalsFloor`, so finals huge stays huge: ok; early-ended game stays quiet: ok. Short gap: `long=false`
+  dropped, importance 3 unchanged, dry run shows 3448 and 3413 unchanged: ok. `pickScrumPlayer`: GM ask first, then
+  returner if a candidate (candidates already drop "out" and no-Discord-ID), then old order; empty list = old behaviour:
+  ok. Both stores pass `returnsOf: returnsFromDb`: ok. Window limit (previous club season only) is a known, accepted
+  limit.
+- **Verdict:** pass with notes. Notes: (1) the "counted, not DNF" reading of "club games" should be written into the
+  rule text so nobody expects 52 / 21. (2) Joey's real December return: his last counted game is 3420 (2026-11-08, if
+  the operator played 3413-3420); on 2026-12-07 that is 29 nights out and 64 counted club games since, so he
+  qualifies when he plays on or after 12-08 (21 nights is long met already). If the 11-07/11-08 games are NOT his, the
+  previous game is 3391 and he qualifies by a wide margin.
