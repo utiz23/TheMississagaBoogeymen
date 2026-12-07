@@ -1,34 +1,33 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-06 23:53** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-06 23:56** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question                                                                                                                                                                                       | My advice                                                                                                                                 | Waiting costs                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Q4  | Were games 3413–3420 (11-07 and 11-08) you on Joey's account? Data: his account at center/left wing (your spots), your own account in none of them; Joey's own last game is 10-08 (game 3391). | Confirm; then reporters say Joey last played 10-08 (stats stay on Joey, your 11-14 rule).                                                 | the Joey pieces wait              |
-| Q5  | Post the Joey pieces in #chel: Rico Vale's rumour column + Barlow's question and Bunk's answer (drafts in the Lead chat, Lead-written, one-off).                                               | Post after you approve the text.                                                                                                          | nothing                           |
-| Q6  | Start the "media scenes with the front office" build now (Ready since 12-04; it was waiting for talk v2, now replaced by v3). The Joey question is its first test.                             | Yes, with my defaults: one scene a game night + one after a contract event; any reporter asks; short thread in #chel. Test channel first. | no system reporter ↔ coach scenes |
+| ID  | Question                                                                                                                                                                                                               | My advice                                                                                                                                 | Waiting costs                     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Q5  | Post the pre-return Joey package in #chel: 4 wires (Barlow, Quill, Pettibone, Rink), Barlow's question + Bunk's answer, Rico Vale's story (drafts in the Lead chat; Lead-written, one-off bot posts, not on the site). | Post after you OK the text.                                                                                                               | nothing                           |
+| Q6  | Start the "media scenes with the front office" build now (Ready since 12-04; it was waiting for talk v2, now replaced by v3). The Joey question is its first test.                                                     | Yes, with my defaults: one scene a game night + one after a contract event; any reporter asks; short thread in #chel. Test channel first. | no system reporter ↔ coach scenes |
 
 ## 2. Right now
 
-| What                               | State                                                                                                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Joey's return = Big                | Task agent working: a member back after 20+ club games and 21+ days out gets a Big game (story, 3–5 posts, scrum ping) and a top memory event. Then a dry run for you, then your OK for `news` + `press`. |
-| Joey return content                | Drafts written (data checked read-only on live). Waits for Q4 and Q5.                                                                                                                                     |
-| Card tag + score names (Q1, Q2)    | Merged (`43b99d47`): no "pretend" tooltip on the card; site names in the all-player-scores table. Say "deploy web" to ship it.                                                                            |
-| Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                      |
-| Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`.                                        |
-| Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                         |
-| Card A (press + news quick fixes)  | Built on a branch. Next: my real-model run on 3 past nights, then your OK for a `press` + `news` deploy.                                                                                                  |
-| Game-day questions                 | Built on a branch (switch off by default). After card A: dry run, then your OK for a `press` deploy.                                                                                                      |
-| Waiting on branches for your check | Reporter portraits (look at screenshots, then `web` deploy). Send-down threat (read Bunk's 4 lines; ping or not). Cast v2 is paused, not finished.                                                        |
-| Memory step 2                      | Live with both claim switches OFF. 32 claims wait at `/admin/press-box/memory`: turn "Claims: extract" on, review, then "Claims: to writers" on.                                                          |
-| Ready, waiting for a task agent    | /gm for the Chel role; argument mode and same-position compare (after cast v2); conduct ladder + media scenes (together, migration 0094).                                                                 |
-| Your pick (brainstorms done)       | Line chemistry: what else to build. Mythical cards: which option. Contracts mock-ups on the canvas.                                                                                                       |
-| Game Score page                    | LIVE at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                                                              |
+| What                               | State                                                                                                                                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Joey's return = Big                | Task agent working: a member back after 20+ club games and 21+ days out gets a Big game (story, 3–5 posts, scrum ping) and a top memory event. Then a dry run for you, then your OK for `news` + `press`.         |
+| Joey return content                | Before his game back: 4 wires + coach question + Vale story (Q5). After it: Big game (task) + your `/gm ask` and `/gm interview` for Joey + a coach question (Lead draft, or the media scenes build if Q6 = yes). |
+| Card tag + score names (Q1, Q2)    | Merged (`43b99d47`): no "pretend" tooltip on the card; site names in the all-player-scores table. Say "deploy web" to ship it.                                                                                    |
+| Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                              |
+| Web on Hotel-Echo                  | At `0efbbb93` (12-06): three stars podium, DtW 70/25/5/0, contract band, depth chart P3 + AI fill-in, Lines tab. Rollback `web:rollback-he-2026-12-06-pre-podium`.                                                |
+| Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                                 |
+| Card A (press + news quick fixes)  | Built on a branch. Next: my real-model run on 3 past nights, then your OK for a `press` + `news` deploy.                                                                                                          |
+| Game-day questions                 | Built on a branch (switch off by default). After card A: dry run, then your OK for a `press` deploy.                                                                                                              |
+| Waiting on branches for your check | Reporter portraits (look at screenshots, then `web` deploy). Send-down threat (read Bunk's 4 lines; ping or not). Cast v2 is paused, not finished.                                                                |
+| Memory step 2                      | Live with both claim switches OFF. 32 claims wait at `/admin/press-box/memory`: turn "Claims: extract" on, review, then "Claims: to writers" on.                                                                  |
+| Ready, waiting for a task agent    | /gm for the Chel role; argument mode and same-position compare (after cast v2); conduct ladder + media scenes (together, migration 0094).                                                                         |
+| Your pick (brainstorms done)       | Line chemistry: what else to build. Mythical cards: which option. Contracts mock-ups on the canvas.                                                                                                               |
+| Game Score page                    | LIVE at `boogeymen.app/game-score` (no nav link). Tell me when to remove it.                                                                                                                                      |
 
 ## 3. Your to-dos (only you can do these)
 
@@ -70,6 +69,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-06 · Q4 "sounds about right" → games 3413–3420 were you on Joey's account; Joey's own last game is 10-08 (stats stay on Joey). Joey package: "maybe 3-5 wires plus a story pre his game back. a question to the coach like you had"; "the same after his first game back +request for scrum and interview".
 - 2026-12-06 · Joey's return: "Classify this as a \"Big\" event, as arguably the teams best player is returning" → task `2026-12-06-press-big-return.md` (Lead default rule: 20+ club games and 21+ days out). Also: you played on Joey's account "for a couple games" (data: likely 3413–3420, Q4).
 - 2026-12-06 · "Q1 remove, Q2 site names, clean up" → task `2026-12-06-web-card-tag-and-score-names.md` (Ready); 14 old worktrees and 14 merged branches removed.
 
