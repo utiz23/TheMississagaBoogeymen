@@ -129,8 +129,10 @@ Then 3–4 of these, written by the Lead from the real game:
 Written by the automatic desk after Joey's real games on Monday 12-07 (3492–3495); deleted from #chel the same night on
 the operator's word and **held for release** on Friday/Saturday or whenever the operator plays ("just hold onto those and
 release those friday/saturday or when ever I play"). Stored as deleted news items (ids below), so nothing is lost. They
-name Monday's opponents and scores and use the 11-08 absence count (29 days, 64 games): the Lead shows them next to that
-night's real game before anything is posted.
+name Monday's opponents and scores and use the 11-08 absence count (29 days, 64 games). **Operator 12-07: "fix them to
+match the night"**: keep each piece's angle, voice and Joey's quotes; replace opponents, scores, stat lines, streak and
+absence (from October 8, game 3391) with that night's real data (read-only query, numbers checked). The Lead shows the
+fixed set to the operator for a quick OK before posting.
 
 **#428 · Wade Barlow · post · game 3493**
 
