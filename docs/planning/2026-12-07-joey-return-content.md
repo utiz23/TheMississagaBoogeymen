@@ -102,7 +102,7 @@ If the return slips past the weekend, Barlow's "Joey Watch, Day {day}" goes on d
 night; its posts and scrum were deleted on the operator's word, and Joey's press level is **Leave me out** until the
 official return. So on the official night: (1) set his press level back to full when the operator says "go"; (2) the
 automatic Big return will **not** fire again (he is no longer away in the data): the Lead writes the return pieces by
-hand; (3) refresh the fixed numbers in Friday's texts (Quill's and Mercer's "1.49 over 45 games" now include Monday's
+hand and offers the held Monday pieces (below); (3) refresh the fixed numbers in Friday's texts (Quill's and Mercer's "1.49 over 45 games" now include Monday's
 4 games).
 
 Automatic (live since 12-07): the return game is **Big**: a game story, 3–5 posts, the scrum opens, pings Joey and picks
@@ -123,6 +123,57 @@ Then 3–4 of these, written by the Lead from the real game:
 | The streak goes on                  | Mara Quill             | "{streak} straight, and now with Joey."                                                 |
 | Someone new in goal (Joey or Silky) | Gord Pettibone         | The goalie story: his save line, a jab at the AI goalie.                                |
 | The day after                       | Wade Barlow            | "Joey Watch is over. Day 1 of the rest of it."                                          |
+
+## Held pieces (from Monday 12-07, for the official return night)
+
+Written by the automatic desk after Joey's real games on Monday 12-07 (3492–3495); deleted from #chel the same night on
+the operator's word and **held for release** on Friday/Saturday or whenever the operator plays ("just hold onto those and
+release those friday/saturday or when ever I play"). Stored as deleted news items (ids below), so nothing is lost. They
+name Monday's opponents and scores and use the 11-08 absence count (29 days, 64 games): the Lead shows them next to that
+night's real game before anything is posted.
+
+**#428 · Wade Barlow · post · game 3493**
+
+> The Boogeymen beat T0E DRAG0NS 5-3 in 6s. Joey Flopfish and Stick Menace scored twice each, and a guest added the other goal. That makes 12 straight wins, the longest run of the season, and it is a clean one.
+
+**#430 · Lyle Bergstrom · post · game 3493**
+
+> Joey Flopfish came back after 29 days away and put up 5 points in 6s, which is real hockey. He missed 64 club games in that stretch, though, and a top-paid forward pays off over the long haul only when he is in the lineup.
+
+**#431 · June Halberd · article · game 3493** · "Joey Flopfish returns with five points as Stick Menace keeps scoring"
+
+> The open question during this streak has been how much of the scoring runs through one player. Joey Flopfish answered part of it in his return. He had missed 64 club games and been away for 29 days.
+>
+> Against T0E DRAG0NS he put up 2 goals and 3 assists on 5 shots. That is a big game for him against a 6s norm of 2.3 points. He also carries the biggest cap hit on the payroll at $14.45M, and this game worked out to $2.89M per point: top pay, and he earned it.
+>
+> Stick Menace added 2 goals and 2 assists on 6 shots. His point streak now runs 17 games, and he has scored in 11 straight. He says he plans to keep doing what he is doing and what the team needs, and his shot volume supports that plan.
+>
+> The Boogeymen beat T0E DRAG0NS 5-3, the 12th straight win and the longest streak of the season. The record now stands at 101-52-6. The power play went 2 for 4, against a 6s norm of 20.5%. Passing came in at 77.3%, above the 74.5% norm, and attack time was 610 seconds.
+>
+> The one thinner figure is shots. They finished 18 to 15. The usual 6s average is 20 to 14.6, so the shot difference was narrower than normal. Jonas Wagner made 12 saves on 15 shots for an 80% save percentage.
+>
+> Why it matters next game: with Joey Flopfish and Stick Menace both posting multi-goal games, the scoring share is no longer carried by one streak. If the shot difference returns to the 6s norm, the offence now has two forwards able to convert it.
+
+**#433 · Mara Quill · post · game 3494**
+
+> The Boogeymen beat Georgina Blaze 4-0 in 6s, with two goals each from Erb and Joey Flopfish. The signal is 9 shots against, unusually low even by this club's standard, so the shutout is a team number before it is a goalie number.
+
+**#435 · June Halberd · post · game 3495**
+
+> The Boogeymen beat BlueJets 3 4-1 in 6s, with goals from Stick Menace, Erb and Joey Flopfish. The number I would flag is 22 hits for, an unusually high total for the club in 6s, and the win margin held on top of that physical edge.
+
+**#436 · Gord Pettibone · post · game 3495**
+
+> Joey Flopfish reached 100 points this title, and frankly a 6s game is the right place to hit it, because 3s is a side show. He also piled up 9 takeaways, his most in one 6s game since the site began tracking 6s games.
+
+**Return scrum (Monday, game 3493): questions and Joey's own answers**
+
+- Dex Mercer: You missed 64 club games over 29 days. Then you came back with 2 goals and 3 assists. Credit where due, but is that proof the rust was never real, or did T0E DRAG0NS just make the comeback look easy?
+  - Joey: "rink rust was never real bud, pucks in deep"
+- Dex Mercer: Pucks in deep, fine. But you put 5 shots on net, under your usual 6.3. So was that sharp finishing, or did T0E DRAG0NS just fold early?
+  - Joey: "just sharp shooting"
+- Gord Pettibone: Spare me the rust talk. Top cap hit on the club at $14.45M, and tonight that bought 5 points, $2.89M a point. Is this the nightly standard that one-way deal demands, or one good comeback night against T0E DRAG0NS?
+  - Joey: "its gonna be the standard gord petmybone"
 
 ## How it posts
 

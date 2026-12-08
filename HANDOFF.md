@@ -140,7 +140,8 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions: `docs/decisions.md`.
 
 1. **Joey's return (expected Fri 12-11):** watch Phase 1 posts in #chel; on the operator's "go" show the final Phase 2
-   texts, move the times if the night is not Friday, then `touch phase2_ok`. After the game: 3–4 Phase 3 pieces from the
+   texts, move the times if the night is not Friday, set Joey's press level back to full (Leave me out since 12-07: he
+   really played Monday, posts deleted), then `touch phase2_ok`; offer the held Monday pieces (content map). After the game: 3–4 Phase 3 pieces from the
    real stat line (Big game story is automatic).
 2. **Who's-ready ping:** first trial in the test channel (Fri 16:30 or `/ready`); then the operator's live OK
    (`READY_PING_MODE=live`, tags in #chel).
