@@ -98,6 +98,13 @@ If the return slips past the weekend, Barlow's "Joey Watch, Day {day}" goes on d
 
 ## Phase 3: after the game (automatic + 3–4 picks by how it goes)
 
+**Changed 2026-12-07 20:47:** Joey really played on Monday 12-07 (games 3492–3495). The automatic return fired that
+night; its posts and scrum were deleted on the operator's word, and Joey's press level is **Leave me out** until the
+official return. So on the official night: (1) set his press level back to full when the operator says "go"; (2) the
+automatic Big return will **not** fire again (he is no longer away in the data): the Lead writes the return pieces by
+hand; (3) refresh the fixed numbers in Friday's texts (Quill's and Mercer's "1.49 over 45 games" now include Monday's
+4 games).
+
 Automatic (live since 12-07): the return game is **Big**: a game story, 3–5 posts, the scrum opens, pings Joey and picks
 him. The operator: `/gm interview player:@Joey topic:return`.
 

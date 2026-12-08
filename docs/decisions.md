@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 01:49** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-07 20:47** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -68,6 +68,7 @@ Nothing right now.
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-07 20:47 · Joey played 4 club games tonight (3492–3495, 19:33–20:28) and the automatic Big return fired. "for narative reasons stick with the plan and have everyone pretend he did not play until at least friday or saturday whenever I play" · "delete all content tonight that mentions joey playing" → 6 posts deleted (news items 428, 430, 431, 433, 435, 436; gone from Discord), the scrum ping and the bots' 7 thread messages deleted, thread archived (Joey's own 3 answers stay: bots may not delete a member's messages or the thread). Joey's press level set to **Leave me out** (admin) until his official return, so the automatic writers never name him. Phase 1 job goes on.
 - 2026-12-07 01:45 · Q9 "merge and deploy in trial" · "Do not post anything tonight, its early morning" → ping merged `43f8ee02`; `frontoffice` + `web` deployed 01:49 in trial (rollback `:rollback-he-2026-12-07-pre-ready`); nothing posted.
 - 2026-12-07 01:00 · "add the Mercer replies" (Q8) → 3 Mercer replies to Gord in the job (Mon 17:30, Thu 17:32, Fri 16:12); job restarted, nothing posted yet.
 - 2026-12-07 · "we can test this in the bot test channel, But DO NOT PING anybody" · "i agree this only works fridays and saturdays" → ping task: Friday + Saturday only; trial in the bot test channel with no mentions; build started.
