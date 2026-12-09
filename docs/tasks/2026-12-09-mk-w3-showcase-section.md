@@ -53,3 +53,7 @@ The page shows a sample package (no real footage needed), the tests pass, the en
 ## Log
 
 - 2026-12-09 Lead4: written (Proposed).
+- 2026-12-09 Lead4: format agreed with the engine Lead ([LEAD6]): MK6 manifest has `blur_checked_by` and `public`;
+  limits 1 MB a picture, 15 MB a package, video as `video_url` + poster (MK3 posters at most 1 MB); MK6 writes to the
+  engine's `out/showcase/`, and the operator (or a step the operator OKs) copies it to `_local/showcase-inbox/`.
+  The gamertag rule comes from WMK2, word for word, on both sides.
