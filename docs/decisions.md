@@ -1,12 +1,14 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-07 22:41** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-09 03:25** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-Nothing right now.
+| ID  | Question                                                                                                                                                                                                                                                                                            | My advice                                                                                                   | Without an answer              |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Q10 | Marketing (WMK2, plan `docs/planning/2026-12-09-marketing-cards.md`): who is it for; does the site stay unlisted; blur guest/opponent gamertags in shared pictures; ask teammates first; bot posts only in Discord screenshots; game names in text only, no logos. Also WMK6: measure views or not. | Blur yes, ask teammates, bot posts only, text-only names, stay unlisted for now, Cloudflare numbers if any. | WMK2–WMK6 wait; WMK1 can start |
 
 ## 2. Right now
 
@@ -68,6 +70,7 @@ Nothing right now.
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-09 03:25 · (relayed by the engine Lead) "Marketing cards. Write a set of cards that will pave the way for marketing efforts. The objective is to be able to share what we have completed." → WMK1–WMK6 written (plan `docs/planning/2026-12-09-marketing-cards.md`); nothing started, nothing public.
 - 2026-12-07 22:41 · "just hold onto those and release those friday/saturday or when ever I play" · "fix them to match the night" → the 6 Monday posts + scrum quotes are held (content map, "Held pieces"); on the return night the Lead rewrites them with that night's real games and shows them before posting.
 - 2026-12-07 20:47 · Joey played 4 club games tonight (3492–3495, 19:33–20:28) and the automatic Big return fired. "for narative reasons stick with the plan and have everyone pretend he did not play until at least friday or saturday whenever I play" · "delete all content tonight that mentions joey playing" → 6 posts deleted (news items 428, 430, 431, 433, 435, 436; gone from Discord), the scrum ping and the bots' 7 thread messages deleted, thread archived (Joey's own 3 answers stay: bots may not delete a member's messages or the thread). Joey's press level set to **Leave me out** (admin) until his official return, so the automatic writers never name him. Phase 1 job goes on.
 - 2026-12-07 01:45 · Q9 "merge and deploy in trial" · "Do not post anything tonight, its early morning" → ping merged `43f8ee02`; `frontoffice` + `web` deployed 01:49 in trial (rollback `:rollback-he-2026-12-07-pre-ready`); nothing posted.
