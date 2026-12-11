@@ -1,6 +1,6 @@
 # Task: Who's-ready ping in Bunk's voice (rotating lines)
 
-- **State:** Verify
+- **State:** Merged (12-11, Lead; 2134/2134 discord tests, db 3/3, typecheck, prettier re-run; approved lines checked word for word)
 - **Lane:** Discord
 - **Risk:** low-medium (text only + one read-only query; the no-ping rule must hold)
 - **Slug:** ready-bunk-voice (branch `work/ready-bunk-voice`, worktree `.claude/worktrees/ready-bunk-voice`)
