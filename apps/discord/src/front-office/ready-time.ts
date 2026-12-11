@@ -73,6 +73,13 @@ export function localParts(at: Date): LocalParts {
   }
 }
 
+/** The usual start as words for the ping: "6:30" (Friday), "7:00" (Saturday); 6:30 on another day. */
+export function startTimeText(weekday: number): string {
+  const start = READY_NIGHTS[weekday]?.startMin ?? DEFAULT_START_MIN
+  const h = Math.floor(start / 60) % 12 === 0 ? 12 : Math.floor(start / 60) % 12
+  return `${String(h)}:${String(start % 60).padStart(2, '0')}`
+}
+
 export const weekdayName = (weekday: number): string => WEEKDAYS[weekday] ?? 'Tonight'
 
 /** `HHMM` of a minute of the day, for a key. */

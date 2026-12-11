@@ -44,6 +44,8 @@ const trialFacts = {
   ],
   finals: null,
   enough: 5,
+  ymd: '2026-12-12',
+  streak: 0,
 }
 
 void test('NO-PING RULE at the wire: a trial ping and a trial card carry allowed_mentions parse [] and no mention', async () => {

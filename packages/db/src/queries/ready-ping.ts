@@ -76,6 +76,34 @@ export async function getActiveGameTitleId(): Promise<number | null> {
   return row === undefined ? null : Number(row.id)
 }
 
+/**
+ * The win streak from a title's results, newest first: the consecutive WINs at the top, DNF games
+ * skipped (a DNF does not break a streak; a LOSS or OTL does). Pure, so a test needs no database.
+ */
+export function winStreakFromResults(resultsNewestFirst: readonly string[]): number {
+  let streak = 0
+  for (const r of resultsNewestFirst) {
+    if (r === 'DNF') continue
+    if (r !== 'WIN') break
+    streak += 1
+  }
+  return streak
+}
+
+/** The SQL behind `getWinStreak`: a title's results, newest first (all match types). */
+export function winStreakResultsQuery(gameTitleId: number): SQL {
+  return sql`select result from matches
+    where game_title_id = ${gameTitleId}
+    order by played_at desc, id desc
+    limit 500`
+}
+
+/** The current win streak of the club in a title (DNF games skipped). Read-only. */
+export async function getWinStreak(gameTitleId: number): Promise<number> {
+  const rows = await db.execute<{ result: string }>(winStreakResultsQuery(gameTitleId))
+  return winStreakFromResults(rows.map((r) => r.result))
+}
+
 /** The newest Club Finals attempt of a title when it is still open (status `active`), else null. */
 export interface OpenClubFinalsAttempt {
   attempt: number

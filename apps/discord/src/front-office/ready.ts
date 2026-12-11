@@ -43,6 +43,8 @@ export interface ReadyAuditRow {
 export interface ReadyStore {
   activeTitleId(): Promise<number | null>
   members(titleId: number): Promise<ReadyMember[]>
+  /** The live win streak (DNF games skipped). May throw: the ping then goes without it. */
+  winStreak(titleId: number): Promise<number>
   openFinals(titleId: number): Promise<{
     attempt: number
     roundReached: number
@@ -195,6 +197,13 @@ export function createReadyPing(deps: ReadyDeps): ReadyPing {
     const finals = await store.openFinals(titleId)
     const finalsOn = finalsTonight(finals, now)
     const bot: ReadyBot = finalsOn ? 'ray' : 'bunk'
+    // The streak only feeds one opener line: a failed read must never stop the ping.
+    let streak: number | null = null
+    try {
+      streak = await store.winStreak(titleId)
+    } catch (err: unknown) {
+      log(tag(`win streak unreadable, opener without it: ${reason(err)}`))
+    }
     const built = buildPing({
       mode: deps.mode,
       bot,
@@ -202,6 +211,8 @@ export function createReadyPing(deps: ReadyDeps): ReadyPing {
       members,
       finals: finalsOn && finals !== null ? finals : null,
       enough: READY_ENOUGH,
+      ymd: localParts(now).ymd,
+      streak,
     })
     // Claim first: from here on this key is never posted again, whatever happens next.
     await store.write(
@@ -272,6 +283,7 @@ export function createReadyPing(deps: ReadyDeps): ReadyPing {
     const built = buildCardPost(
       deps.mode,
       ins.map((m) => m.name),
+      localParts(postedAt).ymd,
     )
     const cardId = await rest.sendImage(
       'bunk',

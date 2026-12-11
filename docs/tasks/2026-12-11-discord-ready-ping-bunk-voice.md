@@ -1,6 +1,6 @@
 # Task: Who's-ready ping in Bunk's voice (rotating lines)
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Discord
 - **Risk:** low-medium (text only + one read-only query; the no-ping rule must hold)
 - **Slug:** ready-bunk-voice (branch `work/ready-bunk-voice`, worktree `.claude/worktrees/ready-bunk-voice`)
@@ -72,3 +72,48 @@ Tests pass, the dry-run text matches the approved lines, and the Report says wha
 ## Log
 
 - 2026-12-11 Lead4: written (Ready).
+- 2026-12-11 task agent: worktree made; streak query, voice text, tests, runbook done; checks green; dry run printed (no Discord, read-only DB over tunnel).
+
+## Report (voice part)
+
+**Changed:** `ready-text.ts` (approved openers/closers/card lines, pure choice from the Edmonton date),
+`ready-time.ts` (`startTimeText`), `ready.ts` (reads the streak, passes date + streak; a failed read is
+logged and the ping still goes), `ready-store.ts`, `ready-testkit.ts`, `packages/db` `ready-ping.ts`
+(`getWinStreak`, DNF skipped), tests, runbook.
+
+**Choice rule:** closer = night number mod 3, opener = 5-night cycle. Friday, Saturday and the next
+Friday are neighbours, so two nights in a row never share a closer or an opener. Opener 4 sits in one slot of
+the cycle; with streak under 3 or unknown the opener of two nights later takes the slot.
+
+**Checks:** db build ok; db typecheck ok; `ready-ping.test.js` from dist 3/3; discord typecheck ok;
+discord test 2123/2123 (new `ready-text.test.ts`: 14 tests); prettier clean on changed files.
+
+**Dry run (live read-only data, streak is live 16 but the date picked another opener):**
+
+Friday 2026-12-18 trial ping:
+
+```
+[TRIAL: nobody is pinged]
+Friday night. Sticks taped, heads up. Who's in?
+Stick Menace, Silky, Erb, Beev, Raz, Joey Flopfish and Z Wang
+✅ in, ❌ out. I need five. Don't make me come looking.
+```
+
+Saturday 2026-12-19 trial ping:
+
+```
+[TRIAL: nobody is pinged]
+Saturday. Puck drops around 7:00. I need five skaters and I'm not chasing anybody.
+Stick Menace, Silky, Erb, Beev, Raz, Joey Flopfish and Z Wang
+✅ or ❌. Pick one. Five and I post the lineup. That's it.
+```
+
+Card (5 in), Friday: `Lineup's set. Stick Menace, Silky, Erb, Beev and Raz. Be on time.`
+Card (5 in), Saturday: `That's five. Stick Menace, Silky, Erb, Beev and Raz. Tape your sticks.`
+Card (4 in): `Four. We play short. Stick Menace, Silky, Erb and Beev. Nobody takes a lazy shift.`
+Live variants: same text with `<@id>` tags in the names line; `allowed_mentions` = `{parse:[],users:[the 7 tagged]}`
+on the ping, `{parse:[]}` on the card.
+
+**Notes for the Lead:** (1) "That's five." is also used with 6+ in (approved rule says "5 or more"). (2) The
+streak opener (16 straight) does not show on 12-18 or 12-19; it falls on other nights of the cycle. (3) Needs a
+`frontoffice` deploy (operator's OK).

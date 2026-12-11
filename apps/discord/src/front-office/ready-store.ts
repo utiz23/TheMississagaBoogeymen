@@ -11,6 +11,7 @@ export async function loadReadyStore(): Promise<ReadyStore> {
   return {
     activeTitleId: () => q.getActiveGameTitleId(),
     members: async (titleId): Promise<ReadyMember[]> => await q.listReadyPingMembers(titleId),
+    winStreak: (titleId) => q.getWinStreak(titleId),
     openFinals: (titleId) => q.getOpenClubFinalsAttempt(titleId),
     audit: async (since): Promise<ReadyAuditRow[]> => await q.listReadyAudit(since),
     write: (entry, at) => q.auditFo(entry, at),

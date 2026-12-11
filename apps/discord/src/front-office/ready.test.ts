@@ -167,7 +167,7 @@ void test('card: 5 in at once posts the card at once, with a reply to the ping, 
   const card = f.sent.at(-1)
   assert.ok(card?.image)
   assert.equal(card.replyTo, f.sent[0]?.id)
-  assert.ok(card.content.includes('5 in'))
+  assert.ok(card.content.includes('Stick, Silky, Henry, Sam and Cam'))
   // A 6th check and later polls never post a second card.
   f.reactions.yes.push(IDS.joey)
   for (const t of ['2026-12-13T00:00:30Z', '2026-12-13T02:30:00Z', '2026-12-13T05:00:00Z']) {

@@ -5,7 +5,15 @@ Task: `docs/tasks/2026-12-07-discord-whos-ready-ping.md`. Code: `apps/discord/sr
 ## What it does
 
 On a **Friday or Saturday**, at **16:30 America/Edmonton**, one post asks the members who played an
-NHL 27 game: "Who is ready to play tonight?" Members answer with a reaction: ✅ in, ❌ out.
+NHL 27 game who is in tonight. Members answer with a reaction: ✅ in, ❌ out.
+
+- **Voice (task `2026-12-11-discord-ready-ping-bunk-voice.md`):** Bunk speaks in first person, terse and
+  gruff, no swearing. Bunk has 5 openers and 3 closers (`BUNK_OPENERS`, `BUNK_CLOSERS` in
+  `ready-text.ts`); the pair is chosen from the Edmonton date, so a restart gives the same text and
+  two ping nights in a row never share an opener or a closer. Opener 4 ("{streak} straight") is used only
+  when the live win streak (`getWinStreak`, DNF games skipped) is 3 or more; if that read fails the ping
+  goes without it. The lineup card post has two lines for 5 or more in (by night) and one for 4 in.
+  Ray (Club Finals nights) has one fixed text.
 
 - **Who asks:** Bunk. Ray asks when a Club Finals attempt is open and its last game is at most 14
   days old (`FINALS_OPEN_DAYS` in `ready.ts`).

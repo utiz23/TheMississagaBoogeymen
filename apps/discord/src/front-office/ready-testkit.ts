@@ -40,6 +40,8 @@ export function makeFakes(opts?: {
   members?: ReadyMember[]
   finals?: Awaited<ReturnType<ReadyStore['openFinals']>>
   titleId?: number | null
+  /** The win streak the fake store returns; 'fail' makes the read throw. Default 0. */
+  streak?: number | 'fail'
 }) {
   const audit: ReadyAuditRow[] = []
   const sent: SentMessage[] = []
@@ -54,6 +56,10 @@ export function makeFakes(opts?: {
   const store: ReadyStore = {
     activeTitleId: () => Promise.resolve(opts?.titleId === undefined ? 7 : opts.titleId),
     members: () => Promise.resolve(opts?.members ?? MEMBERS),
+    winStreak: () =>
+      opts?.streak === 'fail'
+        ? Promise.reject(new Error('streak read failed'))
+        : Promise.resolve(opts?.streak ?? 0),
     openFinals: () => Promise.resolve(state.finals),
     audit: (since) => Promise.resolve(audit.filter((r) => r.at >= since)),
     write: (entry, at) => {
