@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-09 03:25** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-11 11:41** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -18,7 +18,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | Joey's return = Big                | LIVE since 00:24 (`news`, `press`): a member back after 20+ counted club games and 21+ nights gets a Big game, the scrum pings him and he is the pick. Rollback `:rollback-he-2026-12-07-pre-big-return`.                                                                     |
 | Reporters ask the front office     | Task agent building it (started 12-07). Switch off by default; a dry run, then my real-model samples, then your OK.                                                                                                                                                           |
 | Who's ready ping                   | TRIAL since 12-07 01:50 (`frontoffice`): Fri/Sat 16:30 in the bot test channel, nobody pinged; `/ready` (GM) posts one now. Live in #chel needs your OK.                                                                                                                      |
-| Joey return content                | Phase 1 LIVE (job `joey-return` on HE, armed 00:51): 19 posts Mon 12:00 to Thu 17:30. Phase 2 (13 posts, Friday) waits for your "go" on game day. Texts: `docs/planning/2026-12-07-joey-return-content.md`. Cancel: `docker rm -f joey-return`.                               |
+| Joey return content                | Phase 1 done (17 posts, Mon–Thu). **Phase 2 LIVE tonight** (12:00–17:45, 13 posts). Phase 3 after the games: Lead writes by hand, held Monday pieces fixed to tonight's games, you OK them.                                                                                   |
 | Lead                               | **Lead4** since 2026-12-06 18:30 (Lead3 stood down).                                                                                                                                                                                                                          |
 | Web on Hotel-Echo                  | At `1dd965b9` (12-06 late): card tag without "pretend", site names in the all-player-scores table, plus the 12-06 podium, DtW, contract band, depth chart. Rollback `web:rollback-he-2026-12-06-pre-card-tag`.                                                                |
 | Front office                       | LIVE since 12-05 (`FO_MODE=live`); live fixes 1 deployed 12-06 (`1530a428`). Deadline preview 01-05, deadline run 01-12 17:00. I watch the talks.                                                                                                                             |
@@ -70,6 +70,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-11 11:41 · "be advised, Phase 2 flopfish return authorized for tonight" → `phase2_ok` made 11:41 (13 posts, 12:00 to 17:45; dry run passed: Day 64, 106 games, 65-28-2, streak 16); Joey back to full press level; Monday's return memory (events 9956, 9961) expired so the bots do not say he returned Monday. Phase 3 by hand after the games (+ held pieces).
 - 2026-12-09 03:25 · (relayed by the engine Lead) "Marketing cards. Write a set of cards that will pave the way for marketing efforts. The objective is to be able to share what we have completed." → WMK1–WMK6 written (plan `docs/planning/2026-12-09-marketing-cards.md`); nothing started, nothing public.
 - 2026-12-07 22:41 · "just hold onto those and release those friday/saturday or when ever I play" · "fix them to match the night" → the 6 Monday posts + scrum quotes are held (content map, "Held pieces"); on the return night the Lead rewrites them with that night's real games and shows them before posting.
 - 2026-12-07 20:47 · Joey played 4 club games tonight (3492–3495, 19:33–20:28) and the automatic Big return fired. "for narative reasons stick with the plan and have everyone pretend he did not play until at least friday or saturday whenever I play" · "delete all content tonight that mentions joey playing" → 6 posts deleted (news items 428, 430, 431, 433, 435, 436; gone from Discord), the scrum ping and the bots' 7 thread messages deleted, thread archived (Joey's own 3 answers stay: bots may not delete a member's messages or the thread). Joey's press level set to **Leave me out** (admin) until his official return, so the automatic writers never name him. Phase 1 job goes on.
