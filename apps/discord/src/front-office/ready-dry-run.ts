@@ -177,12 +177,6 @@ async function main(): Promise<void> {
       await ping.pass()
     }
   }
-  console.log(printed.join('\n'))
-  console.log(
-    useRoute
-      ? '(card positions: the web lineup route; names only if it failed, see the log lines above)'
-      : '(card positions: SAMPLE slots, players placed LW, C, RW, D, D in order; the web route is not read)',
-  )
   // The other card variants, for the same night (text only).
   const ids = inIds.filter((id) => byId.has(id))
   const nameOf = (id: number): string => byId.get(id)?.name ?? ''
@@ -192,10 +186,17 @@ async function main(): Promise<void> {
       ...members.map((m) => m.playerId).filter((id) => !ids.includes(id)),
     ].slice(0, n)
     if (pick.length < n) continue
-    console.log(
-      `--- card text with ${String(n)} in${useRoute ? ' (sample slots)' : ''}\n${buildCardPost('trial', pick.map(nameOf), ymd, sample(pick)).content}`,
+    const card = buildCardPost('trial', pick.map(nameOf), ymd, sample(pick))
+    printed.push(
+      `--- card text with ${String(n)} in${useRoute ? ' (sample slots)' : ''}\n${card.content}`,
     )
   }
+  console.log(printed.join('\n'))
+  console.log(
+    useRoute
+      ? '(card positions: the web lineup route; names only if it failed, see the log lines above)'
+      : '(card positions: SAMPLE slots, players placed LW, C, RW, D, D in order; the web route is not read)',
+  )
   console.log(
     `(answers simulated: ${READY_YES} from player ids ${inIds.join(', ')}; ${READY_NO} from nobody)`,
   )
