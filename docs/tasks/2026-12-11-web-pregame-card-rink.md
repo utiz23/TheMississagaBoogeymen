@@ -1,6 +1,6 @@
 # Task: Pregame lineup card as a rink lineup (reuse the shelved option C)
 
-- **State:** Verify
+- **State:** Merged (12-11, Lead; operator OK on the sample; web 1222/1222, typecheck, prettier re-run)
 - **Lane:** Web
 - **Risk:** low-medium (the internal card page only; `/roster` does not change)
 - **Slug:** pregame-rink (branch `work/pregame-rink`, worktree `.claude/worktrees/pregame-rink`)
