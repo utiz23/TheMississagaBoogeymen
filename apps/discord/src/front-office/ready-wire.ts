@@ -3,7 +3,7 @@ import type { FoPassStep } from './service.ts'
 import type { FoConfig } from './config.ts'
 import { createReadyPing, type ReadyPing, type ReadyStore } from './ready.ts'
 import { createReadyRest, type ReadyRest } from './ready-rest.ts'
-import type { ReadyMode } from './ready-text.ts'
+import type { PregameLineup, ReadyMode } from './ready-text.ts'
 
 /**
  * Wiring of the ready ping into the front office process (task whos-ready-ping). Kept out of
@@ -60,6 +60,7 @@ export async function createReadyRuntime(args: {
   store?: ReadyStore
   rest?: ReadyRest
   render?: (titleId: number, playerIds: readonly number[]) => Promise<Uint8Array>
+  lineup?: (titleId: number, playerIds: readonly number[]) => Promise<PregameLineup | null>
   now?: () => Date
 }): Promise<ReadyRuntime | null> {
   const { env, config, log } = args
@@ -93,11 +94,23 @@ export async function createReadyRuntime(args: {
         timeoutMs: 45_000,
       })
     })
+  const lineup =
+    args.lineup ??
+    (async (titleId, playerIds) => {
+      const { fetchPregameLineup } = await import('./ready-lineup.ts')
+      return fetchPregameLineup({
+        webBaseUrl: config.webBaseUrl,
+        token: config.internalToken,
+        titleId,
+        playerIds,
+      })
+    })
   const ping = createReadyPing({
     mode,
     store,
     rest,
     render,
+    lineup,
     log,
     now: args.now ?? (() => new Date()),
   })

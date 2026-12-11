@@ -8,11 +8,15 @@ import {
   CARD_LINES_FULL,
   MENTION_RE,
   STREAK_OPENER,
+  CARD_LINES_STARTERS,
+  CARD_LINE_SHORT_STARTERS,
   buildCardPost,
   buildPing,
   nightNumber,
   pickBunkPair,
+  type LineupSlot,
   type PingFacts,
+  type PregameLineup,
 } from './ready-text.ts'
 
 const FRI = '2026-12-11'
@@ -259,4 +263,194 @@ void test('service: the streak reaches the text on a streak-opener night', async
     sent.includes("16 straight. Nobody in this room gets comfortable. Who's dressing?"),
     sent,
   )
+})
+
+// ---- Card text with positions (task ready-bunk-voice, scope add) ----
+
+const slot = (pos: LineupSlot['pos'], name: string | null, id = 1): LineupSlot => ({
+  pos,
+  playerId: name === null ? null : id,
+  name,
+  open: name === null,
+})
+const full: PregameLineup = {
+  slots: [
+    slot('LW', 'Stick'),
+    slot('C', 'Silky'),
+    slot('RW', 'Henry'),
+    slot('D', 'Sam'),
+    slot('D', 'Cam'),
+    slot('G', null),
+  ],
+  bench: [],
+}
+
+void test('card with positions: 5 in, both lines, G never named', () => {
+  const names = ['Stick', 'Silky', 'Henry', 'Sam', 'Cam']
+  const fri = buildCardPost('live', names, FRI, full).content
+  const sat = buildCardPost('live', names, SAT, full).content
+  assert.deepEqual(
+    [fri, sat].sort(),
+    [
+      "Lineup's set. Starting tonight: LW Stick, C Silky, RW Henry, D Sam and Cam. Be on time.",
+      "That's five. Starting tonight: LW Stick, C Silky, RW Henry, D Sam and Cam. Tape your sticks.",
+    ].sort(),
+  )
+  assert.ok(!fri.includes('G '))
+  // A name in the G slot is still never printed.
+  const withG: PregameLineup = { ...full, slots: [...full.slots.slice(0, 5), slot('G', 'Wagner')] }
+  assert.ok(!buildCardPost('live', names, FRI, withG).content.includes('Wagner'))
+})
+
+void test('card with positions: 4 in leaves the open slot out', () => {
+  const four: PregameLineup = {
+    slots: [
+      slot('LW', 'Stick'),
+      slot('C', 'Silky'),
+      slot('RW', 'Henry'),
+      slot('D', 'Sam'),
+      slot('D', null),
+      slot('G', null),
+    ],
+    bench: [],
+  }
+  assert.equal(
+    buildCardPost('live', ['Stick', 'Silky', 'Henry', 'Sam'], FRI, four).content,
+    'Four. We play short. Starting tonight: LW Stick, C Silky, RW Henry, D Sam. Nobody takes a lazy shift.',
+  )
+  const noRw: PregameLineup = {
+    slots: [
+      slot('LW', 'Stick'),
+      slot('C', 'Silky'),
+      slot('RW', null),
+      slot('D', 'Sam'),
+      slot('D', 'Cam'),
+      slot('G', null),
+    ],
+    bench: [],
+  }
+  const text = buildCardPost('live', ['Stick', 'Silky', 'Sam', 'Cam'], FRI, noRw).content
+  assert.equal(
+    text,
+    'Four. We play short. Starting tonight: LW Stick, C Silky, D Sam and Cam. Nobody takes a lazy shift.',
+  )
+  assert.ok(!text.includes('RW'))
+})
+
+void test('card with positions: 6 in adds the bench before the closing sentence', () => {
+  const six: PregameLineup = { ...full, bench: [{ playerId: 5, name: 'Joey' }] }
+  const seven: PregameLineup = {
+    ...full,
+    bench: [
+      { playerId: 5, name: 'Joey' },
+      { playerId: 11, name: 'Homie' },
+    ],
+  }
+  const a = buildCardPost('live', ['a', 'b', 'c', 'd', 'e', 'f'], FRI, six).content
+  assert.equal(
+    a,
+    "Lineup's set. Starting tonight: LW Stick, C Silky, RW Henry, D Sam and Cam. Bench: Joey. Be on time.",
+  )
+  const b = buildCardPost('live', ['a', 'b', 'c', 'd', 'e', 'f', 'g'], SAT, seven).content
+  assert.ok(b.includes('Bench: Joey, Homie. Tape your sticks.'))
+  // No bench on 5 in.
+  assert.ok(!buildCardPost('live', ['a', 'b', 'c', 'd', 'e'], FRI, full).content.includes('Bench'))
+})
+
+void test('card with positions: no skater named falls back to the names-only line', () => {
+  const empty: PregameLineup = { slots: [slot('G', null)], bench: [] }
+  assert.equal(
+    buildCardPost('live', ['A', 'B', 'C', 'D'], FRI, empty).content,
+    buildCardPost('live', ['A', 'B', 'C', 'D'], FRI, null).content,
+  )
+})
+
+void test('card with positions: no mention in any line, hostile names included', () => {
+  const hostile: PregameLineup = {
+    slots: [
+      slot('LW', '@everyone'),
+      slot('C', '<@100000000000000001>'),
+      slot('RW', '@here'),
+      slot('D', '<@&5>'),
+      slot('D', 'Cam'),
+      slot('G', null),
+    ],
+    bench: [{ playerId: 9, name: '@everyone' }],
+  }
+  for (const ymd of [FRI, SAT]) {
+    for (const n of [4, 5, 6]) {
+      for (const mode of ['trial', 'live'] as const) {
+        const c = buildCardPost(
+          mode,
+          Array.from({ length: n }, () => 'x'),
+          ymd,
+          hostile,
+        )
+        assert.equal(MENTION_RE.test(c.content), false, c.content)
+        assert.ok(!c.content.includes('@') && !c.content.includes('<'))
+        assert.deepEqual(c.allowedMentions, { parse: [] })
+        assert.equal(c.pinged.length, 0)
+      }
+    }
+  }
+  for (const line of [...CARD_LINES_STARTERS, CARD_LINE_SHORT_STARTERS]) {
+    assert.ok(!line.includes('@'))
+  }
+})
+
+void test('service: the card names the positions when the lineup route answers', async () => {
+  const f = makeFakes()
+  const t = { v: new Date('2026-12-12T23:30:00Z') }
+  let asked: { titleId: number; playerIds: number[] } | null = null
+  const ping = createReadyPing({
+    mode: 'trial',
+    store: f.store,
+    rest: f.rest,
+    render: f.render,
+    lineup: (titleId, playerIds) => {
+      asked = { titleId, playerIds: [...playerIds] }
+      return Promise.resolve(full)
+    },
+    log: (m) => f.logs.push(m),
+    now: () => t.v,
+  })
+  await ping.pass()
+  f.reactions.yes.push(IDS.silky, IDS.stick, IDS.henry, IDS.sam, IDS.cam)
+  t.v = new Date('2026-12-12T23:31:00Z')
+  await ping.pass()
+  const card = f.sent.at(-1)
+  assert.ok(card?.image)
+  assert.ok(card.content.includes('Starting tonight: LW Stick, C Silky, RW Henry, D Sam and Cam.'))
+  assert.deepEqual(asked, { titleId: 7, playerIds: [3, 2, 1, 8, 6] })
+})
+
+void test('service: a failed lineup read logs one line and the card still goes with names only', async () => {
+  for (const mode of ['throw', 'null'] as const) {
+    const f = makeFakes()
+    const t = { v: new Date('2026-12-12T23:30:00Z') }
+    const ping = createReadyPing({
+      mode: 'trial',
+      store: f.store,
+      rest: f.rest,
+      render: f.render,
+      lineup: () =>
+        mode === 'throw'
+          ? Promise.reject(new Error('lineup route HTTP 500'))
+          : Promise.resolve(null),
+      log: (m) => f.logs.push(m),
+      now: () => t.v,
+    })
+    await ping.pass()
+    f.reactions.yes.push(IDS.silky, IDS.stick, IDS.henry, IDS.sam, IDS.cam)
+    t.v = new Date('2026-12-12T23:31:00Z')
+    await ping.pass()
+    const card = f.sent.at(-1)
+    assert.ok(card?.image)
+    assert.ok(!card.content.includes('Starting tonight'))
+    assert.ok(card.content.includes('Stick, Silky, Henry, Sam and Cam'))
+    assert.equal(
+      f.logs.filter((l) => l.includes('lineup positions unreadable')).length,
+      mode === 'throw' ? 1 : 0,
+    )
+  }
 })

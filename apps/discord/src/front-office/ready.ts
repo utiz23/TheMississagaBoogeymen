@@ -1,6 +1,13 @@
 import { READY_ENOUGH, cardDecision, hhmm, localParts, scheduledNight } from './ready-time.ts'
 import type { ReadyBot, ReadyRest } from './ready-rest.ts'
-import { READY_NO, READY_YES, buildCardPost, buildPing, type ReadyMode } from './ready-text.ts'
+import {
+  READY_NO,
+  READY_YES,
+  buildCardPost,
+  buildPing,
+  type PregameLineup,
+  type ReadyMode,
+} from './ready-text.ts'
 
 /**
  * "Who's ready to play tonight?" (task whos-ready-ping).
@@ -62,6 +69,11 @@ export interface ReadyDeps {
   rest: ReadyRest
   /** The lineup card image for these players (a screenshot of the web pregame page). */
   render(titleId: number, playerIds: readonly number[]): Promise<Uint8Array>
+  /**
+   * Who starts where (the web's lineup route). Optional; it may throw or return null: the card text
+   * then names the players only, as before.
+   */
+  lineup?(titleId: number, playerIds: readonly number[]): Promise<PregameLineup | null>
   log: (m: string) => void
   now: () => Date
 }
@@ -280,10 +292,23 @@ export function createReadyPing(deps: ReadyDeps): ReadyPing {
       s.titleId,
       ins.map((m) => m.playerId),
     )
+    // The positions only change the words: a failed read never stops the card.
+    let lineup: PregameLineup | null = null
+    if (deps.lineup !== undefined) {
+      try {
+        lineup = await deps.lineup(
+          s.titleId,
+          ins.map((m) => m.playerId),
+        )
+      } catch (err: unknown) {
+        log(tag(`${s.key}: lineup positions unreadable, card names only: ${reason(err)}`))
+      }
+    }
     const built = buildCardPost(
       deps.mode,
       ins.map((m) => m.name),
       localParts(postedAt).ymd,
+      lineup,
     )
     const cardId = await rest.sendImage(
       'bunk',

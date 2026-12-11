@@ -101,6 +101,13 @@ export const CARD_LINES_FULL: readonly string[] = [
   "That's five. {names}. Tape your sticks.",
 ]
 export const CARD_LINE_SHORT = 'Four. We play short. {names}. Nobody takes a lazy shift.'
+/** The same lines with the web's lineup: `{starters}` is "LW a, C b, ..."; `{bench}` is " Bench: f, g." or empty. */
+export const CARD_LINES_STARTERS: readonly string[] = [
+  "Lineup's set. Starting tonight: {starters}.{bench} Be on time.",
+  "That's five. Starting tonight: {starters}.{bench} Tape your sticks.",
+]
+export const CARD_LINE_SHORT_STARTERS =
+  'Four. We play short. Starting tonight: {starters}. Nobody takes a lazy shift.'
 
 /** Opener order over a 5-night cycle (a permutation of 0..4): the streak opener is the 2nd slot. */
 const OPENER_ORDER: readonly number[] = [0, 3, 1, 4, 2]
@@ -195,22 +202,73 @@ export function buildPing(f: PingFacts): BuiltMessage {
   }
 }
 
+/** One slot of the web's pregame lineup (the route `/internal/discord/pregame/lineup`). */
+export interface LineupSlot {
+  pos: 'LW' | 'C' | 'RW' | 'D' | 'G'
+  playerId: number | null
+  name: string | null
+  open: boolean
+}
+
+/** Who starts where, and who is on the bench. Slots in order LW, C, RW, D, D, G. */
+export interface PregameLineup {
+  slots: readonly LineupSlot[]
+  bench: readonly { playerId: number; name: string }[]
+}
+
+/**
+ * "LW a, C b, RW c, D d and e" from the slots, or null when no skater slot has a name. An open
+ * slot is left out; G is never named.
+ */
+export function startersText(lineup: PregameLineup): string | null {
+  const named = (pos: LineupSlot['pos']): string[] =>
+    lineup.slots
+      .filter((s) => s.pos === pos && !s.open && s.name !== null && plainName(s.name) !== '')
+      .map((s) => plainName(s.name as string))
+  const parts: string[] = []
+  for (const pos of ['LW', 'C', 'RW'] as const) {
+    const [n] = named(pos)
+    if (n !== undefined) parts.push(`${pos} ${n}`)
+  }
+  const d = named('D')
+  if (d.length > 0) parts.push(`D ${nameList(d)}`)
+  return parts.length === 0 ? null : parts.join(', ')
+}
+
+/** " Bench: f, g." (with the leading space) or an empty string. */
+export function benchText(lineup: PregameLineup): string {
+  const names = lineup.bench.map((b) => plainName(b.name)).filter((n) => n !== '')
+  return names.length === 0 ? '' : ` Bench: ${names.join(', ')}.`
+}
+
 /**
  * The lineup card post. It never pings: the names are plain text in both modes. 5 or more in: one
- * of two lines (by night); 4 in: the short line.
+ * of two lines (by night); 4 in: the short line. With the web's `lineup` the line names who starts
+ * where ("Starting tonight: LW a, C b, ..."), and with 6 or more in it adds the bench; without it
+ * (or when it names no skater) the names-only line is used.
  */
 export function buildCardPost(
   mode: ReadyMode,
   names: readonly string[],
   ymd: string = '1970-01-01',
+  lineup: PregameLineup | null = null,
 ): BuiltMessage {
   const lines: string[] = []
   if (mode === 'trial') lines.push('[TRIAL: nobody is pinged]')
-  const template =
-    names.length >= 5
+  const full = names.length >= 5
+  const starters = lineup === null ? null : startersText(lineup)
+  if (starters !== null && lineup !== null) {
+    const bench = full ? benchText(lineup) : ''
+    const template = full
+      ? (CARD_LINES_STARTERS[nightNumber(ymd) % CARD_LINES_STARTERS.length] as string)
+      : CARD_LINE_SHORT_STARTERS
+    lines.push(fill(template, { starters, bench }))
+  } else {
+    const template = full
       ? (CARD_LINES_FULL[nightNumber(ymd) % CARD_LINES_FULL.length] as string)
       : CARD_LINE_SHORT
-  lines.push(fill(template, { names: nameList(names) }))
+    lines.push(fill(template, { names: nameList(names) }))
+  }
   const content = lines.join('\n')
   assertNoMention('trial', content)
   assertNoMention(mode, content)

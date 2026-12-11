@@ -14,6 +14,10 @@ NHL 27 game who is in tonight. Members answer with a reaction: ✅ in, ❌ out.
   when the live win streak (`getWinStreak`, DNF games skipped) is 3 or more; if that read fails the ping
   goes without it. The lineup card post has two lines for 5 or more in (by night) and one for 4 in.
   Ray (Club Finals nights) has one fixed text.
+- **Positions on the card post:** the card text names who starts where ("Starting tonight: LW a, C b, RW c,
+  D d and e."), read from the web route `/internal/discord/pregame/lineup` (`ready-lineup.ts`, 10 s limit).
+  With 6 or more in it adds "Bench: ...". Open slots and the goalie are never named. If the route fails the
+  card names the players only, and the log has one line `lineup positions unreadable`.
 
 - **Who asks:** Bunk. Ray asks when a Club Finals attempt is open and its last game is at most 14
   days old (`FINALS_OPEN_DAYS` in `ready.ts`).

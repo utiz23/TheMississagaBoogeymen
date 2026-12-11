@@ -117,3 +117,29 @@ on the ping, `{parse:[]}` on the card.
 **Notes for the Lead:** (1) "That's five." is also used with 6+ in (approved rule says "5 or more"). (2) The
 streak opener (16 straight) does not show on 12-18 or 12-19; it falls on other nights of the cycle. (3) Needs a
 `frontoffice` deploy (operator's OK).
+
+- 2026-12-11 task agent: voice part committed (610a652e). Lead scope add (card names who starts where) done as a second commit.
+
+## Report (scope add: positions on the card)
+
+**Changed:** new `ready-lineup.ts` (`fetchPregameLineup`: GET `/internal/discord/pregame/lineup?title=&players=`, header
+`x-internal-token`, 10 s timeout, shape check; any failure throws), `ready-text.ts` (`buildCardPost(mode, names, ymd,
+lineup)`, `startersText`, `benchText`, `CARD_LINES_STARTERS`), `ready.ts` (optional `deps.lineup`; failure logs one line
+`lineup positions unreadable, card names only` and the card goes with names), `ready-wire.ts` (real fetch wired),
+`ready-dry-run.ts`, runbook. `render.ts` untouched. Tests: `ready-lineup.test.ts` (4) and 7 new tests in `ready-text.test.ts`.
+
+**Checks:** discord typecheck ok; discord test 2134/2134; prettier clean.
+
+**Dry run (read-only live members; the web route is not deployed, so SAMPLE slots LW, C, RW, D, D in the given order):**
+
+- 5 in, Friday: `Lineup's set. Starting tonight: LW Stick Menace, C Silky, RW Erb, D Beev and Raz. Be on time.`
+- 5 in, Saturday: `That's five. Starting tonight: ... Tape your sticks.`
+- 4 in: `Four. We play short. Starting tonight: LW Stick Menace, C Silky, RW Erb, D Beev. Nobody takes a lazy shift.`
+- 6 in, Friday: `Lineup's set. Starting tonight: LW Stick Menace, C Silky, RW Erb, D Beev and Raz. Bench: Joey Flopfish. Be on time.`
+- Fallback (route fails, bad JSON, null, no skater named): the names-only text from the voice part (tested).
+
+**Notes:** (1) The card is always posted by Bunk in the current code, also on Ray nights; Ray's card therefore uses
+the same "Starting tonight" text. If Ray should post it, that is a separate change. (2) Bench with 2 or more names is
+joined by commas ("Bench: f, g."). (3) The route is called after the card claim; worst case it adds 10 s before the
+card is sent. (4) Needs the web route deployed before the positions show; until then the card names only (one log
+line per card).

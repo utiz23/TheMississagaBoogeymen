@@ -10,12 +10,24 @@
  * `--date`: the night to simulate (default: the next Saturday, Edmonton time). `--in`: player ids
  * that answer "in" (default: the first five members). `--render` needs DISCORD_INTERNAL_TOKEN and
  * WEB_INTERNAL_URL (a web server on the same data) and writes the card PNG to `--out`.
+ *
+ * The card's positions come from the web's lineup route when DISCORD_INTERNAL_TOKEN and
+ * WEB_INTERNAL_URL are set; if the route fails (or is not deployed yet) the card falls back to names
+ * only, as in production. With the two variables unset the dry run uses a SAMPLE lineup (players
+ * placed LW, C, RW, D, D in the order given) and says so.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createReadyPing, type ReadyAuditRow, type ReadyStore } from './ready.ts'
 import type { ReadyRest } from './ready-rest.ts'
-import { READY_NO, READY_YES, type ReadyMode } from './ready-text.ts'
+import {
+  READY_NO,
+  READY_YES,
+  buildCardPost,
+  type LineupSlot,
+  type PregameLineup,
+  type ReadyMode,
+} from './ready-text.ts'
 import { READY_NIGHTS, localParts, weekdayName } from './ready-time.ts'
 
 function arg(name: string): string | undefined {
@@ -105,6 +117,31 @@ async function main(): Promise<void> {
     react: () => Promise.resolve(),
     reactors: (_bot, _id, emoji) => Promise.resolve(emoji === READY_YES ? yes : []),
   })
+  const webUrl = process.env['WEB_INTERNAL_URL']
+  const webToken = process.env['DISCORD_INTERNAL_TOKEN']
+  const useRoute = webUrl !== undefined && webToken !== undefined
+  const byId = new Map(members.map((m) => [m.playerId, m]))
+  /** SAMPLE slots (not the web's rules): the chosen players in the order LW, C, RW, D, D. */
+  const sample = (playerIds: readonly number[]): PregameLineup => {
+    const order = ['LW', 'C', 'RW', 'D', 'D'] as const
+    const slots: LineupSlot[] = order.map((pos, i) => {
+      const m = byId.get(playerIds[i] ?? -1)
+      return { pos, playerId: m?.playerId ?? null, name: m?.name ?? null, open: m === undefined }
+    })
+    slots.push({ pos: 'G', playerId: null, name: null, open: true })
+    return {
+      slots,
+      bench: playerIds.slice(5).flatMap((id) => {
+        const m = byId.get(id)
+        return m === undefined ? [] : [{ playerId: m.playerId, name: m.name }]
+      }),
+    }
+  }
+  const lineup = async (_t: number, playerIds: readonly number[]): Promise<PregameLineup> => {
+    if (!useRoute) return sample(playerIds)
+    const { fetchPregameLineup } = await import('./ready-lineup.ts')
+    return fetchPregameLineup({ webBaseUrl: webUrl, token: webToken, titleId: _t, playerIds })
+  }
   let cardPng: Uint8Array | null = null
   const render = async (tId: number, playerIds: readonly number[]): Promise<Uint8Array> => {
     if (!wantRender) return new Uint8Array()
@@ -127,6 +164,7 @@ async function main(): Promise<void> {
       store,
       rest: fakeRest(mode),
       render: mode === 'trial' ? render : () => Promise.resolve(new Uint8Array()),
+      lineup,
       log: (m) => console.log(`  log: ${m}`),
       now: () => clock.t,
     })
@@ -140,6 +178,24 @@ async function main(): Promise<void> {
     }
   }
   console.log(printed.join('\n'))
+  console.log(
+    useRoute
+      ? '(card positions: the web lineup route; names only if it failed, see the log lines above)'
+      : '(card positions: SAMPLE slots, players placed LW, C, RW, D, D in order; the web route is not read)',
+  )
+  // The other card variants, for the same night (text only).
+  const ids = inIds.filter((id) => byId.has(id))
+  const nameOf = (id: number): string => byId.get(id)?.name ?? ''
+  for (const n of [4, 6]) {
+    const pick = [
+      ...ids,
+      ...members.map((m) => m.playerId).filter((id) => !ids.includes(id)),
+    ].slice(0, n)
+    if (pick.length < n) continue
+    console.log(
+      `--- card text with ${String(n)} in${useRoute ? ' (sample slots)' : ''}\n${buildCardPost('trial', pick.map(nameOf), ymd, sample(pick)).content}`,
+    )
+  }
   console.log(
     `(answers simulated: ${READY_YES} from player ids ${inIds.join(', ')}; ${READY_NO} from nobody)`,
   )
