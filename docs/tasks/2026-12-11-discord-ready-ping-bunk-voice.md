@@ -1,0 +1,74 @@
+# Task: Who's-ready ping in Bunk's voice (rotating lines)
+
+- **State:** Ready
+- **Lane:** Discord
+- **Risk:** low-medium (text only + one read-only query; the no-ping rule must hold)
+- **Slug:** ready-bunk-voice (branch `work/ready-bunk-voice`, worktree `.claude/worktrees/ready-bunk-voice`)
+- **Operator approval:** 2026-12-11 ("Maybe fix the tone and pov to match bunk here" · "A and C are the right direction,
+  maybe a little more. rays version is ok" · "go with this set")
+- **Operator gate before merge:** no (the set is approved word for word); the Lead checks the dry-run text
+- **Needs a deploy:** yes, `frontoffice` (operator's OK)
+
+## Goal and visible result
+
+The ping and the lineup card post speak in Bunk's voice (first person, terse, gruff, never swears), with a different
+opener and closer each night. Ray's Club Finals text changes to the approved version. Everything else stays as built
+(task `2026-12-07-discord-whos-ready-ping.md`).
+
+## The approved lines (use them word for word; `{Day}` = Friday or Saturday, `{time}` = 6:30 on Friday, 7:00 on Saturday)
+
+Bunk openers:
+
+1. "{Day}. Puck drops around {time}. I need five skaters and I'm not chasing anybody."
+2. "Game night. The ice doesn't care how your week went. Who's dressing?"
+3. "{Day} night. Sticks taped, heads up. Who's in?"
+4. "{Day}. {streak} straight. Nobody in this room gets comfortable. Who's dressing?" (only when the live win streak is 3
+   or more)
+5. "{Day}. Last week is last week. I want to see who shows up tonight."
+
+Bunk closers:
+
+1. "✅ you're in. ❌ you're out. No answer is an answer. Five yeses and the lineup goes up."
+2. "✅ in, ❌ out. I need five. Don't make me come looking."
+3. "✅ or ❌. Pick one. Five and I post the lineup. That's it."
+
+Lineup card post: 5 or more in: "Lineup's set. {names}. Be on time." or "That's five. {names}. Tape your sticks." (rotate);
+4 in: "Four. We play short. {names}. Nobody takes a lazy shift."
+
+Ray (Club Finals nights): "{Day} night. Club Finals are open: attempt {a}, round {r}, {w}-{l}. Every game counts. Who's
+available?" + names + "✅ if you're in, ❌ if you're not. Coach posts the lineup at five." (No finals facts: "{Day}
+night. Who's available?")
+
+The message layout stays: (trial tag line) / opener / names or tags / closer.
+
+## Rules
+
+- **Choice:** worked out from the Edmonton date (a restart gives the same text). The (opener, closer) pair is never the
+  same as the previous ping night's pair (Friday then Saturday, Saturday then next Friday). Opener 4 only with a streak
+  of 3 or more.
+- **Streak:** a new read-only query: consecutive WINs in the active title, newest first, DNF games skipped (site rule;
+  a DNF does not break a streak). If the query fails, opener 4 is not used; the ping still goes.
+- **No-ping rule unchanged:** trial = no mention anywhere; live = only the tagged members. Every new line goes through
+  `assertNoMention`. No line may contain `@`.
+
+## Scope and paths
+
+- **May edit:** `apps/discord/src/front-office/ready*.ts` (+ tests), `packages/db/src/queries/ready-ping.ts`,
+  `packages/db/src/queries/__tests__/ready-ping.test.ts`, `docs/operations/runbooks/whos-ready-ping.md`, this task file.
+- **Do not:** post to Discord (any channel), write to the live DB, change the post-game lineup card or the timing rules.
+
+## Checks
+
+- Tests: every opener x closer in trial has no mention; live mentions only the tag list; `{Day}`/`{time}` right for
+  Friday and Saturday; opener 4 only at streak >= 3 and never when the query fails; two consecutive ping nights never
+  share a pair; card text for 5, 6 and 4 in; Ray with and without finals facts; streak query skips DNF.
+- `pnpm --filter @eanhl/db build`, `pnpm --filter @eanhl/discord test`, typecheck db + discord, prettier.
+- Dry run (read-only live data): print the ping for the next Friday and Saturday, and both card variants.
+
+## Done when
+
+Tests pass, the dry-run text matches the approved lines, and the Report says what changed.
+
+## Log
+
+- 2026-12-11 Lead4: written (Ready).
