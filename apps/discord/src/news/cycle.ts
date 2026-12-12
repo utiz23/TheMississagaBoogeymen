@@ -55,6 +55,7 @@ import {
   pairWeight,
   predictionToJudge,
   recentPairs,
+  withRetired,
   type PostAssignment,
   type Activity,
   type ActivityKind,
@@ -960,7 +961,8 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
   // The per-reporter switch (C3b.3). A read error stops the writing: a benched reporter
   // must never write because the switch could not be read.
   try {
-    disabled = await store.listDisabledReporters()
+    // Retired reporters (June Halberd, 12-11) count as off even without a switch row.
+    disabled = withRetired(await store.listDisabledReporters())
   } catch (err: unknown) {
     log(`the reporter switches could not be read — nothing written this pass (${message(err)})`)
     return summary
