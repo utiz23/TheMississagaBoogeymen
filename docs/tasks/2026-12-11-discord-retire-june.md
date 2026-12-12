@@ -1,6 +1,6 @@
 # Task: Retire June Halberd and give her work to the other reporters
 
-- **State:** Verify
+- **State:** Merged (12-11, Lead; discord 2147/2147, db 452/452, typecheck, prettier re-run; lists checked word for word; Lead added the cycle.ts retired guard fea7db83)
 - **Lane:** Discord (`apps/discord/src/news/`, `apps/discord/src/press/`)
 - **Risk:** low-medium (public bot posts on every game night; who writes, not what is written)
 - **Slug:** retire-june (branch `work/retire-june`, worktree `.claude/worktrees/retire-june`)
