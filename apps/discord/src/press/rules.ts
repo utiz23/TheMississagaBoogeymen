@@ -8,6 +8,7 @@ import {
   type NewsTopFact,
   type ReporterId,
 } from '@eanhl/db/news'
+import { isRetired } from '../news/assign.ts'
 
 /**
  * Scrum rules (pure, no I/O): which player a scrum picks, whether it pings,
@@ -133,7 +134,9 @@ export function chooseScrumReporter(args: {
   lastScrumReporter: ReporterId | null
   takeReporters: readonly ReporterId[]
 }): ReporterId {
-  const allowed = REPORTER_IDS.filter((id) => id !== 'rink' && !args.disabled.includes(id))
+  const allowed = REPORTER_IDS.filter(
+    (id) => id !== 'rink' && !isRetired(id) && !args.disabled.includes(id),
+  )
   const fresh = allowed.filter((id) => id !== args.lastScrumReporter)
   const pool = fresh.length > 0 ? fresh : allowed
   if (pool.length === 0) return 'barlow'
@@ -203,7 +206,9 @@ export function choosePanel(args: {
   /** T9: reporters who are a fan of the player ("fan" or above): likelier on the panel. */
   favourReporters?: readonly ReporterId[]
 }): ReporterId[] {
-  const allowed = REPORTER_IDS.filter((id) => id !== 'rink' && !args.disabled.includes(id))
+  const allowed = REPORTER_IDS.filter(
+    (id) => id !== 'rink' && !isRetired(id) && !args.disabled.includes(id),
+  )
   const panel: ReporterId[] = []
   if (args.first !== null && allowed.includes(args.first)) panel.push(args.first)
   const heatSet = args.heat === 'cool' ? COOL_REPORTERS : args.heat === 'hot' ? HOT_REPORTERS : []

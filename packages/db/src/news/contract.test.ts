@@ -430,7 +430,12 @@ void test('feature kinds: five kinds, each with its reporter (rev 2, 12.3)', () 
 })
 
 void test('relationships: lines between known reporters; press levels re-exported', () => {
-  assert.equal(RELATIONSHIPS.length, 13)
+  // 13 lines before June Halberd was retired (her two lines, Halberd-Quill and Vale-Halberd, are out).
+  assert.equal(RELATIONSHIPS.length, 11)
+  assert.ok(
+    RELATIONSHIPS.every((r) => r.from !== 'halberd' && r.to !== 'halberd'),
+    'no relationship line names June Halberd',
+  )
   for (const r of RELATIONSHIPS) {
     assert.ok(REPORTER_IDS.includes(r.from))
     assert.ok(REPORTER_IDS.includes(r.to))

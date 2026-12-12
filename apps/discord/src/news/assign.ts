@@ -36,6 +36,21 @@ export type Activity = {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
+ * Reporters who are retired for good (June Halberd, cut 2026-11-29). They are never picked, never
+ * answer and are never asked, whether or not a `news_reporter_switch` row exists. Their old posts
+ * and their reporter page stay as history, so they stay in `REPORTERS` and `REPORTER_IDS`.
+ */
+export const RETIRED_REPORTERS: readonly ReporterId[] = ['halberd']
+
+/** True when `r` is retired for good. */
+export const isRetired = (r: ReporterId): boolean => RETIRED_REPORTERS.includes(r)
+
+/** The switched-off list plus the retired reporters (no duplicates): what every picker excludes. */
+export function withRetired(disabled: readonly ReporterId[]): ReporterId[] {
+  return [...new Set<ReporterId>([...disabled, ...RETIRED_REPORTERS])]
+}
+
+/**
  * The reporters who fit each game. The list order breaks ties in the queue
  * (rev 2: Gord Pettibone fits the losses, Lyle Bergstrom the big games).
  */
@@ -45,22 +60,22 @@ export const GAME_PREFERENCE: Record<GameSituation, readonly ReporterId[]> = {
   blowout_loss: ['mercer', 'quill', 'voss', 'pettibone'],
   goalie_steal: ['voss', 'quill', 'bergstrom', 'vale', 'rink'],
   // C3a.8: Vale writes about more than overtime games.
-  quiet_win: ['quill', 'barlow', 'halberd', 'vale'],
-  routine_win: ['barlow', 'halberd', 'quill', 'vale'],
+  quiet_win: ['quill', 'barlow', 'vale'],
+  routine_win: ['barlow', 'quill', 'vale'],
   loss: ['barlow', 'mercer', 'quill', 'pettibone'],
 }
 
-const NIGHT_PREFERENCE: Record<NightSituation, readonly ReporterId[]> = {
+export const NIGHT_PREFERENCE: Record<NightSituation, readonly ReporterId[]> = {
   sweep: ['vale', 'barlow', 'bergstrom'],
-  winning: ['barlow', 'halberd', 'bergstrom'],
-  even: ['halberd', 'quill'],
+  winning: ['barlow', 'bergstrom', 'voss'],
+  even: ['quill', 'mercer'],
   losing: ['quill', 'barlow', 'pettibone'],
   winless: ['mercer', 'barlow', 'pettibone'],
-  single: ['barlow', 'quill', 'halberd'],
+  single: ['barlow', 'quill', 'voss'],
 }
 
 /** Always allowed, so every pick ends with someone. */
-const FALLBACK: readonly ReporterId[] = ['barlow', 'quill', 'halberd']
+export const FALLBACK: readonly ReporterId[] = ['barlow', 'quill', 'bergstrom']
 
 /** The weekly feature rotation without Father Rink (spec §12.3). */
 const FEATURE_ROTATION: readonly FeatureKind[] = ['trend', 'spotlight', 'notes', 'bigpicture']
@@ -117,7 +132,8 @@ function pickFromQueue(
     let best: ReporterId | null = null
     let bestAt = Infinity
     for (const r of pool) {
-      if (exclude.includes(r) || !isAllowed(r, now, night, activity, historic)) continue
+      if (isRetired(r) || exclude.includes(r) || !isAllowed(r, now, night, activity, historic))
+        continue
       const at = lastOf(r, kind, activity)
       if (best === null || at < bestAt) {
         best = r
@@ -286,6 +302,7 @@ export function assignGamePosts(args: {
   const pool = REPORTER_IDS.filter(
     (r) =>
       r !== recap &&
+      !isRetired(r) &&
       !disabled.includes(r) &&
       (historic || r !== 'rink') &&
       isAllowed(r, now, night, activity, historic),
@@ -354,14 +371,14 @@ export function assignGamePosts(args: {
 }
 
 /** Who writes a big game's articles (spec §12.18-1): queue + fit. */
-const GAME_STORY_PREFERENCE: Record<GameSituation, readonly ReporterId[]> = {
+export const GAME_STORY_PREFERENCE: Record<GameSituation, readonly ReporterId[]> = {
   ot_win: ['vale', 'barlow', 'bergstrom'],
-  ot_loss: ['barlow', 'halberd', 'quill'],
-  blowout_loss: ['barlow', 'halberd', 'quill'],
-  goalie_steal: ['barlow', 'halberd', 'voss'],
-  quiet_win: ['barlow', 'halberd', 'quill'],
-  routine_win: ['barlow', 'halberd', 'vale'],
-  loss: ['barlow', 'halberd', 'quill'],
+  ot_loss: ['barlow', 'quill', 'mercer'],
+  blowout_loss: ['barlow', 'quill', 'mercer'],
+  goalie_steal: ['barlow', 'voss', 'bergstrom'],
+  quiet_win: ['barlow', 'quill', 'bergstrom'],
+  routine_win: ['barlow', 'vale', 'bergstrom'],
+  loss: ['barlow', 'quill', 'mercer'],
 }
 const SPOTLIGHT_WRITERS: readonly ReporterId[] = ['voss', 'bergstrom', 'barlow']
 const COLUMN_WRITERS: readonly ReporterId[] = ['bergstrom', 'mercer', 'pettibone', 'quill', 'rink']

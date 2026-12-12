@@ -55,7 +55,7 @@ void test('commands: /interview and /gm interview are added; the scrum set is no
   )
   assert.deepEqual(
     sub.options[1]!.choices!.map((c) => c.value),
-    [...REPORTER_IDS],
+    REPORTER_IDS.filter((id) => id !== 'halberd'),
   )
   // Hidden from non-admins like the rest of /gm.
   assert.equal(gm.default_member_permissions, '0')

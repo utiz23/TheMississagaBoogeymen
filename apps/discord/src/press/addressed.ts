@@ -17,6 +17,7 @@ import {
   WIRE_REPLY_NIGHT_LIMIT,
   gate,
   inWireChain,
+  offReporters,
   replyMemory,
   writeWireReply,
 } from './wire-replies.ts'
@@ -489,9 +490,10 @@ async function handleAddressed(
   deps: PressDeps,
   config: PressConfig,
   input: AddressedInput,
-  c: Candidates,
+  found: Candidates,
   fetchRecent: FetchRecent,
 ): Promise<void> {
+  let c = found
   const st = replyStoreOf(deps.store)
   if (st === null) return
   const tag = `[press] addressed: message ${input.messageId} user ${input.userId}`
@@ -508,6 +510,20 @@ async function handleAddressed(
     return skip('the extras budget is spent')
   }
 
+  // A switched-off or retired reporter is never addressed. A message that names only such reporters
+  // gets no answer, and no other reporter answers in her place; a message that also names a live
+  // reporter goes to the live one (she was named too), as if the off name were not there.
+  const off = await offReporters(deps)
+  const live: Candidates = {
+    ...c,
+    bot: c.bot !== null && off.includes(c.bot) ? null : c.bot,
+    strong: c.strong.filter((r) => !off.includes(r)),
+    weak: c.weak.filter((r) => !off.includes(r)),
+  }
+  const namedAny = c.bot !== null || c.strong.length > 0 || c.weak.length > 0
+  const namedLive = live.bot !== null || live.strong.length > 0 || live.weak.length > 0
+  if (namedAny && !namedLive) return skip('this reporter is switched off')
+  c = live
   // The reporter the screen is told about: the clearest name, else whoever posted last (a role tag).
   const named: ReporterId | null = c.bot ?? c.strong[0] ?? c.weak[0] ?? null
   let asker: ReporterId | null = named
@@ -539,6 +555,8 @@ async function handleAddressed(
   }
   if (reporter === null && c.roleTag) reporter = asker
   if (reporter === null) return skip('not spoken to a reporter')
+  // A role tag whose latest post is a switched-off reporter's: no answer.
+  if (off.includes(reporter)) return skip('this reporter is switched off')
 
   const insult = gradeInsult(deps, member.playerId, screened.insult)
   if (screened.reporter !== null) {

@@ -28,6 +28,7 @@ import {
   sheet,
   whenLine,
 } from '../news/prompts.ts'
+import { withRetired } from '../news/assign.ts'
 import { harmEchoProblems } from '../news/condemnation.ts'
 import { crudeHit } from '../news/crude.ts'
 import { writeChecked, type ModelCall } from '../news/writer.ts'
@@ -412,6 +413,20 @@ export function inWireChain(deps: PressDeps, task: () => Promise<void>): Promise
   return next
 }
 
+/**
+ * True when `reporter` may not answer: retired for good, or switched off in the database. A failed
+ * read of the switch throws, so the caller answers nobody (the same rule as the news cycle: a
+ * benched reporter must never write because the switch could not be read).
+ */
+export async function reporterIsOff(deps: PressDeps, reporter: ReporterId): Promise<boolean> {
+  return (await offReporters(deps)).includes(reporter)
+}
+
+/** Every reporter who may not answer: the switched-off ones plus the retired ones. */
+export async function offReporters(deps: PressDeps): Promise<ReporterId[]> {
+  return withRetired(await deps.store.listDisabledReporters())
+}
+
 /** Why this reply is not looked at at all (no check, no feud), before any AI call; null = go on. */
 export function gate(deps: PressDeps, item: ReactionItem): string | null {
   if (item.isCorrection) return 'a correction'
@@ -467,6 +482,9 @@ async function handleWireReply(
   const member = (await st.listPressRoster()).find((p) => p.playerId === me.playerId)
   if (member === undefined) return skip('not a team member')
   if (member.pressLevel === 'out') return skip('Leave me out')
+
+  // A reply to a post of a switched-off or retired reporter gets no answer, from her or from anyone.
+  if (await reporterIsOff(deps, item.reporter)) return skip('this reporter is switched off')
 
   const gated = gate(deps, item)
   if (gated !== null) return skip(gated)

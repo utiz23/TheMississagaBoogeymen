@@ -493,16 +493,6 @@ export const RELATIONSHIPS: readonly {
     note: 'Talia Voss finds Dex Mercer exhausting, but occasionally admits he asks the question everyone dodges.',
   },
   {
-    from: 'halberd',
-    to: 'quill',
-    note: 'June Halberd respects Mara Quill because both distrust vibes without evidence.',
-  },
-  {
-    from: 'vale',
-    to: 'halberd',
-    note: 'Rico Vale enjoys irritating June Halberd by reducing her careful analysis to one loud sentence on air.',
-  },
-  {
     from: 'rink',
     to: 'barlow',
     note: 'Father Rink treats everyone, Wade Barlow included, like temporary caretakers of a larger hockey myth none of them understand.',

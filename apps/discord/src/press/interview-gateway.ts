@@ -1,4 +1,5 @@
 import { REPORTERS, REPORTER_IDS } from '@eanhl/db/news'
+import { isRetired } from '../news/assign.ts'
 import {
   ApplicationCommandOptionType,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
@@ -66,7 +67,10 @@ export function gmInterviewSubcommand() {
         type: ApplicationCommandOptionType.String,
         name: 'reporter',
         description: 'Who asks (default: the rotation)',
-        choices: REPORTER_IDS.map((id) => ({ name: REPORTERS[id].name, value: id })),
+        choices: REPORTER_IDS.filter((id) => !isRetired(id)).map((id) => ({
+          name: REPORTERS[id].name,
+          value: id,
+        })),
       },
       {
         type: ApplicationCommandOptionType.String,

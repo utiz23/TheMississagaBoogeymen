@@ -40,8 +40,10 @@ void test('reporter: never a disabled one, not the last one twice, Father Rink r
   assert.equal(counts.get('barlow'), undefined)
   const rink = counts.get('rink') ?? 0
   assert.ok(rink > 0, 'Father Rink may interview')
+  // Retired June Halberd is never the interviewer, with no switch row for her.
+  assert.equal(counts.get('halberd'), undefined)
   for (const id of REPORTER_IDS) {
-    if (id === 'rink' || id === 'vale' || id === 'barlow') continue
+    if (id === 'rink' || id === 'vale' || id === 'barlow' || id === 'halberd') continue
     assert.ok((counts.get(id) ?? 0) > rink * 2, `${id} is asked far more often than Father Rink`)
   }
   // Only the last reporter left: they may ask again. All off: nobody.
@@ -172,8 +174,8 @@ void test('reporter: a fan of the player is likelier to interview them (T9)', ()
   let plain = 0
   for (let seed = 1; seed <= 3000; seed++) {
     const base = { seed, disabled: [], lastReporter: null, takeReporters: [] }
-    if (chooseInterviewReporter({ ...base, favourReporters: ['halberd'] }) === 'halberd') fan++
-    if (chooseInterviewReporter(base) === 'halberd') plain++
+    if (chooseInterviewReporter({ ...base, favourReporters: ['quill'] }) === 'quill') fan++
+    if (chooseInterviewReporter(base) === 'quill') plain++
   }
   assert.ok(fan > plain * 1.4, `${String(fan)} vs ${String(plain)}`)
 })

@@ -6,6 +6,7 @@ import {
   type NewsFacts,
   type ReporterId,
 } from '@eanhl/db/news'
+import { isRetired } from '../news/assign.ts'
 
 /**
  * Interview rules (pure, no I/O): the windows and limits, which reporter
@@ -55,7 +56,7 @@ export function chooseInterviewReporter(args: {
   /** T9: reporters who are a fan of the player ("fan" or above): x2 each, like a take. */
   favourReporters?: readonly ReporterId[]
 }): ReporterId | null {
-  const allowed = REPORTER_IDS.filter((id) => !args.disabled.includes(id))
+  const allowed = REPORTER_IDS.filter((id) => !isRetired(id) && !args.disabled.includes(id))
   const fresh = allowed.filter((id) => id !== args.lastReporter)
   const pool = fresh.length > 0 ? fresh : allowed
   if (pool.length === 0) return null

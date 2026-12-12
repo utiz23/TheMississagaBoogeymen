@@ -315,7 +315,7 @@ void test('addressed: an @mention of a reporter bot goes to that reporter', asyn
   assert.equal(w.t.sent[0]!.reporter, 'mercer')
 })
 
-void test('addressed: "June" the month gets no answer (the screen says it is not spoken to June)', async () => {
+void test('addressed: "Wade" the verb gets no answer (the screen says it is not spoken to Wade)', async () => {
   const w = world({
     screen: (_t, _a, hint) => {
       hints.push(hint?.candidates.join(',') ?? 'none')
@@ -323,18 +323,75 @@ void test('addressed: "June" the month gets no answer (the screen says it is not
     },
   })
   const hints: string[] = []
-  post(w, 'halberd')
-  await say(w, 'we should all play more in June')
-  assert.deepEqual(hints, ['halberd'])
+  post(w, 'barlow')
+  await say(w, 'we should all wade into the second period')
+  assert.deepEqual(hints, ['barlow'])
   assert.equal(writes(w).length, 0)
   assert.equal(w.t.sent.length, 0)
   assert.ok(w.t.logs.some((l) => l.endsWith('no answer (not spoken to a reporter)')))
   // The screen cannot send the answer to a reporter the message did not name.
   const w2 = world({ screen: () => Promise.resolve({ ...OK, addressedTo: 'voss' }) })
-  post(w2, 'halberd')
+  post(w2, 'barlow')
   post(w2, 'voss')
-  await say(w2, 'we should all play more in June')
+  await say(w2, 'we should all wade into the second period')
   assert.equal(w2.t.sent.length, 0)
+})
+
+// ── June Halberd is retired; a switched-off reporter never answers ─────────
+
+void test('addressed: a message to June Halberd gets no answer, from her or from anyone (switch row missing)', async () => {
+  // No switch row: `disabled` is empty. Retired June is off all the same.
+  for (const text of ['Halberd ur the goat', 'June ur the goat', 'hey june what a game']) {
+    const w = world({ screen: () => Promise.resolve({ ...OK, addressedTo: 'halberd' }) })
+    post(w, 'halberd')
+    post(w, 'voss')
+    await say(w, text)
+    assert.equal(w.t.sent.length, 0, text)
+    assert.equal(writes(w).length, 0, text)
+    assert.equal(w.rows.length, 0, text)
+  }
+  // An @mention of her bot, and a tag of her managed bot role.
+  const w = world({ roles: [] })
+  post(w, 'halberd')
+  post(w, 'voss')
+  await say(w, `<@${BOT_ID.halberd}> what was that third period`, {
+    mentionUserIds: [BOT_ID.halberd],
+  })
+  assert.equal(w.t.sent.length, 0)
+  assert.ok(w.t.logs.some((l) => l.endsWith('no answer (this reporter is switched off)')))
+})
+
+void test('addressed: a role tag when the latest post is hers gets no answer; no other reporter answers', async () => {
+  const w = world()
+  post(w, 'voss')
+  post(w, 'halberd')
+  await say(w, 'great game everyone', { mentionRoleIds: [ROLE] })
+  assert.equal(w.t.sent.length, 0)
+  assert.equal(writes(w).length, 0)
+})
+
+void test('addressed: a message that names June and a live reporter goes to the live one', async () => {
+  const w = world()
+  post(w, 'halberd')
+  post(w, 'voss')
+  await say(w, 'Halberd and Talia ur both goats')
+  assert.equal(w.t.sent.length, 1)
+  assert.equal(w.t.sent[0]!.reporter, 'voss')
+})
+
+void test('addressed: a reporter switched off in the database gets no answer', async () => {
+  const w = world()
+  w.t.store.disabled = ['voss']
+  post(w, 'voss')
+  post(w, 'mercer')
+  await say(w, 'Talia ur the goat')
+  assert.equal(w.t.sent.length, 0)
+  assert.equal(writes(w).length, 0)
+  // Switch back on: she answers.
+  w.t.store.disabled = []
+  await say(w, 'Talia ur the goat', {}, USER_A)
+  assert.equal(w.t.sent.length, 1)
+  assert.equal(w.t.sent[0]!.reporter, 'voss')
 })
 
 void test('addressed: a hockey question to Rico (a plain-word name) is answered when the screen agrees', async () => {
@@ -490,7 +547,7 @@ void test(`addressed: the hour limit of ${String(ADDRESSED_HOUR_LIMIT)} holds ac
   const names: [ReporterId, string][] = [
     ['voss', 'Talia'],
     ['mercer', 'Mercer'],
-    ['halberd', 'Halberd'],
+    ['rink', 'Father Rink'],
     ['pettibone', 'Gord'],
     ['quill', 'Mara'],
     ['bergstrom', 'Lyle'],
@@ -504,8 +561,8 @@ void test(`addressed: the hour limit of ${String(ADDRESSED_HOUR_LIMIT)} holds ac
   assert.ok(w.t.logs.some((l) => l.endsWith(`(the hour limit of ${String(ADDRESSED_HOUR_LIMIT)})`)))
   // An hour later the limit is free again.
   w.t.deps.now = () => new Date(NOW.getTime() + 61 * 60_000)
-  post(w, 'rink', { createdAt: new Date(NOW.getTime() + 60 * 60_000) })
-  await say(w, 'Father Rink what a game')
+  post(w, 'voss', { createdAt: new Date(NOW.getTime() + 60 * 60_000) })
+  await say(w, 'Talia what a game')
   assert.equal(w.t.sent.length, ADDRESSED_HOUR_LIMIT + 1)
 })
 

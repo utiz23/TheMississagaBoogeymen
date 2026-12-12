@@ -722,13 +722,14 @@ function ask(
 
 const critical = (v: boolean) => parse({ critical: v })
 
-void test('/gm ask: only the GM; the reporter choices are the 8 scrum reporters (never Father Rink)', async () => {
+void test('/gm ask: only the GM; the reporter choices are the 7 scrum reporters (never Father Rink or June Halberd)', async () => {
   const t = gmSetup()
   scrumOn(t)
   assert.deepEqual(await ask(t, {}, USER_A), ephemeral(GM_ONLY))
   assert.equal(t.store.askRows.length, 0)
   assert.equal(t.store.people.length, 0)
-  assert.equal(ASK_REPORTER_IDS.length, 8)
+  assert.equal(ASK_REPORTER_IDS.length, 7)
+  assert.ok(!(ASK_REPORTER_IDS as readonly string[]).includes('halberd'))
   assert.ok(!(ASK_REPORTER_IDS as readonly string[]).includes('rink'))
 })
 
@@ -945,6 +946,11 @@ void test('/gm ask: a reporter who is off, Father Rink, an unlinked user and a p
   )
   assert.deepEqual(
     await ask(t, { reporter: 'rink' }),
+    ephemeral('That is not one of the scrum reporters.'),
+  )
+  // Retired June Halberd: no switch row, still refused.
+  assert.deepEqual(
+    await ask(t, { reporter: 'halberd' }),
     ephemeral('That is not one of the scrum reporters.'),
   )
   assert.deepEqual(

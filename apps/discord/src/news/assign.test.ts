@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  FALLBACK,
+  GAME_PREFERENCE,
+  GAME_STORY_PREFERENCE,
+  NIGHT_PREFERENCE,
   PAIR_WEIGHT_RECENT,
   PAIR_WEIGHT_RELATIONSHIP,
   assignFeature,
@@ -8,8 +12,10 @@ import {
   assignGamePosts,
   assignNightRecap,
   assignRecap,
+  RETIRED_REPORTERS,
   isAllowed,
   nextFeatureKind,
+  withRetired,
   pairWeight,
   predictionToJudge,
   type Activity,
@@ -153,10 +159,11 @@ void test('assignGamePosts: the buzz count, distinct reporters, distinct angles 
       night: NIGHT,
       activity: [],
     })
-    assert.equal(big.length, 8)
-    assert.equal(new Set(big.map((p) => p.reporter)).size, 8)
+    // Eight reporters are on the desk without Rink; June Halberd is retired: seven can post.
+    assert.equal(big.length, 7)
+    assert.equal(new Set(big.map((p) => p.reporter)).size, 7)
     assert.equal(big[0]!.angle, 'recap')
-    assert.equal(new Set(big.map((p) => p.angle)).size, 8, 'no two posts share an angle')
+    assert.equal(new Set(big.map((p) => p.angle)).size, 7, 'no two posts share an angle')
     const factIds = big.flatMap((p) => (p.factId === null ? [] : [p.factId]))
     assert.equal(new Set(factIds).size, factIds.length, 'no two posts share a top fact')
     assert.ok(!big.some((p) => p.reporter === 'rink'), 'Rink only on historic games')
@@ -181,17 +188,21 @@ void test('assignGamePosts: the buzz count, distinct reporters, distinct angles 
   }
 })
 
-void test('assignGamePosts: a historic game gets all nine, Mercer and Rink limits waived', () => {
+void test('assignGamePosts: a historic game gets every active reporter, Mercer and Rink limits waived', () => {
   const activity: Activity = [
     act('mercer', 'recap', daysAgo(0.1), NIGHT),
     act('rink', 'night', daysAgo(2), '2026-10-10'),
   ]
   const all = posts('historic', 9, { activity })
-  assert.deepEqual([...all.map((p) => p.reporter)].sort(), [...REPORTER_IDS].sort())
+  // All eight active reporters post; retired June Halberd does not.
+  assert.deepEqual(
+    [...all.map((p) => p.reporter)].sort(),
+    REPORTER_IDS.filter((r) => r !== 'halberd').sort(),
+  )
   // A non-historic game with Mercer's item tonight leaves him out, and never has Rink.
   const big = posts('huge', 8, { activity })
   assert.ok(!big.some((p) => p.reporter === 'mercer' || p.reporter === 'rink'))
-  assert.equal(big.length, 7) // only seven reporters are allowed
+  assert.equal(big.length, 6) // only six reporters are allowed
   // A benched reporter never writes.
   assert.ok(!posts('huge', 8, { disabled: ['vale'] }).some((p) => p.reporter === 'vale'))
 })
@@ -223,7 +234,7 @@ void test('assignGamePosts: a due take gives its critic the take angle; at most 
 void test('pair weights: a written relationship 3x, a recent pair 0.2x, others 1', () => {
   const none = new Set<string>()
   assert.equal(pairWeight('barlow', 'mercer', none), PAIR_WEIGHT_RELATIONSHIP)
-  assert.equal(pairWeight('halberd', 'vale', none), 1)
+  assert.equal(pairWeight('voss', 'vale', none), 1)
   assert.equal(pairWeight('barlow', 'mercer', new Set(['barlow>mercer'])), 3 * PAIR_WEIGHT_RECENT)
   assert.equal(PAIR_WEIGHT_RELATIONSHIP, 3)
   assert.equal(PAIR_WEIGHT_RECENT, 0.2)
@@ -277,7 +288,7 @@ void test('assignGameArticles: distinct writers; a game story, Voss spotlights, 
   assert.equal(a[0]!.reporter, 'barlow')
   assert.equal(a[1]!.reporter, 'voss')
   assert.equal(a[2]!.reporter, 'bergstrom')
-  // The game queue: Barlow's recent game story sends the next one to Halberd.
+  // The game queue: Barlow's recent game story sends the next one to Vale (first of the others).
   const next = assignGameArticles({
     kinds: ['game'],
     situation: 'routine_win',
@@ -286,7 +297,7 @@ void test('assignGameArticles: distinct writers; a game story, Voss spotlights, 
     night: NIGHT,
     activity: [act('barlow', 'game', daysAgo(1), '2026-10-11')],
   })
-  assert.equal(next[0]!.reporter, 'halberd')
+  assert.equal(next[0]!.reporter, 'vale')
   // Disabled reporters are skipped.
   assert.notEqual(
     assignGameArticles({
@@ -317,19 +328,19 @@ function nightFacts(wins: number, losses: number, otl: number, games: number): N
 void test('night recap by situation on a clean record', () => {
   assert.equal(assignNightRecap(nightFacts(3, 0, 0, 3), NOW, []), 'vale')
   assert.equal(assignNightRecap(nightFacts(2, 1, 0, 3), NOW, []), 'barlow')
-  assert.equal(assignNightRecap(nightFacts(1, 1, 0, 2), NOW, []), 'halberd')
+  assert.equal(assignNightRecap(nightFacts(1, 1, 0, 2), NOW, []), 'quill')
   assert.equal(assignNightRecap(nightFacts(1, 2, 0, 3), NOW, []), 'quill')
   assert.equal(assignNightRecap(nightFacts(0, 3, 0, 3), NOW, []), 'mercer')
   assert.equal(assignNightRecap(nightFacts(1, 0, 0, 1), NOW, []), 'barlow')
 })
 
 void test('night recap: never the writer of the previous night recap', () => {
-  // even fits halberd, quill. Halberd wrote the last one; Quill's is older but he wrote before.
+  // even fits quill, mercer. Quill wrote the last one; Mercer's is older, so Mercer writes.
   const activity: Activity = [
-    act('quill', 'night', daysAgo(5), '2026-10-07'),
-    act('halberd', 'night', daysAgo(1), '2026-10-11'),
+    act('mercer', 'night', daysAgo(5), '2026-10-07'),
+    act('quill', 'night', daysAgo(1), '2026-10-11'),
   ]
-  assert.equal(assignNightRecap(nightFacts(1, 1, 0, 2), NOW, activity), 'quill')
+  assert.equal(assignNightRecap(nightFacts(1, 1, 0, 2), NOW, activity), 'mercer')
   // sweep fits vale, barlow, bergstrom; Barlow wrote the last one, Vale's is the oldest.
   const sweep: Activity = [
     act('vale', 'night', daysAgo(3), '2026-10-09'),
@@ -403,20 +414,26 @@ function simulate(): { recaps: ReporterId[]; nights: ReporterId[]; activity: Act
       )
     }
     const at = new Date(start + n * 86_400_000 + games * 3_600_000 + 5_400_000)
-    const r = assignNightRecap(nightFacts(wins, games - wins, 0, games), at, activity)
+    // The sheet's key is this simulated night, so the one-a-night limit of Mercer sees today's items.
+    const r = assignNightRecap(
+      { ...nightFacts(wins, games - wins, 0, games), key: night },
+      at,
+      activity,
+    )
     nights.push(r)
     activity.push({ reporter: r, kind: 'night', night, createdAt: at })
   }
   return { recaps, nights, activity }
 }
 
-void test('simulated month: no two night recaps in a row by one reporter; Halberd gets turns; limits hold', () => {
+void test('simulated month: no two night recaps in a row by one reporter; Halberd never writes; limits hold', () => {
   const { recaps, nights, activity } = simulate()
   for (let i = 1; i < nights.length; i++) {
     assert.notEqual(nights[i], nights[i - 1], `night recaps ${String(i - 1)} and ${String(i)}`)
   }
-  assert.ok(recaps.includes('halberd'), 'Halberd writes game recaps')
-  assert.ok(nights.includes('halberd'), 'Halberd writes night recaps')
+  assert.ok(!recaps.includes('halberd'), 'Halberd writes no game recaps')
+  assert.ok(!nights.includes('halberd'), 'Halberd writes no night recaps')
+  assert.ok(!activity.some((a) => a.reporter === 'halberd'), 'Halberd is in no item')
   assert.ok(recaps.includes('pettibone'), 'Pettibone writes game recaps')
   assert.ok(nights.includes('bergstrom') || recaps.includes('bergstrom'), 'Bergstrom gets turns')
   // No reporter has more than half the recaps.
@@ -511,7 +528,7 @@ void test('predictionToJudge: only the prediction of the week right before (spec
 
 void test('C3b.3: a benched reporter never writes the recap, a night recap, a feature or a game article', () => {
   // routine_win's recap is Barlow; benched, the next fitting reporter writes.
-  assert.equal(assignRecap('routine_win', NOW, NIGHT, [], false, ['barlow']), 'halberd')
+  assert.equal(assignRecap('routine_win', NOW, NIGHT, [], false, ['barlow']), 'quill')
   // The recap of a post list never goes to a benched reporter, for any seed.
   for (let id = 1; id < 30; id++) {
     const { facts, game } = gameSetup()
@@ -601,4 +618,126 @@ void test('C3a fix I4: only critics voice a take; the defender replies to the cr
     })
   }
   assert.ok(pushed > 0, 'some games have the defender answer')
+})
+
+// ── June Halberd is retired: never picked, with or without a switch row ─────
+
+const ALL_SITUATIONS = Object.keys(GAME_PREFERENCE) as GameSituation[]
+const ALL_NIGHTS = Object.keys(NIGHT_PREFERENCE) as (keyof typeof NIGHT_PREFERENCE)[]
+
+void test('retired: June Halberd is on no list and not in the fallback', () => {
+  assert.deepEqual(RETIRED_REPORTERS, ['halberd'])
+  for (const s of ALL_SITUATIONS) {
+    assert.ok(!GAME_PREFERENCE[s].includes('halberd'), `GAME_PREFERENCE ${s}`)
+    assert.ok(!GAME_STORY_PREFERENCE[s].includes('halberd'), `GAME_STORY_PREFERENCE ${s}`)
+  }
+  for (const n of ALL_NIGHTS) assert.ok(!NIGHT_PREFERENCE[n].includes('halberd'), `NIGHT ${n}`)
+  assert.ok(!FALLBACK.includes('halberd'))
+})
+
+void test('retired: the operator-approved lists, word for word', () => {
+  assert.deepEqual(FALLBACK, ['barlow', 'quill', 'bergstrom'])
+  assert.deepEqual(GAME_STORY_PREFERENCE, {
+    ot_win: ['vale', 'barlow', 'bergstrom'],
+    ot_loss: ['barlow', 'quill', 'mercer'],
+    blowout_loss: ['barlow', 'quill', 'mercer'],
+    goalie_steal: ['barlow', 'voss', 'bergstrom'],
+    quiet_win: ['barlow', 'quill', 'bergstrom'],
+    routine_win: ['barlow', 'vale', 'bergstrom'],
+    loss: ['barlow', 'quill', 'mercer'],
+  })
+  assert.deepEqual(GAME_PREFERENCE.quiet_win, ['quill', 'barlow', 'vale'])
+  assert.deepEqual(GAME_PREFERENCE.routine_win, ['barlow', 'quill', 'vale'])
+  assert.deepEqual(NIGHT_PREFERENCE.winning, ['barlow', 'bergstrom', 'voss'])
+  assert.deepEqual(NIGHT_PREFERENCE.even, ['quill', 'mercer'])
+  assert.deepEqual(NIGHT_PREFERENCE.single, ['barlow', 'quill', 'voss'])
+})
+
+void test('retired: no recap, post list, article, night recap or feature goes to June, switch row missing', () => {
+  // `disabled` is empty: the switch row for June does not exist.
+  const histories: Activity[] = [
+    [],
+    [
+      act('barlow', 'recap', daysAgo(1), '2026-10-11'),
+      act('quill', 'recap', daysAgo(2), '2026-10-10'),
+    ],
+  ]
+  for (const activity of histories) {
+    for (const s of ALL_SITUATIONS) {
+      for (const historic of [false, true]) {
+        assert.notEqual(assignRecap(s, NOW, NIGHT, activity, historic), 'halberd', `recap ${s}`)
+        for (const kinds of [
+          ['game'],
+          ['spotlight'],
+          ['column'],
+          ['game', 'spotlight', 'column'],
+        ] as const) {
+          const w = assignGameArticles({
+            kinds,
+            situation: s,
+            historic,
+            now: NOW,
+            night: NIGHT,
+            activity,
+          })
+          assert.ok(
+            w.every((x) => x.reporter !== 'halberd'),
+            `articles ${s}`,
+          )
+        }
+      }
+      for (let id = 1; id < 60; id++) {
+        const { facts, game } = gameSetup()
+        for (const level of ['normal', 'big', 'huge', 'historic'] as const) {
+          const list = assignGamePosts({
+            game: { ...game, matchId: id },
+            facts,
+            situation: s,
+            plan: { level, posts: 9 },
+            now: NOW,
+            night: NIGHT,
+            activity,
+          })
+          assert.ok(
+            list.every((p) => p.reporter !== 'halberd'),
+            `posts ${s} ${level}`,
+          )
+        }
+      }
+    }
+    for (const [w, l, o, g] of [
+      [3, 0, 0, 3],
+      [2, 1, 0, 3],
+      [1, 1, 0, 2],
+      [1, 2, 0, 3],
+      [0, 3, 0, 3],
+      [1, 0, 0, 1],
+      [4, 0, 0, 4],
+      [0, 4, 0, 4],
+    ] as const) {
+      assert.notEqual(assignNightRecap(nightFacts(w, l, o, g), NOW, activity), 'halberd')
+    }
+    let from: FeatureKind | null = null
+    for (let i = 0; i < 10; i++) {
+      const f = assignFeature(from, NOW, activity)
+      assert.notEqual(f.reporter, 'halberd')
+      from = f.kind
+    }
+  }
+})
+
+void test('retired: when every other reporter is switched off, June is not the fallback', () => {
+  const others = REPORTER_IDS.filter((r) => r !== 'halberd')
+  for (const s of ALL_SITUATIONS) {
+    assert.throws(() => assignRecap(s, NOW, NIGHT, [], true, others), /no reporter available/)
+  }
+  assert.throws(
+    () => assignNightRecap(nightFacts(1, 1, 0, 2), NOW, [], others),
+    /no reporter available/,
+  )
+})
+
+void test('retired: withRetired adds June once to a switched-off list', () => {
+  assert.deepEqual(withRetired([]), ['halberd'])
+  assert.deepEqual(withRetired(['vale', 'halberd']), ['vale', 'halberd'])
 })

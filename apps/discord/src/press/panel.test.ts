@@ -539,11 +539,22 @@ void test('a GM request is a picked player: 3 reporters, and the GM question is 
   const personId = await scrumWithPerson(t)
   const p = t.store.people[0]!
   p.requestedBy = 'gm'
-  gmAsk(t, { reporter: 'halberd' })
+  gmAsk(t, { reporter: 'quill' })
   await onAccept(t.deps, live, personId, USER_A)
   assert.equal(p.role, 'picked')
   assert.equal(p.panel.length, 3)
-  assert.equal(p.panel[0], 'halberd')
+  assert.equal(p.panel[0], 'quill')
+})
+
+void test('a GM request that names retired June Halberd (an old row) never puts her on the panel', async () => {
+  const t = setup({ model: model().call })
+  const personId = await scrumWithPerson(t)
+  const p = t.store.people[0]!
+  p.requestedBy = 'gm'
+  gmAsk(t, { reporter: 'halberd' })
+  await onAccept(t.deps, live, personId, USER_A)
+  assert.equal(p.panel.length, 3)
+  assert.ok(!p.panel.includes('halberd'))
 })
 
 // ── A failed reply line no longer costs the verdict (Lead, 2026-11-13) ───────

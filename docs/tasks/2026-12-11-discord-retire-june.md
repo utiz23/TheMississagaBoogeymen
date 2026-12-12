@@ -1,6 +1,6 @@
 # Task: Retire June Halberd and give her work to the other reporters
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Discord (`apps/discord/src/news/`, `apps/discord/src/press/`)
 - **Risk:** low-medium (public bot posts on every game night; who writes, not what is written)
 - **Slug:** retire-june (branch `work/retire-june`, worktree `.claude/worktrees/retire-june`)
@@ -62,4 +62,56 @@ upsert as the Press Box switch. The Lead does it when Hotel-Echo is reachable.
 
 ## Log
 
+- 2026-12-11 21:58 Started in worktree `.claude/worktrees/retire-june` (offline install, db + ea-client built).
+- Added `RETIRED_REPORTERS`, `isRetired`, `withRetired` to `news/assign.ts`; wrote the approved lists; every picker skips a retired reporter, with or without a switch row.
+- Made `rules.ts` (scrum reporter, panel), `interview-rules.ts`, `interview.ts`, `interview-gateway.ts`, `gm.ts`, `wire-replies.ts` and `addressed.ts` obey the switch and the retired list.
+- Removed the two relationship lines that name her (`reporters.ts` `RELATIONSHIPS`).
+- Tests: updated old ones that expected her; added the "never picked" walk and switch tests. Mutation check: with `RETIRED_REPORTERS = []` 18 tests fail.
+- Dry run of the news assignment: 0 picks of June (see Report).
+- Rebased on `main`; checks pass. State = Verify.
+- Resume: the Lead repeats the checks, merges, then does the live step (switch row) and the deploy with the operator's OK.
+
 ## Report
+
+**What changed.** June Halberd is never picked, never asked, never answers. Her bio, voice, old posts and `REPORTERS`/`REPORTER_IDS` entries are untouched.
+
+**Design.** `news/assign.ts` exports `RETIRED_REPORTERS = ['halberd']`, `isRetired`, `withRetired(disabled)`. A retired reporter is excluded in code, so it holds even when no `news_reporter_switch` row exists. The DB switch row still works for all other reporters.
+
+**New lists** (word for word from the task): `GAME_PREFERENCE` quiet_win and routine_win; `GAME_STORY_PREFERENCE`; `NIGHT_PREFERENCE` winning, even, single; `FALLBACK`. `ANGLE_FIT` keeps her entry (the type is `Record<ReporterId, ...>`). `fallbacks.ts` keeps her entries for the same reason (not edited). Lists, `NIGHT_PREFERENCE`, `FALLBACK` and `GAME_STORY_PREFERENCE` are now exported so a test can walk them.
+
+**Paths made to obey the switch (and the retired list):**
+
+- `news/assign.ts`: `pickFromQueue` (also the REPORTER_IDS last-resort pool), `assignGamePosts` extra-post pool; so recap, posts, articles, night recap and feature.
+- `press/rules.ts`: `chooseScrumReporter`, `choosePanel` (a GM `first` that is retired is dropped).
+- `press/interview-rules.ts`: `chooseInterviewReporter`.
+- `press/interview.ts`: both `disabled` reads (so `/gm interview reporter:June` says "switched off").
+- `press/interview-gateway.ts`: June is no longer a choice of `/gm interview`.
+- `press/gm.ts`: `ASK_REPORTER_IDS` (so `/gm ask` and its choices drop her) and the "is off" check.
+- `press/wire-replies.ts`: a Reply to a post by an off or retired reporter gets no answer (new `reporterIsOff`, `offReporters`).
+- `press/addressed.ts`: a message that names only off reporters (bot mention, strong name, weak name like "June", role tag whose latest post is hers) gets no answer and no other reporter answers. If it also names a live reporter, the live one answers. This runs before the screen model call.
+- Checked, no change needed: `asker.ts`, `background-ask.ts`, `interview-asker.ts` (writers: the caller gives the reporter), `gateway.ts` (only the `/gm ask` choices, fixed through `gm.ts`), `relationships.ts` (ALIASES is a `Record`, kept; no relationship lines of hers in this file), `pass.ts`/`question.ts`/`test-scrum.ts`/`interview-pass.ts` (call the fixed pickers with the DB list).
+
+**Relationship lines removed:** Halberd-Quill and Vale-Halberd (`RELATIONSHIPS` 13 -> 11).
+
+**Dry run** (no DB, nothing posted, `disabled = []` = no switch row; script in the scratchpad, not committed):
+
+- Game recap (clean record, normal / historic): ot_win vale/vale; ot_loss mercer/mercer; blowout_loss mercer/mercer; goalie_steal voss/voss; quiet_win quill/quill; routine_win barlow/barlow; loss barlow/barlow.
+- Game articles (game, spotlight, column): ot_win vale, voss, bergstrom; ot_loss, blowout_loss, loss, goalie_steal, quiet_win, routine_win: barlow, voss, bergstrom.
+- Night recap: sweep vale; winning barlow; even quill; losing quill; winless mercer; single barlow.
+- Extra posts: 7 situations x 3 seeds, 7 distinct reporters each, no halberd. 20,300 posts over 7 situations x 4 levels x 100 seeds: 0 picks of halberd.
+
+**Checks (in the worktree, after rebase on main):**
+
+- `pnpm --filter @eanhl/db build`, `@eanhl/db typecheck`: pass. `@eanhl/db test`: 452 pass, 0 fail (`dist/news/contract.test.js` run by name too: 51 pass).
+- `@eanhl/discord typecheck`: pass. `@eanhl/discord test`: 2147 pass, 0 fail (baseline on main before the work: 2134).
+- Prettier `--check` on every changed file: pass. (A full-repo `pnpm format:check` was slow on this machine; the changed files are clean.)
+- Mutation check: with `RETIRED_REPORTERS = []` 18 tests fail; with the real value 0 fail.
+
+**Tests changed outside the literal "may edit" list (decision for the Lead):** `news/assign.test.ts`, `packages/db/src/news/contract.test.ts` (relationship count 13 -> 11, plus a no-halberd check) and the press `*.test.ts` files. I read "and their tests" as the tests of the files I may edit. Say if you want the `contract.test.ts` edit moved.
+
+**Open points for the Lead:**
+
+1. `news/cycle.ts` (not in my paths) still builds two pools from the DB list only: the reply-job pool (`REPORTER_IDS.filter(!disabled ...)`, ~line 1717) and the taste-hit reporters (~line 1567). The live switch row covers them. With the row missing, a "reply" job could still pick June. Also `backfill.ts` calls the fixed `assign*` functions (covered). If you want it closed in code, add `withRetired(disabled)` where `disabled` is read at ~line 963: a one-line follow-up task.
+2. The live step is still open: `news_reporter_switch` row `('halberd', enabled=false)`, then deploy `news` and `press`.
+3. A scrum or interview thread that June already opened before the deploy is finished by her (the judge and closing lines still use the thread's own reporter). Not changed.
+4. If every other reporter is switched off, `assign*` throws "no reporter available" instead of falling back to June (tested).

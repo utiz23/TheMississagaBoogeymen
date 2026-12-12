@@ -282,6 +282,31 @@ void test('wire reply: no answer to a correction, an old post, or a message that
   assert.ok(w.t.logs[1]!.endsWith('no answer (a post older than 24 hours)'))
 })
 
+void test('wire reply: a reply to a post of retired June Halberd gets no answer (switch row missing)', async () => {
+  const w = world()
+  // No switch row: `disabled` is empty.
+  await reply(w, post(w.t, postFor(USER_A), { reporter: 'halberd' }))
+  assert.equal(w.t.sent.length, 0)
+  assert.equal(w.m.reqs.length, 0)
+  assert.equal(w.rows.length, 0)
+  assert.ok(w.t.logs.some((l) => l.endsWith('no answer (this reporter is switched off)')))
+})
+
+void test('wire reply: a reply to a post of a reporter switched off in the database gets no answer, until she is on again', async () => {
+  const w = world()
+  w.t.store.disabled = ['mercer']
+  const id = postFor(USER_A)
+  const msg = post(w.t, id)
+  await reply(w, msg)
+  assert.equal(w.t.sent.length, 0)
+  assert.equal(w.m.reqs.length, 0)
+  assert.equal(w.rows.length, 0)
+  w.t.store.disabled = []
+  await reply(w, msg)
+  assert.equal(w.t.sent.length, 1)
+  assert.equal(w.t.sent[0]!.reporter, 'mercer')
+})
+
 void test('wire reply: the reporter passes (answer false) → a failed row, nothing posted', async () => {
   const m = wireModel([{ answer: false, text: '' }])
   const w = world({ model: m.call })

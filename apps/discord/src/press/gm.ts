@@ -6,6 +6,7 @@ import {
   type NewsGameFacts,
   type ReporterId,
 } from '@eanhl/db/news'
+import { isRetired, withRetired } from '../news/assign.ts'
 import type { NewNewsGmNote, NewsGmNoteRow, PressRosterEntry } from '@eanhl/db/queries'
 import { escapeMarkdown } from '../message.ts'
 import {
@@ -524,7 +525,9 @@ async function benchOfGame(deps: PressDeps, config: PressConfig, game: NewsGameF
 }
 
 /** The reporters `/gm ask` may name: the 8 scrum reporters (never Father Rink). */
-export const ASK_REPORTER_IDS: readonly ReporterId[] = REPORTER_IDS.filter((id) => id !== 'rink')
+export const ASK_REPORTER_IDS: readonly ReporterId[] = REPORTER_IDS.filter(
+  (id) => id !== 'rink' && !isRetired(id),
+)
 /** A GM question is cut to this (code points). */
 export const ASK_MAX_CHARS = 400
 
@@ -645,7 +648,10 @@ export async function onGmAsk(
     if (parsed === null) return refuse(easyNoAiText(name))
     if (parsed.critical) return refuse(easyText(name))
   }
-  if (reporterId !== null && (await store.listDisabledReporters()).includes(reporterId)) {
+  if (
+    reporterId !== null &&
+    withRetired(await store.listDisabledReporters()).includes(reporterId)
+  ) {
     return refuse(`${REPORTERS[reporterId].name} is off — pick another reporter.`)
   }
 

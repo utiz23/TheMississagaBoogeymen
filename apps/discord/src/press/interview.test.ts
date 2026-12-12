@@ -226,9 +226,16 @@ void test('/gm interview: only the GM; never a "Leave me out" player, an unlinke
     ephemeral('Gord Pettibone is switched off.'),
   )
   assert.equal(t.store.interviews.length, 0)
+  // Retired June Halberd: no switch row for her, still switched off.
+  assert.deepEqual(
+    await ask(GM, { reporter: 'halberd' }),
+    ephemeral('June Halberd is switched off.'),
+  )
+  assert.equal(t.store.interviews.length, 0)
   assert.match((await ask(GM)).kind, /ephemeral/)
   assert.equal(t.store.interviews.length, 1)
   assert.notEqual(t.store.interviews[0]!.reporter, 'pettibone')
+  assert.notEqual(t.store.interviews[0]!.reporter, 'halberd')
   assert.deepEqual(await ask(GM), ephemeral('Skater A already has an interview open.'))
 })
 

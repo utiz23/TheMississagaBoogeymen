@@ -7,6 +7,7 @@ import {
   type NewsGameFacts,
   type ReporterId,
 } from '@eanhl/db/news'
+import { withRetired } from '../news/assign.ts'
 import type { InterviewAnswer, InterviewDetail } from '@eanhl/db/queries'
 import type { BotMessage } from '../bot-rest.ts'
 import { withFixedEnd } from './closing-end.ts'
@@ -191,7 +192,7 @@ export async function prepareInterview(
   if (person === undefined) return `${name} can't be interviewed.`
   const discordUserId = await st.getPlayerDiscordUserId(args.playerId)
   if (discordUserId === null) return INTERVIEW_TEXT.notLinked
-  const disabled = await st.listDisabledReporters()
+  const disabled = withRetired(await st.listDisabledReporters())
   let reporter: ReporterId | null = args.reporter
   if (reporter !== null) {
     if (disabled.includes(reporter)) return `${reporterName(reporter)} is switched off.`
@@ -232,7 +233,7 @@ async function prepareBenchInterview(
       ? INTERVIEW_TEXT.notLinked
       : `That person cannot be interviewed: ${named.why}.`
   }
-  const disabled = await st.listDisabledReporters()
+  const disabled = withRetired(await st.listDisabledReporters())
   let reporter: ReporterId | null = args.reporter
   if (reporter !== null) {
     if (disabled.includes(reporter)) return `${reporterName(reporter)} is switched off.`

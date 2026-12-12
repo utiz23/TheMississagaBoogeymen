@@ -218,11 +218,33 @@ const args = (over: Partial<Parameters<typeof chooseScrumReporter>[0]> = {}) => 
 })
 
 void test('chooseScrumReporter: never rink or a disabled reporter over 200 seeds', () => {
-  const disabled: ReporterId[] = ['halberd', 'quill']
+  const disabled: ReporterId[] = ['pettibone', 'quill']
   for (let seed = 0; seed < 200; seed++) {
     const r = chooseScrumReporter(args({ seed, disabled }))
     assert.notEqual(r, 'rink')
     assert.ok(!disabled.includes(r))
+  }
+})
+
+void test('chooseScrumReporter and choosePanel: retired June Halberd is never picked, switch row missing', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    for (const heat of ['normal', 'hot', 'cool'] as const) {
+      // `disabled` is empty and `halberd` has a take and a favour: still never picked.
+      const r = chooseScrumReporter(args({ seed, heat, takeReporters: ['halberd'] }))
+      assert.notEqual(r, 'halberd')
+      const panel = choosePanel({
+        size: 8,
+        heat,
+        seed,
+        disabled: [],
+        first: 'halberd',
+        takeReporters: ['halberd'],
+        feudReporters: ['halberd'],
+        favourReporters: ['halberd'],
+      })
+      assert.ok(!panel.includes('halberd'), 'halberd is not on the panel')
+      assert.equal(panel.length, 7, 'seven active scrum reporters: June is gone')
+    }
   }
 })
 

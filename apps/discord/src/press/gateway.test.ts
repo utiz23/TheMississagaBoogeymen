@@ -608,7 +608,8 @@ test('commandDefinitions: /gm ask has the player, the question, the reporter, ex
     ],
   )
   const reporter = ask.options.find((o) => o.name === 'reporter')!
-  assert.equal(reporter.choices?.length, 8)
+  assert.equal(reporter.choices?.length, 7)
+  assert.ok(!reporter.choices?.some((c) => c.value === 'halberd'))
   assert.ok(!reporter.choices?.some((c) => c.value === 'rink'))
   assert.equal(ask.options.find((o) => o.name === 'question')!.max_length, 400)
 })
