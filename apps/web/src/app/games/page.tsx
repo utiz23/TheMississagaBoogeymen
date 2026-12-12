@@ -595,6 +595,43 @@ function GamesToolbar({
 
   return (
     <GamesFilterPanel groups={groups} secondaryGroups={roundGroups}>
+      {/* Opponent search: a closed dropdown; open while an opponent filter is set. No client JS. */}
+      <details className="group w-full min-w-0 sm:max-w-md" open={filters.opponent.length > 0}>
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 font-condensed text-xs font-semibold uppercase tracking-widest text-fg-5 transition-colors hover:text-zinc-50 [&::-webkit-details-marker]:hidden">
+          Search opponent
+          <span aria-hidden className="transition-transform group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <form action="/games" className="mt-2 flex">
+          {filters.titleSlug ? (
+            <input type="hidden" name="title" value={filters.titleSlug} />
+          ) : null}
+          {filters.gameMode !== null ? (
+            <input type="hidden" name="mode" value={filters.gameMode} />
+          ) : null}
+          {filters.round !== null ? (
+            <input type="hidden" name="round" value={filters.round.toString()} />
+          ) : null}
+          {filters.resultFilter !== 'all' ? (
+            <input type="hidden" name="result" value={filters.resultFilter} />
+          ) : null}
+          <input
+            id="games-opponent"
+            name="opponent"
+            aria-label="Opponent"
+            defaultValue={filters.opponent}
+            placeholder="Opponent name"
+            className="min-w-0 flex-1 border border-border bg-[#1c1a1b] px-3 py-2 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-zinc-500"
+          />
+          <button
+            type="submit"
+            className="border border-l-0 border-border bg-surface px-4 py-2 font-condensed text-xs font-bold uppercase tracking-widest text-zinc-300 transition-colors hover:bg-surface-raised hover:text-zinc-50"
+          >
+            Apply
+          </button>
+        </form>
+      </details>
       <div className="flex items-center gap-4">
         {hasFilters ? (
           <Link
