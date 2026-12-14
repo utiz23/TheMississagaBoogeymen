@@ -2,7 +2,7 @@
 
 Guide: `docs/operations/workflow-v2.md`.
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Web + Queries
 - **Risk:** medium (a new live-data read on a public page; web only, no schema change)
 - **Slug:** games-club-insights (branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`)
@@ -79,14 +79,15 @@ Stop and write "Blocked" in the Log when:
 - 2026-12-13 task agent: started; worktree + branch work/games-club-insights made from main. Resume: plan Task 1.
 - 2026-12-13 task agent: Task 1 done (queries + 7 tests pass). Resume: plan Task 2.
 - 2026-12-13 task agent: Task 2 done (rules + 37 tests pass, typecheck clean). Resume: plan Task 3.
+- 2026-12-13 task agent: Task 3 done (component, page wired, TrendBullets removed; web test:unit 1265 pass). Rebased on main, checks pass, State = Verify. Resume: Lead does plan Task 4 (preview, screenshots) and the Verifier.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
-- **Git state:**
+- **What changed (visible effect):** `/games` shows a grouped Club / Hot / Cold list under the last-10 strip in place of the 2 trend bullets. Each line has a dot, headline, `metric · value arrow` and the season value; a click opens the last 10 games as bars against a dashed season line, with opponent names and facts. Mode `dev` shows nothing; a failed insights read is caught and logged, and the page renders without the section. `TrendBullets` and `FormMatch` are removed.
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build` ok; `node --test packages/db/dist/queries/__tests__/games-insights.test.js` 7 pass; `pnpm --filter web typecheck` clean; `pnpm --filter web test:unit` 1265 pass (includes `lib/games/insights.test.ts` 37 tests: every rule value at the line and just under; `components/games/club-insights.test.ts` 6 tests); prettier check clean on all changed files. No `next build`. Not run: a render of the page (Lead's preview, Task 4).
+- **Tried, no gain:** a component render test with react-dom/server: the node test runner cannot load .tsx, so the draw logic is a pure view model (`insightView` in `lib/games/insights.ts`) and the test reads that.
+- **Not done:** Task 4 (live preview and screenshots, the Lead's). The component's real render was not run. Notes for the Lead: (1) added `CLUB_MIN_GAMES`, `PLUS_MINUS_MIN_MOVE`, `COUNT_FORM_BELOW`, `MAX_*` constants and a 1e-9 float guard on "at least" tests; (2) the first rules commit message has a stray backslash ("hot\/cold"), not amended; (3) commit trailer uses Claude Sonnet 5.5 per the session attribution, not the plan's Opus 5.5.
+- **Git state:** branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`, 3 code commits plus this task-file commit on top of `main`; not pushed.
 
 ## Verifier result (Verifier fills)
 

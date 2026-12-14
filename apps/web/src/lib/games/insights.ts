@@ -508,3 +508,82 @@ export function buildInsights(input: {
   const { hot, cold } = playerLines(input.players)
   return { club: clubLines(input.club), hot, cold }
 }
+
+// ── View model (what the component renders; pure so a test can read it) ────────────────────
+
+export interface InsightBarView {
+  label: string
+  /** The text above the bar. */
+  text: string
+  /** Bar height, percent of the chart (never 0, so an empty bar stays visible). */
+  heightPct: number
+  over: boolean
+}
+
+export interface InsightRowView {
+  key: string
+  headline: string
+  metricLabel: string
+  value: string
+  arrow: '↑' | '↓'
+  tone: Tone
+  seasonText: string
+  summary: string
+  bars: InsightBarView[]
+  /** Position of the dashed season line, percent of the chart height. */
+  seasonLinePct: number
+  facts: { label: string; value: string }[]
+}
+
+export interface InsightGroupView {
+  key: 'club' | 'hot' | 'cold'
+  label: 'Club' | 'Hot' | 'Cold'
+  rows: InsightRowView[]
+}
+
+const GROUPS = [
+  { key: 'club', label: 'Club' },
+  { key: 'hot', label: 'Hot' },
+  { key: 'cold', label: 'Cold' },
+] as const
+
+/** Minimum bar height, percent. */
+const MIN_BAR_PCT = 3
+
+const round1 = (n: number): number => Math.round(n * 10) / 10
+
+function rowView(l: InsightLine): InsightRowView {
+  const values = l.detail.bars.map((b) => b.value)
+  const lo = Math.min(0, ...values)
+  const hi = Math.max(l.detail.seasonValue, ...values)
+  const range = hi - lo > 0 ? hi - lo : 1
+  const pct = (v: number) => round1(((v - lo) / range) * 100)
+  return {
+    key: l.key,
+    headline: l.headline,
+    metricLabel: l.metricLabel,
+    value: l.value,
+    arrow: l.direction === 'up' ? '↑' : '↓',
+    tone: l.tone,
+    seasonText: l.seasonText,
+    summary: l.detail.summary,
+    bars: l.detail.bars.map((b) => ({
+      label: b.label,
+      text: b.text ?? (Number.isInteger(b.value) ? String(b.value) : fixed(b.value, 1)),
+      heightPct: Math.max(MIN_BAR_PCT, pct(b.value)),
+      over: b.over,
+    })),
+    seasonLinePct: pct(l.detail.seasonValue),
+    facts: l.detail.facts,
+  }
+}
+
+/** The groups that have lines, in the order Club, Hot, Cold. Null when there is nothing to show. */
+export function insightView(insights: Insights): InsightGroupView[] | null {
+  const groups = GROUPS.map((g) => ({
+    key: g.key,
+    label: g.label,
+    rows: insights[g.key].map(rowView),
+  })).filter((g) => g.rows.length > 0)
+  return groups.length > 0 ? groups : null
+}

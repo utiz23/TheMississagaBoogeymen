@@ -9,6 +9,8 @@ import {
   getOcrCoverageForMatches,
   getClubFinalsBadges,
   getClubFinalsOverview,
+  listInsightClubGames,
+  listInsightPlayerGames,
   type ClubFinalsBadge,
   type MatchOcrCoverage,
 } from '@eanhl/db/queries'
@@ -23,6 +25,7 @@ import {
   type FilterGroup,
   type FilterTone,
 } from '@/components/matches/games-filter'
+import { ClubInsights } from '@/components/games/club-insights'
 import { Panel } from '@/components/ui/panel'
 import { SectionHeader } from '@/components/ui/section-header'
 import {
@@ -32,6 +35,7 @@ import {
   parseFinalsRound,
 } from '@/lib/club-finals-view'
 import { formatDataDay, formatMatchDate } from '@/lib/format'
+import { buildInsights, insightModeOf, type Insights } from '@/lib/games/insights'
 import { resolveTitleFromSlug, switcherTitles } from '@/lib/title-resolver'
 
 export const metadata: Metadata = { title: 'Scores — Club Stats' }
@@ -224,6 +228,23 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
     () => new Map<number, ClubFinalsBadge>(),
   )
 
+  // Club insights (Club / Hot / Cold lines). They follow the title and the 6s / 3s mode only: the
+  // result, opponent and selection filters do not apply. Fails soft: a failed read leaves the
+  // section out and the page renders without it.
+  let insights: Insights | null = null
+  const insightMode = insightModeOf(gameMode)
+  if (insightMode !== null) {
+    try {
+      const [players, club] = await Promise.all([
+        listInsightPlayerGames({ gameTitleId: gameTitle.id, gameMode: insightMode }),
+        listInsightClubGames({ gameTitleId: gameTitle.id, gameMode: insightMode }),
+      ])
+      insights = buildInsights({ players, club })
+    } catch (error) {
+      console.error('games page: club insights failed', error)
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   // Clamp page to valid range — handles stale bookmarks
   const clampedPage = Math.min(page, totalPages)
@@ -276,7 +297,7 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
         )}
       </div>
 
-      {formMatches.length > 0 && <TrendBullets matches={formMatches} />}
+      {insights && <ClubInsights insights={insights} />}
 
       {total === 0 ? (
         <EmptyState message={emptyMessage} clearHref={clearFiltersHref(filters)} />
@@ -788,66 +809,6 @@ function PageLink({
     >
       {label ?? page.toString()}
     </Link>
-  )
-}
-
-// ─── Form strip ───────────────────────────────────────────────────────────────
-
-interface FormMatch {
-  result: MatchResult
-  shotsFor: number
-  shotsAgainst: number
-  scoreAgainst: number
-}
-
-function TrendBullets({ matches }: { matches: FormMatch[] }) {
-  const n = matches.length
-
-  // Win streak — consecutive from newest, DNF breaks streak
-  let streak = 0
-  for (const m of matches) {
-    if (m.result === 'WIN') streak++
-    else break
-  }
-
-  // Wins in the window (all decisive games)
-  const wins = matches.filter((m) => m.result === 'WIN').length
-
-  // Shot edge — BGM out-shot opponent (strict majority)
-  const shotsWon = matches.filter((m) => m.shotsFor > m.shotsAgainst).length
-
-  // Goals-against tightness — held opponent to 2 or fewer
-  const tightDefense = matches.filter((m) => m.result !== 'DNF' && m.scoreAgainst <= 2).length
-
-  const bullets: string[] = []
-
-  if (streak >= 3) bullets.push(`${streak.toString()}-game win streak`)
-  // "Won N of last 10" only if a genuinely strong or cold signal
-  if (streak < 3 && wins >= Math.ceil(n * 0.7))
-    bullets.push(`Won ${wins.toString()} of last ${n.toString()}`)
-  if (shotsWon >= Math.ceil(n * 0.7))
-    bullets.push(`Out-shot opponents in ${shotsWon.toString()} of last ${n.toString()}`)
-  if (tightDefense >= Math.ceil(n * 0.5) && tightDefense >= 4)
-    bullets.push(
-      `Held opponents to 2 or fewer in ${tightDefense.toString()} of last ${n.toString()}`,
-    )
-
-  if (bullets.length === 0) return null
-
-  // Cap at 2 — avoid wall of bullets
-  const shown = bullets.slice(0, 2)
-
-  return (
-    <ul className="flex flex-col gap-0.5">
-      {shown.map((b) => (
-        <li key={b} className="flex items-center gap-2 text-xs text-zinc-500">
-          <span className="text-accent" aria-hidden>
-            ▲
-          </span>
-          {b}
-        </li>
-      ))}
-    </ul>
   )
 }
 
