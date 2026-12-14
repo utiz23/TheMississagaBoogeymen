@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-14 07:05** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-14 08:00** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -9,7 +9,6 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | ID  | Question                                                                                                                                         | My advice                                                                                                  | Without an answer                                          |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Q11 | Cast v2 (new voices for the 8 reporters; explained in chat 12-14): finish it or drop it?                                                         | Finish it: it fixes Quill's bio (it names data the bots do not have) and two Ready press tasks wait for it | stays paused; argument mode and same-position compare wait |
-| Q12 | Media scenes: one game night in TRIAL (test channel, nobody pinged), or LIVE in #chel at once?                                                   | Trial for one night, then live                                                                             | I deploy in trial                                          |
 | Q14 | Joey's send-down post: you deleted it (12-14). The "on notice" memory note (id 17409) is still readable by reporters until 01-04. Expire it now? | Yes (one small live write)                                                                                 | a reporter may ask Joey about a deleted post               |
 
 ## 2. Right now
@@ -20,7 +19,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | Club insights                                 | LIVE at the top of /games since 12-14. Moving to a LEFT RAIL (like the player page; wide screens only, a folded bar below 1680 px): built, screenshots taken, one small label fix, then your OK for a `web` deploy                       |
 | Game Score page                               | REMOVED 12-14 (shelved; restore from `fb8a149b`)                                                                                                                                                                                         |
 | Reporter portraits                            | LIVE 12-14 on the site (`web`). Discord bot avatars = a separate OK                                                                                                                                                                      |
-| Media scenes (reporters ask the front office) | Approved 12-14. Rebased, June excluded. Real-model samples 12-14 ($0.08): good, one leak ("IR is a play-along word") being fixed; then samples to you and a `frontoffice` deploy (Q12)                                                   |
+| Media scenes (reporters ask the front office) | TRIAL since 12-14 (test channel, nobody pinged; `/media` on Ray). After one game night: your OK for live in #chel                                                                                                                        |
 | Send-down threat                              | LIVE 12-14 06:51 (`frontoffice`); first warning went to Joey (see Q14). Absence fix being built                                                                                                                                          |
 | Marketing (Q10)                               | Answered 12-14: internal, in the team, to show off our work. WMK2 rules shrink to that; no public posts                                                                                                                                  |
 | Memory step 2                                 | You 12-14: do not turn the claim switches on. Parked; the 32 claims stay unused                                                                                                                                                          |

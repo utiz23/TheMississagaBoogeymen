@@ -52,13 +52,14 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 ## Latest Verified Checkpoint
 
-**Now on HE (journal 2026-12):** **web at `d43257da`** (12-14: games page club insights, look D; rollback
-`:rollback-he-2026-12-14-pre-club-insights`; also 12-11 pregame rink card, 12-12 opponent dropdown). **frontoffice:**
-who's-ready ping **LIVE** since 12-11 (`READY_PING_MODE=live`, Fri/Sat 16:30 in #chel, `/ready` on Bunk, lineup card
-from the web route; rollback `:rollback-he-2026-12-11-pre-ready-live`). **news + press:** June Halberd **retired** 12-11
-(code list + switch off; rollback `:rollback-he-2026-12-11-pre-retire-june`). Front office LIVE since 12-05 (talk v3).
-**Joey return** done: Phases 1–3 posted 12-07 → 12-13 ([content map](docs/planning/2026-12-07-joey-return-content.md));
-the one-off container `joey-return` sits idle. **Shelved 12-12:** live goal timeline (waits for the engine).
+**Now on HE (journal 2026-12):** **web at `7a024d7b`** (12-14: club insights in a LEFT RAIL on /games (folded bar
+below 1680 px), Partners sheet on player pages, reporter portraits, Game Score page removed; rollback
+`:rollback-he-2026-12-14-pre-rail-partners`). **frontoffice:** send-down warning LIVE (Bunk, #chel, pings; first one
+12-14 to Joey, operator deleted it), media scenes in **TRIAL** (`FO_MEDIA_MODE=trial`, `/media` on Ray; rollback
+`:rollback-he-2026-12-14-pre-media`); who's-ready ping LIVE since 12-11. **worker:** opponent clubs/info backoff (H1).
+**news + press:** June retired 12-11. **HE host 12-14:** check-up done ([plan](docs/planning/2026-12-14-hotel-echo-checkup.md)):
+router pin PERMANENT (`bgm-router-pin.service`), updates + reboot, Docker log limit, old images pruned (keep newest 2
+per service, rule in the docker-redeploy skill). **Shelved 12-12:** live goal timeline (waits for the engine).
 
 **Earlier (detail in journals 2026-10/11/12):** 12-03 frontoffice service (0093), memory step 2 (0092, claims OFF); 11-29 contracts v2 (0089/0090), bot memory step 1 (0091); 11-14 press bots,
 News Desk, Press Box, E1; 10-26 club-only badges; 10-09 member logins + admin tools (0065/0066); 10-08 player cards,
@@ -127,16 +128,15 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Immediate Blockers
 
-- **HE router pin (temporary, 11-20):** a TELUS device `bc:f8:7e:49:fc:a6` claims the router IP; HE pins the real
-  hub MAC (lost on reboot). Suspect the TELUS Boost: unplug it, then `sudo ip neigh del 192.168.1.254 dev enp3s0`
+- **B2 restore test (H5):** the HE B2 key cannot read or list (write + delete only). The operator must make a
+  read-only key (bucket `eanhl-backups-asdf`); safer: a server key without deleteFiles.
 
 ## Next 1-3 Actions
 
 Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions: `docs/decisions.md`.
 
-1. **Idle one-off:** remove `joey-return` on HE (`docker rm -f joey-return`) once the operator OKs (files stay in
-   `~/eanhl-oneoff/joey-return-2026-12/`).
-2. **Waiting on the operator:** Q10 marketing answers, storyline picks, cast v2 (paused; rebase on the June
-   retirement), reporter portraits (Verify, behind main).
-3. **Media scenes** (`work/press-fo-media`, Verify): rebase, Lead real-model samples (FO4 budget), operator questions,
-   then merge + `frontoffice` deploy OK. Also waiting: Card A, reporter portraits, send-down threat; Ready tasks on the board.
+1. **Media scenes trial:** watch one game night in the test channel (automatic night scene 3-20 h after the last
+   game; `/media` on Ray); then the operator's live OK (`FO_MEDIA_MODE=live`, `.env` backup first).
+2. **Waiting on the operator:** cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14);
+   B2 read-only key (H5). Monthly HE check-up: first Monday, early morning (H7).
+3. **Built, Lead next:** Card A + game-day questions (real-model run, then press/news deploy OK).
