@@ -2,7 +2,7 @@
 
 Guide: `docs/operations/workflow-v2.md`.
 
-- **State:** Verify
+- **State:** Merged
 - **Lane:** Web + Queries
 - **Risk:** medium (a new live-data read on a public page; web only, no schema change)
 - **Slug:** games-club-insights (branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`)
@@ -98,3 +98,4 @@ Stop and write "Blocked" in the Log when:
 - 2026-12-14 Lead4: Lead checks re-run (db 7/7, web 1265/1265, typecheck, prettier); paths all in May edit. Live preview (read-only DB): plus/minus outranked clearer moves (Stick hits +85%, Erb goals -80%) and gave 2 same-text cold lines. Lead fix: plus/minus = fallback only, max 1 plus/minus line; +2 tests (web 1267/1267). Preview lines match hand queries (Stick hits 7.4 vs 4.0, MrHomiecide 6 goals L10 vs 0.31/g, Erb 1 vs 0.50/g, Silky hits 0.7 vs 2.99, club goal share 48.3 vs 58.4, wins 4 vs 62%); 3s shows 2 lines, dev none. Waits for the operator's look OK. Resume: operator gate, then merge + `web` deploy.
 - 2026-12-14 task agent: State Running again for look D (club tiles + Hot/Cold columns); built on Lead commit 9ec63c6a. Resume: run checks, rebase, Verify.
 - 2026-12-14 task agent: look D done: club stat tiles (2-col, 1-col below sm), Hot/Cold side-by-side columns, details kept; `tileKey` added to the view model, +2 tests. db 7/7, typecheck clean, web test:unit 1269/1269, prettier clean. State = Verify. Resume: Lead preview of look D, operator gate.
+- 2026-12-14 Lead4: look D (operator pick) re-checked (db 7/7, web 1269/1269, typecheck, prettier; paths in May edit) and previewed on live data read-only (desktop, 375 px, open panels). Operator: "yes merge and deploy it". Merged ff to main at 0824587a. Resume: `web` deploy.
