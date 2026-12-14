@@ -18,6 +18,7 @@ import {
   getPlayerArchiveSeasonDetail,
   getPlayerPositionSeasons,
   getClubSeasonLines,
+  getPlayerPartners,
 } from '@eanhl/db/queries'
 import { MemberLinks } from '@/components/ui/member-links'
 import { getMemberGamertags } from '@/lib/member-gamertags'
@@ -27,6 +28,8 @@ import { GAME_MODE } from '@eanhl/db'
 import { PlayerGameLogSection } from '@/components/roster/player-game-log-section'
 import { ClubStatsTabs } from '@/components/roster/club-stats-tabs'
 import { ContributionSection } from '@/components/roster/contribution-section'
+import { PartnersSheet } from '@/components/roster/partners-sheet'
+import { shouldShowPartners } from '@/components/roster/partners-model'
 import { ProfileHero } from '@/components/roster/profile-hero'
 import { CareerSeasonsTable } from '@/components/roster/career-seasons-table'
 import { buildSeasonTable } from '@/components/roster/career-season-rows'
@@ -271,6 +274,18 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         ? 'skater'
         : overview.primaryRole
 
+  // Partners (line chemistry A4): the top member teammates by games together in the newest EA
+  // title and the page's mode, skater view only. A failure only hides the sheet.
+  let partners: Awaited<ReturnType<typeof getPlayerPartners>> | null = null
+  try {
+    if (selectedRole === 'skater' && focalEaRow !== undefined) {
+      partners = await getPlayerPartners(id, focalEaRow.gameTitleId, gameMode)
+    }
+  } catch {
+    partners = null
+  }
+  const showPartners = shouldShowPartners(partners)
+
   // Pretend contract (task contracts-a): only an approved deal of a member (not an AI goalie).
   // A failed read hides the band, the tag and the panel; it never takes the page down.
   const contract = await loadPlayerContract(id)
@@ -314,6 +329,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
       ? [{ id: 'sheet-club-stats', code: 'CST', title: 'Club Stats' }]
       : []),
     { id: 'sheet-contribution', code: 'CTW', title: 'Contribution' },
+    ...(showPartners ? [{ id: 'sheet-partners', code: 'PRT', title: 'Partners' }] : []),
     ...(builds !== null ? [{ id: 'sheet-builds', code: 'LDT', title: 'Build Locker' }] : []),
     ...(showActionMap ? [{ id: 'sheet-action-map', code: 'CAM', title: 'Action Map' }] : []),
     ...(showShotMap ? [{ id: 'sheet-shot-map', code: 'SHM', title: 'Zone Map' }] : []),
@@ -432,6 +448,16 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             updatedAt={eaStats[0]?.lastFetchedAt}
           />
         </div>
+
+        {showPartners && partners !== null && (
+          <div id="sheet-partners" className="scroll-mt-24">
+            <PartnersSheet
+              gamertag={overview.player.gamertag}
+              partners={partners}
+              scope={`${focalEaRow?.gameTitleName ?? ''} · ${gameMode ?? 'all modes'}`}
+            />
+          </div>
+        )}
 
         {builds !== null && (
           <div id="sheet-builds" className="scroll-mt-24">
