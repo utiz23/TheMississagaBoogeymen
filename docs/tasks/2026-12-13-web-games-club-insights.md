@@ -87,7 +87,7 @@ Stop and write "Blocked" in the Log when:
 - **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build` ok; `node --test packages/db/dist/queries/__tests__/games-insights.test.js` 7 pass; `pnpm --filter web typecheck` clean; `pnpm --filter web test:unit` 1265 pass (includes `lib/games/insights.test.ts` 37 tests: every rule value at the line and just under; `components/games/club-insights.test.ts` 6 tests); prettier check clean on all changed files. No `next build`. Not run: a render of the page (Lead's preview, Task 4).
 - **Tried, no gain:** a component render test with react-dom/server: the node test runner cannot load .tsx, so the draw logic is a pure view model (`insightView` in `lib/games/insights.ts`) and the test reads that.
 - **Not done:** Task 4 (live preview and screenshots, the Lead's). The component's real render was not run. Notes for the Lead: (1) added `CLUB_MIN_GAMES`, `PLUS_MINUS_MIN_MOVE`, `COUNT_FORM_BELOW`, `MAX_*` constants and a 1e-9 float guard on "at least" tests; (2) the first rules commit message has a stray backslash ("hot\/cold"), not amended; (3) commit trailer uses Claude Sonnet 5.5 per the session attribution, not the plan's Opus 5.5.
-- **Git state:** branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`, 3 code commits plus this task-file commit on top of `main`; not pushed.
+- **Git state:** branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`, 3 commits on top of `main` (db queries, web rules, web component + page; the task file changes ride in them); not pushed.
 
 ## Verifier result (Verifier fills)
 
