@@ -19,6 +19,7 @@ import {
   SEND_DOWN_COOLDOWN_DAYS,
   SEND_DOWN_LINE_COUNT,
   createSendDownStep,
+  sendDownAllowedMentions,
   sendDownLine,
   sendDownPass,
   type SendDownDeps,
@@ -152,6 +153,30 @@ void test('every line names the player, his real numbers, the Oregon Outlaws and
   )
 })
 
+void test('the mention replaces the name in every line; the rest of the line is word for word', () => {
+  const f = { name: 'Player A', recentPoints: 4, recentGames: 10, norm: 2.14 }
+  for (let v = 0; v < SEND_DOWN_LINE_COUNT; v++) {
+    const plain = sendDownLine(f, v)
+    const pinged = sendDownLine({ ...f, discordId: '123456789012345678' }, v)
+    assert.equal(pinged, plain.replace('Player A', '<@123456789012345678>'))
+    assert.equal(pinged.split('<@').length, 2) // exactly one mention
+    // no linked id, or a malformed one: the plain name
+    assert.equal(sendDownLine({ ...f, discordId: null }, v), plain)
+    assert.equal(sendDownLine({ ...f, discordId: 'not-an-id' }, v), plain)
+    assert.doesNotMatch(plain, /<@|@everyone|@here/)
+  }
+})
+
+void test('allowed_mentions: exactly one user, never @everyone, a role or another user', () => {
+  assert.deepEqual(sendDownAllowedMentions('123456789012345678'), {
+    parse: [],
+    users: ['123456789012345678'],
+  })
+  assert.deepEqual(sendDownAllowedMentions(null), { parse: [] })
+  assert.deepEqual(sendDownAllowedMentions(undefined), { parse: [] })
+  assert.deepEqual(sendDownAllowedMentions('<@1> @everyone'), { parse: [] })
+})
+
 // ── the pass ─────────────────────────────────────────────────────────────────
 
 void test('a usually good player well under his own level: Bunk posts ONE public line; audit first, then the post, then memory', async () => {
@@ -164,10 +189,14 @@ void test('a usually good player well under his own level: Bunk posts ONE public
   const sent = r.fops.sent[0]
   assert.equal(sent?.bot, 'bunk')
   assert.equal(sent?.channelId, CHANNEL)
-  assert.match(sent?.msg.content ?? '', /Player A/)
+  // the ping: his linked Discord id stands where the name stood; only he may be pinged
+  const id = String(player(1).discordId)
+  assert.match(id, /^\d{17,20}$/)
+  assert.ok((sent?.msg.content ?? '').includes(`<@${id}>`))
+  assert.doesNotMatch(sent?.msg.content ?? '', /Player A/)
   assert.match(sent?.msg.content ?? '', /\b10 points\b/) // 10 games at 1 point
   assert.match(sent?.msg.content ?? '', /Oregon Outlaws/)
-  assert.deepEqual(sent?.msg.allowed_mentions, { parse: [] })
+  assert.deepEqual(sent?.msg.allowed_mentions, { parse: [], users: [id] })
   assert.deepEqual(r.order, ['audit', 'send'])
   assert.equal(r.audits.length, 1)
   assert.equal(r.audits[0]?.kind, SEND_DOWN_AUDIT_KIND)
@@ -185,6 +214,19 @@ void test('a usually good player well under his own level: Bunk posts ONE public
   await sendDownPass(r.deps, new Date(T0 + 15 * 60_000))
   await sendDownPass(r.deps, new Date(T0 + DAY))
   assert.equal(r.fops.sent.length, 1)
+})
+
+void test('a player with no linked Discord id: the plain name, and nobody is pinged', async () => {
+  const r = rig()
+  r.fake.add(player(1, 'full', { discordId: null }), 4_000_000, slump())
+  r.fake.add(player(2), 4_000_000, steady(1))
+  r.fake.add(player(3), 4_000_000, steady(1))
+  await sendDownPass(r.deps, NOW)
+  assert.equal(r.fops.sent.length, 1)
+  const sent = r.fops.sent[0]
+  assert.match(sent?.msg.content ?? '', /Player A/)
+  assert.doesNotMatch(sent?.msg.content ?? '', /<@/)
+  assert.deepEqual(sent?.msg.allowed_mentions, { parse: [] })
 })
 
 void test('never for "Go easy" or "Leave me out"; never for a player who is not a member', async () => {
@@ -241,7 +283,7 @@ void test('one player a night: the deepest drop first; the second waits for anot
   r.fake.add(player(4), 4_000_000, steady(1))
   await sendDownPass(r.deps, NOW)
   assert.equal(r.fops.sent.length, 1)
-  assert.match(r.fops.sent[0]?.msg.content ?? '', /Player B/)
+  assert.ok((r.fops.sent[0]?.msg.content ?? '').includes(`<@${player(2).discordId}>`))
   assert.match(r.fops.sent[0]?.msg.content ?? '', /\b0 points\b/)
   // later the same night: nobody
   await sendDownPass(r.deps, new Date(T0 + HOUR))
@@ -251,7 +293,7 @@ void test('one player a night: the deepest drop first; the second waits for anot
   g1.push({ ...(g1.at(-1) as CountedGame), playedAt: iso(T0 + DAY - HOUR) })
   await sendDownPass(r.deps, new Date(T0 + DAY))
   assert.equal(r.fops.sent.length, 2)
-  assert.match(r.fops.sent[1]?.msg.content ?? '', /Player A/)
+  assert.ok((r.fops.sent[1]?.msg.content ?? '').includes(`<@${player(1).discordId}>`))
 })
 
 void test('the 21-day rule reads the audit rows: day 20 no, day 21 yes', async () => {

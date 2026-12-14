@@ -10,7 +10,8 @@ import type { FoPassStep } from './service.ts'
  * The send-down warning (task fo-send-down; operator 2026-12-04: words only, Bunk only, public).
  *
  * When a player who is usually good plays well under his own level, Bunk posts ONE public line in
- * the front office channel: he could be sent down to the Oregon Outlaws (the farm club), and what
+ * the front office channel (`config.channelId`: #chel, `FO_LIVE_CHANNEL_ID`, in live mode; the test
+ * channel, `FO_TEST_CHANNEL_ID`, in trial): he could be sent down to the Oregon Outlaws (the farm club), and what
  * avoids it. Words only: nothing changes on the roster or in a deal.
  *
  * The trigger (all of it from his own counted games of the active title, never invented):
@@ -20,6 +21,11 @@ import type { FoPassStep } from './service.ts'
  *   measure is points a game (a goalie's word is nearly always 0).
  * - "Usually good": his norm is at or above the middle (median) norm of the roster's skaters.
  * - He played in the last 24 hours (the warning follows a game night, not an absence).
+ *
+ * The line PINGS him (operator 2026-12-14: "yes bunk does"): his linked Discord id (`FoPlayer.discordId`,
+ * the same field Ray's "opened contract talks" post and the goal starter use) becomes a `<@id>`
+ * mention where his name stood, and `allowed_mentions` lets exactly that one user be pinged (no
+ * `@everyone`, no role, nobody else). No linked id = the plain name and `{ parse: [] }`.
  *
  * Rules: only a member with press level "full" ("Go easy" and "Leave me out" get nothing); at most
  * one warning per player per 21 days; at most one player a night (none in the last 20 hours); in a
@@ -85,6 +91,11 @@ export interface SendDownDeps {
 export interface SendDownFacts {
   /** The site display name. */
   name: string
+  /**
+   * The player's linked Discord user id (`FoPlayer.discordId`). When it is a real id the line
+   * writes a mention `<@id>` where the name stands; null or anything else = the plain name.
+   */
+  discordId?: string | null
   recentPoints: number
   recentGames: number
   /** His norm in points a game. */
@@ -110,13 +121,30 @@ const LINES: readonly LineFn[] = [
 
 export const SEND_DOWN_LINE_COUNT = LINES.length
 
+const DISCORD_ID_RE = /^[0-9]{17,20}$/
+
+/** Who the line addresses: a Discord mention when he has a linked id, else his plain name. */
+function sendDownWho(f: Pick<SendDownFacts, 'name' | 'discordId'>): string {
+  const id = f.discordId?.trim() ?? ''
+  return DISCORD_ID_RE.test(id) ? `<@${id}>` : f.name.trim()
+}
+
+/** The mention rule of the post: exactly that one user, no `@everyone`, no roles, no other user. */
+export function sendDownAllowedMentions(discordId: string | null | undefined): {
+  parse: never[]
+  users?: string[]
+} {
+  const id = discordId?.trim() ?? ''
+  return DISCORD_ID_RE.test(id) ? { parse: [], users: [id] } : { parse: [] }
+}
+
 /** One line; `variant` picks the template (it wraps). Same input, same output. */
 export function sendDownLine(f: SendDownFacts, variant: number): string {
   const i = ((Math.trunc(variant) % LINES.length) + LINES.length) % LINES.length
   const line = LINES[i] ?? LINES[0]
   if (line === undefined) throw new Error('no send-down line')
   return line({
-    name: f.name.trim(),
+    name: sendDownWho(f),
     pts: f.recentPoints === 1 ? '1 point' : `${String(f.recentPoints)} points`,
     n: String(f.recentGames),
     norm: f.norm.toFixed(1),
@@ -232,6 +260,7 @@ async function warn(deps: SendDownDeps, now: Date, pick: Pick1): Promise<void> {
   const text = sendDownLine(
     {
       name: player.name,
+      discordId: player.discordId,
       recentPoints: form.recentPoints,
       recentGames: form.recentGames,
       norm: form.norm,
@@ -241,7 +270,7 @@ async function warn(deps: SendDownDeps, now: Date, pick: Pick1): Promise<void> {
   try {
     await deps.ops.send('bunk', deps.config.channelId, {
       content: text,
-      allowed_mentions: { parse: [] },
+      allowed_mentions: sendDownAllowedMentions(player.discordId),
     })
   } catch (err: unknown) {
     deps.log(`[frontoffice] send-down warning for player ${id} not posted: ${reason(err)}`)
