@@ -79,7 +79,12 @@ only the latest Resume line).
   8 portraits, `ReporterAvatar`, the avatar route, the `avatars` CLI.
 - 2026-12-04: task agent resumed on the Lead's order. All checks green on `27fb5aea` (see Report).
   The Lead accepted: no 64 px files, no front office portraits, the Fable co-author line.
-  Resume: the Lead takes the screenshots, the operator looks at them, then merge and deploy `web`.
+- 2026-12-14: task agent rebased the branch on `main` (`6b0e2ae0`), no conflicts. June Halberd was
+  retired on main since the build: `REPORTERS` keeps her entry and shape (only two relationship
+  lines changed), the avatar route and `ReporterAvatar` did not change on main, so her initials
+  badge still works. All checks re-run green (see Report).
+  Resume: the Lead takes the screenshots on port 3001, the operator looks at them, then merge and
+  deploy `web`.
 
 ## Report (task agent fills when state = Verify)
 
@@ -102,7 +107,14 @@ only the latest Resume line).
     `PRESS_TOKEN_<ID>`, with no second try (a rate limit is reported, then `--only <id>` later).
     `--only barlow,voss` limits the bots. `--dir <folder>` names another portrait folder. Halberd is
     never changed. No token is printed. The CLI was never run with `--apply`.
-- **How it was checked (commands, numbers):** all on `27fb5aea`, 2026-12-04.
+- **Re-check after the rebase (2026-12-14, on `main` `6b0e2ae0` + the 2 branch commits):**
+  `pnpm --filter web typecheck` clean (after removing a stale generated `apps/web/.next/types`
+  that still pointed at the removed Game Score page); `pnpm --filter web test:unit` 1269 pass, 0
+  fail; `pnpm --filter @eanhl/discord typecheck` clean; `pnpm --filter @eanhl/discord test` 2162
+  pass, 0 fail; `prettier --check` on the 9 changed source/doc files clean; `eslint` on the 7
+  changed source files 0 problems; `git diff --check main HEAD` clean. No `next build`, no dev
+  server, no CLI run.
+- **How it was checked (commands, numbers):** first run, all on `27fb5aea`, 2026-12-04.
   - `pnpm exec eslint <the 7 changed source files>`: 0 problems. `prettier --check` on the changed
     files: clean. `git diff --check 548afd64 HEAD`: clean.
   - `pnpm --filter web typecheck` and `pnpm --filter @eanhl/discord typecheck`: no errors.
@@ -135,10 +147,10 @@ only the latest Resume line).
     Node, or `--dir` with the 8 files.
   - To replace a portrait later, use a new file name (the 7-day image cache goes by URL). The note
     is in `apps/web/src/lib/news/portraits.ts`.
-- **Git state:** branch `work/reporter-portraits`, commits `27fb5aea` (all code and images, one WIP
-  commit made on the Lead's stop order, not rewritten) and this report commit. Based on `main` at
-  `548afd64`; `main` is 3 docs-only commits ahead with no file overlap. Not rebased, not pushed.
-  Checks pass.
+- **Git state:** branch `work/reporter-portraits`, two commits on top of `main` `6b0e2ae0`: the
+  WIP commit with all code and images (was `27fb5aea`, now `56071f67` after the rebase) and the
+  report commit. Rebased 2026-12-14 with no conflicts (the hashes changed, content did not). Not
+  pushed. Checks pass.
 
 ## Verifier result (Verifier fills)
 
