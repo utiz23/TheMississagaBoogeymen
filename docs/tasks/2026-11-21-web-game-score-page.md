@@ -1,6 +1,6 @@
 # Task: Temporary "Game Score" explainer page on the site
 
-- **State:** Deployed 2026-11-21 21:21 (`web` at `fb8a149b`; rollback `:rollback-he-2026-11-21-pre-game-score`)
+- **State:** Removed 2026-12-14 (shelved; operator: "remove the games score page, lets shelve it for now"). Was deployed 2026-11-21 21:21 (`web` at `fb8a149b`). To bring it back: restore the 4 files from `fb8a149b`.
 - **Lane:** Web
 - **Risk:** low (a new static page; no data change; the score formula is not changed)
 - **Slug:** game-score-page (branch `work/game-score-page`, worktree `.claude/worktrees/game-score-page`)
@@ -71,3 +71,4 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Verifier result (Verifier fills)
 
 - Not needed: the page shows the existing formula; no new number is claimed.
+- 2026-12-14 Lead4: page removed on `work/game-score-remove` (4 files; nothing else linked to it; `match-recap.ts` exports kept). Shelved, not dropped: restore from `fb8a149b`.
