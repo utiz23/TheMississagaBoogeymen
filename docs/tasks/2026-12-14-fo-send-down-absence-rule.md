@@ -1,6 +1,6 @@
 # Task: No send-down warning in a player's first 10 games after a long absence
 
-- **State:** Ready
+- **State:** Parked 2026-12-14 (premise wrong: Joey's last 10 games are his own, 12-12/13; his long return is game 3493 on 12-08, outside the window). Code kept on `work/send-down-absence` (`c38b82f8`), not merged
 - **Lane:** Discord (front office) + Queries (read-only)
 - **Risk:** medium (public lines about real teammates)
 - **Slug:** send-down-absence (branch `work/send-down-absence`, worktree `.claude/worktrees/send-down-absence`)
@@ -50,6 +50,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Log
 
 - 2026-12-14 Lead4: written.
+- 2026-12-14 Lead4: checked Joey's last 10 on live (read-only): 3510-3520, all 12-12/13, 12 points. The Lead's claim (8 of 10 were the operator's games) was wrong. Parked; nothing to fix.
 
 ## Report (task agent fills when state = Verify)
 
