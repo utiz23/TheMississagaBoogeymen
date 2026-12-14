@@ -1,6 +1,6 @@
 # Task: Worker skips an opponent club whose clubs/info keeps failing (H1)
 
-- **State:** Verify
+- **State:** Merged 2026-12-14; `worker` deploy (operator OK with the H fixes)
 - **Lane:** Worker
 - **Risk:** low (opponent names and logos only; match ingest untouched)
 - **Slug:** opponent-info-backoff (branch `work/opponent-info-backoff`, worktree `.claude/worktrees/opponent-info-backoff`)
@@ -41,6 +41,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-14 Lead4: written.
 - 2026-12-14 task agent: built `OpponentInfoBackoff` in `ingest-opponents.ts` + test; checks green; state Verify.
+- 2026-12-14 Lead4: diff read, typecheck clean, 4/4 tests, merged ff.
 
 ## Report (task agent fills when state = Verify)
 
