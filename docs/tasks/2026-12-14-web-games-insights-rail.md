@@ -75,7 +75,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - 2026-12-14 task agent: `club-insights.tsx` now exports `ClubInsightsRail` + `ClubInsightsFold` (old `ClubInsights` removed); new `club-insights-rail.css` (1680px media query); `games/page.tsx` wrapper `relative`, rail first child, fold in the old slot.
 - 2026-12-14 task agent: tests added. Note: the task names `club-insights.test.tsx`, but that file does not exist and `test:unit` only runs `*.test.ts`; the render tests went into the existing `club-insights.test.ts` (they transpile the .tsx with TypeScript into node_modules/.cache, then renderToStaticMarkup).
 - 2026-12-14 task agent: checks green (see Report). Rebased on main. State = Verify.
-Resume: Lead takes screenshots at 1720 / 1440 / 390 px on a live-data preview.
+  Resume: Lead takes screenshots at 1720 / 1440 / 390 px on a live-data preview.
 
 ## Report (task agent fills when state = Verify)
 
@@ -83,7 +83,7 @@ Resume: Lead takes screenshots at 1720 / 1440 / 390 px on a live-data preview.
 - **How it was checked (commands, numbers):** `pnpm --filter web typecheck` clean; `pnpm --filter web test:unit` 1273 pass, 0 fail (new: 6 helper tests in `insights.test.ts`, 4 render tests in `club-insights.test.ts`: rail and fold both in the markup with `ci-rail` / `ci-fold`, same data in both, short text, zero count left out, null when no lines); `prettier --check` on the changed paths clean; `eslint` on changed files: no new errors beyond the repo-wide baseline (same per-file counts as `main`, 3 / 10 / 12; I fixed 3 in my own test code). No `next build`, no dev server, no screenshots (the Lead takes them).
 - **Tried, no gain:** none.
 - **Not done:** no screenshots (Lead's job). Not seen in a browser: the compact bars inside the 168 px rail and the chip wrap at 390 px are unchecked by eye.
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+- **Git state:** branch `work/games-insights-rail`, rebased on `main` at 045c3e5f; typecheck, test:unit (1273 pass), prettier pass.
 
 ## Verifier result (Verifier fills)
 
