@@ -119,6 +119,8 @@ void test('a good question passes; a number not in the facts, a copy of the brie
   assert.ok(codes('Bunk, when do we get Joey Flopfish back?').includes('outside_media'))
   assert.ok(codes('Bunk, Joey Flopfish is out.').includes('not_a_question'))
   assert.ok(codes('Bunk, did his knee surgery go well?').includes('health'))
+  assert.ok(codes('Bunk, IR is a play-along word, so is he back?').includes('play_along'))
+  assert.ok(codes('Bunk, is that a play along thing, is he back?').includes('play_along'))
   assert.ok(codes('Bunk, does Gord Pettibone have it right?').includes('name_not_allowed'))
 })
 

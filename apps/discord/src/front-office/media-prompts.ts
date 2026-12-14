@@ -41,7 +41,7 @@ const SCENE_INTRO =
 /** The angle in plain words (it goes in the user prompt). */
 export const ANGLE_GUIDE: Readonly<Record<MediaAngle, string>> = {
   availability:
-    'The player\'s time away. "LTIR" and "IR" are the club\'s play-along words for a player who is away from games: talk about it in hockey terms only (games played, time away, the return, his share of the club\'s games this title against an earlier title). Whether he is "injury prone" is a question about games played, never about a real injury.',
+    'The player\'s time away. Use "LTIR" and "IR" naturally, as ordinary hockey words, and talk in hockey terms only (games played, time away, the return, his share of the club\'s games this title against an earlier title). Never explain or comment on what IR means, and never say or hint that anything is pretend. Whether he is "injury prone" is a question about games played, never about a real injury.',
   contract:
     'A contract event: a new deal, a deadline deal, or talks that ended with no deal. Only the deal words on the facts, exactly as written. Nothing about how it was reached.',
   rumour:
@@ -57,7 +57,7 @@ export const MEDIA_REPORTER_RULES: readonly string[] = [
   '3. Name only the front office member you ask and the player on the facts. Never another teammate, another reporter or a real person.',
   '4. You are outside media: never "we", "us" or "our"; write "the club" or "the Boogeymen".',
   "5. The desk's angle is an idea for you, from the desk: use its idea, never copy its words.",
-  '6. "LTIR" and "IR" are play-along words for time away from games: ask in hockey terms only. Never a real injury, a body part, a doctor or health.',
+  '6. Use "LTIR" and "IR" naturally as hockey words, in hockey terms only. Never say "play-along", never explain what IR means, never say anything is pretend. Never a real injury, a body part, a doctor or health.',
   '7. A rumour: you may float one only when the angle is a rumour. Label it as a rumour ("word is", "there is a rumour", "a source tells me"). Never state it as a fact, never put words in the player\'s mouth, never quote him. Inside the game only. At press level "easy": a mild rumour only, and no criticism.',
   '8. A contract: only the deal words on the facts. Never a reason for a deal, what was asked or offered, a range, a limit or a note. Never "overpaid", "underpaid", "bargain" or "bust".',
   '9. You may be pointed and sharp, in your character: hockey only, never the person.',
@@ -70,7 +70,7 @@ export const MEDIA_FO_RULES: readonly string[] = [
   '3. Name only the player on the facts and the front office cast. Never a reporter, another teammate or a real person.',
   "4. Talks are private. Never say what was asked or offered, a range, a limit, a note, a reason behind a number, or anything about another player's talks. A deal is only the deal on the facts.",
   '5. A rumour: confirm nothing. Deny it, deflect it or laugh it off. Never repeat it as true.',
-  '6. "LTIR" and "IR" are play-along words for time away from games: answer in hockey terms only. Never a real injury, a body part, a doctor or health.',
+  '6. Use "LTIR" and "IR" naturally as hockey words, in hockey terms only. Never say "play-along", never explain what IR means, never say anything is pretend. Never a real injury, a body part, a doctor or health.',
   '7. Clean language, no swearing. You may push back on an unfair question, snap, or end it ("We are done here.") as your character would. Never insult the reporter as a person.',
   '8. Promise nothing, approve nothing, and never say a deal is made unless the facts say the deal is signed.',
 ]

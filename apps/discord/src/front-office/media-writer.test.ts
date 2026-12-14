@@ -123,6 +123,26 @@ void test('a line that fails a check is written once more; a second failure give
   assert.ok(!rewrite.includes('He earns $4.25M'))
 })
 
+void test('a "play-along" line is rewritten once; the rewrite is told why (never the line itself)', async () => {
+  const m = scripted([
+    Q,
+    'IR is a play-along word, so in hockey terms he has been away from games.',
+    A,
+  ])
+  const r = await writeScene(args(m.call))
+  assert.ok(r.ok)
+  assert.equal(r.lines[1]?.source, 'model')
+  assert.equal(r.lines[1]?.text, A)
+  const rewrite = m.reqs[2]?.user ?? ''
+  assert.match(rewrite, /play-along/)
+  assert.ok(!rewrite.includes('in hockey terms he has been away'))
+  // Twice: the fixed line.
+  const m2 = scripted([Q, 'A play-along word.', 'Still play along.'])
+  const r2 = await writeScene(args(m2.call))
+  assert.ok(r2.ok)
+  assert.equal(r2.lines[1]?.source, 'template')
+})
+
 void test('the model down or the spend stopped at the first call: no scene at all (nothing to post)', async () => {
   const down = await writeScene(args(scripted(['error']).call))
   assert.deepEqual(down, { ok: false, why: 'model_error', usd: 0 })

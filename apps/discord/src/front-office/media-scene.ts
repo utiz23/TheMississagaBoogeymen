@@ -274,6 +274,7 @@ export const MEDIA_EXTRA_CODES = [
   'outside_media',
   'not_a_question',
   'health',
+  'play_along',
   'rumour_unlabelled',
   'rumour_confirmed',
 ] as const
@@ -291,6 +292,8 @@ const EXTRA_MESSAGES: Readonly<Record<MediaExtraCode, string>> = {
   not_a_question: 'Ask a question: end it with a question mark.',
   health:
     "The line talks about a real injury, a body part, a doctor or health. IR is the club's word for time away from games: talk about games, time away and the return only.",
+  play_along:
+    'The line says "play-along". Use "IR" and "LTIR" as plain hockey words: never explain them and never say anything is pretend.',
   rumour_unlabelled:
     'The rumour is not labelled. Say it is a rumour ("word is", "there is a rumour", "a source tells me"); never state it as a fact or as the player\'s words.',
   rumour_confirmed:
@@ -302,6 +305,7 @@ const extra = (code: MediaExtraCode): MediaProblem => ({ code, message: EXTRA_ME
 const OUR = /\b(we|us|our|ours)\b/i
 const HEALTH =
   /\b(concussions?|concussed|surger(?:y|ies)|surgical|doctors?|hospital\w*|knees?|shoulders?|ankles?|wrists?|groin|hamstrings?|illness|medical|medicine|diagnos\w*|physio\w*|x-?rays?|mri|sprain\w*|fractur\w*|torn|broken\s+(?:bone|leg|arm|hand|foot)|injur(?:y|ies|ed)\s+to\s+his)\b/i
+const PLAY_ALONG = /play[\s-]*along/i
 const RUMOUR_LABEL =
   /\b(rumou?rs?|rumou?red|word\s+is|word\s+around|the\s+word|whispers?|whispered|hearing|i\s+hear|i'm\s+told|i\s+am\s+told|chatter|scuttlebutt|sources?|a\s+little\s+bird|talk\s+(?:around|in|out\s+of)|unconfirmed|speculation)\b/i
 const CONFIRMS =
@@ -337,6 +341,7 @@ function sharedExtras(text: string, req: SceneRequest): MediaProblem[] {
   const out: MediaProblem[] = []
   if (repeatsBrief(text, req.brief)) out.push(extra('brief_echo'))
   if (HEALTH.test(text)) out.push(extra('health'))
+  if (PLAY_ALONG.test(text)) out.push(extra('play_along'))
   return out
 }
 
