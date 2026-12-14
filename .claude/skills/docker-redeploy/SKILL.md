@@ -91,4 +91,7 @@ The DB host port is `5433` (not `5432`) because port 5432 is occupied by another
   Tag BEFORE `docker compose build`: on this Docker Desktop setup the old image
   record disappears as soon as the build moves `:latest`, even while a container
   still runs it, and can no longer be tagged (seen 2026-10-05).
+- After the new build is checked and running, keep only the newest 2 rollback images of that
+  service (165 old ones filled 60 GB by 2026-12-14):
+  `docker images eanhl-team-website-<svc> --format "{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}" | grep ":rollback" | sort -r | tail -n +3 | cut -f2 | xargs -r docker rmi`
 - If the worker crashes on startup, check `docker logs eanhl-team-website-worker-1` for the first error line.
