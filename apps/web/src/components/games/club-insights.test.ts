@@ -92,3 +92,19 @@ void test('negative bars (plus/minus) stay inside 0 to 100 percent', () => {
   for (const b of row?.bars ?? []) assert.ok(b.heightPct >= 3 && b.heightPct <= 100)
   assert.ok((row?.seasonLinePct ?? -1) >= 0 && (row?.seasonLinePct ?? 101) <= 100)
 })
+
+void test('a club tile key is the metric and its window', () => {
+  const wins = line({ key: 'w', group: 'club', metricLabel: 'Wins, last 10' })
+  const share = line({ key: 's', group: 'club', metricLabel: 'Goal share' })
+  const rows = insightView({ ...EMPTY, club: [wins, share] })?.[0]?.rows
+  assert.equal(rows?.[0]?.tileKey, 'Wins · last 10')
+  assert.equal(rows?.[1]?.tileKey, 'Goal share · last 10')
+})
+
+void test('a hot group alone is one group; club alone is one group', () => {
+  assert.equal(insightView({ ...EMPTY, hot: [line({ key: 'h', group: 'hot' })] })?.length, 1)
+  assert.equal(
+    insightView({ ...EMPTY, club: [line({ key: 'c', group: 'club' })] })?.[0]?.key,
+    'club',
+  )
+})

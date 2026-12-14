@@ -542,6 +542,8 @@ export interface InsightRowView {
   key: string
   headline: string
   metricLabel: string
+  /** The small key of a club tile: the metric and its window, for example "Wins · last 10". */
+  tileKey: string
   value: string
   arrow: '↑' | '↓'
   tone: Tone
@@ -570,6 +572,13 @@ const MIN_BAR_PCT = 3
 
 const round1 = (n: number): number => Math.round(n * 10) / 10
 
+/** "Wins, last 10" gives "Wins · last 10"; a label without a window gets one. */
+function tileKeyOf(metricLabel: string): string {
+  return metricLabel.endsWith(', last 10')
+    ? metricLabel.replace(/, last 10$/, ' · last 10')
+    : `${metricLabel} · last 10`
+}
+
 function rowView(l: InsightLine): InsightRowView {
   const values = l.detail.bars.map((b) => b.value)
   const lo = Math.min(0, ...values)
@@ -580,6 +589,7 @@ function rowView(l: InsightLine): InsightRowView {
     key: l.key,
     headline: l.headline,
     metricLabel: l.metricLabel,
+    tileKey: tileKeyOf(l.metricLabel),
     value: l.value,
     arrow: l.direction === 'up' ? '↑' : '↓',
     tone: l.tone,
