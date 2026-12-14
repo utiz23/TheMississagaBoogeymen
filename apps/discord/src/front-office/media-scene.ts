@@ -1,5 +1,6 @@
 import { REPORTERS, REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import type { FoPressLevel } from '@eanhl/db/front-office'
+import { isRetired } from '../news/assign.ts'
 import { repeatsBrief } from '../press/brief.ts'
 import { lineProblems, textNumbers, type FoLineContext, type FoProblem } from './checks.ts'
 import { FO_VOICES } from './voices.ts'
@@ -109,6 +110,7 @@ export type SceneRefusal =
   | 'sully_needs_client'
   | 'needs_player'
   | 'unknown_reporter'
+  | 'retired_reporter'
 
 /** Plain words for a refusal (the GM's private reply and a log line; never a name). */
 export const REFUSAL_TEXT: Readonly<Record<SceneRefusal, string>> = {
@@ -118,6 +120,7 @@ export const REFUSAL_TEXT: Readonly<Record<SceneRefusal, string>> = {
   sully_needs_client: 'Sully speaks for a client: name the player.',
   needs_player: 'This angle needs a player.',
   unknown_reporter: 'Unknown reporter.',
+  retired_reporter: 'That reporter is retired and does not ask questions.',
 }
 
 /** Who may answer what. Runs before any model call. */
@@ -126,6 +129,8 @@ export function planScene(req: SceneRequest): { ok: true } | { ok: false; why: S
     return { ok: false, why: 'dot_never' }
   if (!(REPORTER_IDS as readonly string[]).includes(req.reporter))
     return { ok: false, why: 'unknown_reporter' }
+  // The news desk's retired list (news/assign.ts), the same check the press uses: no model call.
+  if (isRetired(req.reporter)) return { ok: false, why: 'retired_reporter' }
   const p = req.facts.player
   if (p !== null && p.pressLevel === 'out') return { ok: false, why: 'press_out' }
   if (req.who === 'hal' && req.angle !== 'big_moment')

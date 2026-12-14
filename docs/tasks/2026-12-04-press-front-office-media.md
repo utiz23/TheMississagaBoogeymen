@@ -1,6 +1,6 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Verify (task agent 2026-12-07: done, rebased on `main`, checks pass; was Running; was Ready: operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
+- **State:** Verify (task agent 2026-12-14: rebased again on `main`, Halberd excluded, checks pass; operator approved 12-14; task agent 2026-12-07: done, rebased on `main`, checks pass; was Running; was Ready: operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
 - **Helper model:** Opus (safety boundary + design)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)
@@ -108,13 +108,23 @@ Reporters put questions to the front office in public, and the front office answ
     gateway.ts, front-office-main.ts, boundary.test.ts, the sim (world, runner, cases, invariants, model,
     sim-checks), docker-compose.yml (`frontoffice` only: `FO_MEDIA_MODE` and the 9 `PRESS_TOKEN_*`). Runbook:
     `docs/operations/runbooks/front-office-media.md`.
-- **How it was checked (commands, numbers), after the rebase on `main` (d3f7b05c):** `pnpm --filter @eanhl/db build`
-  ok (db not changed); `pnpm --filter @eanhl/discord typecheck` ok; `pnpm --filter @eanhl/discord test` 2115/2115;
-  boundary test 28/28 (PRIV-03 included); `fo:sim` (fake) 179 pass, 0 fail, 1 not run, 43 skipped, MEDIA 6/6
-  (`/tmp/claude-1000/s/845339393491/scratchpad/sim-final/20261207-063306-fake/summary.md`); prettier check ok on
-  every changed file. No live-model call. No post. No database write.
-- **Evidence (dry run, 6 scenes):** `/tmp/claude-1000/s/845339393491/scratchpad/dry-run/scenes.md` (read-only
-  snapshot `.../dry-run/snapshot.json`; `--replay` gives the same output before and after the rebase). Fake model,
+- **How it was checked (commands, numbers), after the second rebase on `main` (045c3e5f, 12-14) and the retired-reporter
+  change:** `pnpm --filter @eanhl/db build` ok (db not changed); `pnpm --filter @eanhl/discord typecheck` ok;
+  `pnpm --filter @eanhl/discord test` 2195/2195; boundary test 28/28 (PRIV-03 included); `fo:sim` (fake) 179 pass,
+  0 fail, 1 not run, 43 skipped, MEDIA 6/6 (`/tmp/claude-1000/s/845339393491/scratchpad/media-rebase/sim/rebase/summary.md`);
+  prettier check ok on every changed file. New tests: planScene refuses `halberd` (`retired_reporter`) and accepts the
+  other 8; `/media reporter:halberd` is refused with no model call and no post; 40 automatic nights plus manual scenes
+  with all 9 tokens never post as `halberd`; with only her token set nobody asks; the `/media` reporter choices are 8
+  (no Halberd). No live-model call. No post. No database write (the dry run read the live DB once, read-only).
+- **Retired reporter (task retire-june):** June Halberd is never the asking reporter. One check, the same one the press
+  uses: `isRetired` from `apps/discord/src/news/assign.ts` (list `RETIRED_REPORTERS`; no second list). Used in
+  `media-scene.ts` `planScene` (new refusal `retired_reporter`, before any model call), in `media-run.ts` (the automatic
+  pick skips her; manual `reporter:halberd` is refused up front) and in `gateway.ts` (her name is not offered in the
+  `/media` reporter choices). The `frontoffice` service in docker-compose.yml still passes `PRESS_TOKEN_HALBERD`: the
+  retire-june change kept it for `news` and `press`, so the 9-token pass is kept (the code never uses it).
+- **Evidence (dry run, 6 scenes), re-run 12-14 after the second rebase:**
+  `/tmp/claude-1000/s/845339393491/scratchpad/media-rebase/scenes.md` (new read-only snapshot `.../media-rebase/snapshot.json`;
+  `--replay` gives the same output; "halberd" appears 0 times). The 12-07 run was `.../dry-run/scenes.md` (files gone). Fake model,
   fixed clock 2026-12-07 08:00 UTC.
   1. Joey/Bunk: Barlow asks for a timeline. Bunk's first answer "back in 2 weeks" is refused (number not in data);
      the rewrite is used. Bunk's facts have no deal.
@@ -140,8 +150,9 @@ Reporters put questions to the front office in public, and the front office answ
   - No memory storyline from a scene (Rules to keep: "a scene can create a storyline"): not built in step 1.
   - `FO_TOKEN_BARLOW` is not a fallback: Barlow needs `PRESS_TOKEN_BARLOW` (the same bot).
   - The real-model samples are the Lead's (operator gate before merge).
-- **Git state:** branch `work/press-fo-media`, see the last commit; rebased on `main` at d3f7b05c; checks pass
-  (above). Not merged, not pushed.
+- **Git state:** branch `work/press-fo-media`, see the last commit; rebased a second time on `main` at 045c3e5f
+  (12-14; conflicts in `front-office-main.ts` and `docker-compose.yml` kept both sides: the ready ping and media scenes);
+  checks pass (above). Not merged, not pushed.
 
 ## Verifier result (Verifier fills)
 
@@ -161,3 +172,6 @@ Reporters put questions to the front office in public, and the front office answ
 - 2026-12-07 task agent: step 2 committed: `media-store.ts` (read only; the marker is an audit row), `media-run.ts` (poster: question in the channel by the reporter, thread by the speaker, rest in the thread; `/media` GM only; automatic: one scene per night 3 to 20 hours after the last game, one per day after a contract event), `/media` in gateway.ts (registered only when media is on; its own switch, not `talks_on`), wiring in front-office-main.ts, boundary test PRIV-03 for scenes (it found a real leak path; fixed with `publicFacts`). Typecheck green. Resume: sim scene cases, the dry-run CLI, docker-compose tokens, runbook.
 - 2026-12-07 task agent: step 3 committed: six MEDIA- cases in the simulator (fo:sim 179 pass, 0 fail; MEDIA 6 of 6); the dry run `media-dry-run.ts` (fake model, read-only snapshot, no post, no write; three events staged because the live data has none: a contract event, a big moment, a player with press level `out`); `FO_MEDIA_MODE` and the 9 `PRESS_TOKEN_*` passed to `frontoffice` in docker-compose.yml; runbook `docs/operations/runbooks/front-office-media.md`. Discord test 2083 pass. Resume: rebase on main, re-run all checks, Report, State: Verify.
 - 2026-12-07 task agent: rebased on `main` (d3f7b05c); all checks re-run and pass (discord test 2115/2115, fo:sim 179 pass 0 fail); Report written; State: Verify. Resume: Verifier re-runs the checks; Lead runs the real-model samples.
+- 2026-12-14 task agent: rebased on `main` (045c3e5f). Two conflicts (`front-office-main.ts`, `docker-compose.yml`): kept both the ready-ping and the media code. No earlier commit was rewritten beyond the rebase.
+- 2026-12-14 task agent: June Halberd retired on `main`: media scenes now use `isRetired` (news/assign.ts). `planScene` refuses her, the automatic pick skips her, `/media reporter:halberd` is refused, and the reporter choices omit her. Tests added. `PRESS_TOKEN_HALBERD` kept in the `frontoffice` service (retire-june kept it too).
+- 2026-12-14 task agent: re-ran all checks (discord test 2195/2195, boundary 28/28, fo:sim 179 pass 0 fail MEDIA 6/6, prettier ok) and the dry run (`.../media-rebase/scenes.md`, no Halberd). Resume: Verifier re-runs the checks; Lead runs the real-model samples; then the Lead merges.

@@ -8,6 +8,7 @@ import {
 } from 'discord.js'
 import type { FoSettings, NegotiationRow } from '@eanhl/db/front-office'
 import { REPORTERS, REPORTER_IDS } from '@eanhl/db/news'
+import { isRetired } from '../news/assign.ts'
 import { intentsRefused } from '../press/gateway.ts'
 import type { MessageInput } from '../press/gateway.ts'
 import { messageFromRaw } from '../press/replies-raw.ts'
@@ -192,7 +193,10 @@ export function commandDefinitions(
           name: 'reporter',
           description: 'Who asks (default: picked)',
           required: false,
-          choices: REPORTER_IDS.map((id) => ({ name: REPORTERS[id].name, value: id })),
+          choices: REPORTER_IDS.filter((id) => !isRetired(id)).map((id) => ({
+            name: REPORTERS[id].name,
+            value: id,
+          })),
         },
         {
           type: STRING_OPTION,

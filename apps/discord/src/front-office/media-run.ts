@@ -1,5 +1,6 @@
 import { REPORTERS, REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import type { FoSettings } from '@eanhl/db/front-office'
+import { isRetired } from '../news/assign.ts'
 import { sendBotMessage, type BotMessage } from '../bot-rest.ts'
 import type { ModelCall } from '../news/writer.ts'
 import type { FoConfig, FoMediaConfig } from './config.ts'
@@ -179,7 +180,9 @@ export const MEDIA_BUSY_TEXT = 'A scene is being written. Try again in a minute.
 
 export function createMediaRuntime(deps: MediaRuntimeDeps): MediaRuntime {
   const { store, log } = deps
-  const reporters = REPORTER_IDS.filter((id) => deps.media.reporterTokens[id] !== undefined)
+  const reporters = REPORTER_IDS.filter(
+    (id) => !isRetired(id) && deps.media.reporterTokens[id] !== undefined,
+  )
   let busy = false
   let running: Promise<void> = Promise.resolve()
   let lastCheck = -Infinity
@@ -284,6 +287,7 @@ export function createMediaRuntime(deps: MediaRuntimeDeps): MediaRuntime {
     if (o.reporter !== undefined && o.reporter.trim() !== '') {
       const r = o.reporter.trim().toLowerCase() as ReporterId
       if (!(REPORTER_IDS as readonly string[]).includes(r)) return REFUSAL_TEXT.unknown_reporter
+      if (isRetired(r)) return REFUSAL_TEXT.retired_reporter
       if (deps.media.reporterTokens[r] === undefined)
         return `${REPORTERS[r].name} has no bot token here (PRESS_TOKEN_${r.toUpperCase()}).`
       reporter = r

@@ -76,6 +76,15 @@ void test('Hal speaks only on a big moment; Sully needs a client; a player angle
   })
 })
 
+void test('a retired reporter (June Halberd) never asks: refused before any model call', () => {
+  assert.deepEqual(planScene(req({ reporter: 'halberd' })), {
+    ok: false,
+    why: 'retired_reporter',
+  })
+  for (const r of REPORTER_IDS.filter((id) => id !== 'halberd'))
+    assert.equal(planScene(req({ reporter: r })).ok, true, r)
+})
+
 void test('Bunk and Hal never see money; Hal sees no number at all', () => {
   const bunk = factsForSpeaker('bunk', JOEY)
   assert.equal(bunk.player?.deal, null)

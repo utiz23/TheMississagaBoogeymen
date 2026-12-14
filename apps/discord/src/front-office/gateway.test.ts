@@ -631,7 +631,9 @@ void test('/media is registered only when media scenes are on; its options: who 
     opts[0]!.choices!.map((c) => c.value),
     ['ray', 'bunk', 'sully', 'hal'],
   )
-  assert.equal(opts[2]!.choices!.length, 9)
+  // The nine reporters minus the retired one (June Halberd): she is not offered.
+  assert.equal(opts[2]!.choices!.length, 8)
+  assert.ok(!opts[2]!.choices!.some((c) => c.value === 'halberd'))
 })
 
 void test('/media goes to its handler with its options, whatever the talks switch; no handler = "not open yet"', async () => {

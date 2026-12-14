@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FoSettings } from '@eanhl/db/front-office'
 import type { BotMessage } from '../bot-rest.ts'
+import { REPORTER_IDS } from '@eanhl/db/news'
 import type { ModelCall } from '../news/writer.ts'
 import type { FoMediaConfig } from './config.ts'
 import { FoTargetError } from './discord-ops.ts'
@@ -197,6 +198,37 @@ void test('/media: off, not the GM, Dot, a bad speaker or angle: a private note 
   assert.match(await r.rt.onCommand(GM, { who: 'ray', reporter: 'voss' }), /no bot token/)
   assert.equal(r.model.n(), 0)
   assert.equal(r.posts.length, 0)
+})
+
+void test('/media reporter:halberd (retired) is refused; the automatic pick never chooses her, even as the only token', async () => {
+  const all = Object.fromEntries(REPORTER_IDS.map((id) => [id, `T-${id}`]))
+  const w = world()
+  w.night = NIGHT
+  const manual = rig(w, { media: { ...MEDIA, reporterTokens: all } })
+  assert.equal(
+    await manual.rt.onCommand(GM, { who: 'ray', reporter: 'halberd', topic: 'x' }),
+    'That reporter is retired and does not ask questions.',
+  )
+  assert.equal(manual.model.n(), 0)
+  assert.equal(manual.posts.length, 0)
+  // Unpicked manual scenes and automatic nights, many seeds: she never posts.
+  for (let i = 0; i < 40; i++) {
+    const w2 = world()
+    w2.night = { ...NIGHT, night: `2026-11-${String(i + 1).padStart(2, '0')}` }
+    const r = rig(w2, { media: { ...MEDIA, reporterTokens: all } })
+    r.at(new Date(w2.night.lastAt.getTime() + 4 * 3_600_000).toISOString())
+    await r.rt.pass(ON)
+    r.advance(1000 * 60 * 60)
+    await r.rt.onCommand(GM, { who: 'bunk', topic: 'His return' })
+    await r.rt.idle()
+    assert.ok(!r.posts.some((p) => p.by === 'halberd'), `halberd posted (seed ${String(i)})`)
+  }
+  // Only her token set: nobody asks (no scene), nothing is posted.
+  const only = rig(w, { media: { ...MEDIA, reporterTokens: { halberd: 'T-halberd' } } })
+  only.at('2026-12-07T09:00:00Z')
+  await only.rt.pass(ON)
+  assert.equal(only.posts.length, 0)
+  assert.equal(await only.rt.onCommand(GM, { who: 'bunk', topic: 'x' }), MEDIA_OFF_TEXT)
 })
 
 void test('/media for a "Leave me out" player, or Hal off a big moment: refused, nothing written', async () => {
