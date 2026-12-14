@@ -1,6 +1,6 @@
 # Task: Club insights move to a left rail on /games (like the player page)
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Web
 - **Risk:** low (layout only; no rule, query or number changes)
 - **Slug:** games-insights-rail (branch `work/games-insights-rail`, worktree `.claude/worktrees/games-insights-rail`)
@@ -70,13 +70,19 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Log
 
 - 2026-12-14 Lead4: written from the operator's pick (option F).
+- 2026-12-14 task agent: worktree + branch made; installed and built ea-client, db.
+- 2026-12-14 task agent: added pure helpers to `insights.ts` (shortLabelOf, railTileKey, railMetric, insightChips); no rule or number changed.
+- 2026-12-14 task agent: `club-insights.tsx` now exports `ClubInsightsRail` + `ClubInsightsFold` (old `ClubInsights` removed); new `club-insights-rail.css` (1680px media query); `games/page.tsx` wrapper `relative`, rail first child, fold in the old slot.
+- 2026-12-14 task agent: tests added. Note: the task names `club-insights.test.tsx`, but that file does not exist and `test:unit` only runs `*.test.ts`; the render tests went into the existing `club-insights.test.ts` (they transpile the .tsx with TypeScript into node_modules/.cache, then renderToStaticMarkup).
+- 2026-12-14 task agent: checks green (see Report). Rebased on main. State = Verify.
+Resume: Lead takes screenshots at 1720 / 1440 / 390 px on a live-data preview.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
+- **What changed (visible effect):** At 1680 px and up the club insights sit in a 168 px rail in the left margin (sticky at 88 px, thin left border, kicker "Club insights"): tiles stack (short key "Goal share · L10", big value + arrow, "season ..." line), Hot then Cold groups with the headline and a short metric line ("**6** G ↑ · season 0.3/g"). The panel is gone from the top there; the game list is not narrowed. Below 1680 px there is no rail: one closed bar under the last-10 strip ("CLUB INSIGHTS" + chips: first club line short label/value/arrow, "N hot", "N cold", zero counts left out, chevron) that opens the full look D panel. Every tile and row still opens the last-10 bars (`<details>`, no JS; compact bars in the rail, no opponent-name row, names as tooltips). Open lines scroll inside the rail (max-height viewport - 104 px). Hidden copy is `display: none`.
+- **How it was checked (commands, numbers):** `pnpm --filter web typecheck` clean; `pnpm --filter web test:unit` 1273 pass, 0 fail (new: 6 helper tests in `insights.test.ts`, 4 render tests in `club-insights.test.ts`: rail and fold both in the markup with `ci-rail` / `ci-fold`, same data in both, short text, zero count left out, null when no lines); `prettier --check` on the changed paths clean; `eslint` on changed files: no new errors beyond the repo-wide baseline (same per-file counts as `main`, 3 / 10 / 12; I fixed 3 in my own test code). No `next build`, no dev server, no screenshots (the Lead takes them).
+- **Tried, no gain:** none.
+- **Not done:** no screenshots (Lead's job). Not seen in a browser: the compact bars inside the 168 px rail and the chip wrap at 390 px are unchecked by eye.
 - **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
 
 ## Verifier result (Verifier fills)

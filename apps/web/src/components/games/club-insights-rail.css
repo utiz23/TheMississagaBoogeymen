@@ -1,0 +1,41 @@
+/* ============================================================================
+   CLUB INSIGHTS on /games: left rail from 1680px up, one folded bar below.
+   Same rule as the player page rail (roster/player-rail.css): the page column is
+   max-w-screen-xl (1280px) centred, so at 1680px the left margin is 200px + the
+   16px gutter. The rail is absolute outside the column, so the game list keeps
+   its full width. Only one of the two copies is visible; the other is display: none.
+   ============================================================================ */
+
+.ci-rail {
+  display: none;
+}
+
+@media (min-width: 1680px) {
+  .ci-rail {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: calc(100% + 24px);
+    width: 168px;
+    height: 100%;
+    /* The page root uses space-y; keep the rail out of that rhythm. */
+    margin: 0 !important;
+  }
+  .ci-fold {
+    display: none;
+  }
+}
+
+.ci-rail-inner {
+  position: sticky;
+  /* 64px sticky top nav + breathing room */
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0 14px 14px;
+  border-left: 1px solid rgba(63, 63, 70, 0.7);
+  /* An opened line can be tall: scroll inside the rail instead of running off the screen. */
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+}

@@ -25,7 +25,7 @@ import {
   type FilterGroup,
   type FilterTone,
 } from '@/components/matches/games-filter'
-import { ClubInsights } from '@/components/games/club-insights'
+import { ClubInsightsFold, ClubInsightsRail } from '@/components/games/club-insights'
 import { Panel } from '@/components/ui/panel'
 import { SectionHeader } from '@/components/ui/section-header'
 import {
@@ -264,7 +264,9 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
   const listContextQuery = gamesQueryString(filters, clampedPage)
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      {insights && <ClubInsightsRail insights={insights} />}
+
       <header className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1.5">
         <h1 className="font-condensed text-xl font-extrabold uppercase tracking-[0.08em] text-zinc-50 sm:text-[26px]">
           Scores
@@ -297,7 +299,7 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
         )}
       </div>
 
-      {insights && <ClubInsights insights={insights} />}
+      {insights && <ClubInsightsFold insights={insights} />}
 
       {total === 0 ? (
         <EmptyState message={emptyMessage} clearHref={clearFiltersHref(filters)} />

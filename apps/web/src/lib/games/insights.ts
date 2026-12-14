@@ -615,3 +615,73 @@ export function insightView(insights: Insights): InsightGroupView[] | null {
   })).filter((g) => g.rows.length > 0)
   return groups.length > 0 ? groups : null
 }
+
+// ── Short text for the narrow views (the left rail and the folded bar) ───────────────────────
+// Pure text helpers. They change no rule and no number: they only shorten what a line already says.
+
+/** "Wins, last 10" gives "Wins"; "Hits / game" gives "Hits"; "Goal share" stays. */
+export function shortLabelOf(metricLabel: string): string {
+  return metricLabel.replace(/, last 10$/, '').replace(/ \/ game$/, '')
+}
+
+/** The small key of a rail tile: "Goal share · L10". */
+export function railTileKey(metricLabel: string): string {
+  return `${shortLabelOf(metricLabel)} · L10`
+}
+
+const RAIL_UNITS: Record<string, { count: string; perGame: string }> = {
+  Goals: { count: 'G', perGame: 'G/g' },
+  Assists: { count: 'A', perGame: 'A/g' },
+  Points: { count: 'P', perGame: 'P/g' },
+  Shots: { count: 'shots', perGame: 'shots/g' },
+  Hits: { count: 'hits', perGame: 'hits/g' },
+  'Takeaways + INT': { count: 'TK+INT', perGame: 'TK+INT/g' },
+  Giveaways: { count: 'GV', perGame: 'GV/g' },
+  'Plus/minus': { count: '+/-', perGame: '+/-' },
+}
+
+export interface RailMetric {
+  value: string
+  /** Short unit, for example "G", "hits/g", "+/-". Empty when the metric has none. */
+  unit: string
+  /** For example "season 0.3/g". */
+  season: string
+}
+
+/** The short metric line of a Hot or Cold row in the rail: value, short unit, season. */
+export function railMetric(l: {
+  metricLabel: string
+  value: string
+  seasonText: string
+}): RailMetric {
+  const short = shortLabelOf(l.metricLabel)
+  const perGame = l.metricLabel.endsWith(' / game')
+  const units = RAIL_UNITS[short]
+  const unit = units ? (perGame ? units.perGame : units.count) : ''
+  return { value: l.value, unit, season: l.seasonText }
+}
+
+export interface InsightChips {
+  /** The first club line: short label, value, arrow and tone. Null when there is no club line. */
+  lead: { label: string; value: string; arrow: '↑' | '↓'; tone: Tone } | null
+  hot: number
+  cold: number
+}
+
+/** What the folded bar shows. Null when there are no lines at all. */
+export function insightChips(insights: Insights): InsightChips | null {
+  if (insights.club.length + insights.hot.length + insights.cold.length === 0) return null
+  const first = insights.club[0]
+  return {
+    lead: first
+      ? {
+          label: shortLabelOf(first.metricLabel),
+          value: first.value,
+          arrow: first.direction === 'up' ? '↑' : '↓',
+          tone: first.tone,
+        }
+      : null,
+    hot: insights.hot.length,
+    cold: insights.cold.length,
+  }
+}

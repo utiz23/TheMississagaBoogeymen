@@ -1,5 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import type typescript from 'typescript'
 import { insightView, type InsightLine, type Insights } from '../../lib/games/insights.ts'
 
 /**
@@ -107,4 +112,102 @@ void test('a hot group alone is one group; club alone is one group', () => {
     insightView({ ...EMPTY, club: [line({ key: 'c', group: 'club' })] })?.[0]?.key,
     'club',
   )
+})
+
+// ── Render: the rail and the fold both exist, with the media-query classes ───────────────────
+// The node test runner cannot load .tsx, so the test transpiles the component with TypeScript
+// into a temporary module (kept under node_modules/.cache, so react resolves) and renders it.
+
+const here = dirname(fileURLToPath(import.meta.url))
+const require = createRequire(import.meta.url)
+
+async function render(insights: Insights): Promise<{ rail: string; fold: string }> {
+  const ts = require('typescript') as typeof typescript
+  const { renderToStaticMarkup } = require('react-dom/server') as {
+    renderToStaticMarkup: (el: unknown) => string
+  }
+  const { createElement } = require('react') as { createElement: (...a: unknown[]) => unknown }
+  const src = readFileSync(join(here, 'club-insights.tsx'), 'utf8')
+    .replace(/import '\.\/club-insights-rail\.css'\n/, '')
+    .replace(
+      "'@/lib/games/insights'",
+      JSON.stringify(pathToFileURL(join(here, '../../lib/games/insights.ts')).href),
+    )
+  const out = ts.transpileModule(src, {
+    compilerOptions: {
+      jsx: ts.JsxEmit.ReactJSX,
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText
+  const dir = join(here, '../../../node_modules/.cache/club-insights-test')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, `component-${String(process.pid)}.mjs`)
+  writeFileSync(file, out)
+  try {
+    const mod = (await import(pathToFileURL(file).href)) as {
+      ClubInsightsRail: (p: { insights: Insights }) => unknown
+      ClubInsightsFold: (p: { insights: Insights }) => unknown
+    }
+    return {
+      rail: renderToStaticMarkup(createElement(mod.ClubInsightsRail, { insights })),
+      fold: renderToStaticMarkup(createElement(mod.ClubInsightsFold, { insights })),
+    }
+  } finally {
+    rmSync(file, { force: true })
+  }
+}
+
+const FULL: Insights = {
+  club: [
+    line({
+      key: 'goalShare',
+      group: 'club',
+      metricLabel: 'Goal share',
+      value: '48.3%',
+      direction: 'down',
+      tone: 'bad',
+    }),
+  ],
+  hot: [line({ key: 'h', group: 'hot', headline: 'Stick Menace is running people over' })],
+  cold: [line({ key: 'c', group: 'cold', tone: 'bad', direction: 'down' })],
+}
+
+void test('both the rail and the fold are in the markup, each with its media-query class', async () => {
+  const { rail, fold } = await render(FULL)
+  assert.match(
+    rail,
+    /<aside[^>]*aria-label="Club insights"[^>]*class="ci-rail"|<aside[^>]*class="ci-rail"[^>]*aria-label="Club insights"/,
+  )
+  assert.match(fold, /<section[^>]*class="ci-fold"/)
+  // The same data feeds both.
+  for (const html of [rail, fold]) {
+    assert.ok(html.includes('Stick Menace is running people over'))
+    assert.ok(html.includes('48.3%'))
+  }
+})
+
+void test('the rail uses short text; the fold has the chips and the closed bar', async () => {
+  const { rail, fold } = await render(FULL)
+  assert.ok(rail.includes('Goal share · L10'))
+  assert.ok(rail.includes('hits/g'))
+  assert.ok(!rail.includes('Hits / game · '))
+  assert.ok(fold.includes('Goal share 48.3%'))
+  assert.ok(fold.includes('1 hot'))
+  assert.ok(fold.includes('1 cold'))
+  // The fold is closed by default: its outer details has no `open` attribute.
+  assert.ok(fold.includes('<details class="group">'))
+})
+
+void test('the fold leaves out a zero count', async () => {
+  const { fold } = await render({ ...FULL, cold: [] })
+  assert.ok(fold.includes('1 hot'))
+  assert.ok(!fold.includes('cold</span>'))
+  assert.ok(!fold.includes('0 cold'))
+})
+
+void test('nothing renders when there are no lines', async () => {
+  const { rail, fold } = await render(EMPTY)
+  assert.equal(rail, '')
+  assert.equal(fold, '')
 })

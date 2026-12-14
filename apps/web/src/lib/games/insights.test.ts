@@ -7,12 +7,18 @@ import {
   COUNT_FORM_BELOW,
   INSIGHT_MIN_GAMES,
   INSIGHT_WINDOW,
+  insightChips,
   insightModeOf,
   MAX_CLUB_LINES,
   MAX_PLAYER_LINES_PER_GROUP,
   PLAYER_FLOORS,
   PLAYER_RATIO,
   PLUS_MINUS_MIN_MOVE,
+  railMetric,
+  railTileKey,
+  shortLabelOf,
+  type InsightLine,
+  type Insights,
 } from './insights.ts'
 
 // ── Fixtures ────────────────────────────────────────────────────────────────────────────────
@@ -429,4 +435,83 @@ void test('insightModeOf maps the page filter', () => {
   assert.equal(insightModeOf('finals'), '6s')
   assert.equal(insightModeOf('3s'), '3s')
   assert.equal(insightModeOf('dev'), null)
+})
+
+// ── Short text for the rail and the folded bar ───────────────────────────────────────────────
+
+const sample = (over: Partial<InsightLine> & Pick<InsightLine, 'key' | 'group'>): InsightLine => ({
+  headline: 'x',
+  metricLabel: 'Goal share',
+  value: '48.3%',
+  direction: 'down',
+  tone: 'bad',
+  seasonText: 'season 58.4%',
+  detail: { summary: '', bars: [], seasonValue: 0, facts: [] },
+  ...over,
+})
+
+void test('short label drops the window and the per-game suffix', () => {
+  assert.equal(shortLabelOf('Wins, last 10'), 'Wins')
+  assert.equal(shortLabelOf('Goals, last 10'), 'Goals')
+  assert.equal(shortLabelOf('Hits / game'), 'Hits')
+  assert.equal(shortLabelOf('Takeaways + INT / game'), 'Takeaways + INT')
+  assert.equal(shortLabelOf('Goal share'), 'Goal share')
+})
+
+void test('rail tile key is the short label and L10', () => {
+  assert.equal(railTileKey('Goal share'), 'Goal share · L10')
+  assert.equal(railTileKey('Wins, last 10'), 'Wins · L10')
+})
+
+void test('rail metric: value, short unit, season', () => {
+  assert.deepEqual(
+    railMetric({ metricLabel: 'Goals, last 10', value: '6', seasonText: 'season 0.3/g' }),
+    { value: '6', unit: 'G', season: 'season 0.3/g' },
+  )
+  assert.deepEqual(
+    railMetric({ metricLabel: 'Hits / game', value: '7.4', seasonText: 'season 4.0' }),
+    { value: '7.4', unit: 'hits/g', season: 'season 4.0' },
+  )
+  assert.equal(
+    railMetric({ metricLabel: 'Plus/minus / game', value: '+1.5', seasonText: 'season +0.2' }).unit,
+    '+/-',
+  )
+  assert.equal(
+    railMetric({ metricLabel: 'Takeaways + INT / game', value: '3.1', seasonText: 'season 2.0' })
+      .unit,
+    'TK+INT/g',
+  )
+  // An unknown label has no unit, not a wrong one.
+  assert.equal(railMetric({ metricLabel: 'Odd', value: '1', seasonText: 's' }).unit, '')
+})
+
+void test('chips: the first club line leads, then hot and cold counts', () => {
+  const ins: Insights = {
+    club: [
+      sample({ key: 'a', group: 'club' }),
+      sample({ key: 'b', group: 'club', metricLabel: 'Wins, last 10', value: '4' }),
+    ],
+    hot: [sample({ key: 'h1', group: 'hot' }), sample({ key: 'h2', group: 'hot' })],
+    cold: [sample({ key: 'c1', group: 'cold' })],
+  }
+  assert.deepEqual(insightChips(ins), {
+    lead: { label: 'Goal share', value: '48.3%', arrow: '↓', tone: 'bad' },
+    hot: 2,
+    cold: 1,
+  })
+})
+
+void test('chips: zero counts stay zero (the bar leaves them out); no club line means no lead', () => {
+  const c = insightChips({
+    club: [],
+    hot: [sample({ key: 'h', group: 'hot', direction: 'up', tone: 'good' })],
+    cold: [],
+  })
+  assert.equal(c?.lead, null)
+  assert.equal(c?.hot, 1)
+  assert.equal(c?.cold, 0)
+})
+
+void test('chips: nothing at all gives null', () => {
+  assert.equal(insightChips({ club: [], hot: [], cold: [] }), null)
 })
