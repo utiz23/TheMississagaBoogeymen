@@ -315,22 +315,40 @@ function playerLines(players: readonly InsightPlayerGame[]): {
     if (list.length < INSIGHT_MIN_GAMES) continue
     const games = [...list].sort(byTime)
     const name = games[games.length - 1]?.name ?? String(playerId)
+    // Plus/minus is a fallback (Lead 12-14, after the live preview): its |diff| scale beat the
+    // ratio stats and hid the clearer moves (Stick's hits +85%, Erb's goals -80%).
     let top: PlayerCandidate | null = null
+    let pm: PlayerCandidate | null = null
     for (const stat of PLAYER_STAT_ORDER) {
       const c = playerCandidate(name, playerId, stat, games)
-      if (c && (!top || c.strength > top.strength + EPS)) top = c
+      if (!c) continue
+      if (stat === 'plusMinus') pm = c
+      else if (!top || c.strength > top.strength + EPS) top = c
     }
-    if (top) best.push(top)
+    const chosen = top ?? pm
+    if (chosen) best.push(chosen)
   }
 
+  const isPm = (c: PlayerCandidate) => c.line.key.includes('plusMinus')
   const rank = (a: PlayerCandidate, b: PlayerCandidate) =>
-    b.strength - a.strength || a.name.localeCompare(b.name) || a.line.key.localeCompare(b.line.key)
-  const pick = (group: 'hot' | 'cold') =>
-    best
-      .filter((c) => c.line.group === group)
-      .sort(rank)
-      .slice(0, MAX_PLAYER_LINES_PER_GROUP)
-      .map((c) => c.line)
+    Number(isPm(a)) - Number(isPm(b)) ||
+    b.strength - a.strength ||
+    a.name.localeCompare(b.name) ||
+    a.line.key.localeCompare(b.line.key)
+  // At most one plus/minus line on the whole list, so two lines never read the same.
+  let pmShown = false
+  const pick = (group: 'hot' | 'cold') => {
+    const out: InsightLine[] = []
+    for (const c of best.filter((x) => x.line.group === group).sort(rank)) {
+      if (out.length >= MAX_PLAYER_LINES_PER_GROUP) break
+      if (isPm(c)) {
+        if (pmShown) continue
+        pmShown = true
+      }
+      out.push(c.line)
+    }
+    return out
+  }
   return { hot: pick('hot'), cold: pick('cold') }
 }
 

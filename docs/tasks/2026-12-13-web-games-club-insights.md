@@ -95,3 +95,4 @@ Stop and write "Blocked" in the Log when:
 - **Got:**
 - **Compared with claim:**
 - **Verdict:**
+- 2026-12-14 Lead4: Lead checks re-run (db 7/7, web 1265/1265, typecheck, prettier); paths all in May edit. Live preview (read-only DB): plus/minus outranked clearer moves (Stick hits +85%, Erb goals -80%) and gave 2 same-text cold lines. Lead fix: plus/minus = fallback only, max 1 plus/minus line; +2 tests (web 1267/1267). Preview lines match hand queries (Stick hits 7.4 vs 4.0, MrHomiecide 6 goals L10 vs 0.31/g, Erb 1 vs 0.50/g, Silky hits 0.7 vs 2.99, club goal share 48.3 vs 58.4, wins 4 vs 62%); 3s shows 2 lines, dev none. Waits for the operator's look OK. Resume: operator gate, then merge + `web` deploy.

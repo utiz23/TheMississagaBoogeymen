@@ -180,6 +180,28 @@ void test('positive plus/minus move is hot', () => {
   assert.equal(l.value, '+2.0')
 })
 
+void test('plus/minus is a fallback: a clear ratio-stat move wins over a bigger plus/minus move', () => {
+  // Stick case (live 12-14): hits 4.0 -> 7.4 (+85%) and plus/minus +0.8 -> -1.1. Hits must win.
+  const g = player(
+    3,
+    'Stick',
+    { hits: series(120, 74, 40), plusMinus: [...spread(24, 30), ...spread(-11, 10)] },
+    40,
+  )
+  const ls = lines(g)
+  assert.equal(ls.length, 1)
+  assert.equal(ls[0]?.metricLabel, 'Hits / game')
+  assert.equal(ls[0]?.group, 'hot')
+})
+
+void test('at most one plus/minus line on the whole list', () => {
+  const pmOnly = (id: number, name: string) =>
+    player(id, name, { plusMinus: [...spread(10, 10), ...spread(-20, 10)] }, 20)
+  const r = buildInsights({ players: [...pmOnly(4, 'A'), ...pmOnly(5, 'B')], club: [] })
+  const pm = [...r.hot, ...r.cold].filter((l) => l.key.endsWith(':plusMinus'))
+  assert.equal(pm.length, 1)
+})
+
 // ── Players: thresholds, each at the line and just under it ─────────────────────────────────
 
 // For a stat with `n = 20` games, the move is (win - prior) / 20 a game.
