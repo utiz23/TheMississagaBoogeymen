@@ -48,7 +48,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - **How it was checked (commands, numbers):** `pnpm --filter @eanhl/worker typecheck` clean; `pnpm --filter @eanhl/worker build` then `node --test dist/ingest-opponents.test.js`: 4/4 pass (fake clock: asked on passes 1-4, skipped on the next 280 passes, asked again at exactly 24 h, one skip-start signal per window, good club never skipped, success resets); prettier clean on both files.
 - **Tried, no gain:** none.
 - **Not done:** deploy (operator step). The test is not wired into `pnpm test` (that runs only the DB-backed suite); run it with `node --test dist/ingest-opponents.test.js` after build.
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+- **Git state:** branch, last commit, branch work/opponent-info-backoff, rebased on `main` at a77499b9, checks pass
 
 ## Verifier result (Verifier fills)
 
