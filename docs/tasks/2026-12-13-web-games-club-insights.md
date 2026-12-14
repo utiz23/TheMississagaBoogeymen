@@ -2,7 +2,7 @@
 
 Guide: `docs/operations/workflow-v2.md`.
 
-- **State:** Merged
+- **State:** Deployed
 - **Lane:** Web + Queries
 - **Risk:** medium (a new live-data read on a public page; web only, no schema change)
 - **Slug:** games-club-insights (branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`)
@@ -99,3 +99,4 @@ Stop and write "Blocked" in the Log when:
 - 2026-12-14 task agent: State Running again for look D (club tiles + Hot/Cold columns); built on Lead commit 9ec63c6a. Resume: run checks, rebase, Verify.
 - 2026-12-14 task agent: look D done: club stat tiles (2-col, 1-col below sm), Hot/Cold side-by-side columns, details kept; `tileKey` added to the view model, +2 tests. db 7/7, typecheck clean, web test:unit 1269/1269, prettier clean. State = Verify. Resume: Lead preview of look D, operator gate.
 - 2026-12-14 Lead4: look D (operator pick) re-checked (db 7/7, web 1269/1269, typecheck, prettier; paths in May edit) and previewed on live data read-only (desktop, 375 px, open panels). Operator: "yes merge and deploy it". Merged ff to main at 0824587a. Resume: `web` deploy.
+- 2026-12-14 Lead4: `web` deployed on Hotel-Echo at d43257da (rollback `:rollback-he-2026-12-14-pre-club-insights`); smoke: /, /games, 3s, dev all 200; section on /games and 3s, none on dev; no insight errors. Done.
