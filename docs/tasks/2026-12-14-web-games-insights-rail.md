@@ -75,7 +75,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - 2026-12-14 task agent: `club-insights.tsx` now exports `ClubInsightsRail` + `ClubInsightsFold` (old `ClubInsights` removed); new `club-insights-rail.css` (1680px media query); `games/page.tsx` wrapper `relative`, rail first child, fold in the old slot.
 - 2026-12-14 task agent: tests added. Note: the task names `club-insights.test.tsx`, but that file does not exist and `test:unit` only runs `*.test.ts`; the render tests went into the existing `club-insights.test.ts` (they transpile the .tsx with TypeScript into node_modules/.cache, then renderToStaticMarkup).
 - 2026-12-14 task agent: checks green (see Report). Rebased on main. State = Verify.
-  - 2026-12-14 task agent: Lead fix: in the rail only, zero-value bar labels are hidden (non-zero kept; fold and full panel unchanged); render test added; typecheck, test:unit (1274 pass), prettier green.
+  - 2026-12-14 task agent: Lead fix: in the rail only, zero-value bar labels are hidden (non-zero kept; fold and full panel unchanged); render test added; typecheck, test:unit (1274 pass), prettier green. - 2026-12-14 task agent: Lead fix 2: rail only, dropped all per-bar value labels and the season text label on the average line (dashed line, tooltips and numbers block kept); test updated; typecheck, test:unit, prettier green.
     Resume: Lead takes screenshots at 1720 / 1440 / 390 px on a live-data preview.
 
 ## Report (task agent fills when state = Verify)

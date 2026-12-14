@@ -33,9 +33,6 @@ const TONE_TEXT: Record<Tone, string> = {
   neutral: 'text-zinc-400',
 }
 
-/** A bar label that is a zero: "0", "0.0", "-0". */
-const ZERO_TEXT = /^-?0(\.0+)?$/
-
 const NO_MARKER = 'list-none [&::-webkit-details-marker]:hidden'
 
 /** The last-10 bars under a tile or a row. */
@@ -44,7 +41,7 @@ function DetailPanel({ row, compact = false }: { row: InsightRowView; compact?: 
     <div className={`border-t border-border-subtle pb-3 pt-2.5 ${compact ? 'px-2' : 'px-3'}`}>
       <p className="text-[13px] text-zinc-400">{row.summary}</p>
       <div
-        className={`relative mb-1 mt-6 flex items-end border-b border-border ${compact ? 'h-[72px] gap-[3px]' : 'h-[90px] gap-[5px]'}`}
+        className={`relative mb-1 flex items-end border-b border-border ${compact ? 'mt-2 h-[72px] gap-[3px]' : 'mt-6 h-[90px] gap-[5px]'}`}
         role="img"
         aria-label={`${row.metricLabel}: last ${row.bars.length} games against the season`}
       >
@@ -52,9 +49,12 @@ function DetailPanel({ row, compact = false }: { row: InsightRowView; compact?: 
           className="pointer-events-none absolute inset-x-0 border-t border-dashed border-zinc-500"
           style={{ bottom: `${row.seasonLinePct}%` }}
         >
-          <span className="absolute -top-2 left-0 bg-surface pr-1 text-[10px] text-zinc-400">
-            {row.seasonText}
-          </span>
+          {/* The rail is too narrow for the label: it would sit across the bars. */}
+          {!compact && (
+            <span className="absolute -top-2 left-0 bg-surface pr-1 text-[10px] text-zinc-400">
+              {row.seasonText}
+            </span>
+          )}
         </div>
         {row.bars.map((bar, i) => (
           <div
@@ -63,11 +63,9 @@ function DetailPanel({ row, compact = false }: { row: InsightRowView; compact?: 
             style={{ height: `${bar.heightPct}%` }}
             title={compact ? bar.label : undefined}
           >
-            {/* In the narrow rail a zero label would sit on the baseline and on its neighbours. */}
-            {!(compact && ZERO_TEXT.test(bar.text)) && (
-              <i
-                className={`absolute inset-x-0 -top-4 text-center font-normal not-italic text-zinc-400 ${compact ? 'text-[9px]' : 'text-[10.5px]'}`}
-              >
+            {/* The rail is too narrow for per-bar labels (they overlap); its bars have tooltips. */}
+            {!compact && (
+              <i className="absolute inset-x-0 -top-4 text-center text-[10.5px] font-normal not-italic text-zinc-400">
                 {bar.text}
               </i>
             )}

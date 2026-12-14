@@ -212,15 +212,16 @@ void test('nothing renders when there are no lines', async () => {
   assert.equal(fold, '')
 })
 
-void test('in the rail a zero bar has no label; the full panel keeps it', async () => {
-  // `line()` bars: the first is 0, the others are 2, 4 ... 18.
+void test('in the rail the bars have no value labels and no season label; the full panel keeps both', async () => {
   const { rail, fold } = await render({ ...EMPTY, hot: [line({ key: 'h', group: 'hot' })] })
-  const labels = (html: string) =>
-    [...html.matchAll(/<i class="[^"]*not-italic[^"]*">([^<]*)<\/i>/g)].map((m) => m[1])
-  const railLabels = labels(rail)
-  assert.ok(!railLabels.includes('0'))
-  assert.ok(railLabels.includes('18'))
-  assert.equal(railLabels.length, 9)
-  assert.equal(labels(fold).filter((t) => t === '0').length, 1)
-  assert.equal(labels(fold).length, 10)
+  const labels = (html: string) => [...html.matchAll(/<i class="[^"]*not-italic[^"]*">/g)].length
+  assert.equal(labels(rail), 0)
+  assert.equal(labels(fold), 10)
+  // The dashed season line stays in both; its text label only in the full panel.
+  assert.ok(rail.includes('border-dashed'))
+  assert.ok(!rail.includes('text-[10px] text-zinc-400'))
+  assert.ok(fold.includes('text-[10px] text-zinc-400'))
+  // The numbers block stays in the rail, and the bars keep their tooltips.
+  assert.ok(rail.includes('season games'))
+  assert.ok(rail.includes('title="Opp1"'))
 })
