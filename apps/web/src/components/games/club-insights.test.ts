@@ -222,6 +222,6 @@ void test('in the rail the bars have no value labels and no season label; the fu
   assert.ok(!rail.includes('text-[10px] text-zinc-400'))
   assert.ok(fold.includes('text-[10px] text-zinc-400'))
   // The numbers block stays in the rail, and the bars keep their tooltips.
-  assert.ok(rail.includes('season games'))
+  assert.ok(rail.includes('<dt>season</dt>'))
   assert.ok(rail.includes('title="Opp1"'))
 })
