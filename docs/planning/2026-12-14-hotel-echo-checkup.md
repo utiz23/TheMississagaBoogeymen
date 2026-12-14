@@ -44,3 +44,18 @@ Status: active. Owner: Lead4. Operator asked 2026-12-14: "lets start a hotel ech
 | H7  | Monthly check-up: this sweep + updates + reboot on a no-game morning                                                         | the pin loss and 71 updates went unseen                | none                           | operator picks the day         |
 
 Not a fix, the operator's choice: the iPhone has been offline in Tailscale for 182 days (remove it if it is not used).
+
+## Done later on 2026-12-14 (operator: "next HE fixes approved, you can install what you need")
+
+- H3: 20 old `.env.bak-*` moved to `~/eanhl-env-archive/` (mode 700); the newest 3 stay in the repo folder.
+- H4: `smartmontools` installed. SSD (ADATA SU630): SMART PASSED, remaining life 94%, 13,761 power-on hours,
+  0 program fails. Read it again at each monthly check-up (`sudo smartctl -A /dev/sda`).
+- H6: `/etc/docker/daemon.json` = json-file, max-size 10m, max-file 3; Docker restarted 06:52 and all 9 containers
+  recreated (db first, healthy). All 9 show the limit. Healthchecks sent a "down" email for the ~1 min gap (expected).
+- H1: task `docs/tasks/2026-12-14-worker-opponent-info-backoff.md`, agent building.
+- H5: BLOCKED. The server's B2 key has writeFiles + deleteFiles but no readFiles/listFiles, so nothing can download
+  a backup from the server. The operator must make a read-only key (readFiles + listFiles, bucket
+  `eanhl-backups-asdf`). Also: the server key can DELETE backups; B2 lifecycle rules already expire old copies, so a
+  new key with writeFiles only (no deleteFiles) would be safer. Both are operator steps in the B2 web console.
+- H7: monthly check-up = the first Monday of each month, early morning (no games), by the Lead: this sweep, SMART,
+  updates, reboot if needed.
