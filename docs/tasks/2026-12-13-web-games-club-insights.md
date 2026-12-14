@@ -78,6 +78,7 @@ Stop and write "Blocked" in the Log when:
 - 2026-12-13 Lead4: task written from the approved spec and plan; State Ready. Resume: plan Task 1.
 - 2026-12-13 task agent: started; worktree + branch work/games-club-insights made from main. Resume: plan Task 1.
 - 2026-12-13 task agent: Task 1 done (queries + 7 tests pass). Resume: plan Task 2.
+- 2026-12-13 task agent: Task 2 done (rules + 37 tests pass, typecheck clean). Resume: plan Task 3.
 
 ## Report (task agent fills when state = Verify)
 
