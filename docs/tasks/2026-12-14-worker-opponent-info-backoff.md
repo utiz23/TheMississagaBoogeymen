@@ -1,6 +1,6 @@
 # Task: Worker skips an opponent club whose clubs/info keeps failing (H1)
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Worker
 - **Risk:** low (opponent names and logos only; match ingest untouched)
 - **Slug:** opponent-info-backoff (branch `work/opponent-info-backoff`, worktree `.claude/worktrees/opponent-info-backoff`)
@@ -40,13 +40,14 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Log
 
 - 2026-12-14 Lead4: written.
+- 2026-12-14 task agent: built `OpponentInfoBackoff` in `ingest-opponents.ts` + test; checks green; state Verify.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
+- **What changed (visible effect):** `fetchAndStoreOpponentClubs` skips a club for 24 h after its 4th failed clubs/info attempt (throw or empty answer), in memory, keyed by title slug + club id. One `skipping clubs/info ... for 24 h` warning when a skip window starts; none per pass. After 24 h one attempt is allowed; failure re-blocks for 24 h; success clears the club. Skipped clubs are filtered before `throttle()`/fetch. Match ingest untouched.
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/worker typecheck` clean; `pnpm --filter @eanhl/worker build` then `node --test dist/ingest-opponents.test.js`: 4/4 pass (fake clock: asked on passes 1-4, skipped on the next 280 passes, asked again at exactly 24 h, one skip-start signal per window, good club never skipped, success resets); prettier clean on both files.
+- **Tried, no gain:** none.
+- **Not done:** deploy (operator step). The test is not wired into `pnpm test` (that runs only the DB-backed suite); run it with `node --test dist/ingest-opponents.test.js` after build.
 - **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
 
 ## Verifier result (Verifier fills)
