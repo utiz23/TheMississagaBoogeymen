@@ -1,6 +1,6 @@
 # Task: Club insights move to a left rail on /games (like the player page)
 
-- **State:** Verify
+- **State:** Merged 2026-12-14; `web` deploy (operator: "deploy web with partners and the rail")
 - **Lane:** Web
 - **Risk:** low (layout only; no rule, query or number changes)
 - **Slug:** games-insights-rail (branch `work/games-insights-rail`, worktree `.claude/worktrees/games-insights-rail`)
@@ -77,6 +77,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 - 2026-12-14 task agent: checks green (see Report). Rebased on main. State = Verify.
   - 2026-12-14 task agent: Lead fix: in the rail only, zero-value bar labels are hidden (non-zero kept; fold and full panel unchanged); render test added; typecheck, test:unit (1274 pass), prettier green. - 2026-12-14 task agent: Lead fix 2: rail only, dropped all per-bar value labels and the season text label on the average line (dashed line, tooltips and numbers block kept); test updated; typecheck, test:unit, prettier green.
     Resume: Lead takes screenshots at 1720 / 1440 / 390 px on a live-data preview.
+- 2026-12-14 Lead4: screenshots OK (labels fixed), rebased, web 1280 pass, merged ff.
 
 ## Report (task agent fills when state = Verify)
 

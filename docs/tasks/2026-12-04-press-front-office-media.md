@@ -1,6 +1,6 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Verify (task agent 2026-12-14: rebased again on `main`, Halberd excluded, checks pass; operator approved 12-14; task agent 2026-12-07: done, rebased on `main`, checks pass; was Running; was Ready: operator 2026-12-07: "start the build that lets reporters question the front office"; Lead defaults for 2-4 stand)
+- **State:** Merged 2026-12-14; `frontoffice` deploy in TRIAL (`FO_MEDIA_MODE=trial`; operator: "trial first")
 - **Helper model:** Opus (safety boundary + design)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)
@@ -84,6 +84,7 @@ Reporters put questions to the front office in public, and the front office answ
 - Private negotiation state never enters (F14 boundary tests extend to this).
 - Front office stays clean (no swearing); reporters keep their own rules.
 - Memory: a scene can create a storyline; a rumour is never stored as a fact.
+- 2026-12-14 Lead4: real-model samples x2 ($0.16), play-along leak fixed (`002e7a74`); rebase conflict in front-office-main.ts (send-down import vs media import) resolved keeping both; discord 2224 pass; merged ff.
 
 ## Report (task agent fills when state = Verify)
 

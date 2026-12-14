@@ -1,6 +1,6 @@
 # Task: Partners block on the player page (line chemistry A4)
 
-- **State:** Verify
+- **State:** Merged 2026-12-14; `web` deploy (operator OK)
 - **Lane:** Queries + Web
 - **Risk:** low-medium (new read-only numbers on a member page)
 - **Slug:** player-partners (branch `work/player-partners`, worktree `.claude/worktrees/player-partners`)
@@ -53,6 +53,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-14 Lead4: written.
 - 2026-12-14 task agent: branch `work/player-partners`. Query `chemistry-partners.ts`, sheet `partners-sheet.tsx`, PRT rail entry done. Live read-only comparison done (Report). State = Verify.
+- 2026-12-14 Lead4: Verifier PASS (independent SQL, 6s, Stick Menace + Ordinary_Samich, counts exact, rates within 0.01). Screenshots sent. Accepted: partners-model.ts outside May edit (test runner needs .ts); goalie games in neither side; W-L-OTL. Rebased, query tests 11, web 1284, merged ff.
 
 ## Report (task agent fills when state = Verify)
 
