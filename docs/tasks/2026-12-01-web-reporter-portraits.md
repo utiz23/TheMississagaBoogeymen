@@ -1,6 +1,6 @@
 # Task: Reporter portraits on the site and as the Discord bot avatars
 
-- **State:** Verify
+- **State:** Merged 2026-12-14 (`8db44c84`); `web` deploy approved ("deploy portraits")
 - **Lane:** Web (`apps/web/`) + Discord (one small CLI in `apps/discord/`)
 - **Risk:** low-medium (public images; no data change; the bot avatar change is a live write)
 - **Slug:** reporter-portraits (branch `work/reporter-portraits`, worktree `.claude/worktrees/reporter-portraits`)
@@ -85,6 +85,7 @@ only the latest Resume line).
   badge still works. All checks re-run green (see Report).
   Resume: the Lead takes the screenshots on port 3001, the operator looks at them, then merge and
   deploy `web`.
+- 2026-12-14 Lead4: rebased on main, checks re-run (web 1269, discord 2162, typecheck clean), merged ff `8db44c84`. Operator: "deploy portraits". Avatar CLI real run still needs its own OK.
 
 ## Report (task agent fills when state = Verify)
 

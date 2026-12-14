@@ -1,6 +1,6 @@
 # Task: Send-down threat: Bunk or Ray warns a slumping good player about the Oregon Outlaws
 
-- **State:** Verify
+- **State:** Merged 2026-12-14 (`4e77918c`); operator OKd the 4 lines ("OK these 4 send-down lines")
 - **Lane:** Discord (front office) + Queries (read-only form check)
 - **Risk:** medium (public lines about real teammates' form)
 - **Slug:** fo-send-down (branch `work/fo-send-down`)
@@ -51,6 +51,7 @@ used for "call-ups"). One short line in voice, in #chel or in his goal thread, a
   `FO_LIVE_CHANNEL_ID` (#chel) in live mode, `FO_TEST_CHANNEL_ID` in trial: the same channel as Ray's talks post
   and the goal starter. Trial still posts only for the GM's own player. Trigger rules not changed. Not pushed,
   not merged, not deployed. Resume: Verifier, then operator gate (sample lines) before merge.
+- 2026-12-14 Lead4: rebased, checks re-run (db front-office tests 53, discord 2160, typecheck clean), merged ff `4e77918c`. Operator: "OK these 4 send-down lines". Posts under FO_MODE=live in #chel.
 
 ## Report
 
