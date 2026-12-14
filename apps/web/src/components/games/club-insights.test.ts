@@ -211,3 +211,16 @@ void test('nothing renders when there are no lines', async () => {
   assert.equal(rail, '')
   assert.equal(fold, '')
 })
+
+void test('in the rail a zero bar has no label; the full panel keeps it', async () => {
+  // `line()` bars: the first is 0, the others are 2, 4 ... 18.
+  const { rail, fold } = await render({ ...EMPTY, hot: [line({ key: 'h', group: 'hot' })] })
+  const labels = (html: string) =>
+    [...html.matchAll(/<i class="[^"]*not-italic[^"]*">([^<]*)<\/i>/g)].map((m) => m[1])
+  const railLabels = labels(rail)
+  assert.ok(!railLabels.includes('0'))
+  assert.ok(railLabels.includes('18'))
+  assert.equal(railLabels.length, 9)
+  assert.equal(labels(fold).filter((t) => t === '0').length, 1)
+  assert.equal(labels(fold).length, 10)
+})

@@ -33,6 +33,9 @@ const TONE_TEXT: Record<Tone, string> = {
   neutral: 'text-zinc-400',
 }
 
+/** A bar label that is a zero: "0", "0.0", "-0". */
+const ZERO_TEXT = /^-?0(\.0+)?$/
+
 const NO_MARKER = 'list-none [&::-webkit-details-marker]:hidden'
 
 /** The last-10 bars under a tile or a row. */
@@ -60,11 +63,14 @@ function DetailPanel({ row, compact = false }: { row: InsightRowView; compact?: 
             style={{ height: `${bar.heightPct}%` }}
             title={compact ? bar.label : undefined}
           >
-            <i
-              className={`absolute inset-x-0 -top-4 text-center font-normal not-italic text-zinc-400 ${compact ? 'text-[9px]' : 'text-[10.5px]'}`}
-            >
-              {bar.text}
-            </i>
+            {/* In the narrow rail a zero label would sit on the baseline and on its neighbours. */}
+            {!(compact && ZERO_TEXT.test(bar.text)) && (
+              <i
+                className={`absolute inset-x-0 -top-4 text-center font-normal not-italic text-zinc-400 ${compact ? 'text-[9px]' : 'text-[10.5px]'}`}
+              >
+                {bar.text}
+              </i>
+            )}
           </div>
         ))}
       </div>
