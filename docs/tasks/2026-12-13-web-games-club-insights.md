@@ -2,7 +2,7 @@
 
 Guide: `docs/operations/workflow-v2.md`.
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Web + Queries
 - **Risk:** medium (a new live-data read on a public page; web only, no schema change)
 - **Slug:** games-club-insights (branch `work/games-club-insights`, worktree `.claude/worktrees/games-club-insights`)
@@ -76,6 +76,8 @@ Stop and write "Blocked" in the Log when:
 ## Log
 
 - 2026-12-13 Lead4: task written from the approved spec and plan; State Ready. Resume: plan Task 1.
+- 2026-12-13 task agent: started; worktree + branch work/games-club-insights made from main. Resume: plan Task 1.
+- 2026-12-13 task agent: Task 1 done (queries + 7 tests pass). Resume: plan Task 2.
 
 ## Report (task agent fills when state = Verify)
 
