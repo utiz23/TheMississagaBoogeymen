@@ -94,11 +94,9 @@ export const DISCORD_SCOPES = ['identify'] as const
  *
  * Better Auth matches this list by exact string against the request path
  * (`disabledPaths.includes(path)`, checked against 1.6.33 and 1.7.30). A pattern
- * such as `/reset-password/:token` therefore matches only that literal URL and
- * does NOT close `/reset-password/<real token>`. That GET only redirects (it
- * never signs anyone in) and no reset token can exist while the email
- * endpoints above are closed, so it stays open here; closing it would need a
- * prefix check in `app/api/auth/[...all]/route.ts`.
+ * such as `/reset-password/:token` would match only that literal URL, so the
+ * reset callback (`/reset-password/<token>`) is closed by `isClosedAuthPrefix`
+ * in `app/api/auth/[...all]/route.ts` instead.
  */
 export const DISABLED_AUTH_PATHS = [
   '/sign-up/email',
@@ -121,6 +119,14 @@ export const DISABLED_AUTH_PATHS = [
   '/send-verification-email',
   '/verify-email',
 ] as const
+
+/** Path prefixes closed in the route handler, because the exact-match list cannot hold a token. */
+export const CLOSED_AUTH_PREFIXES = ['/api/auth/reset-password/'] as const
+
+/** True when a request path (any method) falls under a closed prefix: the route answers 404. */
+export function isClosedAuthPrefix(pathname: string): boolean {
+  return CLOSED_AUTH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
 
 /** Session length: signed in for 30 days, renewed at most daily while active. */
 export const SESSION_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 30

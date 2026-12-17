@@ -1,3 +1,4 @@
+import { MIN_TOKEN_LENGTH } from './discord/internal-token.ts'
 import { cameThroughPublicTunnel } from './live-events/handler.ts'
 
 /**
@@ -12,8 +13,8 @@ import { cameThroughPublicTunnel } from './live-events/handler.ts'
  * Nothing here reads or logs the token.
  */
 
-/** Server tokens shorter than this refuse every request. (The live token is 64 long.) */
-export const INTERNAL_TOKEN_MIN_LENGTH = 32
+/** Server tokens shorter than this refuse every request: one source, `internal-token.ts`. */
+export const INTERNAL_TOKEN_MIN_LENGTH = MIN_TOKEN_LENGTH
 
 type Env = Readonly<Record<string, string | undefined>>
 

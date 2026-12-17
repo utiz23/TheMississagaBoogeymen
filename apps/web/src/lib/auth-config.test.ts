@@ -11,6 +11,7 @@ import { betterAuth } from 'better-auth'
 import { memoryAdapter } from 'better-auth/adapters/memory'
 import {
   DISABLED_AUTH_PATHS,
+  isClosedAuthPrefix,
   DISCORD_SCOPES,
   customDiscordAvatar,
   loginErrorMessage,
@@ -104,6 +105,25 @@ void test('the real Better Auth handler answers 404 on the closed paths', async 
   assert.equal(await probe('POST', '/update-user'), 404)
   assert.equal(await probe('POST', '/sign-in/email'), 404)
   assert.notEqual(await probe('GET', '/get-session'), 404)
+})
+
+void test('the reset-password callback is closed by prefix, other paths are untouched', () => {
+  assert.equal(isClosedAuthPrefix('/api/auth/reset-password/abc123'), true)
+  assert.equal(isClosedAuthPrefix('/api/auth/reset-password/'), true)
+  assert.equal(isClosedAuthPrefix('/api/auth/callback/discord'), false)
+  assert.equal(isClosedAuthPrefix('/api/auth/sign-in/social'), false)
+  assert.equal(isClosedAuthPrefix('/api/auth/get-session'), false)
+  assert.equal(isClosedAuthPrefix('/api/auth/reset-passwordx'), false)
+})
+
+void test('the auth route answers 404 for a closed prefix on every method, before Better Auth', () => {
+  const src = readFileSync(new URL('../app/api/auth/[...all]/route.ts', import.meta.url), 'utf8')
+  const gate = src.indexOf('isClosedAuthPrefix(new URL(request.url).pathname)')
+  const handler = src.indexOf('toNextJsHandler(getAuth())')
+  assert.ok(gate !== -1 && handler !== -1 && gate < handler)
+  for (const m of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE']) {
+    assert.ok(src.includes(`export const ${m} = handle('${m}')`), `${m} goes through handle()`)
+  }
 })
 
 void test('login errors come from a fixed dictionary, never the raw code', () => {

@@ -3,8 +3,8 @@ import { timingSafeEqual } from 'node:crypto'
 /** Header the discord service sends to the internal routes. */
 export const INTERNAL_TOKEN_HEADER = 'x-internal-token'
 
-/** Shorter server tokens are treated as unset: refuse everyone. */
-const MIN_TOKEN_LENGTH = 16
+/** Shorter server tokens are treated as unset: refuse everyone. (Live token is 64 long.) */
+export const MIN_TOKEN_LENGTH = 32
 
 /**
  * Whether a request may reach /internal/discord/*. The Cloudflare tunnel
