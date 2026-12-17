@@ -1,6 +1,6 @@
 # Task: Web hardening: internal routes, unused login paths, admin-page test, live-events limit (S2–S4)
 
-- **State:** Verify
+- **State:** Merged 2026-12-17 (afe027bb; Lead re-ran typecheck + 1298/1298 unit tests; all /internal callers use WEB_INTERNAL_URL); web deploy waits for the operator OK
 - **Lane:** Web
 - **Risk:** medium (auth paths; bots use the internal routes)
 - **Slug:** sec-web-hardening (branch `work/sec-web-hardening`, worktree `.claude/worktrees/sec-web-hardening`)
