@@ -1,6 +1,6 @@
 # Task: Services stop using the database superuser; Postgres 16.16 (S6 + S7)
 
-- **State:** Verify (Verifier: PASS, runbook fixes needed)
+- **State:** Deployed 2026-12-17 07:06 CST (operator OK "approve both deploys"; 0094 on live; Postgres 16.16; all 6 services on eanhl_app; backup fixed 9ddcdd31 and passing 07:08)
 - **Lane:** DB + Ops (shared: `docker-compose.yml`)
 - **Risk:** high (every service's database login changes; database restart)
 - **Slug:** sec-db-roles (branch `work/sec-db-roles`, worktree `.claude/worktrees/sec-db-roles`)
@@ -97,3 +97,17 @@ Done: migration, compose, backup base image, `.env.example`, runbook. The throwa
   3. **Between merge and the switch:** HE only changes on `git pull`. But once HE pulls main (for any other deploy, e.g. S1-S4), every `docker compose` command there (even `ps`, `exec backup`, `logs`) fails with the `APP_DB_PASSWORD` error. And a `compose up -d` after that pull would recreate services on the new login before the role exists. Rule to add: do runbook steps 1-3 (backup, role, password in `.env`) BEFORE any pull of main on HE, or deploy the other S-tasks first. Putting `APP_DB_PASSWORD` in HE `.env` early is harmless with the old compose.
   4. Minor: rollback `git checkout <commit> -- docker-compose.yml` leaves the file staged/dirty and can block the next `git pull --ff-only`; add `git checkout HEAD -- docker-compose.yml` after the fix is merged back. Step 3 sources `.env` with `. ./.env`; fine if values have no spaces/special characters (the existing `.env` already works that way for compose).
   - Safe and complete: backup before change (fresh backup + manual dump + image rollback tags), role step is additive and does not touch services, login test before any restart, db restart with a version check, smoke test, rollback for services and image. Rollback of the role is correct.
+
+## Deploy record (Lead, 2026-12-17)
+
+- 07:05 named dump `manual/eanhl-pre-db-roles-2026-12-17.dump` (30.5 MB, lists); rollback tags
+  `*:rollback-he-2026-12-17-pre-db-roles` for 7 services and `postgres:rollback-he-2026-12-17-pre-16.16`.
+- 0094 applied on live from the main PC over SSH; `APP_DB_PASSWORD` (48) added to HE `.env`
+  (backup `.env.bak-2026-12-17-pre-db-roles`); login test `eanhl_app|off`.
+- Merged 5f03074d; HE pulled; backup image built; `db` recreated on 16.16, healthy in 12 s, 420 matches.
+- Runbook gap found live: `--profile frontoffice` on the CLI REPLACES `COMPOSE_PROFILES`, so discord, news and
+  press would have stayed on `eanhl`. Used all six `--profile` flags; checked every service's login user first.
+- Smoke: 10 `eanhl_app` connections, 0 auth/permission errors in 7 logs, worker cycle OK, site 200, admin → login.
+- Backup FAILED once (07:07): the restore test had no `eanhl_app` role for the dump's GRANT lines. Fixed in
+  9ddcdd31 (restore test creates the role; README restore steps too); 07:08 run passed (420/420, uploaded).
+- Not deleted yet: `.env.bak-2026-12-17-pre-db-roles` (600).
