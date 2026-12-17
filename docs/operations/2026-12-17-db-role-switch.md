@@ -178,7 +178,7 @@ Services only (login problem):
 
 ```bash
 git checkout <the previous commit> -- docker-compose.yml
-docker compose --profile frontoffice up -d --no-deps web worker discord news press frontoffice backup
+docker compose --profile backup --profile public --profile discord --profile news --profile press --profile frontoffice up -d --no-deps web worker discord news press frontoffice backup
 ```
 
 This leaves `docker-compose.yml` modified in the HE checkout. Before the next `git pull --ff-only`, run
