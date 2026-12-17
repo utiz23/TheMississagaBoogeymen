@@ -52,7 +52,11 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 ## Latest Verified Checkpoint
 
-**Now on HE (journal 2026-12):** **web at `7a024d7b`** (12-14: club insights in a LEFT RAIL on /games (folded bar
+**Security pass 12-17 ([review](docs/planning/2026-12-17-security-review.md)):** all 6 services log in as
+`eanhl_app` (not superuser; migration 0094; `APP_DB_PASSWORD` in HE `.env`), Postgres 16.16, Next 15.5.31,
+better-auth 1.7.30, `/internal/*` 404 through the tunnel, unused auth paths closed, backup script keeps tokens off
+argv (all services at `9ddcdd31`; rollback `:rollback-he-2026-12-17-pre-db-roles`). On HE, `--profile X` on the CLI
+REPLACES `COMPOSE_PROFILES`: name every profile. **Before that:** web at `7a024d7b` (12-14: club insights in a LEFT RAIL on /games (folded bar
 below 1680 px), Partners sheet on player pages, reporter portraits, Game Score page removed; rollback
 `:rollback-he-2026-12-14-pre-rail-partners`). **frontoffice:** send-down warning LIVE (Bunk, #chel, pings; first one
 12-14 to Joey, operator deleted it), media scenes in **TRIAL** (`FO_MEDIA_MODE=trial`, `/media` on Ray; rollback
@@ -128,8 +132,10 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Immediate Blockers
 
-- **B2 restore test (H5):** the HE B2 key cannot read or list (write + delete only). The operator must make a
-  read-only key (bucket `eanhl-backups-asdf`); safer: a server key without deleteFiles.
+- **B2 restore test (H5) + backup lock (O1):** the HE B2 key is write + delete. Operator: Object Lock on bucket
+  `eanhl-backups-asdf` (governance, 30 days) + a read-only key in HE `~/.config/eanhl/b2-restore.env`; then the Lead
+  runs the restore test. Also operator: Cloudflare rate rule for `/api/v1/*` (O2), Tailscale key expiry off for
+  hotel-echo (expires 2027-03-02, O3).
 
 ## Next 1-3 Actions
 
@@ -137,6 +143,7 @@ Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operat
 
 1. **Media scenes trial:** watch one game night in the test channel (automatic night scene 3-20 h after the last
    game; `/media` on Ray); then the operator's live OK (`FO_MEDIA_MODE=live`, `.env` backup first).
-2. **Waiting on the operator:** cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14);
-   B2 read-only key (H5). Monthly HE check-up: first Monday, early morning (H7).
+2. **Waiting on the operator:** O1–O3 (see blockers); a Discord sign-in after the 12-17 deploy (better-auth 1.7);
+   cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Check the 12-18 03:00 backup, then
+   delete HE `.env.bak-2026-12-17-pre-db-roles` with OK. Monthly HE check-up: first Monday, early morning (H7).
 3. **Built, Lead next:** Card A + game-day questions (real-model run, then press/news deploy OK).

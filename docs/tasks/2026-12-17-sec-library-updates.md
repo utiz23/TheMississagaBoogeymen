@@ -1,6 +1,6 @@
 # Task: Library security updates (S1)
 
-- **State:** Merged 2026-12-17 (5f032f00; Lead re-ran typecheck web/worker/discord, web 1298/1298, discord 2224/2224, auth-config 12/12 on main+S2–S4); deploy of web, worker, discord, news, press, frontoffice waits for the operator OK
+- **State:** Deployed 2026-12-17 ~07:20 CST (merged 5f032f00; operator OK "approve both deploys"; smoke passed; Discord sign-in check by the operator pending)
 - **Lane:** Shared (package files + lockfile)
 - **Risk:** medium (login library minor version jump; every Node service rebuilds)
 - **Slug:** sec-library-updates (branch `work/sec-library-updates`, worktree `.claude/worktrees/sec-library-updates`)
