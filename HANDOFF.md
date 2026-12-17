@@ -132,10 +132,10 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Immediate Blockers
 
-- **Backup lock (O1):** B2 restore test PASSED 12-17 (read-only key; `ops/nightly-backup/b2-restore-test.sh`;
-  420/420 matches). Object Lock is ON for `eanhl-backups-asdf` but default retention is still EMPTY: operator sets
-  30 days ("Object Lock: Enabled" link). Cloudflare `/api/v1/*` rule (O2, 10 s block) and Tailscale key expiry off
-  for hotel-echo (expires 2027-03-02, O3): operator.
+- **Security pass operator items:** O1 DONE (B2 restore test PASSED 12-17 with the read-only key,
+  `ops/nightly-backup/b2-restore-test.sh`; bucket default retention 30 days COMPLIANCE). O2 DONE (Cloudflare
+  `/api/v1/*` 50 per 10 s, 10 s block; no page fetches the feed). O3 OPEN: Tailscale key expiry off for hotel-echo
+  (expires 2027-03-02).
 
 ## Next 1-3 Actions
 
@@ -143,7 +143,7 @@ Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operat
 
 1. **Media scenes trial:** watch one game night in the test channel (automatic night scene 3-20 h after the last
    game; `/media` on Ray); then the operator's live OK (`FO_MEDIA_MODE=live`, `.env` backup first).
-2. **Waiting on the operator:** O1–O3 (see blockers); a Discord sign-in after the 12-17 deploy (better-auth 1.7);
+2. **Waiting on the operator:** O3 (see blockers); check a 12-18 B2 copy shows a lock date; a Discord sign-in after the 12-17 deploy (better-auth 1.7);
    cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Check the 12-18 03:00 backup, then
    delete HE `.env.bak-2026-12-17-pre-db-roles` with OK. Monthly HE check-up: first Monday, early morning (H7).
 3. **Built, Lead next:** Card A + game-day questions (real-model run, then press/news deploy OK).
