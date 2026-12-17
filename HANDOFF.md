@@ -145,6 +145,6 @@ Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operat
    game; `/media` on Ray); then the operator's live OK (`FO_MEDIA_MODE=live`, `.env` backup first).
 2. **Lead 12-18:** check the 03:00 backup and that its B2 copy shows a lock date, then (with OK) delete HE
    `.env.bak-2026-12-17-pre-db-roles`. **Operator:** a Discord sign-in after the 12-17 deploy (better-auth 1.7);
-   cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Check the 12-18 03:00 backup, then
-   delete HE `.env.bak-2026-12-17-pre-db-roles` with OK. Monthly HE check-up: first Monday, early morning (H7).
+   cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14).
+   Monthly HE check-up: first Monday, early morning (H7).
 3. **Built, Lead next:** Card A + game-day questions (real-model run, then press/news deploy OK).
