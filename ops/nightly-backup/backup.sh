@@ -12,6 +12,8 @@
 #
 # Run by hand:  docker compose exec backup backup.sh
 set -uo pipefail
+# Every file and folder this script makes is private: dumps 600, folders 700.
+umask 077
 
 KEEP_DAILY=${KEEP_DAILY:-14}
 KEEP_WEEKLY=${KEEP_WEEKLY:-8}
@@ -26,9 +28,25 @@ HC=${HC_PING_URL:-}
 
 log() { echo "[$(date '+%F %T %Z')] $*"; }
 
+# Escape a value for a curl config line: backslash and double quote get a
+# backslash; line breaks are dropped so a value can never add a second option.
+cq() {
+  local s=${1//$'\n'/}
+  s=${s//$'\r'/}
+  s=${s//\\/\\\\}
+  printf '%s' "${s//\"/\\\"}"
+}
+
+# Ping Healthchecks.io. $1 is the end of the URL ("", "/start" or "/fail"); the
+# rest are extra curl arguments (never secret). The URL holds the check's secret
+# id, so it goes to curl on stdin (curl -K -), not on the command line, where any
+# account on the host could read it in the process list.
 hc() {
+  local suffix=$1
+  shift
   [[ -n $HC ]] || return 0
-  curl -fsS -m 15 --retry 3 -o /dev/null "$@" || log "warning: could not reach Healthchecks.io"
+  curl -fsS -m 15 --retry 3 -o /dev/null -K - "$@" <<<"url = \"$(cq "$HC$suffix")\"" ||
+    log "warning: could not reach Healthchecks.io"
 }
 
 wait_for_db() {
@@ -169,10 +187,10 @@ prune() {
 # checks the SHA-1 we send, so a corrupted upload is rejected, not stored.
 upload_b2() {
   local file=$1 name=$2 auth api token bucket sha up attempt
-  # Key passed on stdin (curl -K -), not the command line, so it never shows up
-  # in the process list.
+  # Key and tokens go to curl on stdin (curl -K -), never on the command line, so
+  # they never show up in the process list.
   auth=$(curl -fsS -m 30 --retry 3 -K - https://api.backblazeb2.com/b2api/v2/b2_authorize_account \
-    <<<"user = \"$B2_KEY_ID:$B2_APP_KEY\"")
+    <<<"user = \"$(cq "$B2_KEY_ID:$B2_APP_KEY")\"")
   api=$(jq -r '.apiUrl' <<<"$auth")
   token=$(jq -r '.authorizationToken' <<<"$auth")
   bucket=$(jq -r '.allowed.bucketId // empty' <<<"$auth")
@@ -182,14 +200,14 @@ upload_b2() {
   fi
   sha=$(sha1sum "$file" | cut -d' ' -f1)
   for attempt in 1 2 3; do
-    if up=$(curl -fsS -m 30 -H "Authorization: $token" -d "{\"bucketId\":\"$bucket\"}" \
-      "$api/b2api/v2/b2_get_upload_url") &&
-      curl -fsS -m 900 -o /dev/null -X POST -T "$file" \
-        -H "Authorization: $(jq -r '.authorizationToken' <<<"$up")" \
+    if up=$(curl -fsS -m 30 -K - -d "{\"bucketId\":\"$bucket\"}" \
+      "$api/b2api/v2/b2_get_upload_url" <<<"header = \"Authorization: $(cq "$token")\"") &&
+      curl -fsS -m 900 -o /dev/null -X POST -T "$file" -K - \
         -H "X-Bz-File-Name: $name" \
         -H "Content-Type: application/octet-stream" \
         -H "X-Bz-Content-Sha1: $sha" \
-        "$(jq -r '.uploadUrl' <<<"$up")"; then
+        "$(jq -r '.uploadUrl' <<<"$up")" \
+        <<<"header = \"Authorization: $(cq "$(jq -r '.authorizationToken' <<<"$up")")\""; then
       log "    uploaded as $name"
       return 0
     fi
@@ -249,7 +267,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   fi
 
   LOG=$(mktemp)
-  hc "$HC/start"
+  hc /start
   # The subshell gets "stop at the first error"; this outer part must keep going
   # so it can report the failure.
   (
@@ -258,10 +276,14 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   ) 2>&1 | tee "$LOG"
   status=${PIPESTATUS[0]}
   if [[ $status -eq 0 ]]; then
-    hc --data-binary "@$LOG" "$HC"
+    hc "" --data-binary "@$LOG"
   else
     log "BACKUP FAILED (exit code $status)" | tee -a "$LOG"
-    tail -c 20000 "$LOG" | hc --data-binary @- "$HC/fail"
+    # The body goes through a file: stdin is already used for the URL.
+    FAIL_BODY=$(mktemp)
+    tail -c 20000 "$LOG" >"$FAIL_BODY"
+    hc /fail --data-binary "@$FAIL_BODY"
+    rm -f "$FAIL_BODY"
   fi
   rm -f "$LOG"
   exit "$status"

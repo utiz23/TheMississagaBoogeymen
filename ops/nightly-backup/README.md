@@ -52,6 +52,16 @@ docker compose logs backup --tail 40     # see what recent runs did
 docker compose ps backup                 # is the service running?
 ```
 
+## Security notes
+
+- Secrets never go on a command line. The Backblaze key, the Backblaze
+  tokens and the Healthchecks.io ping URL go to `curl` on stdin (`curl -K -`),
+  so no account on the host can read them in the process list.
+- Every file and folder the script makes is private: dumps mode 600, folders
+  mode 700 (`umask 077`). The container runs as root, so on the host a normal
+  user needs `sudo` to read a new copy. Copies made before this change keep
+  their old mode.
+
 ## If you get an alert email
 
 Open the check on healthchecks.io — the failed run's log is attached to it.

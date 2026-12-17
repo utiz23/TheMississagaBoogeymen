@@ -187,15 +187,40 @@ check "this run leaves no .partial of its own" eq "$(find "$B/daily" -name ".*.$
 echo "one run at a time"
 STUBS="$TMP/stubs"
 mkdir -p "$STUBS"
-CURL_LOG="$TMP/curl.log"
-# A stand-in curl: records the call, never goes to the network.
+CURL_LOG="$TMP/curl.log"      # one line per call: the command-line arguments
+CURL_STDIN="$TMP/curl-stdin.log" # what each call read on stdin (the -K - config)
+# A stand-in curl: records the arguments and the stdin config, never goes to the
+# network. It answers the three Backblaze calls with fixed JSON.
 cat >"$STUBS/curl" <<STUB
 #!/usr/bin/env bash
 echo "curl \$*" >>"$CURL_LOG"
-case "\$*" in *"@-"*) cat >/dev/null ;; esac
+cfg=
+case "\$*" in *"-K -"*) cfg=\$(cat) ;; esac
+[[ -z \$cfg ]] || echo "\$cfg" >>"$CURL_STDIN"
+case "\$*" in
+  *b2_authorize_account*) echo '{"apiUrl":"https://api.invalid","authorizationToken":"ACCOUNT-TOKEN-1","allowed":{"bucketId":"bkt1"}}' ;;
+  *b2_get_upload_url*) echo '{"uploadUrl":"https://upload.invalid/u/1","authorizationToken":"UPLOAD-TOKEN-2"}' ;;
+esac
 exit 0
 STUB
 chmod +x "$STUBS/curl"
+# jq is not installed on every dev machine. Use the real one if present; else a
+# stand-in that answers the four filters backup.sh asks for.
+if ! command -v jq >/dev/null 2>&1; then
+  cat >"$STUBS/jq" <<'STUB'
+#!/usr/bin/env bash
+exec python3 -I -c '
+import json, sys
+d = json.load(sys.stdin); f = sys.argv[1]
+if f == ".allowed.bucketId // empty":
+    v = (d.get("allowed") or {}).get("bucketId")
+else:
+    v = d.get(f.lstrip("."))
+if v is not None: print(v)
+' "$2"
+STUB
+  chmod +x "$STUBS/jq"
+fi
 
 new_dir
 mkdir -p "$B/daily" "$B/weekly" "$B/monthly"
@@ -232,10 +257,88 @@ check "it touches no backup files (incl. another run's .partial)" eq "$before" "
 out=$(PATH="$STUBS:$PATH" HC_PING_URL=https://hc.invalid/abc BACKUP_DIR=$B LOCK_FILE=$LOCK \
   bash "$SCRIPT" 2>&1 </dev/null)
 status=$?
-check "with the lock free, the run starts (start ping sent)" grep -q "hc.invalid/abc/start" "$CURL_LOG"
-check "...and a failed run still reports (fail ping sent)" grep -q "hc.invalid/abc/fail" "$CURL_LOG"
+# The ping URL now reaches curl on stdin (-K -), so it is in the stdin record.
+check "with the lock free, the run starts (start ping sent)" grep -q "hc.invalid/abc/start" "$CURL_STDIN"
+check "...and a failed run still reports (fail ping sent)" grep -q "hc.invalid/abc/fail" "$CURL_STDIN"
+check "...the fail ping carries the log as a body file" grep -q -- "--data-binary @/" "$CURL_LOG"
+check "...the ping URL is not in any curl command line" bash -c '! grep -q "hc.invalid" "$1"' _ "$CURL_LOG"
 check "...and exits non-zero" test "$status" -ne 0
 check "...and does not say another run is in progress" bash -c '! grep -q "another backup run" <<<"$1"' _ "$out"
+
+# --- no secret on any curl command line --------------------------------------
+echo "secrets stay off the curl command line"
+SECRET_ID=KEYID-SECRET-xyz
+SECRET_KEY=APPKEY-SECRET-abc
+: >"$CURL_LOG"
+: >"$CURL_STDIN"
+new_dir
+(
+  export PATH="$STUBS:$PATH"
+  export B2_KEY_ID=$SECRET_ID B2_APP_KEY=$SECRET_KEY
+  source "$SCRIPT" >/dev/null 2>&1 || exit 97
+  upload_b2 "$DUMP" "eanhl/2026/test.dump" >/dev/null 2>&1
+)
+upload_status=$?
+check "the upload goes through (stubbed Backblaze)" eq "$upload_status" 0
+check "curl was called for authorize, upload URL and upload" eq "$(wc -l <"$CURL_LOG" | tr -d ' ')" 3
+check "no key, token or Authorization header in any curl argv" bash -c '! grep -q -e "$1" -e "$2" -e ACCOUNT-TOKEN-1 -e UPLOAD-TOKEN-2 -e Authorization "$3"' _ "$SECRET_ID" "$SECRET_KEY" "$CURL_LOG"
+check "the key reached curl on stdin" grep -q "$SECRET_ID:$SECRET_KEY" "$CURL_STDIN"
+check "the account token reached curl on stdin" grep -q "Authorization: ACCOUNT-TOKEN-1" "$CURL_STDIN"
+check "the upload token reached curl on stdin" grep -q "Authorization: UPLOAD-TOKEN-2" "$CURL_STDIN"
+check "the upload still sends file name, type and SHA-1" bash -c 'grep -q "X-Bz-File-Name: eanhl/2026/test.dump" "$1" && grep -q "Content-Type: application/octet-stream" "$1" && grep -q "X-Bz-Content-Sha1: $2" "$1"' _ "$CURL_LOG" "$(sha1sum "$DUMP" | cut -d' ' -f1)"
+check "the upload posts the dump file" grep -q -- "-T $DUMP" "$CURL_LOG"
+
+# A ping with the URL held back from argv, for every ping kind.
+: >"$CURL_LOG"
+: >"$CURL_STDIN"
+(
+  export PATH="$STUBS:$PATH"
+  source "$SCRIPT" >/dev/null 2>&1 || exit 97
+  HC=https://hc.invalid/SECRET-PING-ID
+  hc /start
+  hc "" --data-binary "@$DUMP"
+  hc /fail --data-binary "@$DUMP"
+)
+check "three pings were sent" eq "$(wc -l <"$CURL_LOG" | tr -d ' ')" 3
+check "no ping URL in any curl argv" bash -c '! grep -q "SECRET-PING-ID" "$1"' _ "$CURL_LOG"
+check "start, plain and fail URLs all reached curl on stdin" eq "$(grep -c 'SECRET-PING-ID\(/start\|/fail\)\?"' "$CURL_STDIN")" 3
+# With no ping URL set, no curl call is made.
+: >"$CURL_LOG"
+(
+  export PATH="$STUBS:$PATH"
+  source "$SCRIPT" >/dev/null 2>&1 || exit 97
+  HC=
+  hc /start
+)
+check "no ping URL set: no curl call" eq "$(wc -c <"$CURL_LOG" | tr -d ' ')" 0
+# A quote or backslash in a secret cannot break out of its config line.
+check "cq escapes quote and backslash, drops line breaks" eq "$(
+  source "$SCRIPT" >/dev/null 2>&1
+  cq $'a"b\\c\nd'
+)" 'a\"b\\cd'
+
+# --- private files -----------------------------------------------------------
+echo "private files"
+new_dir
+chmod 644 "$DUMP"
+(
+  umask 022
+  source "$SCRIPT" >/dev/null 2>&1 || exit 97
+  BACKUP_DIR=$B
+  save_local "$DUMP" 2026-11-11 >/dev/null 2>&1
+)
+mode() { stat -c %a "$1"; }
+check "the script sets umask 077 when loaded" eq "$(umask=$(umask); source "$SCRIPT" >/dev/null 2>&1; umask)" 0077
+check "the daily copy is mode 600" eq "$(mode "$B/daily/eanhl-2026-11-11.dump")" 600
+check "the weekly copy is mode 600" eq "$(mode "$B/weekly/eanhl-2026-11-11.dump")" 600
+check "the monthly copy is mode 600" eq "$(mode "$B/monthly/eanhl-2026-11-11.dump")" 600
+check "new daily, weekly and monthly folders are mode 700" eq "$(mode "$B/daily") $(mode "$B/weekly") $(mode "$B/monthly")" "700 700 700"
+# pg_dump writes the dump itself; the script's umask passes to it.
+check "a file made after sourcing (as pg_dump -f does) is mode 600" eq "$(
+  source "$SCRIPT" >/dev/null 2>&1
+  : >"$B/made-by-tool"
+  mode "$B/made-by-tool"
+)" 600
 
 # --- result ------------------------------------------------------------------
 echo

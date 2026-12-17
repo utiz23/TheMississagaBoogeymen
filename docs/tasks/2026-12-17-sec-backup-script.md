@@ -1,6 +1,6 @@
 # Task: Backup script keeps tokens off the command line; private files; .gitignore (S5)
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Ops
 - **Risk:** low-medium (nightly backup path)
 - **Slug:** sec-backup-script (branch `work/sec-backup-script`, worktree `.claude/worktrees/sec-backup-script`)
@@ -43,6 +43,28 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 ## Log
 
+- 2026-12-17 06:02 (Edmonton) State Running; branch `work/sec-backup-script` made from main.
+- Read backup.sh and the test. Old tests read the ping URL from curl argv; they now read it from the stdin record.
+- backup.sh: `umask 077`; new `cq` escape helper; `hc` takes the URL suffix and sends the URL with `curl -K -`; B2 upload-URL and upload calls send `Authorization` through `-K -`; the fail body goes through a temp file (stdin is used by the config).
+- Tests: stub curl records argv and stdin config; stub jq when jq is missing. 54 pass; against the old script 15 fail.
+- `.gitignore`: added `.env.*`, `!.env.example`, `*.pem`, `*.key`. No tracked file is hidden by them.
+- README: short Security notes section.
+- Rebased on main (no change), prettier ok on README and task. shellcheck is not installed: not run.
+- Resume: Lead verifies and merges; then rebuild the `backup` image on HE (operator OK).
+
 ## Report
+
+**Done.** No secret is on any curl command line in `backup.sh`.
+
+- Healthchecks.io ping URL (start, success, fail): now `curl -K -` with `url = "..."` on stdin.
+- B2 `Authorization` headers for `b2_get_upload_url` and the upload: now `curl -K -` on stdin. The account authorize call already did this; its value is now escaped by `cq`.
+- Fail ping body: written to a temp file and sent with `--data-binary @file` (stdin is now used by the config). Same 20000-byte tail, same `/fail` URL.
+- `umask 077` at the top: dumps and copies 600, new folders 700. Existing files and folders keep their old mode. The container runs as root, so a host user needs `sudo` to read new copies (noted in README).
+- `.gitignore`: `.env.*`, `!.env.example`, `*.pem`, `*.key`.
+- Unchanged: upload retry loop, SHA-1 header, file name and content type, Healthchecks.io start/success/fail flow, `--retry`, timeouts.
+
+**Evidence:** `bash ops/nightly-backup/test/backup.test.sh` gives 54 passed, 0 failed. New tests: fake curl records argv and stdin; no key, token, `Authorization` or ping URL in any argv; all reached curl on stdin; upload still sends file name, type and SHA-1; local copies mode 600, folders 700; `umask` is 0077 after loading. Against the old script 15 tests fail.
+
+**Not run:** shellcheck (not installed here); a real run against the live Backblaze or Healthchecks.io (needs the `backup` image rebuilt on HE; Lead, with the operator's OK). Real curl treating a stdin config with `--retry` and `-T` was not run here; the existing authorize call already relied on the same `-K -` pattern.
 
 ## Verifier result

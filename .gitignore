@@ -13,6 +13,10 @@ build
 .env
 .env.local
 .env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
 
 # Host secrets mounted into containers (e.g. the Cloudflare Tunnel token file
 # referenced by docker-compose.yml's `public` profile). Never commit these.
