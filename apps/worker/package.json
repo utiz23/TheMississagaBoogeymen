@@ -45,7 +45,7 @@
   "dependencies": {
     "@eanhl/db": "workspace:*",
     "@eanhl/ea-client": "workspace:*",
-    "better-auth": "~1.6.33",
+    "better-auth": "~1.7.30",
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {

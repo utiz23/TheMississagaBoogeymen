@@ -15,13 +15,13 @@
     "lint": "eslint src \"test/**/*.ts\""
   },
   "dependencies": {
-    "@better-auth/core": "~1.6.33",
-    "@better-auth/drizzle-adapter": "~1.6.33",
+    "@better-auth/core": "~1.7.30",
+    "@better-auth/drizzle-adapter": "~1.7.30",
     "@eanhl/db": "workspace:*",
     "@tailwindcss/postcss": "^4.2.2",
-    "better-auth": "~1.6.33",
+    "better-auth": "~1.7.30",
     "lucide-react": "^1.52.0",
-    "next": "^15.5.28",
+    "next": "^15.5.31",
     "postcss": "^8.5.29",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

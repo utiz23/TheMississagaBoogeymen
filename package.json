@@ -33,6 +33,9 @@
     "onlyBuiltDependencies": [
       "esbuild",
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "ws": ">=8.23.0"
+    }
   }
 }
