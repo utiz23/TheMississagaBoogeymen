@@ -132,10 +132,10 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Immediate Blockers
 
-- **B2 restore test (H5) + backup lock (O1):** the HE B2 key is write + delete. Operator: Object Lock on bucket
-  `eanhl-backups-asdf` (governance, 30 days) + a read-only key in HE `~/.config/eanhl/b2-restore.env`; then the Lead
-  runs the restore test. Also operator: Cloudflare rate rule for `/api/v1/*` (O2), Tailscale key expiry off for
-  hotel-echo (expires 2027-03-02, O3).
+- **Backup lock (O1):** B2 restore test PASSED 12-17 (read-only key; `ops/nightly-backup/b2-restore-test.sh`;
+  420/420 matches). Object Lock is ON for `eanhl-backups-asdf` but default retention is still EMPTY: operator sets
+  30 days ("Object Lock: Enabled" link). Cloudflare `/api/v1/*` rule (O2, 10 s block) and Tailscale key expiry off
+  for hotel-echo (expires 2027-03-02, O3): operator.
 
 ## Next 1-3 Actions
 
