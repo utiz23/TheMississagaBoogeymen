@@ -1,6 +1,6 @@
 # Runbook: services stop using the database superuser, and Postgres 16.16 (S6 + S7)
 
-Status: **ready for the operator's OK. Nothing in this file has been run on live.**
+Status: **RUN on live 2026-12-17 07:05–07:08 CST** (record in the task file).
 Task: `docs/tasks/2026-12-17-sec-db-roles-pg-update.md`. Plan: `docs/planning/2026-12-17-security-review.md` (S6, S7).
 Branch: `work/sec-db-roles`. Risk: high (every service changes its database login; the database restarts).
 
@@ -138,12 +138,16 @@ The services lose their connection for a few seconds and reconnect or restart on
 ### 6. Recreate the services with the new login
 
 ```bash
-docker compose --profile frontoffice up -d --no-deps web worker discord news press frontoffice backup
-docker compose --profile frontoffice ps
+P='--profile backup --profile public --profile discord --profile news --profile press --profile frontoffice'
+docker compose $P up -d --no-deps web worker discord news press frontoffice backup
+docker compose $P ps
 ```
 
-`frontoffice` is not in `COMPOSE_PROFILES` on HE, so it needs `--profile frontoffice` (without it, it stays on
-the superuser login). `--no-deps` keeps `db` and `cloudflared` as they are.
+`frontoffice` is not in `COMPOSE_PROFILES` on HE. **A `--profile` flag on the command line REPLACES
+`COMPOSE_PROFILES`** (found live 2026-12-17): with only `--profile frontoffice`, discord, news and press drop out
+and stay on `eanhl`. Name all six: `--profile backup --profile public --profile discord --profile news
+--profile press --profile frontoffice`, and check each service's login user with
+`docker compose <profiles> config --format json | jq` before the restart. `--no-deps` keeps `db` and `cloudflared` as they are.
 
 ### 7. Smoke test
 
