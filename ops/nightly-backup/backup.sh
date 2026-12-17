@@ -75,6 +75,13 @@ verify_restore() {
   su-exec postgres pg_ctl -D "$pgdata" -l "$work/restore-test.log" -w \
     -o "-k $sock -c listen_addresses=''" start >/dev/null
   createdb -h "$sock" -U "$PGUSER" "$PGDATABASE"
+  # The dump grants rights to the services' login role (eanhl_app, migration
+  # 0094). Roles live outside a database dump, so make them first, as a real
+  # restore into a fresh Postgres must too. NOLOGIN: the copy is thrown away.
+  local role
+  for role in ${RESTORE_TEST_ROLES:-eanhl_app}; do
+    psql -h "$sock" -U "$PGUSER" -d "$PGDATABASE" -qc "CREATE ROLE \"$role\" NOLOGIN" >/dev/null
+  done
   pg_restore -h "$sock" -U "$PGUSER" -d "$PGDATABASE" --no-owner --exit-on-error "$dump"
   got=$(psql -h "$sock" -U "$PGUSER" -d "$PGDATABASE" -Atc 'select count(*) from matches')
   su-exec postgres pg_ctl -D "$pgdata" -m fast -w stop >/dev/null

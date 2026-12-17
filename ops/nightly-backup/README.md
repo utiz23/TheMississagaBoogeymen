@@ -91,6 +91,7 @@ In the commands below, replace `FILE` with its path as Linux sees it — e.g.
 docker run -d --rm --name restore-check -e POSTGRES_USER=eanhl \
   -e POSTGRES_PASSWORD=throwaway -e POSTGRES_DB=eanhl -p 127.0.0.1:5440:5432 postgres:16-alpine
 sleep 10
+docker exec restore-check psql -U eanhl -d eanhl -c 'CREATE ROLE eanhl_app NOLOGIN'   # the dump grants to it
 docker exec -i restore-check pg_restore -U eanhl -d eanhl --no-owner --exit-on-error < FILE
 docker exec restore-check psql -U eanhl -d eanhl -c 'select count(*), max(played_at) from matches'
 docker stop restore-check        # throws it away again
@@ -109,6 +110,9 @@ docker compose exec -T db pg_dump -U eanhl -Fc eanhl > /mnt/k/eanhl-backups/befo
 # 3. empty the database and load the backup
 docker compose exec -T db dropdb -U eanhl eanhl
 docker compose exec -T db createdb -U eanhl eanhl
+#    (a NEW, empty db volume has no eanhl_app role: first apply
+#     packages/db/migrations/0094_app_role.sql and set its password, see
+#     docs/operations/2026-12-17-db-role-switch.md step 3)
 docker compose exec -T db pg_restore -U eanhl -d eanhl --no-owner --exit-on-error < FILE
 # 4. check it, then start everything again
 docker compose exec -T db psql -U eanhl -d eanhl -c 'select count(*), max(played_at) from matches'
