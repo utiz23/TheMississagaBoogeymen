@@ -27,7 +27,7 @@ x-logging: &default-logging
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
     logging: *default-logging
     environment:
-      DATABASE_URL: postgresql://eanhl:${POSTGRES_PASSWORD}@db:5432/eanhl
+      DATABASE_URL: postgresql://eanhl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/eanhl
       EA_CLUB_ID: ${EA_CLUB_ID}
       EA_PLATFORM: ${EA_PLATFORM}
       POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-300000}
@@ -76,7 +76,7 @@ services:
     restart: unless-stopped
     logging: *default-logging
     environment:
-      DATABASE_URL: postgresql://eanhl:${POSTGRES_PASSWORD}@db:5432/eanhl
+      DATABASE_URL: postgresql://eanhl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/eanhl
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
@@ -114,7 +114,7 @@ services:
     # A real PID 1 reaps the Chromium helpers each render leaves behind.
     init: true
     environment:
-      DATABASE_URL: postgresql://eanhl:${POSTGRES_PASSWORD}@db:5432/eanhl
+      DATABASE_URL: postgresql://eanhl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/eanhl
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       DISCORD_INTERNAL_TOKEN: ${DISCORD_INTERNAL_TOKEN:-}
       DISCORD_DRY_RUN: ${DISCORD_DRY_RUN:-1}
@@ -146,7 +146,7 @@ services:
     mem_limit: 512m
     init: true
     environment:
-      DATABASE_URL: postgresql://eanhl:${POSTGRES_PASSWORD}@db:5432/eanhl
+      DATABASE_URL: postgresql://eanhl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/eanhl
       NEWS_WEBHOOK_URL: ${NEWS_WEBHOOK_URL:-}
       NEWS_TEST_WEBHOOK_URL: ${NEWS_TEST_WEBHOOK_URL:-}
       DISCORD_INTERNAL_TOKEN: ${DISCORD_INTERNAL_TOKEN:-}
@@ -199,7 +199,7 @@ services:
     mem_limit: 512m
     init: true
     environment:
-      DATABASE_URL: postgresql://eanhl:${POSTGRES_PASSWORD}@db:5432/eanhl
+      DATABASE_URL: postgresql://eanhl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/eanhl
       DISCORD_INTERNAL_TOKEN: ${DISCORD_INTERNAL_TOKEN:-}
       WEB_INTERNAL_URL: http://web:3000
       DISCORD_SITE_URL: ${DISCORD_SITE_URL:-https://boogeymen.app}
@@ -253,7 +253,7 @@ services:
     mem_limit: 512m
     init: true
     environment:
-      DATABASE_URL: postgresql://eanhl:${POSTGRES_PASSWORD}@db:5432/eanhl
+      DATABASE_URL: postgresql://eanhl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/eanhl
       DISCORD_INTERNAL_TOKEN: ${DISCORD_INTERNAL_TOKEN:-}
       WEB_INTERNAL_URL: http://web:3000
       NEWS_MONTHLY_LIMIT_USD: ${NEWS_MONTHLY_LIMIT_USD:-20}

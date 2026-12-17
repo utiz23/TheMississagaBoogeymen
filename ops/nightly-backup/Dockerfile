@@ -3,7 +3,7 @@
 # Built on the same Postgres image as the `db` service, so pg_dump/pg_restore
 # always match the server version, and the image already contains a Postgres
 # server for the nightly "does this backup actually restore?" test.
-FROM postgres:16-alpine
+FROM postgres:16.16-alpine
 
 RUN apk add --no-cache curl jq tzdata
 
