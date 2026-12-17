@@ -1,6 +1,6 @@
 # Task: Backup script keeps tokens off the command line; private files; .gitignore (S5)
 
-- **State:** Verify
+- **State:** Merged 2026-12-17 (e7af9b13; Lead re-ran tests 54/0); `backup` image rebuild on HE waits for the operator OK
 - **Lane:** Ops
 - **Risk:** low-medium (nightly backup path)
 - **Slug:** sec-backup-script (branch `work/sec-backup-script`, worktree `.claude/worktrees/sec-backup-script`)
