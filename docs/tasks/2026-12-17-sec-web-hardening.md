@@ -1,6 +1,6 @@
 # Task: Web hardening: internal routes, unused login paths, admin-page test, live-events limit (S2–S4)
 
-- **State:** Deployed 2026-12-17 ~07:20 CST (merged afe027bb; operator OK "approve both deploys"; smoke passed; Discord sign-in check by the operator pending)
+- **State:** Deployed 2026-12-17 ~07:20 CST (merged afe027bb; operator OK "approve both deploys"; smoke passed; Discord sign-in confirmed by the operator 12-17)
 - **Lane:** Web
 - **Risk:** medium (auth paths; bots use the internal routes)
 - **Slug:** sec-web-hardening (branch `work/sec-web-hardening`, worktree `.claude/worktrees/sec-web-hardening`)

@@ -1,6 +1,6 @@
 # Task: Library security updates (S1)
 
-- **State:** Deployed 2026-12-17 ~07:20 CST (merged 5f032f00; operator OK "approve both deploys"; smoke passed; Discord sign-in check by the operator pending)
+- **State:** Deployed 2026-12-17 ~07:20 CST (merged 5f032f00; operator OK "approve both deploys"; smoke passed; Discord sign-in confirmed by the operator 12-17)
 - **Lane:** Shared (package files + lockfile)
 - **Risk:** medium (login library minor version jump; every Node service rebuilds)
 - **Slug:** sec-library-updates (branch `work/sec-library-updates`, worktree `.claude/worktrees/sec-library-updates`)
