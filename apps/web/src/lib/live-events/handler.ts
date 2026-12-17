@@ -14,11 +14,13 @@ import type { RateLimiter } from './rate-limit.ts'
  * POST /api/internal/live-events (E1). The checks, in order:
  *   1. came through the public Cloudflare tunnel → 404 (the route is Tailscale / Docker network only)
  *   2. server secrets unset or short → 503 (refuses everyone)
- *   3. rate limit (60 a minute) → 429 + Retry-After
- *   4. not `application/json` → 415; declared or real body over 4 KB → 413
- *   5. bearer token, timestamp (2-minute window), HMAC of the raw body → 401 (one answer for all three)
- *   6. v1 validation → 400 with a short reason (the sender is authenticated by then)
- *   7. stored once per id → 202 `{ ok, id, duplicate }`; a resend answers 202 with `duplicate: true`
+ *   3. not `application/json` → 415; declared body over 4 KB → 413
+ *   4. bearer token → 401
+ *   5. rate limit (60 a minute) → 429 + Retry-After. Only a request with the right token is counted:
+ *      a caller with a wrong token cannot use up the sender's allowance (security review S4)
+ *   6. timestamp (2-minute window), real body over 4 KB → 413, HMAC of the raw body → 401
+ *   7. v1 validation → 400 with a short reason (the sender is authenticated by then)
+ *   8. stored once per id → 202 `{ ok, id, duplicate }`; a resend answers 202 with `duplicate: true`
  * Logs never hold the token, the HMAC, the headers or the body: only the outcome, the type and the id.
  */
 
@@ -145,17 +147,7 @@ export async function handleLiveEventRequest(
     return refuse(503, 'not-configured', 'live events are not configured')
   }
 
-  // 3. Rate limit (before any work on the body).
-  const slot = deps.limiter.take()
-  if (!slot.ok) {
-    return json(
-      429,
-      { ok: false, error: 'rate limited' },
-      { 'retry-after': String(slot.retryAfterS) },
-    )
-  }
-
-  // 4. JSON only, at most 4 KB (the declared length first, then the real one).
+  // 3. JSON only, at most 4 KB declared (the real length is checked when the body is read).
   const contentType = request.headers.get('content-type') ?? ''
   if (!/^application\/json(\s*;.*)?$/i.test(contentType)) {
     return refuse(415, 'content-type', 'content-type must be application/json')
@@ -165,10 +157,22 @@ export async function handleLiveEventRequest(
     return refuse(413, 'too-large', `body over ${String(MAX_BODY_BYTES)} bytes`)
   }
 
-  // 5. Bearer token and timestamp before the body is read; then the HMAC of the raw body.
+  // 4. Bearer token first: a wrong token never reaches the rate limit.
   if (!isBearerValid(request.headers.get('authorization'), token)) {
     return refuse(401, 'token', 'unauthorized')
   }
+
+  // 5. Rate limit: only requests that passed the token check take a slot (before any work on the body).
+  const slot = deps.limiter.take()
+  if (!slot.ok) {
+    return json(
+      429,
+      { ok: false, error: 'rate limited' },
+      { 'retry-after': String(slot.retryAfterS) },
+    )
+  }
+
+  // 6. Timestamp before the body is read; then the HMAC of the raw body.
   const timestamp = checkTimestamp(request.headers.get(TIMESTAMP_HEADER), now())
   if (timestamp === null) return refuse(401, 'timestamp', 'unauthorized')
 
@@ -184,12 +188,12 @@ export async function handleLiveEventRequest(
     return refuse(401, 'signature', 'unauthorized')
   }
 
-  // 6. v1 shape.
+  // 7. v1 shape.
   const parsed = parseLiveEvent(rawBody)
   if (!parsed.ok) return refuse(400, 'invalid', parsed.error)
   const { event, at } = parsed
 
-  // 7. Store once per id.
+  // 8. Store once per id.
   try {
     const { inserted } = await deps.store({
       id: event.id,

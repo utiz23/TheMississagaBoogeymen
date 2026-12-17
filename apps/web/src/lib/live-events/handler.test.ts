@@ -299,11 +299,39 @@ void test('rate limit: the 61st request in a minute is 429 with Retry-After; it 
   const over = await send(deps, signedRequest(JSON.stringify({ ...EVENT, id: 'rl-60' })))
   assert.equal(over.status, 429)
   assert.equal(over.headers.get('retry-after'), '1')
-  // Unauthenticated requests are limited too (they cannot flood the HMAC or the store).
-  assert.equal((await send(deps, signedRequest('{}', { token: null }))).status, 429)
+  // A wrong or missing token is refused before the limiter: 401, not 429 (it does not count).
+  assert.equal((await send(deps, signedRequest('{}', { token: null }))).status, 401)
   t += 1000
   const after = await send(deps, signedRequest(JSON.stringify({ ...EVENT, id: 'rl-61' })))
   assert.equal(after.status, 202)
+})
+
+void test('rate limit: requests with a wrong token are not counted, so they cannot lock the sender out', async () => {
+  const t = NOW
+  const { deps } = setup({ limiter: new RateLimiter(60, () => t), now: () => t })
+  // 200 requests with a bad or missing token: all 401, none takes a slot.
+  for (let i = 0; i < 100; i++) {
+    const bad = await send(deps, signedRequest('{}', { token: 'x'.repeat(40) }))
+    assert.equal(bad.status, 401, `bad ${String(i)}`)
+    const none = await send(deps, signedRequest('{}', { token: null }))
+    assert.equal(none.status, 401, `none ${String(i)}`)
+  }
+  // The real sender still has the whole allowance: 60 pass, the 61st is limited.
+  for (let i = 0; i < 60; i++) {
+    const e = { ...EVENT, id: `ok-${String(i)}` }
+    assert.equal((await send(deps, signedRequest(JSON.stringify(e)))).status, 202, String(i))
+  }
+  const over = await send(deps, signedRequest(JSON.stringify({ ...EVENT, id: 'ok-60' })))
+  assert.equal(over.status, 429)
+})
+
+void test('rate limit: a request with the right token but a bad signature is counted', async () => {
+  const t = NOW
+  const { deps } = setup({ limiter: new RateLimiter(2, () => t), now: () => t })
+  const badSig = () => signedRequest('{}', { sig: 'sha256=' + '0'.repeat(64) })
+  assert.equal((await send(deps, badSig())).status, 401)
+  assert.equal((await send(deps, badSig())).status, 401)
+  assert.equal((await send(deps, badSig())).status, 429)
 })
 
 void test('public tunnel: Cloudflare headers or the public host are refused with 404', async () => {

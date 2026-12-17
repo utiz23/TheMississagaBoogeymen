@@ -7,6 +7,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { betterAuth } from 'better-auth'
+import { memoryAdapter } from 'better-auth/adapters/memory'
 import {
   DISABLED_AUTH_PATHS,
   DISCORD_SCOPES,
@@ -64,11 +66,44 @@ void test('password, reset, linking and self-edit endpoints are closed', () => {
     '/reset-password',
     '/change-password',
     '/update-user',
+    '/update-session',
     '/delete-user',
+    '/delete-user/callback',
     '/link-social',
   ]) {
     assert.ok((DISABLED_AUTH_PATHS as readonly string[]).includes(path), `${path} must be disabled`)
   }
+})
+
+/**
+ * Better Auth's own router, with this list as `disabledPaths` and no database: a closed path
+ * must answer 404 (so the strings really match the installed version's endpoint paths), and an
+ * open one (`/get-session`) must not. If a Better Auth upgrade renames a path, this fails.
+ */
+void test('the real Better Auth handler answers 404 on the closed paths', async () => {
+  const auth = betterAuth({
+    baseURL: 'https://boogeymen.app',
+    secret: 'x'.repeat(40),
+    telemetry: { enabled: false },
+    database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+    emailAndPassword: { enabled: false },
+    disabledPaths: [...DISABLED_AUTH_PATHS],
+  })
+  const probe = async (method: 'GET' | 'POST', path: string) =>
+    (
+      await auth.handler(
+        new Request(`https://boogeymen.app/api/auth${path}`, {
+          method,
+          headers: { origin: 'https://boogeymen.app', 'content-type': 'application/json' },
+          body: method === 'POST' ? '{}' : null,
+        }),
+      )
+    ).status
+  assert.equal(await probe('POST', '/update-session'), 404)
+  assert.equal(await probe('GET', '/delete-user/callback?token=a'), 404)
+  assert.equal(await probe('POST', '/update-user'), 404)
+  assert.equal(await probe('POST', '/sign-in/email'), 404)
+  assert.notEqual(await probe('GET', '/get-session'), 404)
 })
 
 void test('login errors come from a fixed dictionary, never the raw code', () => {

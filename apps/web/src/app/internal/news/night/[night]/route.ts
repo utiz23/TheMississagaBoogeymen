@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { INTERNAL_TOKEN_HEADER, isInternalTokenValid } from '@/lib/discord/internal-token'
+import { internalRouteRefusal } from '@/lib/internal-access'
 import { includeInactiveOption, isNightKey } from '@/lib/news/build-facts'
 import { loadNightFacts } from '@/lib/news/load-facts'
 
@@ -12,6 +13,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ night: string }> },
 ): Promise<Response> {
+  const refused = internalRouteRefusal(request)
+  if (refused) return refused
   if (
     !isInternalTokenValid(
       request.headers.get(INTERNAL_TOKEN_HEADER),

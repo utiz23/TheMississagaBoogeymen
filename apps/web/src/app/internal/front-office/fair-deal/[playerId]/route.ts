@@ -1,3 +1,4 @@
+import { internalRouteRefusal } from '@/lib/internal-access'
 import { authOf } from '@/lib/front-office/http'
 import { handleFairDeal } from '@/lib/front-office/fair-deal'
 import { loadFairDeal } from '@/lib/front-office/load'
@@ -13,6 +14,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ playerId: string }> },
 ): Promise<Response> {
+  const refused = internalRouteRefusal(request)
+  if (refused) return refused
   const { playerId } = await params
   return handleFairDeal(authOf(request), playerId, { load: loadFairDeal, now: () => new Date() })
 }

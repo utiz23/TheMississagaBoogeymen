@@ -91,6 +91,14 @@ export const DISCORD_SCOPES = ['identify'] as const
 /**
  * Better Auth endpoints this site never offers. Sign-in and sign-up happen only
  * through Discord; profile edits arrive with step 2 under their own design.
+ *
+ * Better Auth matches this list by exact string against the request path
+ * (`disabledPaths.includes(path)`, checked against 1.6.33 and 1.7.30). A pattern
+ * such as `/reset-password/:token` therefore matches only that literal URL and
+ * does NOT close `/reset-password/<real token>`. That GET only redirects (it
+ * never signs anyone in) and no reset token can exist while the email
+ * endpoints above are closed, so it stays open here; closing it would need a
+ * prefix check in `app/api/auth/[...all]/route.ts`.
  */
 export const DISABLED_AUTH_PATHS = [
   '/sign-up/email',
@@ -102,7 +110,9 @@ export const DISABLED_AUTH_PATHS = [
   '/verify-password',
   '/change-email',
   '/update-user',
+  '/update-session',
   '/delete-user',
+  '/delete-user/callback',
   '/link-social',
   '/unlink-account',
   '/get-access-token',

@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { PlayerCard } from '@/components/cards/player-card'
 import { INTERNAL_TOKEN_HEADER, isInternalTokenValid } from '@/lib/discord/internal-token'
+import { isInternalRequestRefused } from '@/lib/internal-access'
 import { loadDiscordUnlock } from '@/lib/discord/load-unlock'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,10 @@ export default async function DiscordUnlockPage({
   params: Promise<{ eventId: string }>
 }) {
   const h = await headers()
-  if (!isInternalTokenValid(h.get(INTERNAL_TOKEN_HEADER), process.env['DISCORD_INTERNAL_TOKEN'])) {
+  if (
+    isInternalRequestRefused(h) ||
+    !isInternalTokenValid(h.get(INTERNAL_TOKEN_HEADER), process.env['DISCORD_INTERNAL_TOKEN'])
+  ) {
     notFound()
   }
   const { eventId } = await params

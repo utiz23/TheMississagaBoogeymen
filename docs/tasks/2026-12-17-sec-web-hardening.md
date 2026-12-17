@@ -1,6 +1,6 @@
 # Task: Web hardening: internal routes, unused login paths, admin-page test, live-events limit (S2–S4)
 
-- **State:** Ready (starts when a task-agent slot is free)
+- **State:** Verify
 - **Lane:** Web
 - **Risk:** medium (auth paths; bots use the internal routes)
 - **Slug:** sec-web-hardening (branch `work/sec-web-hardening`, worktree `.claude/worktrees/sec-web-hardening`)
@@ -45,6 +45,29 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 ## Log
 
+- 2026-12-17: worktree `.claude/worktrees/sec-web-hardening` made from main 79b6d33d; install + ea-client/db build done.
+- S2: new `apps/web/src/lib/internal-access.ts` (gate = `cameThroughPublicTunnel` + token length >= 32); called first in all 11 `/internal/*` route and page files.
+- S3: `/update-session` and `/delete-user/callback` added to `DISABLED_AUTH_PATHS`; real Better Auth handler test shows 404. `/reset-password/:token` NOT added (exact-match list, a literal `:token` closes nothing; see Report).
+- S3: `admin-pages-guard.test.ts` added (all 19 admin pages pass; a temporary fixture page without `requireAdmin` made it fail).
+- S4: handler order changed: bearer check first, then the rate limit; 2 new tests, 1 old assertion updated.
+- Checks: web typecheck green; web test:unit 1296 pass / 0 fail; prettier green on changed files. `test:http-*` not run (need a running server).
+- Resume: none. Task agent finished; the Lead verifies and merges.
+
 ## Report
+
+**Done (branch `work/sec-web-hardening`):**
+
+- **S2.** `apps/web/src/lib/internal-access.ts` is the first gate of all 11 files under `app/internal/**` (8 routes and 3 pages). It answers 404 when the request came through the public tunnel (Cloudflare headers, or the public host in Host / X-Forwarded-Host / URL; the same `cameThroughPublicTunnel` as live events, plus `LIVE_EVENTS_PUBLIC_HOSTS`). Bots call `http://web:3000` (all `WEB_INTERNAL_URL` in `docker-compose.yml`; the screenshot service uses the same base), so they carry no Cloudflare header and are not refused. A source-scan test fails when a new route or page under `app/internal` lacks the gate.
+- **Token length 32.** The task says "raise the minimum from 16 to 32", but `apps/web/src/lib/discord/internal-token.ts` (constant `MIN_TOKEN_LENGTH = 16`) is not in "May edit". I did not touch it. The same rule (token < 32 refuses everyone) now lives in the new gate, so the behaviour is in place. The old 16 constant stays as a weaker second check. **Lead decision:** either allow the one-line change in `internal-token.ts` (and its test) or leave as is.
+- **S3.** `/update-session` and `/delete-user/callback` are in `DISABLED_AUTH_PATHS`. A test runs the real Better Auth handler (memory adapter, this list as `disabledPaths`): both answer 404, `/get-session` does not. **Finding:** Better Auth checks `disabledPaths.includes(path)` (exact string). `/reset-password/:token` is a route pattern, so listing it closes only the literal URL `/reset-password/:token`; `/reset-password/<token>` still answers 302 (tested by hand). I did not add the useless entry; the list comment says why. Risk is low: that GET only redirects, and no reset token can exist while `/request-password-reset` is closed. To close it for real, add a prefix check in `app/api/auth/[...all]/route.ts` (outside this task's paths).
+- **Path strings vs versions.** All three strings are real endpoint paths in 1.6.33 (`update-session.mjs`, `update-user.mjs`, `password.mjs`) and in 1.7.30 (read from the installed copy in `work/sec-library-updates`). The `disabledPaths.includes(normalizedPath)` check is identical in 1.7.30 (`dist/api/index.mjs:171`). Core endpoint set is the same between the two; only plugin endpoints (oauth2, mcp, well-known) moved out. After both branches merge, re-run `node --test apps/web/src/lib/auth-config.test.ts`: its real-handler test fails if 1.7 renames a path.
+- **Admin test.** `apps/web/src/lib/admin-pages-guard.test.ts`: every `app/admin/**/page.tsx` (19 now) must `await requireAdmin()` (comments do not count). With a temporary fixture page without it, the test failed and named the file; fixture removed.
+- **S4.** `handler.ts` order is now: tunnel, secrets, content-type/declared size, bearer token, rate limit, timestamp, body, HMAC. A wrong or missing token gets 401 and takes no slot (test: 200 bad requests, then the real sender still gets all 60). A good token with a bad signature is counted (test). The old assertion "unauthenticated requests are limited too" now expects 401.
+
+**Checks run:** `pnpm --filter web typecheck` green; `pnpm --filter web test:unit` 1296 pass, 0 fail; prettier check green on all changed files. `test:http-*` not run (they need a running server). No `next build` run.
+
+**Needs a deploy:** web (Lead, with OK). Before deploying, confirm live `DISCORD_INTERNAL_TOKEN` is >= 32 characters (the task says 64) and that bots still reach `http://web:3000/internal/...` (one dry run of a poster).
+
+**Extra paths touched:** two new tests in `apps/web/src/lib/` (`internal-access.test.ts`, `admin-pages-guard.test.ts`), next to the helper; nothing outside `apps/web/src/lib/`, `apps/web/src/app/internal/` and this file.
 
 ## Verifier result

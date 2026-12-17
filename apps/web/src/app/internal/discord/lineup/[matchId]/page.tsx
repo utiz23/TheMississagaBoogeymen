@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { PlayerCardCompact } from '@/components/cards/player-card-compact'
 import { INTERNAL_TOKEN_HEADER, isInternalTokenValid } from '@/lib/discord/internal-token'
+import { isInternalRequestRefused } from '@/lib/internal-access'
 import { loadDiscordGameResult } from '@/lib/discord/load-game-result'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +21,10 @@ export default async function DiscordLineupPage({
   params: Promise<{ matchId: string }>
 }) {
   const h = await headers()
-  if (!isInternalTokenValid(h.get(INTERNAL_TOKEN_HEADER), process.env['DISCORD_INTERNAL_TOKEN'])) {
+  if (
+    isInternalRequestRefused(h) ||
+    !isInternalTokenValid(h.get(INTERNAL_TOKEN_HEADER), process.env['DISCORD_INTERNAL_TOKEN'])
+  ) {
     notFound()
   }
   const { matchId } = await params

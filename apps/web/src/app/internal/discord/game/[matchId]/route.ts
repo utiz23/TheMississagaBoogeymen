@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { INTERNAL_TOKEN_HEADER, isInternalTokenValid } from '@/lib/discord/internal-token'
+import { internalRouteRefusal } from '@/lib/internal-access'
 import { loadDiscordGameResult } from '@/lib/discord/load-game-result'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ matchId: string }> },
 ): Promise<Response> {
+  const refused = internalRouteRefusal(request)
+  if (refused) return refused
   if (
     !isInternalTokenValid(
       request.headers.get(INTERNAL_TOKEN_HEADER),

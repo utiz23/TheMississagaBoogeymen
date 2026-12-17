@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { cardFromRosterRow } from '@/components/cards/card-adapters'
 import { PregameRinkCard, type PregameCell } from '@/components/discord/pregame/pregame-rink'
 import { INTERNAL_TOKEN_HEADER, isInternalTokenValid } from '@/lib/discord/internal-token'
+import { isInternalRequestRefused } from '@/lib/internal-access'
 import {
   PREGAME_SKATER_SLOTS,
   parsePregameQuery,
@@ -29,7 +30,10 @@ export default async function DiscordPregamePage({
   searchParams: Promise<{ title?: string | string[]; players?: string | string[] }>
 }) {
   const h = await headers()
-  if (!isInternalTokenValid(h.get(INTERNAL_TOKEN_HEADER), process.env['DISCORD_INTERNAL_TOKEN'])) {
+  if (
+    isInternalRequestRefused(h) ||
+    !isInternalTokenValid(h.get(INTERNAL_TOKEN_HEADER), process.env['DISCORD_INTERNAL_TOKEN'])
+  ) {
     notFound()
   }
   const sp = await searchParams

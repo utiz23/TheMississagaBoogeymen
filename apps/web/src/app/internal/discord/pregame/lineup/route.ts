@@ -1,4 +1,5 @@
 import { INTERNAL_TOKEN_HEADER, isInternalTokenValid } from '@/lib/discord/internal-token'
+import { internalRouteRefusal } from '@/lib/internal-access'
 import { parsePregameQuery, pregameLineupJson } from '@/lib/discord/pregame'
 import { loadPregameLineup, pregameDisplayName } from '../load'
 
@@ -11,6 +12,8 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET(req: Request): Promise<Response> {
   const notFound = () => new Response('Not found', { status: 404 })
+  const refused = internalRouteRefusal(req)
+  if (refused) return refused
   if (
     !isInternalTokenValid(
       req.headers.get(INTERNAL_TOKEN_HEADER),
