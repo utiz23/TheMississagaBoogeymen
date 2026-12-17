@@ -1,6 +1,6 @@
 # Task: Services stop using the database superuser; Postgres 16.16 (S6 + S7)
 
-- **State:** Verify
+- **State:** Verify (Verifier: PASS, runbook fixes needed)
 - **Lane:** DB + Ops (shared: `docker-compose.yml`)
 - **Risk:** high (every service's database login changes; database restart)
 - **Slug:** sec-db-roles (branch `work/sec-db-roles`, worktree `.claude/worktrees/sec-db-roles`)
@@ -78,3 +78,22 @@ Done: migration, compose, backup base image, `.env.example`, runbook. The throwa
 - **Operator gate:** live SQL, `.env` change, db restart, service recreate: all in the runbook, none run.
 
 ## Verifier result
+
+- **Verifier:** independent run, 2026-12-17. Note: the Verifier read the whole task file (incl. Log and Report) before testing, so the test was not blind to the claims; the numbers below are from its own run.
+- **Verdict: PASS, with 2 runbook gaps to fix before the live run (below).**
+- **Test:** throwaway `eanhl-roletest-v1` (`postgres:16.16-alpine`, no ports, no named volumes) on HE. Restored the NEWEST dump `daily/eanhl-2026-12-17.dump` (via `sudo cat`, mode and owner unchanged; `pg_restore --exit-on-error`, rc 0). Result: **110 public tables, 74 public sequences, 0 views** (equals live). Container and anonymous volume removed by exact name; no `roletest` container left; live `eanhl-team-website-db-1` and all other containers untouched; no `.env` value printed.
+- **Role:** `eanhl_app` super=f, createdb=f, createrole=f, replication=f, bypassrls=f, login=t. Migration 0094 applied twice as `eanhl`, both rc 0 (idempotent).
+- **Reachability:** 110/110 tables have SELECT+INSERT+UPDATE+DELETE; 74/74 sequences have USAGE+SELECT+UPDATE; 0 tables with TRUNCATE; 0 objects not owned by `eanhl`.
+- **As `eanhl_app` (TCP):** one transaction, ROLLBACK, `ON_ERROR_STOP`: SELECT count(\*), `DELETE ... WHERE false`, `INSERT ... SELECT WHERE false` and `UPDATE col=col WHERE false` on all 110 tables; `nextval` on all 74 sequences: 0 errors. A second transaction ran a real `UPDATE col1=col1` on every row of every table, `pg_advisory_xact_lock`, `pg_try_advisory_lock`/unlock, `information_schema` and `pg_indexes` reads, `gen_random_uuid()`: 0 errors. (nextval is not rolled back; harmless in the throwaway.)
+- **Auth:** wrong password over the container IP fails ("password authentication failed"); correct password works. (127.0.0.1 inside the container is trust; a loopback test proves nothing.)
+- **Superuser-only statements all fail as `eanhl_app`:** COPY TO PROGRAM, COPY TO file, CREATE TABLE, DROP TABLE, TRUNCATE, ALTER TABLE, ALTER SYSTEM, pg_read_file, CREATE ROLE, CREATE EXTENSION, SET ROLE eanhl, CREATE DATABASE, pg_reload_conf, CREATE SCHEMA. Only CREATE TEMP TABLE succeeds (PUBLIC default; runbook already lists the TEMP revoke as later).
+- **Default privileges:** a table (with serial) created by `eanhl` after the migration: `eanhl_app` could INSERT/UPDATE/SELECT/DELETE it with no extra grant.
+- **Diff vs "May edit":** 6 files, all inside the lane: `.env.example`, `docker-compose.yml` (only the 6 `DATABASE_URL` lines and the `db` tag), `ops/nightly-backup/Dockerfile` (base image only), migration `0094_app_role.sql` (no other branch uses 0094), runbook, task file. No app code. No path violation.
+- **Runtime DDL grep (own):** no CREATE/ALTER/TRUNCATE/migrate()/LISTEN/set_config in app code (only the backup selfcheck script, which uses its own scratch Postgres).
+- **Report vs my run:** claims match. Differences: the task agent used the 12-03 dump and 70 sequences; the newest dump has 74 (equals live). The runbook text "70 of 70 sequences" and "dump eanhl-pre-fo-deploy-2026-12-03" are stale; the Lead should change them to 74/74 and the 12-17 dump.
+- **Runbook gaps (fix before the operator runs it):**
+  1. **Step 6 misses `frontoffice`.** HE `.env` has `COMPOSE_PROFILES=backup,public,discord,news,press`; `frontoffice` is NOT in it. `docker compose up -d` will not recreate it, so it keeps running as the `eanhl` superuser. Use `docker compose --profile frontoffice up -d` (or add the profile). The step 7 `pg_stat_activity` check would show this; add "expect no `eanhl` sessions except backup and this query".
+  2. **Step 2 uses the repo file before step 4 pulls it.** `< packages/db/migrations/0094_app_role.sql` runs in the HE checkout (at `7a024d7b`, no 0094 yet). Either pull first, or pipe the file in from the main PC over ssh.
+  3. **Between merge and the switch:** HE only changes on `git pull`. But once HE pulls main (for any other deploy, e.g. S1-S4), every `docker compose` command there (even `ps`, `exec backup`, `logs`) fails with the `APP_DB_PASSWORD` error. And a `compose up -d` after that pull would recreate services on the new login before the role exists. Rule to add: do runbook steps 1-3 (backup, role, password in `.env`) BEFORE any pull of main on HE, or deploy the other S-tasks first. Putting `APP_DB_PASSWORD` in HE `.env` early is harmless with the old compose.
+  4. Minor: rollback `git checkout <commit> -- docker-compose.yml` leaves the file staged/dirty and can block the next `git pull --ff-only`; add `git checkout HEAD -- docker-compose.yml` after the fix is merged back. Step 3 sources `.env` with `. ./.env`; fine if values have no spaces/special characters (the existing `.env` already works that way for compose).
+  - Safe and complete: backup before change (fresh backup + manual dump + image rollback tags), role step is additive and does not touch services, login test before any restart, db restart with a version check, smoke test, rollback for services and image. Rollback of the role is correct.
