@@ -1,6 +1,6 @@
 # Security review — Hotel-Echo and the website (2026-12-17)
 
-Status: ALL FIXES APPROVED 2026-12-17 (operator: "all of these are approved"). Deploys and live
+Status: ALL DONE 2026-12-17 (S1–S7 deployed; O1–O3 done by the operator). Approved 2026-12-17 (operator: "all of these are approved"). Deploys and live
 writes still need the operator's OK at the time. Tasks: `docs/tasks/2026-12-17-sec-*.md`.
 
 Scope: the Hotel-Echo host, the public site through the Cloudflare tunnel,
