@@ -25,6 +25,8 @@ Container `eanhl-roletest-1`: no ports, no mounts, removed by name after the tes
 - `eanhl_app` is not superuser, cannot create databases or roles, cannot replicate, cannot bypass row security.
 - Migration 0094 applies twice without error (idempotent).
 - 110 of 110 tables and 70 of 70 sequences: SELECT, INSERT, UPDATE, DELETE, nextval pass. 0 permission denials.
+- Verifier re-run on `daily/eanhl-2026-12-17.dump` (same counts as live): 110/110 tables and 74/74 sequences
+  pass, a full DML pass and `nextval` on every sequence with 0 errors; idempotent; default privileges work.
 - Per-service statements pass: worker (`ingestion_log`, `information_schema`), web (`users`, `sessions`,
   `live_events`), discord (`discord_posts`), news and press (`news_jobs`), frontoffice (`pg_advisory_xact_lock`,
   `front_office_spend`, `front_office_settings`).
@@ -44,8 +46,12 @@ service. So the role needs no extra grant. TRUNCATE is not granted.
 
 1. Pick a quiet time. The worker polls EA every 5 minutes and EA keeps only about 5 recent matches. The
    restart takes about 1 to 2 minutes. Do not start it in the middle of a game night.
-2. On Hotel-Echo: `cd ~/eanhl-team-website && git status && git log -1 --oneline`. HE may sit on a detached
-   commit (the R feed deploy). The compose change must be in the commit HE runs. Say which one it is.
+2. On Hotel-Echo: `cd ~/eanhl-team-website && git status -sb && git log -1 --oneline`. It must be on `main`
+   (it was on 2026-12-17, at `7a024d7b`).
+   2a. **Order matters (Verifier, 12-17).** As soon as HE has pulled a `main` that contains this branch, every
+   `docker compose` command there fails until `APP_DB_PASSWORD` is in `.env`. So: do steps 1-3 FIRST, while HE
+   still runs the old compose file. The Lead merges this branch to `main` only after step 3 passes. No other
+   deploy pulls on HE in between.
 3. No change to code in `apps/` is in this branch. The images need no rebuild, except `backup`.
 
 ## Live order
@@ -70,15 +76,18 @@ Tag the running images for rollback (same form as earlier deploys):
 
 ```bash
 for s in web worker discord news press frontoffice backup; do
-  img=$(docker inspect eanhl-team-website-$s-1 --format '{{.Config.Image}}') && docker tag "$img" "$img:rollback-he-pre-db-roles"
+  img=$(docker inspect eanhl-team-website-$s-1 --format '{{.Config.Image}}') && docker tag "$img" "$img:rollback-he-2026-12-17-pre-db-roles"
 done
 ```
 
 ### 2. Make the role (live SQL, as `eanhl`; services keep running and keep using `eanhl`)
 
+The HE checkout does not have the file yet (it comes with step 4). Run this from the main PC, in the
+`work/sec-db-roles` worktree, so the file goes over SSH on stdin:
+
 ```bash
-docker exec -i -e PGOPTIONS="-c lock_timeout=5s -c statement_timeout=30s" \
-  eanhl-team-website-db-1 psql -U eanhl -d eanhl -v ON_ERROR_STOP=1 -f - \
+ssh hotel-echo 'docker exec -i -e PGOPTIONS="-c lock_timeout=5s -c statement_timeout=30s" \
+  eanhl-team-website-db-1 psql -U eanhl -d eanhl -v ON_ERROR_STOP=1 -f -' \
   < packages/db/migrations/0094_app_role.sql
 ```
 
@@ -129,11 +138,12 @@ The services lose their connection for a few seconds and reconnect or restart on
 ### 6. Recreate the services with the new login
 
 ```bash
-docker compose up -d            # recreates web, worker, discord, news, press, frontoffice, backup
-docker compose ps
+docker compose --profile frontoffice up -d --no-deps web worker discord news press frontoffice backup
+docker compose --profile frontoffice ps
 ```
 
-`up -d` recreates only services whose settings changed. `cloudflared` stays as it is.
+`frontoffice` is not in `COMPOSE_PROFILES` on HE, so it needs `--profile frontoffice` (without it, it stays on
+the superuser login). `--no-deps` keeps `db` and `cloudflared` as they are.
 
 ### 7. Smoke test
 
@@ -164,8 +174,11 @@ Services only (login problem):
 
 ```bash
 git checkout <the previous commit> -- docker-compose.yml
-docker compose up -d
+docker compose --profile frontoffice up -d --no-deps web worker discord news press frontoffice backup
 ```
+
+This leaves `docker-compose.yml` modified in the HE checkout. Before the next `git pull --ff-only`, run
+`git checkout HEAD -- docker-compose.yml` (after a revert commit is on `main`), or the pull stops.
 
 The old compose file uses `eanhl` and `POSTGRES_PASSWORD`. Both are unchanged in `.env`, so `.env` needs no
 change. The extra `APP_DB_PASSWORD` line is harmless. The role `eanhl_app` can stay.
