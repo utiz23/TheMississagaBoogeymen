@@ -1,7 +1,7 @@
 # Runbook: media scenes with the front office
 
-Status: written 2026-12-07 with task `docs/tasks/2026-12-04-press-front-office-media.md`. Not
-deployed. A deploy needs the operator's OK.
+Status: LIVE in #chel since 2026-12-18 (trial since 2026-12-14). Task:
+`docs/tasks/2026-12-04-press-front-office-media.md`.
 
 Readers: the operator (the GM) and the website Lead.
 

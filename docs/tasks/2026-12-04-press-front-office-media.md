@@ -1,6 +1,6 @@
 # Task: Media scenes with the front office (Ray, Bunk, Hal, Sully; not Dot)
 
-- **State:** Merged 2026-12-14; `frontoffice` deploy in TRIAL (`FO_MEDIA_MODE=trial`; operator: "trial first")
+- **State:** LIVE 2026-12-18 (`FO_MEDIA_MODE=live`, #chel; operator: "deploy both"); trial since 12-14
 - **Helper model:** Opus (safety boundary + design)
 - **Lane:** Discord (press + front office)
 - **Risk:** medium-high (public bot text about real teammates; made-up rumours)

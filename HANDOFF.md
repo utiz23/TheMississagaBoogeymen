@@ -55,11 +55,11 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 **Security pass 12-17 ([review](docs/planning/2026-12-17-security-review.md)):** all 6 services log in as
 `eanhl_app` (not superuser; migration 0094; `APP_DB_PASSWORD` in HE `.env`), Postgres 16.16, Next 15.5.31,
 better-auth 1.7.30, `/internal/*` 404 through the tunnel, unused auth paths closed, backup script keeps tokens off
-argv (all services at `9ddcdd31`; rollback `:rollback-he-2026-12-17-pre-db-roles`). On HE, `--profile X` on the CLI
+argv (services at `9ddcdd31`; web at `c58007b3` 12-18, full team streak; rollback `:rollback-he-2026-12-17-pre-db-roles`). On HE, `--profile X` on the CLI
 REPLACES `COMPOSE_PROFILES`: name every profile. **Before that:** web at `7a024d7b` (12-14: club insights in a LEFT RAIL on /games (folded bar
 below 1680 px), Partners sheet on player pages, reporter portraits, Game Score page removed; rollback
 `:rollback-he-2026-12-14-pre-rail-partners`). **frontoffice:** send-down warning LIVE (Bunk, #chel, pings; first one
-12-14 to Joey, operator deleted it), media scenes in **TRIAL** (`FO_MEDIA_MODE=trial`, `/media` on Ray; rollback
+12-14 to Joey, operator deleted it), media scenes **LIVE** 12-18 (`/media` on Ray; rollback
 `:rollback-he-2026-12-14-pre-media`); who's-ready ping LIVE since 12-11. **worker:** opponent clubs/info backoff (H1).
 **news + press:** June retired 12-11. **HE host 12-14:** check-up done ([plan](docs/planning/2026-12-14-hotel-echo-checkup.md)):
 router pin PERMANENT (`bgm-router-pin.service`), updates + reboot, Docker log limit, old images pruned (keep newest 2
@@ -141,9 +141,9 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions: `docs/decisions.md`.
 
-1. **Media scenes trial:** watch one game night in the test channel (automatic night scene 3-20 h after the last
-   game; `/media` on Ray); then the operator's live OK (`FO_MEDIA_MODE=live`, `.env` backup first).
-2. **Lead 12-18:** check the 03:00 backup and that its B2 copy shows a lock date, then (with OK) delete HE
-   `.env.bak-2026-12-17-pre-db-roles`. **Operator:** cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14).
-   Monthly HE check-up: first Monday, early morning (H7).
+1. **Media scenes LIVE in #chel since 12-18** (operator OK): watch the first automatic scene (3-20 h after a game
+   night). Off = `FO_MEDIA_MODE=off` + recreate `frontoffice`.
+2. **Operator:** OK to delete HE `.env.bak-2026-12-17-pre-db-roles` (12-18 backup passed, B2 copy locked to 01-17);
+   cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Monthly HE check-up: first
+   Monday, early morning (H7).
 3. **Built, Lead next:** Card A + game-day questions (real-model run, then press/news deploy OK).
