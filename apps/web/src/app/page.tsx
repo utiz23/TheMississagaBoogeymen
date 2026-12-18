@@ -7,6 +7,7 @@ import {
   getClubSeasonRank,
   getOfficialClubRecord,
   getOpponentClub,
+  getMatchResults,
   getRecentMatches,
   getMatchFaceoffTotals,
   getRoster,
@@ -22,6 +23,7 @@ import { LatestResult } from '@/components/home/latest-result'
 import { PlayerCarousel } from '@/components/home/player-carousel'
 import { ScoringLeadersPanel } from '@/components/home/leaders-section'
 import { RecordStrip } from '@/components/home/record-strip'
+import { currentStreak } from '@/lib/streak'
 import { RecentGamesStrip } from '@/components/home/recent-games-strip'
 import { TitleRecordsTable } from '@/components/home/title-records-table'
 import { cardFromRosterRow } from '@/components/cards/card-adapters'
@@ -100,6 +102,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         gameMode === null ? getEARoster(gameTitle.id) : getRoster(gameTitle.id, gameMode),
         getOfficialClubRecord(gameTitle.id),
         getClubSeasonRank(gameTitle.id),
+        getMatchResults({ gameTitleId: gameTitle.id }),
       ])
     } catch {
       return null
@@ -135,7 +138,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     )
   }
 
-  const [clubStats, recentMatches, roster, officialRecord, seasonRank] = fetched
+  const [clubStats, recentMatches, roster, officialRecord, seasonRank, results] = fetched
   const lastMatch = recentMatches[0] ?? null
   const latestClubRecord = officialRecord ?? null
 
@@ -253,6 +256,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           localStats={clubStats}
           seasonRank={seasonRank}
           recentResults={recentMatches.map((m) => ({ result: m.result, playedAt: m.playedAt }))}
+          streak={currentStreak(results)}
           gameTitleName={gameTitle.name}
         />
 

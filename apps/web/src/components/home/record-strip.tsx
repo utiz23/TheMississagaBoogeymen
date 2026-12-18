@@ -3,6 +3,7 @@ import type { ClubGameTitleStats, ClubSeasonalStats, ClubSeasonRank, MatchResult
 import './record-strip.css'
 import './record-strip-compact.css'
 import { formatClubDateTime, formatRecord } from '@/lib/format'
+import type { TeamStreak } from '@/lib/streak'
 
 interface Props {
   /** EA-official seasonal record (W/L/OTL/GP). Optional. */
@@ -13,6 +14,8 @@ interface Props {
   seasonRank: ClubSeasonRank | null
   /** Recent match results, newest first. The component looks at the first 10. */
   recentResults: { result: MatchResult; playedAt: Date }[]
+  /** The current streak over ALL the title's games (`currentStreak`), not the last 10. */
+  streak: TeamStreak | null
   /** Title shown in the meta cluster (e.g. "NHL 26"). */
   gameTitleName: string
   /** Team name shown in the identity tile. */
@@ -32,6 +35,7 @@ export function RecordStrip({
   localStats,
   seasonRank,
   recentResults,
+  streak,
   gameTitleName,
   teamName = TEAM_NAME_DEFAULT,
   teamMonogram = MONOGRAM_DEFAULT,
@@ -51,14 +55,12 @@ export function RecordStrip({
 
   // Dots render newest-first (left → right), matching the source feed which
   // is already newest-first. DNFs are counted as losses everywhere — both for
-  // the Last-10 record string and the streak computation.
+  // the Last-10 record string and the streak (`lib/streak.ts`).
   const dots = recentResults.slice(0, 10)
   const last10 = dots
   const last10Wins = last10.filter((d) => d.result === 'WIN').length
   const last10Losses = last10.filter((d) => d.result === 'LOSS' || d.result === 'DNF').length
   const last10Otl = last10.filter((d) => d.result === 'OTL').length
-
-  const streak = computeStreak(recentResults.slice(0, 10))
 
   const lastGameAt = formatClubDateTime(recentResults[0]?.playedAt)
   const divisionName = seasonRank?.divisionName ?? null
@@ -244,7 +246,7 @@ export function RecordStrip({
           <span className="lbl">Form · Last 10</span>
           <div className="body">
             <div className="top">
-              {streak.count > 0 ? (
+              {streak ? (
                 <span className={`streak ${streakClass(streak.kind)}`}>
                   <span className="n">{String(streak.count)}</span>
                   <span className="k">{streakLabel(streak.kind)}</span>
@@ -344,8 +346,8 @@ export function RecordStrip({
           </div>
           <div className="kpi">
             <span className="k">Streak</span>
-            <span className={`v ${streak.count > 0 ? streakTone(streak.kind) : ''}`}>
-              {streak.count > 0 ? `${streakShort(streak.kind)}${String(streak.count)}` : '—'}
+            <span className={`v ${streak ? streakTone(streak.kind) : ''}`}>
+              {streak ? `${streak.kind}${String(streak.count)}` : '—'}
             </span>
           </div>
         </div>
@@ -496,49 +498,19 @@ export function RecordStrip({
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function computeStreak(results: { result: MatchResult }[]): {
-  kind: 'W' | 'L' | 'O'
-  count: number
-} {
-  if (results.length === 0) return { kind: 'W', count: 0 }
-  const first = results[0]
-  if (!first) return { kind: 'W', count: 0 }
-  const kind = streakKindFor(first.result)
-  if (kind === null) return { kind: 'W', count: 0 }
-  let count = 0
-  for (const r of results) {
-    if (streakKindFor(r.result) !== kind) break
-    count += 1
-  }
-  return { kind, count }
-}
-
-function streakKindFor(r: MatchResult): 'W' | 'L' | 'O' | null {
-  if (r === 'WIN') return 'W'
-  if (r === 'LOSS') return 'L'
-  if (r === 'OTL') return 'O'
-  if (r === 'DNF') return 'L' // DNF is treated as a loss for streak purposes
-  return null
-}
-
-function streakLabel(k: 'W' | 'L' | 'O'): string {
+function streakLabel(k: TeamStreak['kind']): string {
   if (k === 'W') return 'W Streak'
   if (k === 'L') return 'L Streak'
   return 'OT Streak'
 }
 
-function streakClass(k: 'W' | 'L' | 'O'): string {
+function streakClass(k: TeamStreak['kind']): string {
   if (k === 'W') return ''
   if (k === 'L') return 'l'
   return 'o'
 }
 
-/** Compact streak text, e.g. "L3" / "W2" / "OT1". */
-function streakShort(k: 'W' | 'L' | 'O'): string {
-  return k === 'O' ? 'OT' : k
-}
-
-function streakTone(k: 'W' | 'L' | 'O'): string {
+function streakTone(k: TeamStreak['kind']): string {
   if (k === 'W') return 'pos'
   if (k === 'L') return 'neg'
   return 'otl'

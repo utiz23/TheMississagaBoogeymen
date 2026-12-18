@@ -29,6 +29,24 @@ export async function getRecentMatches(params: {
 }
 
 /**
+ * Every result of a title, newest first (no limit: a streak needs all of them, not a window).
+ * Takes the list filters except `result`: a streak over wins only would not be a streak.
+ */
+export async function getMatchResults(params: {
+  gameTitleId: number
+  gameMode?: GameMode | null
+  opponent?: string | null
+  matchIds?: number[] | null
+}): Promise<MatchResult[]> {
+  const rows = await db
+    .select({ result: matches.result })
+    .from(matches)
+    .where(buildMatchListWhere(params))
+    .orderBy(desc(matches.playedAt))
+  return rows.map((r) => r.result)
+}
+
+/**
  * Total number of matches for a given game title.
  * Optional gameMode filter narrows to that subset.
  */

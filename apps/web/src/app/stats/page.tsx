@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
   getClubStats,
+  getMatchResults,
   getRecentMatches,
   getOfficialClubRecord,
   getClubSeasonRank,
@@ -25,6 +26,7 @@ import { TeamShotMap } from '@/components/stats/team-shot-map'
 import { SectionHeader } from '@/components/ui/section-header'
 import { MatchRow } from '@/components/matches/match-row'
 import { RecordStrip } from '@/components/home/record-strip'
+import { currentStreak } from '@/lib/streak'
 import { WithWithoutTable, BestPairsTable } from '@/components/stats/chemistry-tables'
 import { ChemistrySection } from '@/components/stats/chemistry-section'
 import { PairWinMatrix } from '@/components/stats/pair-win-matrix'
@@ -104,6 +106,7 @@ async function ActiveStats({
         // RecordStrip — soft-fail to null if the EA endpoint hasn't run yet.
         getOfficialClubRecord(gameTitle.id).catch(() => null),
         getClubSeasonRank(gameTitle.id).catch(() => null),
+        getMatchResults({ gameTitleId: gameTitle.id }),
       ])
     } catch {
       return null
@@ -126,6 +129,7 @@ async function ActiveStats({
     pairWinMatrix,
     officialRecord,
     seasonRank,
+    results,
   ] = pageCore
   const emptyModeLabel = gameMode !== null ? `${gameMode} ` : ''
 
@@ -187,6 +191,7 @@ async function ActiveStats({
             localStats={clubStats}
             seasonRank={seasonRank}
             recentResults={recentMatches}
+            streak={currentStreak(results)}
             gameTitleName={gameTitle.name}
           />
         </div>

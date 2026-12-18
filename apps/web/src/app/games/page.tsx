@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
+  getMatchResults,
   getRecentMatches,
   countMatches,
   getOpponentClubs,
@@ -26,6 +27,7 @@ import {
   type FilterTone,
 } from '@/components/matches/games-filter'
 import { ClubInsightsFold, ClubInsightsRail } from '@/components/games/club-insights'
+import { currentStreak } from '@/lib/streak'
 import { Panel } from '@/components/ui/panel'
 import { SectionHeader } from '@/components/ui/section-header'
 import {
@@ -177,11 +179,12 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
 
   let pageMatches: Awaited<ReturnType<typeof getRecentMatches>> = []
   let formMatches: Awaited<ReturnType<typeof getRecentMatches>> = []
+  let streakResults: Awaited<ReturnType<typeof getMatchResults>> = []
   let total = 0
   let opponentClubs: Awaited<ReturnType<typeof getOpponentClubs>> = []
   let counts: FilterCounts = { titles: [], modes: [], results: [], finals: 0, rounds: [] }
   try {
-    ;[pageMatches, total, formMatches, counts] = await Promise.all([
+    ;[pageMatches, total, formMatches, streakResults, counts] = await Promise.all([
       getRecentMatches({
         gameTitleId: gameTitle.id,
         limit: PAGE_SIZE,
@@ -204,6 +207,13 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
         offset: 0,
         gameMode: queryGameMode,
         result: resultValues(resultFilter),
+        opponent,
+        matchIds,
+      }),
+      // The streak: all games of the selection, without the result filter.
+      getMatchResults({
+        gameTitleId: gameTitle.id,
+        gameMode: queryGameMode,
         opponent,
         matchIds,
       }),
@@ -295,7 +305,11 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
         />
 
         {formMatches.length > 0 && (
-          <LastTenStrip matches={formMatches} listContextQuery={listContextQuery} />
+          <LastTenStrip
+            matches={formMatches}
+            streak={currentStreak(streakResults)}
+            listContextQuery={listContextQuery}
+          />
         )}
       </div>
 

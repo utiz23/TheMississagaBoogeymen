@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { MatchResult } from '@eanhl/db'
 import { abbreviateTeamName } from '@/lib/format'
 import './games-filter.css'
+import type { TeamStreak } from '@/lib/streak'
 
 // ─── Filter panel ─────────────────────────────────────────────────────────────
 
@@ -146,15 +147,6 @@ interface LastTenMatch {
   opponentName: string
 }
 
-/** W / L / OT run key. DNF counts as a loss, as in the W-L-OTL record. */
-type RunKey = 'W' | 'L' | 'OT'
-
-function runKey(result: MatchResult): RunKey {
-  if (result === 'WIN') return 'W'
-  if (result === 'OTL') return 'OT'
-  return 'L'
-}
-
 const CHIP_LETTER: Record<MatchResult, string> = { WIN: 'W', LOSS: 'L', OTL: 'OT', DNF: 'DNF' }
 const RESULT_WORD: Record<MatchResult, string> = {
   WIN: 'win',
@@ -165,13 +157,17 @@ const RESULT_WORD: Record<MatchResult, string> = {
 
 /**
  * Recent form: W-L-OTL record, one tile per game (newest first, each a link
- * to its game), the current streak and the goals for/against over the window.
+ * to its game) and the goals for/against over the window; the current streak is
+ * the real one, so it can be longer than the window.
  */
 export function LastTenStrip({
   matches,
+  streak,
   listContextQuery,
 }: {
   matches: LastTenMatch[]
+  /** The current streak over all games of the mode, not only the tiles (`currentStreak`). */
+  streak: TeamStreak | null
   /** Query string carried to the game page, as the score cards do. */
   listContextQuery: string
 }) {
@@ -181,14 +177,6 @@ export function LastTenStrip({
   const otl = matches.filter((m) => m.result === 'OTL').length
   const goalsFor = matches.reduce((sum, m) => sum + m.scoreFor, 0)
   const goalsAgainst = matches.reduce((sum, m) => sum + m.scoreAgainst, 0)
-
-  const first = matches[0]
-  const streakKey = first ? runKey(first.result) : null
-  let streak = 0
-  for (const m of matches) {
-    if (runKey(m.result) === streakKey) streak++
-    else break
-  }
 
   return (
     <section className="gf-panel gf-form" aria-labelledby="gf-form-h">
@@ -237,12 +225,12 @@ export function LastTenStrip({
       </ol>
 
       <div className="gf-fr">
-        {streakKey ? (
+        {streak ? (
           <span className="gf-stat">
             <span className="gf-lbl">Streak</span>
-            <span className={`gf-streak gf-run-${streakKey}`}>
-              {streakKey}
-              {streak}
+            <span className={`gf-streak gf-run-${streak.kind}`}>
+              {streak.kind}
+              {streak.count}
             </span>
           </span>
         ) : null}
