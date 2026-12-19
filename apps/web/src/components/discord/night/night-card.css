@@ -1,0 +1,284 @@
+/* The night card (task 2026-12-19-discord-night-card): the end-of-night picture the discord service
+   posts. Look = docs/planning/night-card/mock.html, option D with the approved changes. Fixed pixel
+   sizes: 640 px wide, screenshotted at scale 2 (1280 px). The site's fonts and colour variables.
+   Every selector starts with .ngt. */
+.ngt {
+  --ngt-ink: var(--color-background);
+  box-sizing: border-box;
+  width: 640px;
+  position: relative;
+  overflow: hidden;
+  border-top: 6px solid var(--color-accent);
+  background: var(--color-background);
+  color: var(--color-fg-1);
+  font-family: var(--font-condensed, 'Barlow Semi Condensed'), sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: normal;
+}
+.ngt *,
+.ngt *::before,
+.ngt *::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+.ngt-lab {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-fg-3);
+}
+.ngt-red {
+  color: var(--color-accent);
+}
+
+/* Header */
+.ngt-hero {
+  position: relative;
+  height: 264px;
+  padding: 22px 28px;
+  background: linear-gradient(100deg, var(--color-accent) 0 65%, var(--color-surface) 65.2%);
+}
+.ngt-day {
+  font-size: 30px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: var(--ngt-ink);
+}
+.ngt-rec {
+  font-size: 156px;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: #fff;
+  white-space: nowrap;
+}
+/* A long record ("10-12-3") shrinks so it stays on the red part of the header. */
+.ngt-rec[data-len='6'] {
+  font-size: 132px;
+}
+.ngt-rec[data-len='7'] {
+  font-size: 112px;
+}
+.ngt-rec[data-len='8'] {
+  font-size: 98px;
+}
+.ngt-sub {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ngt-ink);
+  white-space: nowrap;
+}
+.ngt-side {
+  position: absolute;
+  right: 28px;
+  top: 24px;
+  width: 168px;
+}
+.ngt-side img {
+  display: block;
+  width: 124px;
+  margin: 0 auto 12px;
+}
+.ngt-sum {
+  display: grid;
+  /* As wide as its text (a 3-digit shot count must not wrap) but never narrower than the logo box. */
+  width: max-content;
+  min-width: 100%;
+  margin-left: auto;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #b5b2b3;
+}
+.ngt-sum b {
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 900;
+  color: var(--color-fg-1);
+}
+
+/* Top scorer */
+.ngt-star {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 28px;
+}
+.ngt-star-who {
+  min-width: 0;
+}
+.ngt-nm {
+  margin-top: 6px;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 0.9;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ngt-nm[data-size='m'] {
+  font-size: 52px;
+}
+.ngt-nm[data-size='s'] {
+  font-size: 42px;
+}
+.ngt-nm[data-size='xs'] {
+  font-size: 34px;
+}
+.ngt-ga {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-fg-2);
+  white-space: nowrap;
+}
+.ngt-pt {
+  flex: none;
+  font-size: 92px;
+  font-weight: 900;
+  line-height: 0.8;
+  text-align: right;
+  white-space: nowrap;
+}
+.ngt-pt small {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-fg-3);
+}
+
+/* Columns */
+.ngt-cols {
+  display: grid;
+  grid-template-columns: 318px 1fr;
+  gap: 24px;
+  align-items: start;
+  padding: 0 28px 24px;
+}
+.ngt-cols[data-solo='true'] {
+  grid-template-columns: 1fr;
+}
+/* No top-scorer block above: the columns need their own space under the header. */
+.ngt-cols[data-lead='false'] {
+  padding-top: 22px;
+}
+.ngt h3 {
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 2px solid var(--color-accent);
+}
+.ngt-g {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 31px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--c);
+}
+.ngt-g[data-r='WIN'] {
+  --c: var(--color-win);
+}
+.ngt-g[data-r='LOSS'] {
+  --c: var(--color-loss);
+}
+.ngt-g[data-r='OTL'] {
+  --c: var(--color-otl);
+}
+.ngt-g[data-r='DNF'] {
+  --c: var(--color-dnf);
+}
+.ngt-g .ngt-r {
+  font-weight: 900;
+}
+/* "DNF" is wider than the 40px tag column: a smaller tag, so it never runs into the name. */
+.ngt-g[data-r='DNF'] .ngt-r {
+  font-size: 16px;
+}
+.ngt-g .ngt-n {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-right: 8px;
+  color: var(--color-fg-2);
+}
+.ngt-g .ngt-s {
+  font-weight: 900;
+  color: var(--color-fg-1);
+}
+.ngt-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 19px;
+  font-weight: 600;
+}
+.ngt-table th {
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--color-fg-3);
+}
+.ngt-table td {
+  padding: 1px 0; /* the browser's default cell padding, as in the approved mock-up */
+  text-align: right;
+  line-height: 33px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.ngt-table th:first-child,
+.ngt-table td:first-child {
+  text-align: left;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-right: 6px;
+}
+.ngt-table td:last-child {
+  font-weight: 900;
+  font-size: 22px;
+}
+.ngt-ms {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 18px;
+  line-height: 29px;
+  font-weight: 600;
+  color: var(--color-fg-2);
+}
+.ngt-ms span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ngt-ms b {
+  flex: none;
+  font-weight: 900;
+  color: var(--color-fg-1);
+}
+.ngt-mt {
+  margin-top: 20px;
+}
+
+/* Footer */
+.ngt-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 28px;
+  background: var(--color-surface);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-fg-2);
+}
+.ngt-foot b {
+  font-weight: 900;
+  color: var(--color-fg-1);
+}
