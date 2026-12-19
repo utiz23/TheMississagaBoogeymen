@@ -53,7 +53,8 @@ passes the star rule; an operator decision is needed; a live write, deploy or an
 - 2026-12-19 Task 1 steps 1-2: tests written first (today-score, parts, boundary); build failed on missing `parts.js` as expected.
 - 2026-12-19 Task 1 steps 3-4: today's formula moved to `packages/db/src/skill/today-score.ts`; `match-recap.ts` imports and re-exports it; `recipe.ts`, `parts.ts`, `index.ts` written; `./skill` export added.
 - 2026-12-19 Task 1 step 5: db test 480 pass (9 new in skill); web test:unit 1323 pass (no web test edited); typecheck web, worker, discord ok. Committed.
-  Resume: Task 2, the Overall tests.
+- 2026-12-19 Task 2: `overall.test.ts` (9 tests) written first, build failed; `overall.ts` written; db test 489 pass. Committed.
+  Resume: Task 3 step 1, the parity test in `lab.ts --check`.
 
 ## Report (task agent fills when state = Verify)
 
