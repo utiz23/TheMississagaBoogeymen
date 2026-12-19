@@ -30,6 +30,7 @@
     "import-engine-periods": "node dist/import-engine-periods-cli.js",
     "run-quality": "node dist/run-quality-cli.js",
     "card-recompute": "node dist/card-recompute-cli.js",
+    "skill-recompute": "node dist/skill-recompute-cli.js",
     "card-mythic": "node dist/card-mythic-cli.js",
     "ai-goalie-sync": "node dist/ai-goalie-sync-cli.js",
     "match-rink-diff": "node dist/match-rink-diff-cli.js",

@@ -39,6 +39,7 @@ import { fetchAndStoreMemberStats, fetchAndStoreSeasonalStats } from './ingest-m
 import { fetchAndStoreOpponentClubs } from './ingest-opponents.js'
 import { fetchAndStoreSeasonRank } from './ingest-season-rank.js'
 import { runQuickCheck, type QuickCheckRequest, type QuickCheckResult } from './quick-check.js'
+import { skillStep, storeGameSkill, updateOveralls } from './skill.js'
 
 type DbConn = Pick<typeof db, 'select' | 'insert' | 'update'>
 
@@ -112,6 +113,10 @@ async function runIngestionCycleSteps(): Promise<void> {
       console.error(`[ingest] Aggregate recomputation failed for ${title.slug}:`, err)
     }
 
+    // Overalls after each new game (skill scores, migration 0097). `skillStep` never throws, so a
+    // fault here cannot stop the pass or the post. Does nothing until a version exists.
+    await skillStep(`overalls ${title.slug}`, () => updateOveralls(title.id))
+
     // Club Finals rounds (CF1) from the stored games. Non-fatal; needs migration 0083.
     await runClubFinalsStep(title.id, title.slug, '[ingest]')
 
@@ -183,6 +188,7 @@ export function runQuickMatchCheck(request: QuickCheckRequest): Promise<QuickChe
         console.error(`[quick-check] AI goalie sync failed for ${title.slug}:`, err)
       }
       await recomputeAggregates(title.id)
+      await skillStep(`overalls ${title.slug}`, () => updateOveralls(title.id))
       await runClubFinalsStep(title.id, title.slug, '[quick-check]')
     },
     afterAllNewGames: async () => {
@@ -357,7 +363,7 @@ async function ingestMatchType(
  * Exported so reprocess.ts can reuse it.
  */
 export async function persistTransform(result: TransformResult): Promise<void> {
-  await db.transaction(async (tx) => {
+  const matchId = await db.transaction(async (tx) => {
     const dbConn: DbConn = tx
     // Upsert match row. ON CONFLICT (game_title_id, ea_match_id) DO UPDATE.
     const [matchRow] = await dbConn
@@ -519,7 +525,13 @@ export async function persistTransform(result: TransformResult): Promise<void> {
           },
         })
     }
+    return matchRow.id
   })
+
+  // The skill scores of this game (part scores and the new game score), AFTER the transaction has
+  // committed: a fault there must never undo a stored game. This one place covers the normal pass,
+  // the quick check and `reprocess`. `skillStep` never throws.
+  await skillStep(`game ${String(matchId)}`, () => storeGameSkill(matchId))
 }
 
 // ─── Player upsert ────────────────────────────────────────────────────────────

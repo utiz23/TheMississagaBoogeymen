@@ -19,6 +19,7 @@ import { eq, and, inArray } from 'drizzle-orm'
 import { transformMatch } from './transform.js'
 import { persistTransform } from './ingest.js'
 import { recomputeAggregates } from './aggregate.js'
+import { skillStep, updateOveralls } from './skill.js'
 
 const isDryRun = process.argv.includes('--dry-run')
 const isAll = process.argv.includes('--all')
@@ -114,6 +115,10 @@ async function main(): Promise<void> {
             err,
           )
         }
+        // A reprocessed game got new score rows (persistTransform); rebuild the Overalls after it.
+        await skillStep(`overalls game_title_id=${String(gameTitleId)}`, () =>
+          updateOveralls(gameTitleId),
+        )
       }
     }
   }
