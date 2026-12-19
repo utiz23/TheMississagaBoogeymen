@@ -150,5 +150,5 @@ Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operat
 2. **Operator:** OK to delete HE `.env.bak-2026-12-17-pre-db-roles` (12-18 backup passed, B2 copy locked to 01-17);
    cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Monthly HE check-up: first
    Monday, early morning (H7).
-3. **Player Overall + game score:** [plan](docs/superpowers/plans/2026-12-19-overall-and-game-score.md) part 1 running.
+3. **Player Overall + game score:** [plan](docs/superpowers/plans/2026-12-19-overall-and-game-score.md) v1 approved; part 2 running.
 4. **Built, Lead next:** Card A + game-day questions (real-model run, then deploy OK).

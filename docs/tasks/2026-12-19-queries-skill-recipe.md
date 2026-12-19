@@ -1,6 +1,6 @@
 # Task: Player Overall, part 1: the recipe and the report
 
-- **State:** Verify
+- **State:** Merged 2026-12-19 (Gate 1: the operator said yes, version 1 without a position correction)
 - **Lane:** Queries
 - **Risk:** medium
 - **Slug:** skill-recipe (branch `work/skill-recipe`, worktree `.claude/worktrees/skill-recipe`)
