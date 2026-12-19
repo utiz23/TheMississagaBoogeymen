@@ -1,6 +1,6 @@
 # Task: Player Overall, part 1: the recipe and the report
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Queries
 - **Risk:** medium
 - **Slug:** skill-recipe (branch `work/skill-recipe`, worktree `.claude/worktrees/skill-recipe`)
@@ -58,15 +58,26 @@ passes the star rule; an operator decision is needed; a live write, deploy or an
 - 2026-12-19 Task 3 step 2: `lab.ts --check` prints `parity OK` first run: regulars' Overall within 0.05 of parts2.py (whole-number columns of parts.py within rounding), games equal, star table equal at all 9 shares.
 - 2026-12-19 Task 3 step 3: rules written in `docs/planning/overall/README.md` first, then run. Half-weight: none (error 8.31 vs 9.07 for 60: more than 2% lower; 120 also lower). Mix: draft kept (no mix gains 0.05 in both). Parts share: 20% fails (D 24.7% of all stars), 30% passes, 40% fails (1 big night missed): 30%. Cap and constants: draft kept; order of regulars never changes.
 - 2026-12-19 Task 3 step 4: `report.html` (5 sections) and `results.json` written; copied to the scratchpad; both git-ignored.
-  Resume: rebase on main, run the checks, fill the Report, State = Verify. Then the Lead: Verifier (step 5), Gate 1 (step 7).
+- 2026-12-19 Rebased on main; checks pass; Report filled; State = Verify.
+  Resume: the Lead: Verifier (step 5), Gate 1 (step 7).
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
-- **Git state:**
+- **What changed (visible effect):** The site does not change. New pure module `packages/db/src/skill/` (`@eanhl/db/skill`): today's
+  skater formula (moved from `match-recap.ts`, which re-exports it), part scores, the new game score, the Overall with shared ranks.
+  `docs/planning/overall/lab.ts` runs it on the export and writes `report.html` and `results.json` (both git-ignored).
+- **How it was checked (commands, numbers):** `lab.ts --check` prints `parity OK`: counted lines equal (NHL 27 862/822, NHL 26 522/480),
+  each regular's Overall within 0.05 of `parts2.py` (whole-number `parts.py` columns within rounding), star table equal at all 9 shares.
+  `@eanhl/db` test 489 pass (19 new); `web test:unit` 1323 pass (no web test edited); typecheck of db, web, worker, discord pass;
+  prettier pass. Fixed-rule results: half-weight **none** (mean error 8.31 Overall points vs 9.07 at 60; 120 is 8.68, 30 is 9.89;
+  only 59 predictions); Overall mix **draft** (no mix gains 0.05 in both numbers); parts share **30%** (20% fails: defencemen 24.7% of
+  all stars, under 25%; 40% fails: 1 big night misses the stars); cap and constants **draft** (order of regulars never changes, largest
+  move 0.41).
+- **Tried, no gain:** other mixes and a 60-game half-weight (see above). The 60-game half-weight is not better than no recency weight.
+- **Not done:** Task 3 step 5 (Verifier) and step 7 (Gate 1) are the Lead's. `DRAFT_RECIPE` is unchanged (still half-weight 60): the
+  rule result "none" is for the Lead and operator to decide at Gate 1. Report not looked at on a real phone (checked at 390 px width in
+  headless Chromium: no sideways page scroll; tables scroll inside their box).
+- **Git state:** branch `work/skill-recipe`, rebased on `main`, 3 commits, nothing pushed or merged.
 
 ## Verifier result (Verifier fills)
 
