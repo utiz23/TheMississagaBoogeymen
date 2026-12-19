@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Night card mock-up</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700;900&display=block"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #111;
+        font-family: 'Barlow Semi Condensed', sans-serif;
+        color: #ebebeb;
+        font-variant-numeric: tabular-nums;
+      }
+      .card {
+        width: 640px;
+        background: #1a1819;
+        position: relative;
+        overflow: hidden;
+        border-top: 6px solid #e84131;
+      }
+      .lab {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #9a9798;
+      }
+      .W {
+        --c: #10b981;
+      }
+      .L {
+        --c: #ef6a5e;
+      }
+      .OTL {
+        --c: #f59e0b;
+      }
+      .r {
+        color: var(--c);
+      }
+      .foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 28px;
+        background: #232122;
+        font-size: 17px;
+        font-weight: 600;
+        color: #d4d2d3;
+      }
+      .foot b {
+        color: #ebebeb;
+        font-weight: 900;
+      }
+      .red {
+        color: #e84131;
+      }
+      /* A */
+      .a .top {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 22px 28px 18px;
+      }
+      .a .top img {
+        width: 84px;
+      }
+      .a .rec {
+        font-size: 92px;
+        line-height: 0.85;
+        font-weight: 900;
+        margin-top: 8px;
+      }
+      .a .sum {
+        margin-left: auto;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 4px 14px;
+        font-size: 22px;
+        font-weight: 700;
+        text-align: right;
+      }
+      .a .sum span {
+        color: #9a9798;
+        font-weight: 600;
+      }
+      .zz {
+        display: grid;
+        grid-template-columns: 318px 1fr;
+        gap: 24px;
+        padding: 0 28px 22px;
+      }
+      .a h3 {
+        border-bottom: 2px solid #e84131;
+        padding-bottom: 6px;
+        margin-bottom: 4px;
+      }
+      .g {
+        display: grid;
+        grid-template-columns: 40px 1fr auto;
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 31px;
+        border-bottom: 1px solid #2a2829;
+      }
+      .g .r {
+        font-weight: 900;
+      }
+      .g .n {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        padding-right: 8px;
+        color: #d4d2d3;
+      }
+      .g .s {
+        font-weight: 900;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 19px;
+        font-weight: 600;
+      }
+      th {
+        font-size: 14px;
+        color: #9a9798;
+        text-align: right;
+        font-weight: 700;
+        padding: 4px 0;
+      }
+      td {
+        text-align: right;
+        line-height: 33px;
+        border-bottom: 1px solid #2a2829;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        font-weight: 700;
+      }
+      td:last-child {
+        font-weight: 900;
+        font-size: 22px;
+      }
+      .ms {
+        display: flex;
+        justify-content: space-between;
+        font-size: 18px;
+        line-height: 29px;
+        font-weight: 600;
+        color: #d4d2d3;
+      }
+      .ms b {
+        font-weight: 900;
+        color: #ebebeb;
+      }
+      .star {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 20px 30px 8px;
+      }
+      .star .nm {
+        font-size: 64px;
+        font-weight: 900;
+        line-height: 0.9;
+        text-transform: uppercase;
+        margin-top: 6px;
+      }
+      .star .pt {
+        font-size: 92px;
+        font-weight: 900;
+        line-height: 0.8;
+        text-align: right;
+      }
+      .star .pt small {
+        font-size: 26px;
+        color: #9a9798;
+        font-weight: 700;
+      }
+      .star .ga {
+        font-size: 24px;
+        font-weight: 700;
+        color: #d4d2d3;
+        margin-top: 8px;
+      }
+      /* D */
+      .d .hero {
+        position: relative;
+        height: 264px;
+        padding: 22px 28px;
+        background: linear-gradient(100deg, #e84131 0 65%, #232122 65.2%);
+      }
+      .d .day {
+        font-size: 30px;
+        font-weight: 900;
+        text-transform: uppercase;
+        color: #1a1819;
+      }
+      .d .hero .rec {
+        font-size: 156px;
+        font-weight: 900;
+        line-height: 0.95;
+        letter-spacing: -0.03em;
+        color: #fff;
+      }
+      .d .sub {
+        font-size: 24px;
+        font-weight: 700;
+        color: #1a1819;
+      }
+      .d .side {
+        position: absolute;
+        right: 28px;
+        top: 24px;
+        width: 168px;
+      }
+      .d .side img {
+        display: block;
+        width: 124px;
+        margin: 0 auto 12px;
+      }
+      .d .sum {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 10px;
+        font-size: 22px;
+        font-weight: 600;
+        color: #b5b2b3;
+      }
+      .d .sum b {
+        text-align: right;
+        font-weight: 900;
+        color: #ebebeb;
+      }
+      .d .star {
+        padding: 22px 28px 22px;
+      }
+      .d .cols {
+        display: grid;
+        grid-template-columns: 318px 1fr;
+        gap: 24px;
+        padding: 0 28px 24px;
+      }
+      .d h3 {
+        border-bottom: 2px solid #e84131;
+        padding-bottom: 6px;
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card d" id="D">
+      <div class="hero">
+        <div class="day">Friday night</div>
+        <div class="rec">8-2-1</div>
+        <div class="sub">Dec 18 · 11 games · 6s</div>
+        <div class="side">
+          <img src="../../../apps/web/public/images/bgm-logo.png" alt="" />
+          <div class="sum">
+            <span>Goals</span><b>44-15</b><span>Shots</span><b>207-99</b><span>Shutouts</span
+            ><b>3</b>
+          </div>
+        </div>
+      </div>
+      <div class="star">
+        <div>
+          <div class="lab red">Top scorer</div>
+          <div class="nm">Silky</div>
+          <div class="ga">14 goals · 13 assists · 10 games</div>
+        </div>
+        <div class="pt">27<small> PTS</small></div>
+      </div>
+      <div class="cols">
+        <div>
+          <h3 class="lab">Results</h3>
+          <div class="g W">
+            <span class="r">W</span><span class="n">Cookie Jars</span><span class="s">5-0</span>
+          </div>
+          <div class="g OTL">
+            <span class="r">OTL</span><span class="n">Blazing Buffalo Bandits</span
+            ><span class="s">0-1</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">DAIRY QUEENS</span><span class="s">3-0</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">LakeHawks</span><span class="s">9-1</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">The Post Pirates</span
+            ><span class="s">6-2</span>
+          </div>
+          <div class="g L">
+            <span class="r">L</span><span class="n">Somali Daykare</span><span class="s">1-2</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">I n t o x c a t e d</span
+            ><span class="s">3-0</span>
+          </div>
+          <div class="g L">
+            <span class="r">L</span><span class="n">Tough Luck</span><span class="s">1-2</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">Coastal</span><span class="s">7-3</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">East Coast Demo</span><span class="s">7-3</span>
+          </div>
+          <div class="g W">
+            <span class="r">W</span><span class="n">Illuminated Satchels</span
+            ><span class="s">2-1</span>
+          </div>
+        </div>
+        <div>
+          <h3 class="lab">Top scorers</h3>
+          <table>
+            <tr>
+              <th></th>
+              <th>GP</th>
+              <th>G</th>
+              <th>A</th>
+              <th>P</th>
+            </tr>
+            <tr>
+              <td>Silky</td>
+              <td>10</td>
+              <td>14</td>
+              <td>13</td>
+              <td>27</td>
+            </tr>
+            <tr>
+              <td>Erb</td>
+              <td>11</td>
+              <td>8</td>
+              <td>17</td>
+              <td>25</td>
+            </tr>
+            <tr>
+              <td>Stick Menace</td>
+              <td>11</td>
+              <td>14</td>
+              <td>10</td>
+              <td>24</td>
+            </tr>
+            <tr>
+              <td>Joey Flopfish</td>
+              <td>11</td>
+              <td>6</td>
+              <td>15</td>
+              <td>21</td>
+            </tr>
+          </table>
+          <h3 class="lab" style="margin-top: 20px">Milestones</h3>
+          <div class="ms"><span>Erb</span><b>100 goals</b></div>
+          <div class="ms"><span>Silky</span><b>300 points</b></div>
+          <div class="ms"><span>Joey</span><b>50 goals</b></div>
+          <div class="ms"><span>Joey</span><b>100 assists</b></div>
+          <div class="ms"><span>Joey</span><b>100 games</b></div>
+        </div>
+      </div>
+      <div class="foot">
+        <span>NHL 27 record <b>137-62-9</b></span
+        ><span>boogeymen.app</span>
+      </div>
+    </div>
+  </body>
+</html>
