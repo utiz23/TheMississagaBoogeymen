@@ -1,6 +1,6 @@
 # Player Overall and the new game score: design
 
-- **Status:** draft, waiting for the operator's approval (2026-12-19)
+- **Status:** approved by the operator (2026-12-19: "approved, write the build plan"). Plan for steps 1 and 2: [build plan](../plans/2026-12-19-overall-and-game-score.md)
 - **Size:** a project (database, worker, web, Discord card)
 - **Evidence:** scripts in `docs/planning/overall/`, run on 2026-12-19 on a read-only export of 437 games (no names in it)
 

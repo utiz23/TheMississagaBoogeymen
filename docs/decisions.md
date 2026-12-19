@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-19 00:15** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-19 13:59** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -13,20 +13,21 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 2. Right now
 
-| What                                          | State                                                                                                                                                                                                                                                |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hotel-Echo check-up (12-14)                   | Done: pin permanent, 151 images removed (disk 16%), updates + restart, env backups archived, SSD healthy (94% life), Docker log limit. H1 being built. H5 waits for your B2 read-only key. Monthly check-up: first Monday, early morning             |
-| Club insights                                 | LIVE at the top of /games since 12-14. Moving to a LEFT RAIL (like the player page; wide screens only, a folded bar below 1680 px): built, screenshots taken, one small label fix, then your OK for a `web` deploy                                   |
-| Game Score page                               | REMOVED 12-14 (shelved; restore from `fb8a149b`)                                                                                                                                                                                                     |
-| Reporter portraits                            | LIVE 12-14 on the site (`web`). Discord bot avatars = a separate OK                                                                                                                                                                                  |
-| Night recap                                   | LIVE 12-19: article fix, night card (Sped Bot), `/recap`, night-end rule. First automatic card: after the next game night. The call check (step 2) runs in `log` mode since 12-19: it only compares. After 5 game nights you decide if it takes over |
-| Media scenes (reporters ask the front office) | LIVE in #chel since 12-18 (your "deploy both"); at most one after a game night and one a day after contract news; `/media` on Ray                                                                                                                    |
-| Send-down threat                              | LIVE 12-14 06:51 (`frontoffice`); first warning went to Joey (see Q14). Absence fix being built                                                                                                                                                      |
-| Marketing (Q10)                               | Answered 12-14: internal, in the team, to show off our work. WMK2 rules shrink to that; no public posts                                                                                                                                              |
-| Memory step 2                                 | You 12-14: do not turn the claim switches on. Parked; the 32 claims stay unused                                                                                                                                                                      |
-| Front office                                  | LIVE since 12-05. Deadline preview 01-05, deadline run 01-12 17:00                                                                                                                                                                                   |
-| Card A + game-day questions                   | Built on branches; my real-model run next, then your OK                                                                                                                                                                                              |
-| Web on Hotel-Echo                             | `626a2ef7` (club insights + Game Score removed). Rollback `web:rollback-he-2026-12-14-pre-game-score-remove`                                                                                                                                         |
+| What                                          | State                                                                                                                                                                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hotel-Echo check-up (12-14)                   | Done: pin permanent, 151 images removed (disk 16%), updates + restart, env backups archived, SSD healthy (94% life), Docker log limit. H1 being built. H5 waits for your B2 read-only key. Monthly check-up: first Monday, early morning                 |
+| Club insights                                 | LIVE at the top of /games since 12-14. Moving to a LEFT RAIL (like the player page; wide screens only, a folded bar below 1680 px): built, screenshots taken, one small label fix, then your OK for a `web` deploy                                       |
+| Player Overall + new game score               | Design approved 12-19. Build plan written ([plan](superpowers/plans/2026-12-19-overall-and-game-score.md)), waits for your yes. Nothing is built. First result for you: a report with the ranking, and old stars next to new stars for the last 30 games |
+| Game Score page                               | REMOVED 12-14 (shelved; restore from `fb8a149b`)                                                                                                                                                                                                         |
+| Reporter portraits                            | LIVE 12-14 on the site (`web`). Discord bot avatars = a separate OK                                                                                                                                                                                      |
+| Night recap                                   | LIVE 12-19: article fix, night card (Sped Bot), `/recap`, night-end rule. First automatic card: after the next game night. The call check (step 2) runs in `log` mode since 12-19: it only compares. After 5 game nights you decide if it takes over     |
+| Media scenes (reporters ask the front office) | LIVE in #chel since 12-18 (your "deploy both"); at most one after a game night and one a day after contract news; `/media` on Ray                                                                                                                        |
+| Send-down threat                              | LIVE 12-14 06:51 (`frontoffice`); first warning went to Joey (see Q14). Absence fix being built                                                                                                                                                          |
+| Marketing (Q10)                               | Answered 12-14: internal, in the team, to show off our work. WMK2 rules shrink to that; no public posts                                                                                                                                                  |
+| Memory step 2                                 | You 12-14: do not turn the claim switches on. Parked; the 32 claims stay unused                                                                                                                                                                          |
+| Front office                                  | LIVE since 12-05. Deadline preview 01-05, deadline run 01-12 17:00                                                                                                                                                                                       |
+| Card A + game-day questions                   | Built on branches; my real-model run next, then your OK                                                                                                                                                                                                  |
+| Web on Hotel-Echo                             | `626a2ef7` (club insights + Game Score removed). Rollback `web:rollback-he-2026-12-14-pre-game-score-remove`                                                                                                                                             |
 
 ## 3. Your to-dos (only you can do these)
 
@@ -64,6 +65,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-19 13:59 · "approved, write the build plan" → the Overall + game score design is approved; plan for steps 1 and 2 written. Building starts only after your yes to the plan.
 - 2026-12-11 11:41 · "be advised, Phase 2 flopfish return authorized for tonight" → `phase2_ok` made 11:41 (13 posts, 12:00 to 17:45; dry run passed: Day 64, 106 games, 65-28-2, streak 16); Joey back to full press level; Monday's return memory (events 9956, 9961) expired so the bots do not say he returned Monday. Phase 3 by hand after the games (+ held pieces).
 - 2026-12-09 03:25 · (relayed by the engine Lead) "Marketing cards. Write a set of cards that will pave the way for marketing efforts. The objective is to be able to share what we have completed." → WMK1–WMK6 written (plan `docs/planning/2026-12-09-marketing-cards.md`); nothing started, nothing public.
 - 2026-12-07 22:41 · "just hold onto those and release those friday/saturday or when ever I play" · "fix them to match the night" → the 6 Monday posts + scrum quotes are held (content map, "Held pieces"); on the return night the Lead rewrites them with that night's real games and shows them before posting.

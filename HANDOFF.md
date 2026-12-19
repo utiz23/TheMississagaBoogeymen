@@ -98,8 +98,7 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
   tunnel `hotel-echo-web`; routes `boogeymen.app` and `www` → `http://web:3000`
   only, catch-all 404). Token in `secrets/cloudflared-tunnel-token`, `600`,
   owned by uid `65532` (the image's user — see `DEPLOY.md`). **Take the site
-  offline:** `docker compose stop cloudflared` on Hotel-Echo. A copy of the
-  pre-launch `.env` (still holding the old `TUNNEL_TOKEN` line) was deleted by 2026-10-06. The main PC has no tunnel.
+  offline:** `docker compose stop cloudflared` on Hotel-Echo. The main PC has no tunnel.
 - **Member logins** (Discord, invite-only): Discord apps "Boogeymen" (prod,
   creds in Hotel-Echo `.env`) and "Boogeymen Dev" (local `.env`,
   `localhost:3000` only). Settings, first-admin command, checks and the
@@ -137,7 +136,7 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Immediate Blockers
 
-- **Security pass operator items:** O1 DONE (B2 restore test PASSED 12-17 with the read-only key,
+- **Security pass:** O1 DONE (B2 restore test PASSED 12-17, read-only key,
   `ops/nightly-backup/b2-restore-test.sh`; bucket default retention 30 days COMPLIANCE). O2 DONE (Cloudflare
   `/api/v1/*` 50 per 10 s, 10 s block; no page fetches the feed). O3 DONE (Tailscale key expiry off for hotel-echo;
   KeyExpiry null).
@@ -151,4 +150,5 @@ Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operat
 2. **Operator:** OK to delete HE `.env.bak-2026-12-17-pre-db-roles` (12-18 backup passed, B2 copy locked to 01-17);
    cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Monthly HE check-up: first
    Monday, early morning (H7).
-3. **Built, Lead next:** Card A + game-day questions (real-model run, then press/news deploy OK).
+3. **Player Overall + game score:** [plan](docs/superpowers/plans/2026-12-19-overall-and-game-score.md) waits for a yes.
+4. **Built, Lead next:** Card A + game-day questions (real-model run, then deploy OK).
