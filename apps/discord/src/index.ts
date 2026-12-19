@@ -6,7 +6,8 @@
  *
  * Env: DATABASE_URL, DISCORD_WEBHOOK_URL, DISCORD_INTERNAL_TOKEN,
  * WEB_INTERNAL_URL, DISCORD_DRY_RUN, DISCORD_SITE_URL, DISCORD_OUT_DIR,
- * DISCORD_POLL_INTERVAL_MS, DISCORD_RENDER_TIMEOUT_MS.
+ * DISCORD_POLL_INTERVAL_MS, DISCORD_RENDER_TIMEOUT_MS, DISCORD_NIGHT_CARD (1 = the night card
+ * pass; anything else = off).
  */
 import { loadConfig } from './config.ts'
 
@@ -21,18 +22,28 @@ async function main(): Promise<void> {
   }
   const config = loaded.config
   // Imported after the config check so a misconfigured host never opens a DB pool.
-  const { listStuckDiscordPosts, getClubFinalsBadge } = await import('@eanhl/db/queries')
-  const { dbStore, dbUnlockStore } = await import('./store.ts')
+  const { listStuckDiscordPosts, listStuckNightPosts, getClubFinalsBadge } =
+    await import('@eanhl/db/queries')
+  const { dbStore, dbUnlockStore, dbNightStore } = await import('./store.ts')
   const { runPosterCycle, WINDOW_MS, BATCH_LIMIT } = await import('./cycle.ts')
   const { runUnlockCycle, UNLOCK_LIMIT } = await import('./cycle-unlocks.ts')
-  const { fetchGameResult, fetchUnlock } = await import('./web-client.ts')
-  const { renderLineup, renderUnlock } = await import('./render.ts')
-  const { sendWebhook } = await import('./webhook.ts')
+  const { runNightCycle, NIGHT_BATCH_LIMIT } = await import('./cycle-night.ts')
+  const { fetchGameResult, fetchNightCard, fetchUnlock } = await import('./web-client.ts')
+  const { renderLineup, renderNight, renderUnlock } = await import('./render.ts')
+  const { sendWebhook, deleteWebhookMessage } = await import('./webhook.ts')
   const { writeDryRunFiles } = await import('./dry-run.ts')
 
   const stuck = await listStuckDiscordPosts(new Date(Date.now() - 10 * 60_000))
   if (stuck.length > 0) log(`left pending by an earlier crash (not retried): ${stuck.join(', ')}`)
-  log(`started (${config.dryRun ? 'DRY RUN' : 'live'}), every ${String(config.pollIntervalMs)}ms`)
+  if (config.nightCard) {
+    const stuckNight = await listStuckNightPosts(new Date(Date.now() - 10 * 60_000))
+    if (stuckNight.length > 0) {
+      log(`night cards left pending by an earlier crash (not retried): ${stuckNight.join(', ')}`)
+    }
+  }
+  log(
+    `started (${config.dryRun ? 'DRY RUN' : 'live'}), every ${String(config.pollIntervalMs)}ms, night card ${config.nightCard ? 'on' : 'off'}`,
+  )
 
   const web = { webBaseUrl: config.webBaseUrl, token: config.internalToken }
   for (;;) {
@@ -89,6 +100,35 @@ async function main(): Promise<void> {
         },
       )
       if (u.posted + u.failed + u.dryRun > 0) log(`unlock cycle: ${JSON.stringify(u)}`)
+      // The night card after games and unlocks (DISCORD_NIGHT_CARD=1; off = the pass does nothing).
+      const n = await runNightCycle(
+        {
+          store: dbNightStore,
+          fetchNightCard: (night, soFar) => fetchNightCard({ ...web, night, soFar }),
+          render: (night, soFar) =>
+            renderNight({ ...web, night, soFar, timeoutMs: config.renderTimeoutMs }),
+          send: (payload, image) => {
+            if (config.webhookUrl === null) throw new Error('no webhook configured')
+            return sendWebhook(config.webhookUrl, payload, image)
+          },
+          deleteMessage: (messageId) => {
+            if (config.webhookUrl === null) throw new Error('no webhook configured')
+            return deleteWebhookMessage(config.webhookUrl, messageId)
+          },
+          writeDryRun: async (key, payload, image) => {
+            log(`dry run → ${await writeDryRunFiles(config.outDir, key, payload, image)}`)
+          },
+          log,
+          now: () => new Date(),
+        },
+        {
+          enabled: config.nightCard,
+          dryRun: config.dryRun,
+          siteUrl: config.siteUrl,
+          batchLimit: NIGHT_BATCH_LIMIT,
+        },
+      )
+      if (n.posted + n.failed + n.dryRun + n.skipped > 0) log(`night cycle: ${JSON.stringify(n)}`)
     } catch (err: unknown) {
       log(`cycle error: ${err instanceof Error ? err.message : String(err)}`)
     }

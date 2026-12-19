@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadConfig } from './config.ts'
+import { loadConfig, nightCardOn } from './config.ts'
 
 const TOKEN = 'a'.repeat(32)
 const HOOK = 'https://discord.com/api/webhooks/123/abc'
@@ -70,4 +70,25 @@ void test('rejects a non-Discord webhook URL and a short token, without echoing 
     assert.equal(r.problems.length, 2)
     assert.ok(r.problems.every((p) => !p.includes('evil.example') && !p.includes('tiny-s3cret')))
   }
+})
+
+void test('night card switch: on only for exactly 1; default off', () => {
+  const base = {
+    DISCORD_DRY_RUN: '0',
+    DISCORD_WEBHOOK_URL: HOOK,
+    DISCORD_INTERNAL_TOKEN: TOKEN,
+    WEB_INTERNAL_URL: 'http://web:3000',
+  }
+  for (const v of [undefined, '', '0', 'true', 'yes', 'on', '11', 'false']) {
+    const r = loadConfig({ ...base, DISCORD_NIGHT_CARD: v })
+    assert.ok(r.ok)
+    assert.equal(r.config.nightCard, false, `DISCORD_NIGHT_CARD=${String(v)}`)
+    assert.equal(nightCardOn({ DISCORD_NIGHT_CARD: v }), false)
+  }
+  const on = loadConfig({ ...base, DISCORD_NIGHT_CARD: ' 1 ' })
+  assert.ok(on.ok && on.config.nightCard)
+  assert.equal(nightCardOn({ DISCORD_NIGHT_CARD: '1' }), true)
+  // The dry-run switch is separate: both can be on, and the dry run wins in the cycle.
+  const both = loadConfig({ ...base, DISCORD_DRY_RUN: '1', DISCORD_NIGHT_CARD: '1' })
+  assert.ok(both.ok && both.config.nightCard && both.config.dryRun)
 })

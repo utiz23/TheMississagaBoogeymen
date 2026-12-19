@@ -7,6 +7,8 @@ export interface PosterConfig {
   outDir: string
   pollIntervalMs: number
   renderTimeoutMs: number
+  /** The night card (`DISCORD_NIGHT_CARD=1`). Off unless the value is exactly `1`. */
+  nightCard: boolean
 }
 
 export type ConfigResult = { ok: true; config: PosterConfig } | { ok: false; problems: string[] }
@@ -15,6 +17,15 @@ const WEBHOOK_PREFIXES = [
   'https://discord.com/api/webhooks/',
   'https://discordapp.com/api/webhooks/',
 ]
+
+/**
+ * The night card switch, shared by the poster and the press bots (`/recap`): on only when
+ * `DISCORD_NIGHT_CARD` is exactly `1` (spaces trimmed). Unset, empty, `0`, `true`, `yes` = off.
+ * `DISCORD_DRY_RUN` still wins: a dry run writes files and posts nothing.
+ */
+export function nightCardOn(env: Record<string, string | undefined>): boolean {
+  return env['DISCORD_NIGHT_CARD']?.trim() === '1'
+}
 
 const trimSlash = (s: string) => s.replace(/\/+$/, '')
 
@@ -56,6 +67,7 @@ export function loadConfig(env: Record<string, string | undefined>): ConfigResul
       outDir: env['DISCORD_OUT_DIR']?.trim() || '/tmp/discord-out',
       pollIntervalMs: intOr(env['DISCORD_POLL_INTERVAL_MS'], 60000),
       renderTimeoutMs: intOr(env['DISCORD_RENDER_TIMEOUT_MS'], 30000),
+      nightCard: nightCardOn(env),
     },
   }
 }

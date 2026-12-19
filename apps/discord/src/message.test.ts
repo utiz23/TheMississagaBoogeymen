@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { DiscordGameResult } from '@eanhl/db/discord'
+import type { DiscordGameResult, DiscordNightCard } from '@eanhl/db/discord'
 import {
+  NIGHT_FILENAME,
   buildGameResultPayload,
+  buildNightPayload,
   buildUnlockPayload,
   escapeMarkdown,
   resultLabel,
@@ -268,4 +270,92 @@ void test('Club Finals: an eliminating loss in the final names the run record', 
     p.embeds[0]!.description.split('\n')[0],
     '**Club Finals · THE FINAL** · Attempt 1 · Game 5 · Series 1–4 · **ELIMINATED** · run ends 13–9',
   )
+})
+
+// ── The night card message ──────────────────────────────────────────────────────────────────────
+
+const night = (over: Partial<DiscordNightCard> = {}): DiscordNightCard => ({
+  night: '2026-12-18',
+  dayLabel: 'Friday night',
+  dateLabel: 'Dec 18',
+  record: { wins: 8, losses: 2, otl: 1 },
+  recordText: '8-2-1',
+  games: 11,
+  modeLabel: '6s',
+  goals: { for: 44, against: 15 },
+  shots: { for: 207, against: 99 },
+  shutouts: 3,
+  results: [],
+  scorers: [],
+  milestones: [],
+  title: { name: 'NHL 27', record: { wins: 137, losses: 62, otl: 9 } },
+  lastGameEndedAt: '2026-12-19T05:00:00.000Z',
+  coversUntil: '2026-12-19T05:00:00.000Z',
+  soFar: false,
+  ...over,
+})
+
+void test('night payload: embed title, article link, games link, the card as a plain attachment', () => {
+  const p = buildNightPayload(night(), {
+    siteUrl: SITE,
+    articleUrl: `${SITE}/news/2026-12-18-a-night`,
+    hasImage: true,
+  })
+  assert.equal(p.embeds.length, 1)
+  const e = p.embeds[0]!
+  assert.equal(e.title, 'Friday night: 8-2-1')
+  assert.equal(e.url, `${SITE}/news/2026-12-18-a-night`)
+  assert.equal(
+    e.description,
+    `[Read the night recap →](${SITE}/news/2026-12-18-a-night)\n[All games →](${SITE}/games)`,
+  )
+  assert.equal(e.color, 0x10b981)
+  assert.deepEqual(p.attachments, [{ id: 0, filename: NIGHT_FILENAME }])
+  assert.equal(NIGHT_FILENAME, 'night.png')
+  assert.equal(e.image, undefined)
+})
+
+void test('night payload: no article ⇒ the title links to /games and there is no recap line', () => {
+  const p = buildNightPayload(night(), { siteUrl: SITE, articleUrl: null, hasImage: true })
+  const e = p.embeds[0]!
+  assert.equal(e.url, `${SITE}/games`)
+  assert.equal(e.description, `[All games →](${SITE}/games)`)
+})
+
+void test('night payload: colour by the record (win, OTL colour on equal, loss)', () => {
+  const color = (record: DiscordNightCard['record']) =>
+    buildNightPayload(night({ record }), { siteUrl: SITE, articleUrl: null, hasImage: true })
+      .embeds[0]!.color
+  assert.equal(color({ wins: 3, losses: 1, otl: 1 }), 0x10b981)
+  assert.equal(color({ wins: 2, losses: 1, otl: 1 }), 0xf59e0b)
+  assert.equal(color({ wins: 0, losses: 0, otl: 0 }), 0xf59e0b)
+  assert.equal(color({ wins: 1, losses: 3, otl: 0 }), 0xe84131)
+  assert.equal(color({ wins: 1, losses: 1, otl: 1 }), 0xe84131)
+})
+
+void test('night payload: a night in progress says so in the title', () => {
+  const p = buildNightPayload(night({ soFar: true }), {
+    siteUrl: SITE,
+    articleUrl: null,
+    hasImage: true,
+  })
+  assert.equal(p.embeds[0]!.title, 'Friday night so far: 8-2-1')
+})
+
+void test('night payload: never mentions anybody, whatever the card holds', () => {
+  const p = buildNightPayload(
+    night({
+      scorers: [
+        { name: '@everyone <@123456789012345678>', gp: 1, goals: 1, assists: 0, points: 1 },
+      ],
+      milestones: [{ name: '@here', stat: 'goals', value: 50 }],
+      results: [{ result: 'WIN', opponent: '@everyone', scoreFor: 1, scoreAgainst: 0 }],
+    }),
+    { siteUrl: SITE, articleUrl: null, hasImage: false },
+  )
+  assert.deepEqual(p.allowed_mentions, { parse: [] })
+  const text = JSON.stringify(p)
+  assert.ok(!text.includes('@everyone'))
+  assert.ok(!text.includes('@here'))
+  assert.equal(p.attachments, undefined)
 })

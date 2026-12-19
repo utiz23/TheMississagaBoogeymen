@@ -1,5 +1,6 @@
 import { REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import { amountOr, intOr, trimSlash } from '../env-parse.ts'
+import { nightCardOn } from '../config.ts'
 
 export type PressMode = 'trial' | 'live'
 
@@ -48,6 +49,11 @@ export interface PressConfig extends PressDiscord {
    * absent = a role tag does nothing. Optional so older fakes stay valid.
    */
   reportersRoleIds?: string[]
+  /**
+   * The night card switch (`DISCORD_NIGHT_CARD=1`, the same variable the `discord` service reads). On:
+   * `/recap` is registered and answered. Off or absent: it is neither. Optional so older fakes stay valid.
+   */
+  nightCard?: boolean
   /** T7: the role a bench person needs (the "Chel" role; default `CHEL_ROLE_ID`). */
   benchRoleId?: string
 }
@@ -161,6 +167,7 @@ export function loadPressConfig(
       // On only for exactly `1`, and only with typed answers (Barlow must read messages).
       wireReplies:
         env['PRESS_TYPED_ANSWERS']?.trim() === '1' && env['PRESS_WIRE_REPLIES']?.trim() === '1',
+      nightCard: nightCardOn(env),
       coachUserIds: parseUserIdList(env['PRESS_COACH_USER_IDS']),
       reportersRoleIds: parseUserIdList(env['PRESS_REPORTERS_ROLE_IDS']),
       benchRoleId: DISCORD_ID_RE.test(env['PRESS_BENCH_ROLE_ID']?.trim() ?? '')

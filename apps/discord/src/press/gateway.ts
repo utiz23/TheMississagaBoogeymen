@@ -33,6 +33,7 @@ import {
   onGmNoteCorrect,
 } from './gm.ts'
 import { interviewPlan, withInterviewCommands } from './interview-gateway.ts'
+import { recapPlan, withRecapCommand, type RecapPort } from './recap.ts'
 import {
   onAccept,
   onAnswerButton,
@@ -369,14 +370,18 @@ export function createRouter(args: {
   log: (m: string) => void
   debug: (m: string) => void
   handlers?: PressHandlers
+  /** `/recap` (the night card): only used while `config.nightCard` is on. */
+  recap?: RecapPort
 }): (input: InteractionInput, port: InteractionPort) => Promise<void> {
-  const { deps, config, log, debug, handlers: h = HANDLERS } = args
+  const { deps, config, log, debug, handlers: h = HANDLERS, recap } = args
   const ignored = new Set<string>()
 
   function plan(input: InteractionInput): Plan | null {
     // Interviews (interview-gateway.ts) first: their commands and custom ids are their own.
     const interview = interviewPlan(input, deps, config)
     if (interview !== null) return interview
+    const recapRun = recapPlan(input, config, recap, deps.now)
+    if (recapRun !== null) return recapRun
     const u = input.userId
     if (input.type === 'command') {
       const o = input.options
@@ -976,9 +981,16 @@ export async function startClients(
  * Put the full command set on the guild (one PUT: a restart is idempotent,
  * an old command is removed). Waits for Barlow's first ready; logged.
  */
-export function registerCommands(barlow: Client, guildId: string, log: (m: string) => void): void {
+export function registerCommands(
+  barlow: Client,
+  guildId: string,
+  log: (m: string) => void,
+  nightCard = false,
+): void {
   const put = (c: Client<true>) => {
-    c.application.commands.set(withInterviewCommands(commandDefinitions()), guildId).then(
+    // `/recap` only while the night card switch is on (the full PUT removes it when it is off).
+    const defs = withRecapCommand(withInterviewCommands(commandDefinitions()), nightCard)
+    c.application.commands.set(defs, guildId).then(
       (set) => log(`[press] commands registered (${String(set.size)})`),
       (err: unknown) => log(`[press] command registration failed: ${reason(err)}`),
     )

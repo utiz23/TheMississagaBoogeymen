@@ -1,7 +1,9 @@
 import {
   parseDiscordGameResult,
+  parseDiscordNightCard,
   parseDiscordUnlockResponse,
   type DiscordGameResult,
+  type DiscordNightCard,
   type DiscordUnlock,
   type DiscordUnlockSkip,
 } from '@eanhl/db/discord'
@@ -31,4 +33,21 @@ export async function fetchUnlock(
   )
   if (!res.ok) throw new Error(`unlock data HTTP ${String(res.status)}`)
   return parseDiscordUnlockResponse(await res.json())
+}
+
+/**
+ * One night card's numbers (`soFar` marks a night that is not over). Any HTTP error, a 404 included
+ * (old web image, bad token, a night with no counted game), is a retry: the pass never claims first.
+ */
+export async function fetchNightCard(
+  opts: { webBaseUrl: string; token: string; night: string; soFar: boolean },
+  fetchImpl: typeof fetch = fetch,
+): Promise<DiscordNightCard> {
+  const query = opts.soFar ? '?soFar=1' : ''
+  const res = await fetchImpl(
+    `${opts.webBaseUrl}/internal/discord/night/${encodeURIComponent(opts.night)}/data${query}`,
+    { headers: { [INTERNAL_TOKEN_HEADER]: opts.token }, signal: AbortSignal.timeout(15_000) },
+  )
+  if (!res.ok) throw new Error(`night data HTTP ${String(res.status)}`)
+  return parseDiscordNightCard(await res.json())
 }

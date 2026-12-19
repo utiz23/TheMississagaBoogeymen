@@ -1,5 +1,6 @@
 import type {
   DiscordGameResult,
+  DiscordNightCard,
   DiscordUnlock,
   DiscordResult,
   DiscordStar,
@@ -129,5 +130,34 @@ export function buildUnlockPayload(
     content,
   }
   if (opts.hasImage) payload.attachments = [{ id: 0, filename: UNLOCK_FILENAME }]
+  return payload
+}
+
+export const NIGHT_FILENAME = 'night.png'
+
+/**
+ * The night card: an embed like the game results (title "Friday night: 8-2-1", the night recap
+ * article as its link when there is one, else /games) with the card image as a plain attachment,
+ * `night.png`. Colour by the record: more wins than losses + OTL = win colour, equal = OTL colour,
+ * else loss colour. The embed holds numbers and a weekday only, and `allowed_mentions` is empty
+ * anyway: nothing on the card can ping anybody.
+ */
+export function buildNightPayload(
+  card: DiscordNightCard,
+  opts: { siteUrl: string; articleUrl: string | null; hasImage: boolean },
+): WebhookPayload {
+  const gamesUrl = `${opts.siteUrl}/games`
+  const { wins, losses, otl } = card.record
+  const color = wins > losses + otl ? COLORS.WIN : wins === losses + otl ? COLORS.OTL : COLORS.LOSS
+  const title = `${card.dayLabel}${card.soFar ? ' so far' : ''}: ${card.recordText}`.slice(0, 256)
+  const description = [
+    ...(opts.articleUrl === null ? [] : [`[Read the night recap →](${opts.articleUrl})`]),
+    `[All games →](${gamesUrl})`,
+  ].join('\n')
+  const payload: WebhookPayload = {
+    allowed_mentions: { parse: [] },
+    embeds: [{ title, url: opts.articleUrl ?? gamesUrl, color, description }],
+  }
+  if (opts.hasImage) payload.attachments = [{ id: 0, filename: NIGHT_FILENAME }]
   return payload
 }

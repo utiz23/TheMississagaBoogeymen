@@ -11,7 +11,8 @@
  * NEWS_MODEL, NEWS_MONTHLY_LIMIT_USD, ANTHROPIC_API_KEY, PRESS_MODE,
  * PRESS_TOKEN_*, PRESS_GUILD_ID, PRESS_TEST_CHANNEL_ID, PRESS_LIVE_CHANNEL_ID,
  * PRESS_GM_USER_ID, PRESS_POLL_INTERVAL_MS, PRESS_TYPED_ANSWERS (1 = typed answers in
- * scrum threads; needs the Message Content intent on for Wade Barlow).
+ * scrum threads; needs the Message Content intent on for Wade Barlow), DISCORD_NIGHT_CARD (1 =
+ * `/recap` is registered; anything else = off).
  */
 import { loadPressConfig } from './press/config.ts'
 
@@ -63,12 +64,21 @@ async function main(): Promise<void> {
     now: () => new Date(),
   }
 
-  const route = createRouter({ deps, config, log, debug })
+  // `/recap` (the night card) needs the database port only while its switch is on.
+  const recap =
+    config.nightCard === true ? (await import('./press/recap-db.ts')).dbRecapPort : undefined
+  const route = createRouter({
+    deps,
+    config,
+    log,
+    debug,
+    ...(recap === undefined ? {} : { recap }),
+  })
   const clients = await startClients(config, log)
   for (const client of clients.values()) attachRouter(client, route)
   const barlow = clients.get('barlow')
   if (barlow !== undefined) {
-    registerCommands(barlow, config.guildId, log)
+    registerCommands(barlow, config.guildId, log, config.nightCard === true)
     attachReactions(barlow, createReactionRouter({ deps, config, log }), log)
     if (config.typedAnswers) attachMessages(barlow, createMessageRouter({ deps, config, log }))
   }

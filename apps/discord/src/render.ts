@@ -113,3 +113,24 @@ export const renderUnlock = (o: {
     omitBackground: true,
     scale: 3,
   })
+
+/**
+ * The night card (scale 2, 1280 px wide). A tall viewport: a fixed element cannot be scrolled into
+ * view, and 20 games make a long card.
+ */
+export const renderNight = (o: {
+  webBaseUrl: string
+  token: string
+  night: string
+  soFar: boolean
+  timeoutMs: number
+}): Promise<Uint8Array> =>
+  renderElement({
+    webBaseUrl: o.webBaseUrl,
+    token: o.token,
+    timeoutMs: o.timeoutMs,
+    path: `/internal/discord/night/${encodeURIComponent(o.night)}${o.soFar ? '?soFar=1' : ''}`,
+    selector: '#discord-night',
+    viewportHeight: 2600,
+    scale: 2,
+  })
