@@ -28,7 +28,7 @@ void test('read: one row by its fixed id, only the four columns', () => {
   )
 })
 
-void test('write: one upsert on the fixed id; since is kept when the game and state are unchanged', () => {
+void test('write: one upsert on the fixed id; since is kept when the game and state are unchanged, except for left', () => {
   const { sql, params } = shape(
     q.upsertNightCallSql({
       matchId: 42,
@@ -44,7 +44,7 @@ void test('write: one upsert on the fixed id; since is kept when the game and st
   assert.match(sql, /on conflict \(id\) do update set/)
   assert.match(
     sql,
-    /since = case when c\.match_id = excluded\.match_id and c\.state = excluded\.state then c\.since else excluded\.since end/,
+    /since = case when c\.match_id = excluded\.match_id and c\.state = excluded\.state and c\.state <> 'left' then c\.since else excluded\.since end/,
   )
   assert.match(sql, /refreshed_at = excluded\.refreshed_at/)
   assert.deepEqual(params, [42, 'left', '2026-12-20T03:30:00.000Z', '2026-12-20T03:31:00.000Z'])

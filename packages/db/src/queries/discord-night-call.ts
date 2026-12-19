@@ -46,8 +46,9 @@ export async function getNightCallRow(): Promise<NightCallRow | null> {
 
 /**
  * Write the state (insert the one row, or update it). `since` is kept when the game and the state are
- * the same as in the row (the state did not change); otherwise it is the given `since`. `refreshed_at`
- * is always `at`.
+ * the same as in the row (the state did not change); otherwise it is the given `since`. `left` always
+ * takes the given `since`: the players can come back and leave again between two writes, and the
+ * 10 minutes must count from the last time they left. `refreshed_at` is always `at`.
  */
 export function upsertNightCallSql(args: {
   matchId: number
@@ -61,7 +62,7 @@ export function upsertNightCallSql(args: {
       ${args.at.toISOString()}::timestamptz)
     on conflict (id) do update set
       since = case when c.match_id = excluded.match_id and c.state = excluded.state
-        then c.since else excluded.since end,
+          and c.state <> 'left' then c.since else excluded.since end,
       match_id = excluded.match_id,
       state = excluded.state,
       refreshed_at = excluded.refreshed_at

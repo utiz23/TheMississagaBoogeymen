@@ -1,6 +1,6 @@
 # Task: Night end, step 2: are the players still in the call?
 
-- **State:** Verify
+- **State:** Merged
 - **Lane:** Discord + Queries + Database + Ops (compose and `.env.example` only)
 - **Risk:** medium
 - **Slug:** night-call-check (branch `work/night-call-check`, worktree `.claude/worktrees/night-call-check`)
@@ -166,3 +166,14 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - Deploy order: apply 0096, then `press`, `discord`, `news`. With the switch unset nothing reads the table, so the code may also run before 0096.
 
 ## Verifier result (Verifier fills)
+
+- **Ran:** Lead4, 2026-12-19: read the full diff; all changed paths are in "May edit". Build, typechecks (db, discord, web,
+  worker), tests and Prettier again; migration 0096 twice and every new query in PGlite; the replay.
+- **Got:** db 470/470, the query files by name 82/82, discord 2336/2336. Replay: card at 60 min in `off` and `log`; in `on`
+  at 150 (`in_call`), 30 (`left`) and 60 (`unknown`).
+- **Fixed here:** `left` now always takes the newest "left" time. Before, a short return to the call between two writes
+  kept the first time, so the 10 minutes could count from too early.
+- **Live data (read-only, counts only):** each of the last 40 games has 3 or more linked players, so the state can be known.
+- **Not tested:** the real Discord gateway, a real reconnect, the live database write, the compose file in Docker. Do these at
+  the rollout in `log` mode.
+- **Verdict:** pass with notes
