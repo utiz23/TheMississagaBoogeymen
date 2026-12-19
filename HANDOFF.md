@@ -54,8 +54,9 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 **Night card LIVE 12-19** (`844957d6`; migration 0095; `DISCORD_NIGHT_CARD=1`): Sped Bot posts one image after a game night;
 `/recap` on demand. Night over = 150 min after a game that ended before 19:00, else 60 (`nightQuietMs`; the recap article uses
-it too). Off = remove the variable, recreate `discord` + `press`. Rollback (web, discord, press, news)
-`:rollback-he-2026-12-19-pre-night-card`. Next: the call check ([task](docs/tasks/2026-12-19-discord-night-call-check.md)).
+it too). Off = remove the variable, recreate `discord` + `press`. **Call check in `log` mode** (0096; `NIGHT_CALL_CHECK`;
+[task](docs/tasks/2026-12-19-discord-night-call-check.md)): copy its log lines to the task before each `discord` deploy.
+Rollback (discord, press, news) `:rollback-he-2026-12-19-pre-call-check`.
 
 **Security pass 12-17 ([review](docs/planning/2026-12-17-security-review.md)):** all 6 services log in as
 `eanhl_app` (not superuser; migration 0094; `APP_DB_PASSWORD` in HE `.env`), Postgres 16.16, Next 15.5.31,

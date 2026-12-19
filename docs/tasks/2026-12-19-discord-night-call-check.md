@@ -1,6 +1,6 @@
 # Task: Night end, step 2: are the players still in the call?
 
-- **State:** Merged
+- **State:** Deployed 2026-12-19 in `log` mode (the clock rule still decides)
 - **Lane:** Discord + Queries + Database + Ops (compose and `.env.example` only)
 - **Risk:** medium
 - **Slug:** night-call-check (branch `work/night-call-check`, worktree `.claude/worktrees/night-call-check`)
@@ -118,6 +118,14 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-12-19 11:01 task agent: press done (cd00830f): `VoiceTracker.callWindow`, `gatewayUp`, AFK id, `NightCallTicker`.
 - 2026-12-19 11:01 task agent: discord + news done (ffcc0e92): switch, rule in `decideNightCard`/`isSoFar`/ended nights, comparison log, compose and `.env.example`.
 - 2026-12-19 11:01 task agent: checks green (see Report). State = Verify. Resume: Lead re-runs the checks, then the Verifier; deploy is the operator's OK (migration 0096 first).
+- 2026-12-19 Lead4: operator's OK ("proceed"). Dump `eanhl-pre-call-check-2026-12-19.dump` (112 tables), 0096 rehearsed and
+  applied, `press`, `discord`, `news` on `8fb71855` with `NIGHT_CALL_CHECK=log`; clean start, the app role can read and write the
+  table. Nothing written yet: `press` writes only after a game that ends from 19:00. Resume: after each game night copy the
+  `night call:` lines of the `discord` log here (a rebuild deletes them); after 5 nights, the comparison for the operator.
+
+### Comparison lines (game nights in `log` mode)
+
+None yet. The line for 2026-12-18 (game 3543, "service started late") is from the restart and does not count.
 
 ## Report (task agent fills when state = Verify)
 
