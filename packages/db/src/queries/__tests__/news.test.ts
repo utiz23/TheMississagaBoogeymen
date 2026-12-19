@@ -152,6 +152,63 @@ void test('ended nights: the clock rule decides (150 min before 19:00 Edmonton, 
   assert.deepEqual([ended(late, 59), ended(late, 60)], [false, true])
 })
 
+void test('ended nights, call check: switch off = the same query; on = a 30 min cut-off, nothing else changes', () => {
+  const base = { now: new Date('2026-10-24T20:00:00Z'), since: new Date('2026-10-20T00:00:00Z') }
+  const off = dialect.sqlToQuery(listEndedNightsSql(base))
+  assert.deepEqual(dialect.sqlToQuery(listEndedNightsSql({ ...base, callCheck: false })), off)
+  const on = dialect.sqlToQuery(listEndedNightsSql({ ...base, callCheck: true }))
+  assert.equal(flat(on.sql), flat(off.sql), 'same text: only a parameter moves')
+  assert.ok(off.params.includes('2026-10-24T19:00:00.000Z'))
+  assert.ok(on.params.includes('2026-10-24T19:30:00.000Z'), 'now minus 30 min')
+  assert.ok(!on.params.includes('2026-10-24T19:00:00.000Z'))
+})
+
+void test('ended nights, call check: the same answer as the card (isNightOver) with a reading', () => {
+  const at = (iso: string) => Date.parse(iso)
+  const end = '2026-12-19T05:43:47Z' // 22:43 MST, the last game of 12-18 (quiet time 60)
+  const rows = [{ night: '2026-12-18', last_end_ms: String(at(end)) }]
+  const latest = { matchId: 9, night: '2026-12-18', endedAt: new Date(end) }
+  const stored = (
+    state: 'in_call' | 'left' | 'unknown',
+    sinceMin: number,
+    refreshedMin: number,
+  ) => ({
+    matchId: 9,
+    state,
+    since: new Date(at(end) + sinceMin * 60_000),
+    refreshedAt: new Date(at(end) + refreshedMin * 60_000),
+  })
+  const ended = (minutes: number, call?: Parameters<typeof endedNights>[2]) =>
+    endedNights(rows, new Date(at(end) + minutes * 60_000), call).length === 1
+  // No inputs: the clock rule exactly.
+  assert.deepEqual([ended(59), ended(60)], [false, true])
+  // Left at +10: over at +30 (not before).
+  const left = { row: stored('left', 10, 29), latest }
+  assert.deepEqual([ended(29, left), ended(30, left)], [false, true])
+  // in_call: not over at 60, over at 150.
+  const inCall = { row: stored('in_call', 0, 61), latest }
+  assert.deepEqual(
+    [ended(60, inCall), ended(149, { ...inCall, row: stored('in_call', 0, 147) })],
+    [false, false],
+  )
+  assert.equal(ended(150, inCall), true)
+  // A stale row (older than 5 min), a row for another game, and a failed read are the clock rule.
+  assert.deepEqual(
+    [
+      ended(59, { row: stored('in_call', 0, 0), latest }),
+      ended(60, { row: stored('in_call', 0, 0), latest }),
+    ],
+    [false, true],
+  )
+  assert.equal(ended(60, { row: { ...stored('in_call', 0, 59), matchId: 8 }, latest }), true)
+  assert.equal(ended(60, { row: null, latest: null }), true)
+  // A night that is not the latest night has no reading (the row speaks for the latest game only).
+  assert.equal(
+    ended(60, { row: stored('in_call', 0, 59), latest: { ...latest, night: '2026-12-19' } }),
+    true,
+  )
+})
+
 void test('claim: insert pending, or flip only a failed row under the cap of the same mode', () => {
   const q = dialect.sqlToQuery(claimNewsJobSql('game', '42', false))
   const s = flat(q.sql)

@@ -13,7 +13,13 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import { db } from '../client.js'
-import { NIGHT_QUIET_LATE_MS, nightQuietMs } from '../news/night-end.js'
+import {
+  NIGHT_CALL_MIN_AFTER_GAME_MS,
+  NIGHT_QUIET_LATE_MS,
+  isNightOver,
+  nightCallReadingFor,
+  type NightCallInputs,
+} from '../news/night-end.js'
 import {
   newsAiUsage,
   newsItems,
@@ -119,8 +125,16 @@ export const NIGHT_SETTLE_CEILING_MS = 3 * 60 * 60 * 1000
  * failed for good (attempts at the cap). A night whose last game ended more than
  * NIGHT_SETTLE_CEILING_MS ago is over whatever its game jobs say.
  */
-export function listEndedNightsSql(args: { now: Date; since: Date }): SQL {
-  const cutoff = new Date(args.now.getTime() - NIGHT_QUIET_LATE_MS)
+export function listEndedNightsSql(args: {
+  now: Date
+  since: Date
+  /** The call check is `on`: a night may be over from 30 min after its last game (else from 60 min). */
+  callCheck?: boolean
+}): SQL {
+  const cutoff = new Date(
+    args.now.getTime() -
+      (args.callCheck === true ? NIGHT_CALL_MIN_AFTER_GAME_MS : NIGHT_QUIET_LATE_MS),
+  )
   const ceiling = new Date(args.now.getTime() - NIGHT_SETTLE_CEILING_MS)
   return sql`
     select to_char(n.night, 'YYYY-MM-DD') as night,
@@ -153,24 +167,41 @@ export function listEndedNightsSql(args: { now: Date; since: Date }): SQL {
     order by n.night`
 }
 
-/** The nights of `rows` that are over at `now` by the clock rule (`nightQuietMs`, same as the night card). */
+/**
+ * The nights of `rows` that are over at `now`: by the clock rule (`nightQuietMs`, same as the night
+ * card), or, with `call` (the call check is `on`), by `isNightOver` with the call reading, the same
+ * answer as the card. Without `call` the answer is exactly the clock rule.
+ */
 export function endedNights(
   rows: readonly { night: string; last_end_ms: string | number }[],
   now: Date,
+  call?: NightCallInputs | null,
 ): string[] {
   return rows
     .filter((r) => {
       const lastEnd = new Date(Number(r.last_end_ms))
-      return now.getTime() - lastEnd.getTime() >= nightQuietMs(lastEnd)
+      return isNightOver(lastEnd, now, nightCallReadingFor(call, String(r.night), lastEnd, now))
     })
     .map((r) => String(r.night))
 }
 
-export async function listEndedNights(args: { now: Date; since: Date }): Promise<string[]> {
+/**
+ * `call` is given only while the switch is `on` (the caller has read the row and the latest game; a
+ * failed read is passed as `{ row: null, latest: null }`). Without it nothing here changes.
+ */
+export async function listEndedNights(args: {
+  now: Date
+  since: Date
+  call?: NightCallInputs
+}): Promise<string[]> {
   const rows = await db.execute<{ night: string; last_end_ms: string | number }>(
-    listEndedNightsSql(args),
+    listEndedNightsSql({
+      now: args.now,
+      since: args.since,
+      ...(args.call === undefined ? {} : { callCheck: true }),
+    }),
   )
-  return endedNights(rows, args.now)
+  return endedNights(rows, args.now, args.call)
 }
 
 /** Counted (non-DNF, active-title) games whose night key is in `nights`. */
