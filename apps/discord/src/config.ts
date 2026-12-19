@@ -9,6 +9,21 @@ export interface PosterConfig {
   renderTimeoutMs: number
   /** The night card (`DISCORD_NIGHT_CARD=1`). Off unless the value is exactly `1`. */
   nightCard: boolean
+  /** The call check (`NIGHT_CALL_CHECK`): `off` (default) | `log` | `on`. */
+  nightCallCheck: NightCallMode
+}
+
+/**
+ * The night call check switch (task night-call-check), read by `discord`, `news` and `press`:
+ * `off` = nothing changes and the new table is never touched; `log` = the clock rule decides and the
+ * `discord` log compares it with the call rule; `on` = the call rule decides. Exactly `log` or `on`
+ * (spaces trimmed); unset, empty or any other value = `off`.
+ */
+export type NightCallMode = 'off' | 'log' | 'on'
+
+export function nightCallMode(env: Record<string, string | undefined>): NightCallMode {
+  const v = env['NIGHT_CALL_CHECK']?.trim()
+  return v === 'log' || v === 'on' ? v : 'off'
 }
 
 export type ConfigResult = { ok: true; config: PosterConfig } | { ok: false; problems: string[] }
@@ -68,6 +83,7 @@ export function loadConfig(env: Record<string, string | undefined>): ConfigResul
       pollIntervalMs: intOr(env['DISCORD_POLL_INTERVAL_MS'], 60000),
       renderTimeoutMs: intOr(env['DISCORD_RENDER_TIMEOUT_MS'], 30000),
       nightCard: nightCardOn(env),
+      nightCallCheck: nightCallMode(env),
     },
   }
 }

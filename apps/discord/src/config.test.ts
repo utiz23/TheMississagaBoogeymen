@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadConfig, nightCardOn } from './config.ts'
+import { loadConfig, nightCallMode, nightCardOn } from './config.ts'
 
 const TOKEN = 'a'.repeat(32)
 const HOOK = 'https://discord.com/api/webhooks/123/abc'
@@ -91,4 +91,22 @@ void test('night card switch: on only for exactly 1; default off', () => {
   // The dry-run switch is separate: both can be on, and the dry run wins in the cycle.
   const both = loadConfig({ ...base, DISCORD_DRY_RUN: '1', DISCORD_NIGHT_CARD: '1' })
   assert.ok(both.ok && both.config.nightCard && both.config.dryRun)
+})
+
+void test('night call check switch: off (default) | log | on, exactly; anything else is off', () => {
+  const base = {
+    DISCORD_DRY_RUN: '0',
+    DISCORD_WEBHOOK_URL: HOOK,
+    DISCORD_INTERNAL_TOKEN: TOKEN,
+    WEB_INTERNAL_URL: 'http://web:3000',
+  }
+  for (const v of [undefined, '', 'off', '0', '1', 'true', 'yes', 'ON', 'Log', 'logs', 'on log']) {
+    assert.equal(nightCallMode({ NIGHT_CALL_CHECK: v }), 'off', `NIGHT_CALL_CHECK=${String(v)}`)
+    const r = loadConfig({ ...base, NIGHT_CALL_CHECK: v })
+    assert.ok(r.ok && r.config.nightCallCheck === 'off')
+  }
+  assert.equal(nightCallMode({ NIGHT_CALL_CHECK: 'log' }), 'log')
+  assert.equal(nightCallMode({ NIGHT_CALL_CHECK: ' on ' }), 'on')
+  const r = loadConfig({ ...base, NIGHT_CALL_CHECK: 'log' })
+  assert.ok(r.ok && r.config.nightCallCheck === 'log')
 })

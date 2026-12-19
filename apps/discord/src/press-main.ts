@@ -12,7 +12,8 @@
  * PRESS_TOKEN_*, PRESS_GUILD_ID, PRESS_TEST_CHANNEL_ID, PRESS_LIVE_CHANNEL_ID,
  * PRESS_GM_USER_ID, PRESS_POLL_INTERVAL_MS, PRESS_TYPED_ANSWERS (1 = typed answers in
  * scrum threads; needs the Message Content intent on for Wade Barlow), DISCORD_NIGHT_CARD (1 =
- * `/recap` is registered; anything else = off).
+ * `/recap` is registered; anything else = off), NIGHT_CALL_CHECK (`log` or `on` = write the call state
+ * of the latest game about once a minute; anything else = off).
  */
 import { loadPressConfig } from './press/config.ts'
 
@@ -76,6 +77,10 @@ async function main(): Promise<void> {
   })
   const clients = await startClients(config, log)
   for (const client of clients.values()) attachRouter(client, route)
+  // The call check (NIGHT_CALL_CHECK = log or on): writes the call state of the latest game. Off = never loaded.
+  if ((config.nightCallCheck ?? 'off') !== 'off') {
+    await (await import('./press/night-call.ts')).startNightCallLoop(log)
+  }
   const barlow = clients.get('barlow')
   if (barlow !== undefined) {
     registerCommands(barlow, config.guildId, log, config.nightCard === true)

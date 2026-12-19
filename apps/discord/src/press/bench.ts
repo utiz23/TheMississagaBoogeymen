@@ -54,6 +54,12 @@ interface Stay {
 export class VoiceTracker {
   private stays: Stay[] = []
   private ready = false
+  /** When the memory began (the first snapshot): the voice history before it is missing. */
+  private readyAt: Date | null = null
+  /** The server's AFK channel (GUILD_CREATE `afk_channel_id`): a person in it has left the call. */
+  private afkChannelId: string | null = null
+  /** Is the gateway connection up right now? Set by `attachVoice`; unset = not up (fail closed). */
+  private link: (() => boolean) | null = null
 
   /** True once the guild's voice states are known (else every call check says "unavailable"). */
   available(): boolean {
@@ -65,7 +71,12 @@ export class VoiceTracker {
    * end at `at`; a person already in a channel (that we did not know) gets an open stay with an
    * unknown start.
    */
-  snapshot(states: readonly { userId: string; channelId: string }[], at: Date): void {
+  snapshot(
+    states: readonly { userId: string; channelId: string }[],
+    at: Date,
+    afkChannelId?: string | null,
+  ): void {
+    if (afkChannelId !== undefined) this.afkChannelId = afkChannelId
     const now = new Map(states.map((s) => [s.userId, s.channelId]))
     for (const stay of this.stays) {
       if (stay.until === null && now.get(stay.userId) !== stay.channelId) stay.until = at
@@ -76,7 +87,18 @@ export class VoiceTracker {
       }
     }
     this.ready = true
+    this.readyAt ??= at
     this.prune(at)
+  }
+
+  /** The call check reads the live connection through this (the gateway client's shard status). */
+  setLink(isUp: () => boolean): void {
+    this.link = isUp
+  }
+
+  /** True when the gateway connection is up (never true before `setLink`). */
+  connected(): boolean {
+    return this.link !== null && this.link()
   }
 
   /** One change: `channelId` null = the user left voice. */
@@ -102,6 +124,59 @@ export class VoiceTracker {
     return out
   }
 
+  /**
+   * The night call check (task night-call-check): what the voice history says about the linked
+   * players `users` of one game that ended at `end`, from the end (or from the start of the memory,
+   * when that is later) up to `now`. "Together" = 2 or more of `users` in the same channel, in any
+   * channel, but never the AFK channel. Returns null when the call cannot be known: the voice data is
+   * not ready or the gateway connection is not up (the caller must then not write a state).
+   * In memory only: nothing here is stored or logged, and the result holds no id and no count.
+   */
+  callWindow(users: ReadonlySet<string>, end: Date, now: Date): CallWindow | null {
+    if (!this.ready || this.readyAt === null || !this.connected()) return null
+    const from = new Date(Math.min(Math.max(end.getTime(), this.readyAt.getTime()), now.getTime()))
+    const relevant = this.stays.filter(
+      (s) =>
+        users.has(s.userId) && (this.afkChannelId === null || s.channelId !== this.afkChannelId),
+    )
+    const at = (t: number): boolean => {
+      const perChannel = new Map<string, number>()
+      for (const s of relevant) {
+        const starts = s.since?.getTime() ?? -Infinity
+        const ends = s.until?.getTime() ?? Infinity
+        if (starts > t || ends <= t) continue
+        const n = (perChannel.get(s.channelId) ?? 0) + 1
+        if (n >= 2) return true
+        perChannel.set(s.channelId, n)
+      }
+      return false
+    }
+    const points = new Set<number>([from.getTime()])
+    for (const s of relevant) {
+      for (const t of [s.since?.getTime(), s.until?.getTime()]) {
+        if (t !== undefined && t > from.getTime() && t <= now.getTime()) points.add(t)
+      }
+    }
+    let stretchStart: number | null = null
+    let lastEnd: number | null = null
+    let together = false
+    for (const t of [...points].sort((a, b) => a - b)) {
+      const here = at(t)
+      if (here && !together) stretchStart = t
+      if (!here && together) {
+        lastEnd = t
+        stretchStart = null
+      }
+      together = here
+    }
+    return {
+      togetherNow: together,
+      stretchStart: together && stretchStart !== null ? new Date(stretchStart) : null,
+      lastTogetherEnd: lastEnd === null ? null : new Date(lastEnd),
+      partial: this.readyAt.getTime() > end.getTime(),
+    }
+  }
+
   private prune(now: Date): void {
     const cutoff = now.getTime() - BENCH_KEEP_MS
     this.stays = this.stays.filter((s) => s.until === null || s.until.getTime() >= cutoff)
@@ -111,6 +186,18 @@ export class VoiceTracker {
   size(): number {
     return this.stays.length
   }
+}
+
+/** What the voice history says about one game's linked players (see `VoiceTracker.callWindow`). */
+export interface CallWindow {
+  /** 2 or more linked players are in one (non-AFK) channel now. */
+  togetherNow: boolean
+  /** When the current together stretch began (not before the start of the window); else null. */
+  stretchStart: Date | null
+  /** When the last together stretch in the window ended, if they are not together now; else null. */
+  lastTogetherEnd: Date | null
+  /** The memory began after the game ended (a restart): the history before it is missing. */
+  partial: boolean
 }
 
 /** What the bench check needs to know about a guild member. */
@@ -126,6 +213,8 @@ export interface MemberInfo {
 export interface BenchPort {
   available(): boolean
   channelsAround(from: Date, to: Date): Map<string, Set<string>>
+  /** The call check's read of the voice history; null when it cannot be known. Optional: older fakes stay valid. */
+  callWindow?(users: ReadonlySet<string>, end: Date, now: Date): CallWindow | null
   /** The member of the guild, or null when not found (or the lookup failed). */
   member(userId: string): Promise<MemberInfo | null>
 }
@@ -167,6 +256,9 @@ export function setProcessBench(port: BenchPort | undefined): void {
   processBench = port
 }
 
+/** The bench port of this process (the call check reads the voice history through it). */
+export const processBenchPort = (): BenchPort | undefined => processBench
+
 /** The bench port the handlers use: the deps' own, else the process's. */
 export const benchPortOf = (deps: Pick<PressDeps, 'bench'>): BenchPort | undefined =>
   deps.bench ?? processBench
@@ -178,6 +270,7 @@ export function createBenchPort(
   return {
     available: () => tracker.available(),
     channelsAround: (from, to) => tracker.channelsAround(from, to),
+    callWindow: (users, end, now) => tracker.callWindow(users, end, now),
     member,
   }
 }

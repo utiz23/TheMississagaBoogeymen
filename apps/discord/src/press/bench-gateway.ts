@@ -1,5 +1,5 @@
 import type { Client } from 'discord.js'
-import { Events } from 'discord.js'
+import { Events, Status } from 'discord.js'
 import { VoiceTracker, type MemberInfo } from './bench.ts'
 
 /**
@@ -13,7 +13,12 @@ import { VoiceTracker, type MemberInfo } from './bench.ts'
  */
 
 export type VoiceRaw =
-  | { kind: 'snapshot'; states: { userId: string; channelId: string }[] }
+  | {
+      kind: 'snapshot'
+      states: { userId: string; channelId: string }[]
+      /** The server's AFK channel (null = none); a person in it has left the call. */
+      afkChannelId: string | null
+    }
   | { kind: 'update'; userId: string; channelId: string | null }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
@@ -36,7 +41,7 @@ export function voiceFromRaw(
       const channelId = str(s['channel_id'])
       if (userId !== null && channelId !== null) states.push({ userId, channelId })
     }
-    return { kind: 'snapshot', states }
+    return { kind: 'snapshot', states, afkChannelId: str(o['afk_channel_id']) }
   }
   if (packet.t === 'VOICE_STATE_UPDATE') {
     if (o['guild_id'] !== guildId) return null
@@ -58,6 +63,23 @@ export function snapshotOfCache(
 }
 
 /**
+ * Is Barlow's gateway connection up? discord.js keeps `client.isReady()` true while a shard reconnects
+ * (the manager's status is set once), so the answer comes from each shard (14.27.0, checked in
+ * `WebSocketManager`/`WebSocketShard`): a shard is `Ready` again only after a successful resume or,
+ * after a new login, once all its guilds (and so the voice states) arrived. Closed → Connecting,
+ * Hello → Resuming or Identifying. No shard, or a client that is not ready or was destroyed = not up.
+ */
+export function gatewayUp(client: {
+  isReady(): boolean
+  ws: { shards: { values(): Iterable<{ status: number }> } }
+}): boolean {
+  // `isReady()` is false before the first login and after `destroy()`.
+  if (!client.isReady()) return false
+  const shards = [...client.ws.shards.values()]
+  return shards.length > 0 && shards.every((s) => s.status === Status.Ready)
+}
+
+/**
  * Feed the tracker from the raw events of one client. The client may have received the guild's
  * GUILD_CREATE before this is attached (the login resolves late), so the guild's voice-state cache
  * seeds the tracker once as well (now when ready, else on ready).
@@ -68,16 +90,17 @@ export function attachVoice(
   guildId: string,
   now: () => Date = () => new Date(),
 ): void {
+  tracker.setLink(() => gatewayUp(client))
   client.on(Events.Raw, (packet: { t?: unknown; d?: unknown }) => {
     const ev = voiceFromRaw(packet, guildId)
     if (ev === null) return
-    if (ev.kind === 'snapshot') tracker.snapshot(ev.states, now())
+    if (ev.kind === 'snapshot') tracker.snapshot(ev.states, now(), ev.afkChannelId)
     else tracker.update(ev.userId, ev.channelId, now())
   })
   const seed = (): void => {
     const guild = client.guilds.cache.get(guildId)
     if (guild === undefined || tracker.available()) return
-    tracker.snapshot(snapshotOfCache(guild.voiceStates.cache.values()), now())
+    tracker.snapshot(snapshotOfCache(guild.voiceStates.cache.values()), now(), guild.afkChannelId)
   }
   if (client.isReady()) seed()
   else client.once(Events.ClientReady, seed)

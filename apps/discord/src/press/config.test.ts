@@ -194,3 +194,14 @@ void test('PRESS_WIRE_REPLIES: on only for exactly "1" and only with PRESS_TYPED
     assert.equal(r.config.wireReplies, false, `PRESS_WIRE_REPLIES=${String(v)}`)
   }
 })
+
+void test('night call check switch in the press config: off unless exactly log or on', () => {
+  for (const v of [undefined, '', 'off', '1', 'true', 'ON']) {
+    const r = loadPressConfig({ ...FULL_ENV, NIGHT_CALL_CHECK: v })
+    assert.ok(r.ok && r.config.nightCallCheck === 'off', `NIGHT_CALL_CHECK=${String(v)}`)
+  }
+  for (const v of ['log', 'on'] as const) {
+    const r = loadPressConfig({ ...FULL_ENV, NIGHT_CALL_CHECK: ` ${v} ` })
+    assert.ok(r.ok && r.config.nightCallCheck === v)
+  }
+})

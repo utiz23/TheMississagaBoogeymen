@@ -16,7 +16,8 @@ import {
   personColumns,
   setProcessBench,
 } from './bench.ts'
-import { snapshotOfCache, voiceFromRaw } from './bench-gateway.ts'
+import { Status } from 'discord.js'
+import { gatewayUp, snapshotOfCache, voiceFromRaw } from './bench-gateway.ts'
 import {
   BOT,
   CALL,
@@ -249,7 +250,20 @@ void test('voice events from the raw gateway: GUILD_CREATE snapshot and VOICE_ST
       },
       guild,
     ),
-    { kind: 'snapshot', states: [{ userId: 'u1', channelId: 'c1' }] },
+    { kind: 'snapshot', states: [{ userId: 'u1', channelId: 'c1' }], afkChannelId: null },
+  )
+  // The server's AFK channel comes along (a person in it has left the call).
+  assert.equal(
+    (
+      voiceFromRaw(
+        {
+          t: 'GUILD_CREATE',
+          d: { id: guild, voice_states: [], afk_channel_id: '300000000000000009' },
+        },
+        guild,
+      ) as { afkChannelId: string | null }
+    ).afkChannelId,
+    '300000000000000009',
   )
   assert.deepEqual(
     voiceFromRaw(
@@ -807,4 +821,152 @@ void test('the bench interview fallback question never presumes a play', () => {
     fallbackInterviewQuestion(i, 'Coach Mike', 'coach'),
   )
   for (const l of lines) assert.doesNotMatch(l, /your game|your role|for you on the ice/i)
+})
+
+// ── The call check: what the voice memory says about one game's linked players ─────────────────────
+
+const P1 = '200000000000000101'
+const P2 = '200000000000000102'
+const P3 = '200000000000000103'
+const AFK = 'voice-afk'
+
+/** A tracker whose gateway is up, a game that ended at END, and a clock in minutes after the end. */
+function callFixture(linked = true) {
+  const END = new Date('2026-12-20T03:00:00Z')
+  const tracker = new VoiceTracker()
+  if (linked) tracker.setLink(() => true)
+  return {
+    tracker,
+    END,
+    users: new Set([P1, P2]) as ReadonlySet<string>,
+    at: (min: number) => new Date(END.getTime() + min * 60_000),
+  }
+}
+
+void test('call window: together now, left, never together, before the end only', () => {
+  const { tracker, users, END, at } = callFixture()
+  // Memory complete since before the game; both linked players in one call from before the end.
+  tracker.snapshot([], at(-60))
+  tracker.update(P1, CALL, at(-30))
+  tracker.update(P2, CALL, at(-20))
+  const together = tracker.callWindow(users, END, at(5))!
+  assert.equal(together.togetherNow, true)
+  assert.equal(together.stretchStart?.getTime(), END.getTime(), 'clipped to the end of the game')
+  assert.equal(together.partial, false)
+  // One leaves 20 min after the end: left, and since when.
+  tracker.update(P2, null, at(20))
+  const left = tracker.callWindow(users, END, at(25))!
+  assert.equal(left.togetherNow, false)
+  assert.equal(left.lastTogetherEnd?.getTime(), at(20).getTime())
+  // They left BEFORE the end: never together at the end or later.
+  const early = callFixture()
+  early.tracker.snapshot([], early.at(-60))
+  early.tracker.update(P1, CALL, early.at(-30))
+  early.tracker.update(P2, CALL, early.at(-30))
+  early.tracker.update(P1, null, early.at(-5))
+  early.tracker.update(P2, null, early.at(-5))
+  const never = early.tracker.callWindow(early.users, early.END, early.at(30))!
+  assert.deepEqual([never.togetherNow, never.lastTogetherEnd], [false, null])
+  // One person alone, or two in different channels, is not together.
+  const apart = callFixture()
+  apart.tracker.snapshot([], apart.at(-60))
+  apart.tracker.update(P1, CALL, apart.at(-30))
+  apart.tracker.update(P2, OTHER_CALL, apart.at(-30))
+  const w = apart.tracker.callWindow(apart.users, apart.END, apart.at(10))!
+  assert.deepEqual([w.togetherNow, w.lastTogetherEnd], [false, null])
+})
+
+void test('call window: only the game linked players count (a third person is no one)', () => {
+  const { tracker, END, at } = callFixture()
+  tracker.snapshot([], at(-60))
+  tracker.update(P1, CALL, at(-30))
+  tracker.update(P3, CALL, at(-30)) // not a linked player of the game
+  assert.equal(tracker.callWindow(new Set([P1, P2]), END, at(10))!.togetherNow, false)
+  assert.equal(tracker.callWindow(new Set([P1, P3]), END, at(10))!.togetherNow, true)
+})
+
+void test('call window: the group may move to another channel and stays in the call', () => {
+  const { tracker, users, END, at } = callFixture()
+  tracker.snapshot([], at(-60))
+  tracker.update(P1, CALL, at(-30))
+  tracker.update(P2, CALL, at(-30))
+  tracker.update(P1, OTHER_CALL, at(10))
+  tracker.update(P2, OTHER_CALL, new Date(at(10).getTime() + 700))
+  const w = tracker.callWindow(users, END, at(15))!
+  assert.equal(w.togetherNow, true)
+  // Half way through the move (one moved, one not) they are apart for a moment.
+  const mid = tracker.callWindow(users, END, new Date(at(10).getTime() + 300))!
+  assert.equal(mid.togetherNow, false)
+})
+
+void test('call window: the AFK channel never counts; a person in it has left', () => {
+  const { tracker, users, END, at } = callFixture()
+  tracker.snapshot([], at(-60), AFK)
+  tracker.update(P1, AFK, at(-30))
+  tracker.update(P2, AFK, at(-30))
+  assert.equal(tracker.callWindow(users, END, at(5))!.togetherNow, false, 'both asleep in AFK')
+  tracker.update(P1, CALL, at(6))
+  assert.equal(
+    tracker.callWindow(users, END, at(7))!.togetherNow,
+    false,
+    'one in AFK, one in the call',
+  )
+  tracker.update(P2, CALL, at(8))
+  assert.equal(tracker.callWindow(users, END, at(9))!.togetherNow, true)
+  tracker.update(P2, AFK, at(20))
+  const w = tracker.callWindow(users, END, at(21))!
+  assert.deepEqual([w.togetherNow, w.lastTogetherEnd?.getTime()], [false, at(20).getTime()])
+})
+
+void test('call window: after a press restart the memory is partial (it began after the game ended)', () => {
+  const { tracker, users, END, at } = callFixture()
+  // First look 40 min after the end, with both in the call.
+  tracker.snapshot(
+    [
+      { userId: P1, channelId: CALL },
+      { userId: P2, channelId: CALL },
+    ],
+    at(40),
+    AFK,
+  )
+  const together = tracker.callWindow(users, END, at(41))!
+  assert.deepEqual([together.togetherNow, together.partial], [true, true])
+  assert.equal(together.stretchStart?.getTime(), at(40).getTime(), 'not before the memory began')
+  // First look with only one of them: nothing is known about the time before.
+  const alone = callFixture()
+  alone.tracker.snapshot([{ userId: P1, channelId: CALL }], alone.at(40), AFK)
+  const w = alone.tracker.callWindow(alone.users, alone.END, alone.at(41))!
+  assert.deepEqual([w.togetherNow, w.lastTogetherEnd, w.partial], [false, null, true])
+  // And they leave later: left, since that time.
+  together.partial && tracker.update(P2, null, at(50))
+  assert.equal(tracker.callWindow(users, END, at(51))!.lastTogetherEnd?.getTime(), at(50).getTime())
+})
+
+void test('call window: no answer when the connection is down, not ready, or never linked', () => {
+  const { tracker, users, END, at } = callFixture(false)
+  assert.equal(tracker.callWindow(users, END, at(5)), null, 'not ready')
+  tracker.snapshot([], at(-60))
+  tracker.update(P1, CALL, at(-30))
+  tracker.update(P2, CALL, at(-30))
+  assert.equal(tracker.callWindow(users, END, at(5)), null, 'no connection check set: fail closed')
+  let up = true
+  tracker.setLink(() => up)
+  assert.equal(tracker.callWindow(users, END, at(5))!.togetherNow, true)
+  up = false
+  assert.equal(tracker.callWindow(users, END, at(5)), null, 'the gateway is down')
+})
+
+void test('gatewayUp: ready only when the client and every shard are ready (isReady stays true while reconnecting)', () => {
+  const shards = (...status: number[]) => ({ values: () => status.map((s) => ({ status: s })) })
+  const client = (ready: boolean, ...status: number[]) => ({
+    isReady: () => ready,
+    ws: { shards: shards(...status) },
+  })
+  assert.equal(gatewayUp(client(true, Status.Ready)), true)
+  assert.equal(gatewayUp(client(true, Status.Connecting)), false, 'reconnecting')
+  assert.equal(gatewayUp(client(true, Status.Resuming)), false)
+  assert.equal(gatewayUp(client(true, Status.Identifying)), false)
+  assert.equal(gatewayUp(client(true, Status.Ready, Status.Connecting)), false)
+  assert.equal(gatewayUp(client(false, Status.Ready)), false, 'not logged in or destroyed')
+  assert.equal(gatewayUp(client(true)), false, 'no shard')
 })
