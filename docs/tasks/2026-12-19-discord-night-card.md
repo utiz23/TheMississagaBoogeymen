@@ -1,6 +1,6 @@
 # Task: Night card (end-of-night recap image)
 
-- **State:** Merged
+- **State:** Deployed
 - **Lane:** Discord + Web + Queries + Database
 - **Risk:** medium
 - **Slug:** night-card (branch `work/night-card`, worktree `.claude/worktrees/night-card`)

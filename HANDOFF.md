@@ -52,13 +52,17 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 ## Latest Verified Checkpoint
 
+**Night card LIVE 12-19** (`844957d6`; migration 0095; `DISCORD_NIGHT_CARD=1`): Sped Bot posts one image after a game night;
+`/recap` on demand. Night over = 150 min after a game that ended before 19:00, else 60 (`nightQuietMs`; the recap article uses
+it too). Off = remove the variable, recreate `discord` + `press`. Rollback (web, discord, press, news)
+`:rollback-he-2026-12-19-pre-night-card`. Next: the call check ([task](docs/tasks/2026-12-19-discord-night-call-check.md)).
+
 **Security pass 12-17 ([review](docs/planning/2026-12-17-security-review.md)):** all 6 services log in as
 `eanhl_app` (not superuser; migration 0094; `APP_DB_PASSWORD` in HE `.env`), Postgres 16.16, Next 15.5.31,
 better-auth 1.7.30, `/internal/*` 404 through the tunnel, unused auth paths closed, backup script keeps tokens off
-argv (services at `9ddcdd31`; web at `c58007b3` 12-18, full team streak; rollback `:rollback-he-2026-12-17-pre-db-roles`). On HE, `--profile X` on the CLI
-REPLACES `COMPOSE_PROFILES`: name every profile. **Before that:** web at `7a024d7b` (12-14: club insights in a LEFT RAIL on /games (folded bar
-below 1680 px), Partners sheet on player pages, reporter portraits, Game Score page removed; rollback
-`:rollback-he-2026-12-14-pre-rail-partners`). **frontoffice:** send-down warning LIVE (Bunk, #chel, pings; first one
+argv. On HE, `--profile X` on the CLI
+REPLACES `COMPOSE_PROFILES`: name every profile. **Before that:** web 12-14 (club insights in a LEFT RAIL on /games (folded bar
+below 1680 px), Partners sheet on player pages, reporter portraits, Game Score page removed). **frontoffice:** send-down warning LIVE (Bunk, #chel, pings; first one
 12-14 to Joey, operator deleted it), media scenes **LIVE** 12-18 (`/media` on Ray; rollback
 `:rollback-he-2026-12-14-pre-media`); who's-ready ping LIVE since 12-11. **worker:** opponent clubs/info backoff (H1).
 **news + press:** June retired 12-11. **HE host 12-14:** check-up done ([plan](docs/planning/2026-12-14-hotel-echo-checkup.md)):
