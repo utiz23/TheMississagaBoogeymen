@@ -120,6 +120,8 @@ services:
       DISCORD_DRY_RUN: ${DISCORD_DRY_RUN:-1}
       # The night card (Sped Bot posts it after a night; migration 0095). On only for exactly 1.
       DISCORD_NIGHT_CARD: ${DISCORD_NIGHT_CARD:-}
+      # The call check (migration 0096): off (default) | log | on. Same variable in news and press.
+      NIGHT_CALL_CHECK: ${NIGHT_CALL_CHECK:-}
       DISCORD_SITE_URL: ${DISCORD_SITE_URL:-https://boogeymen.app}
       DISCORD_POLL_INTERVAL_MS: ${DISCORD_POLL_INTERVAL_MS:-60000}
       DISCORD_OUT_DIR: /tmp/discord-out
@@ -161,6 +163,8 @@ services:
       NEWS_OUT_DIR: /tmp/news-out
       # Bot memory: the journal/storyline pass in the news loop (task memory-step1). 0 = off.
       NEWS_MEMORY_PASS: ${NEWS_MEMORY_PASS:-0}
+      # The call check (migration 0096): only `on` changes the recap article's timing. Same variable as discord.
+      NIGHT_CALL_CHECK: ${NIGHT_CALL_CHECK:-}
       # Press bots. Anything but PRESS_MODE=live is trial; the news desk reads
       # these only when PRESS_MODE=live.
       PRESS_MODE: ${PRESS_MODE:-}
@@ -212,6 +216,8 @@ services:
       # `/recap` (the night card on demand) is registered only when this is exactly 1. The `discord`
       # service reads the same variable and posts the card.
       DISCORD_NIGHT_CARD: ${DISCORD_NIGHT_CARD:-}
+      # The call check (migration 0096): log or on = write the call state of the latest game. Same variable as discord.
+      NIGHT_CALL_CHECK: ${NIGHT_CALL_CHECK:-}
       PRESS_POLL_INTERVAL_MS: ${PRESS_POLL_INTERVAL_MS:-15000}
       # Typed answers in scrum threads: only 1 turns on Barlow's Message Content intent
       # (the portal switch must be on first, or Discord refuses Barlow's login).

@@ -10,10 +10,12 @@
  * DISCORD_SITE_URL, NEWS_DRY_RUN, NEWS_OUT_DIR, NEWS_POLL_INTERVAL_MS,
  * NEWS_MODEL, NEWS_MONTHLY_LIMIT_USD, ANTHROPIC_API_KEY, NEWS_TEST_WEBHOOK_URL
  * (test mode only: a copy of each message goes to that channel), NEWS_MEMORY_PASS
- * (1 = write the bot-memory journal and storylines, default off). With
+ * (1 = write the bot-memory journal and storylines, default off), NIGHT_CALL_CHECK (`on` = the recap
+ * article waits for the call rule of the night card; anything else = the clock rule). With
  * PRESS_MODE=live the posts go out as the reporters' bots (PRESS_TOKEN_*,
  * PRESS_* channel IDs) instead of the webhook (news/delivery.ts).
  */
+import { nightCallMode } from './config.ts'
 import { loadNewsConfig } from './news/config.ts'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -52,6 +54,7 @@ async function main(): Promise<void> {
     `started (${config.dryRun ? 'DRY RUN' : 'live'}, ${config.bots === null ? 'webhook' : 'reporter bots'}), model ${config.model}, limit ${String(config.monthlyLimitUsd)} USD/month, every ${String(config.pollIntervalMs)}ms`,
   )
 
+  if (nightCallMode(process.env) !== 'off') log(`night call check: ${nightCallMode(process.env)}`)
   // Reads ANTHROPIC_API_KEY from the environment; the key is never logged.
   const writer = anthropicModelCall(new Anthropic(), config.model)
   const web = { webBaseUrl: config.webBaseUrl, token: config.internalToken }

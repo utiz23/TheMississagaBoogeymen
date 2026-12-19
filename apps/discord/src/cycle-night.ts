@@ -1,5 +1,8 @@
 import type { DiscordNightCard } from '@eanhl/db/discord'
+import { nightCallReadingFor, type NightCallInputs, type NightCallReading } from '@eanhl/db/news'
 import type { NightCandidate, RequestedNightPost } from '@eanhl/db/queries'
+import type { NightCallMode } from './config.ts'
+import type { NightCall } from './night-call.ts'
 import { buildNightPayload, type WebhookPayload } from './message.ts'
 import {
   MANUAL_PENDING_STALE_MS,
@@ -49,6 +52,8 @@ export interface NightDeps {
   writeDryRun(key: string, payload: WebhookPayload, image: Uint8Array | null): Promise<void>
   log(message: string): void
   now(): Date
+  /** The call check (only used while `opts.callCheck` is `log` or `on`). */
+  call?: NightCall
 }
 
 export interface NightOptions {
@@ -57,6 +62,8 @@ export interface NightOptions {
   dryRun: boolean
   siteUrl: string
   batchLimit: number
+  /** `NIGHT_CALL_CHECK`: `off` (default, and when absent) touches nothing new; `log` only compares; `on` decides. */
+  callCheck?: NightCallMode
 }
 
 export interface NightSummary {
@@ -87,8 +94,18 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
  */
 export async function runNightCycle(deps: NightDeps, opts: NightOptions): Promise<NightSummary> {
   const summary: NightSummary = { posted: 0, failed: 0, dryRun: 0, skipped: 0 }
-  if (!opts.enabled) return summary
   const now = deps.now()
+  // The call check: `off` never reads or writes anything new. `log` reads and compares (the clock rule
+  // still decides); `on` lets the call rule decide. A failed read counts as no reading.
+  const mode = opts.callCheck ?? 'off'
+  let inputs: NightCallInputs | null = null
+  if (mode !== 'off' && deps.call !== undefined) {
+    inputs = await deps.call.load()
+    deps.call.observe(inputs, now)
+  }
+  const callFor = (night: string, endedIso: string): NightCallReading | null =>
+    mode === 'on' ? nightCallReadingFor(inputs, night, new Date(endedIso), now) : null
+  if (!opts.enabled) return summary
 
   try {
     const settled = await deps.store.settleStale({
@@ -105,7 +122,7 @@ export async function runNightCycle(deps: NightDeps, opts: NightOptions): Promis
     const tag = `night card ${req.night} (manual ${String(req.id)})`
     let card: DiscordNightCard
     try {
-      card = await fetchCard(deps, req.night, now)
+      card = await fetchCard(deps, req.night, now, callFor)
     } catch (err: unknown) {
       deps.log(`${tag}: night data unavailable, will retry (${message(err)})`)
       continue
@@ -127,7 +144,7 @@ export async function runNightCycle(deps: NightDeps, opts: NightOptions): Promis
   for (const c of await deps.store.candidates(since)) {
     if (handled >= opts.batchLimit) break
     const tag = `night card ${c.night}`
-    const decision = decideNightCard(c, now)
+    const decision = decideNightCard(c, now, callFor(c.night, c.lastGameEndedAt))
     if (decision.action === 'wait' || decision.action === 'expired') continue
     handled++
     if (decision.action === 'skip') {
@@ -140,7 +157,7 @@ export async function runNightCycle(deps: NightDeps, opts: NightOptions): Promis
     }
     let card: DiscordNightCard
     try {
-      card = await fetchCard(deps, c.night, now)
+      card = await fetchCard(deps, c.night, now, callFor)
     } catch (err: unknown) {
       deps.log(`${tag}: night data unavailable, will retry (${message(err)})`)
       continue
@@ -161,9 +178,16 @@ export async function runNightCycle(deps: NightDeps, opts: NightOptions): Promis
 }
 
 /** The card's numbers; a night that is not over (its quiet time has not passed) is fetched "so far". */
-async function fetchCard(deps: NightDeps, night: string, now: Date): Promise<DiscordNightCard> {
+async function fetchCard(
+  deps: NightDeps,
+  night: string,
+  now: Date,
+  callFor: (night: string, endedIso: string) => NightCallReading | null,
+): Promise<DiscordNightCard> {
   const card = await deps.fetchNightCard(night, false)
-  return isSoFar(card.lastGameEndedAt, now) ? deps.fetchNightCard(night, true) : card
+  return isSoFar(card.lastGameEndedAt, now, callFor(night, card.lastGameEndedAt))
+    ? deps.fetchNightCard(night, true)
+    : card
 }
 
 async function deliver(

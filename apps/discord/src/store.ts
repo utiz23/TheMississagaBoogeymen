@@ -4,7 +4,9 @@ import {
   claimNightAuto,
   listSupersededAutoCards,
   markNightPostDeleted,
+  getLatestGame,
   getNightArticleSlug,
+  getNightCallRow,
   listNightCandidates,
   listRequestedNightPosts,
   markNightPostFailed,
@@ -24,6 +26,7 @@ import {
 import type { PosterStore } from './cycle.ts'
 import type { UnlockStore } from './cycle-unlocks.ts'
 import type { NightStore } from './cycle-night.ts'
+import type { NightCallReadPort } from './night-call.ts'
 
 export const dbStore: PosterStore = {
   candidates: (since, limit) => listDiscordPostCandidates({ since, limit }),
@@ -53,4 +56,13 @@ export const dbNightStore: NightStore = {
   markFailed: markNightPostFailed,
   markSkipped: markNightPostSkipped,
   settleStale: settleStaleManualNightPosts,
+}
+
+/**
+ * The call check's reads (migration 0096). Used only while `NIGHT_CALL_CHECK` is `log` or `on`: with
+ * the switch off nothing calls these, so the code runs before the table exists.
+ */
+export const dbNightCallPort: NightCallReadPort = {
+  readRow: getNightCallRow,
+  latestGame: getLatestGame,
 }

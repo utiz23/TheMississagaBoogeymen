@@ -1,4 +1,4 @@
-import { nightQuietMs } from '@eanhl/db/news'
+import { isNightOver, nightOverAtMs, nightQuietMs, type NightCallReading } from '@eanhl/db/news'
 import type { NightCandidate } from '@eanhl/db/queries'
 
 /**
@@ -30,26 +30,37 @@ export type NightDecision =
 /**
  * Pure: what the automatic pass does with one night. Order: too old, not due, skipped by a manual
  * card that covers the last counted game, then the article wait. The skip row is written only once the card is due.
+ * `call` is the call reading of the night's last game (only while NIGHT_CALL_CHECK is `on`); without
+ * it the clock rule decides, exactly as before. The article wait counts from the moment the night is
+ * over (`nightOverAtMs`), which is the due time of the clock rule when there is no reading.
  */
-export function decideNightCard(c: NightCandidate, now: Date): NightDecision {
+export function decideNightCard(
+  c: NightCandidate,
+  now: Date,
+  call: NightCallReading | null = null,
+): NightDecision {
   const age = now.getTime() - Date.parse(c.lastGameEndedAt)
-  const quiet = nightQuietMs(new Date(c.lastGameEndedAt))
+  const overAt = nightOverAtMs(new Date(c.lastGameEndedAt), call)
   if (age > NIGHT_WINDOW_MS) return { action: 'expired' }
-  if (age < quiet) return { action: 'wait', why: 'not due yet' }
+  if (now.getTime() < overAt) return { action: 'wait', why: 'not due yet' }
   if (c.manualCoversLastGame) {
     return { action: 'skip', reason: 'a manual card already covers the last game' }
   }
   const settled = c.newsStatus === 'done' || c.newsStatus === 'failed' || c.newsStatus === 'skipped'
   if (settled) return { action: 'post', withLink: true }
-  if (age < quiet + ARTICLE_WAIT_MS) {
+  if (now.getTime() < overAt + ARTICLE_WAIT_MS) {
     return { action: 'wait', why: 'waiting for the night article' }
   }
   return { action: 'post', withLink: false }
 }
 
-/** The night is not over yet: the quiet time after its last game has not passed (same function as the due rule). */
-export function isSoFar(lastGameEndedAt: string, now: Date): boolean {
-  return now.getTime() - Date.parse(lastGameEndedAt) < nightQuietMs(new Date(lastGameEndedAt))
+/** The night is not over yet (same function as the due rule, with the call reading when there is one). */
+export function isSoFar(
+  lastGameEndedAt: string,
+  now: Date,
+  call: NightCallReading | null = null,
+): boolean {
+  return !isNightOver(new Date(lastGameEndedAt), now, call)
 }
 
 export interface RecapSnapshotInput {

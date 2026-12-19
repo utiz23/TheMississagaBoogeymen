@@ -7,7 +7,8 @@
  * Env: DATABASE_URL, DISCORD_WEBHOOK_URL, DISCORD_INTERNAL_TOKEN,
  * WEB_INTERNAL_URL, DISCORD_DRY_RUN, DISCORD_SITE_URL, DISCORD_OUT_DIR,
  * DISCORD_POLL_INTERVAL_MS, DISCORD_RENDER_TIMEOUT_MS, DISCORD_NIGHT_CARD (1 = the night card
- * pass; anything else = off).
+ * pass; anything else = off), NIGHT_CALL_CHECK (`log` = compare the clock rule with the call rule in
+ * the log; `on` = the call rule decides; anything else = off).
  */
 import { loadConfig } from './config.ts'
 
@@ -24,7 +25,8 @@ async function main(): Promise<void> {
   // Imported after the config check so a misconfigured host never opens a DB pool.
   const { listStuckDiscordPosts, listStuckNightPosts, getClubFinalsBadge } =
     await import('@eanhl/db/queries')
-  const { dbStore, dbUnlockStore, dbNightStore } = await import('./store.ts')
+  const { dbStore, dbUnlockStore, dbNightStore, dbNightCallPort } = await import('./store.ts')
+  const { createNightCall } = await import('./night-call.ts')
   const { runPosterCycle, WINDOW_MS, BATCH_LIMIT } = await import('./cycle.ts')
   const { runUnlockCycle, UNLOCK_LIMIT } = await import('./cycle-unlocks.ts')
   const { runNightCycle, NIGHT_BATCH_LIMIT } = await import('./cycle-night.ts')
@@ -44,6 +46,10 @@ async function main(): Promise<void> {
   log(
     `started (${config.dryRun ? 'DRY RUN' : 'live'}), every ${String(config.pollIntervalMs)}ms, night card ${config.nightCard ? 'on' : 'off'}`,
   )
+  // The call check (NIGHT_CALL_CHECK): with `off` this is undefined and nothing new is read.
+  const call =
+    config.nightCallCheck === 'off' ? undefined : createNightCall({ port: dbNightCallPort, log })
+  if (call !== undefined) log(`night call check: ${config.nightCallCheck}`)
 
   const web = { webBaseUrl: config.webBaseUrl, token: config.internalToken }
   for (;;) {
@@ -120,9 +126,11 @@ async function main(): Promise<void> {
           },
           log,
           now: () => new Date(),
+          ...(call === undefined ? {} : { call }),
         },
         {
           enabled: config.nightCard,
+          callCheck: config.nightCallCheck,
           dryRun: config.dryRun,
           siteUrl: config.siteUrl,
           batchLimit: NIGHT_BATCH_LIMIT,

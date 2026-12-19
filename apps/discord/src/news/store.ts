@@ -2,7 +2,9 @@ import { loadNameAliases } from '../press/memory-db.ts'
 import {
   claimNewsJob,
   countNightGames,
+  getLatestGame,
   getNewsEnabled,
+  getNightCallRow,
   getPinnedStoryline,
   insertNewsItem,
   lastFeature,
@@ -58,6 +60,8 @@ import {
   type MemoryLoadDeps,
 } from '../memory/load.ts'
 import { finalsKeysOf, type NewsStore } from './cycle.ts'
+import { nightCallMode } from '../config.ts'
+import { createEndedNightsLister, createNightCall } from '../night-call.ts'
 import { returnsFromDb } from '../memory/pass.ts'
 
 /**
@@ -87,6 +91,21 @@ const memoryDeps: MemoryLoadDeps = {
   log: (m) => console.log(`[news] ${m}`),
 }
 
+/**
+ * The call check (task night-call-check): with `NIGHT_CALL_CHECK=on` the ended-nights list uses the
+ * call rule, the same answer as the night card. Any other value: exactly the clock rule, nothing new
+ * is read.
+ */
+const listEndedNightsWithCall = createEndedNightsLister({
+  mode: nightCallMode(process.env),
+  call: createNightCall({
+    port: { readRow: getNightCallRow, latestGame: getLatestGame },
+    log: (m) => console.log(`[news] ${m}`),
+    compare: false,
+  }),
+  list: listEndedNights,
+})
+
 export const newsDbStore: NewsStore = {
   listDiscordDeletions,
   markDiscordDeleted,
@@ -96,7 +115,7 @@ export const newsDbStore: NewsStore = {
   newsItemReporter: async (id) =>
     (await listAdminNewsItems(REPLY_LOOKUP_LIMIT)).find((i) => i.id === id)?.reporter ?? null,
   listGameJobCandidates,
-  listEndedNights,
+  listEndedNights: listEndedNightsWithCall,
   countNightGames,
   claimNewsJob,
   markNewsJob,

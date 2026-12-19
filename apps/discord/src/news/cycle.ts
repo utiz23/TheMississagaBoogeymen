@@ -272,7 +272,7 @@ export interface NewsStore {
   /** The reporter of item `id` (for a reply's "↪ to" prefix on a retry), or null when unknown. */
   newsItemReporter(id: number): Promise<ReporterId | null>
   listGameJobCandidates(args: { since: Date; limit: number }): Promise<number[]>
-  /** Nights that are over by the clock rule (`nightQuietMs`). */
+  /** Nights that are over: by the clock rule (`nightQuietMs`), or the night card's call rule while NIGHT_CALL_CHECK is `on`. */
   listEndedNights(args: { now: Date; since: Date }): Promise<string[]>
   countNightGames(nights: string[]): Promise<number>
   claimNewsJob(kind: Kind, key: string, isTest: boolean): Promise<number | null>

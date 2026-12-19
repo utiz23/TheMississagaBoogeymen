@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { DiscordNightCard } from '@eanhl/db/discord'
+import type { NightCallInputs } from '@eanhl/db/news'
 import type { NightCandidate, RequestedNightPost } from '@eanhl/db/queries'
 import { runNightCycle, type NightDeps, type NightOptions } from './cycle-night.ts'
 import type { WebhookPayload } from './message.ts'
+import type { NightCall } from './night-call.ts'
 import { WebhookOutcomeUnknownError } from './webhook.ts'
 
 const MIN = 60_000
@@ -506,4 +508,126 @@ void test('older cards are listed from the store, which returns auto cards only 
   )
   await runNightCycle(h.deps, OPTS)
   assert.ok(!h.events.some((e) => e.startsWith('delete:')))
+})
+
+// ── The call check ──────────────────────────────────────────────────────────────────────────────────
+
+const MATCH = 9001
+/** The stored call state of the night's last game (`END`), as `news` and `discord` read it. */
+const inputs = (
+  state: 'in_call' | 'left' | 'unknown',
+  sinceMin: number,
+  refreshedMin: number,
+  over: { matchId?: number } = {},
+): NightCallInputs => ({
+  row: {
+    matchId: over.matchId ?? MATCH,
+    state,
+    since: NOW(sinceMin),
+    refreshedAt: NOW(refreshedMin),
+  },
+  latest: { matchId: MATCH, night: '2026-12-18', endedAt: END },
+})
+const fakeCall = (loaded: NightCallInputs | null) => {
+  const calls = { load: 0, observe: 0 }
+  const call: NightCall = {
+    load: async () => {
+      calls.load++
+      return loaded
+    },
+    observe: () => void calls.observe++,
+  }
+  return { call, calls }
+}
+const exploding: NightCall = {
+  load: async () => {
+    throw new Error('the call check must not run')
+  },
+  observe: () => {
+    throw new Error('the call check must not run')
+  },
+}
+
+void test('call check off (absent, or off): the call is never read, the card posts at 60 min as before', async () => {
+  for (const callCheck of [undefined, 'off' as const]) {
+    const h = harness({ candidates: [cand()], minutesAfterEnd: 60 }, { call: exploding })
+    const s = await runNightCycle(h.deps, {
+      ...OPTS,
+      ...(callCheck === undefined ? {} : { callCheck }),
+    })
+    assert.equal(s.posted, 1)
+  }
+  const wait = harness({ candidates: [cand()], minutesAfterEnd: 59 }, { call: exploding })
+  assert.equal((await runNightCycle(wait.deps, { ...OPTS, callCheck: 'off' })).posted, 0)
+})
+
+void test('call check log: the clock rule decides (a call in progress changes nothing); the call is read and observed', async () => {
+  const { call, calls } = fakeCall(inputs('in_call', 0, 59))
+  const h = harness({ candidates: [cand()], minutesAfterEnd: 60 }, { call })
+  const s = await runNightCycle(h.deps, { ...OPTS, callCheck: 'log' })
+  assert.equal(s.posted, 1, 'still posts at 60 min although the players are in the call')
+  assert.deepEqual(calls, { load: 1, observe: 1 })
+  assert.deepEqual(h.rendered, [{ night: '2026-12-18', soFar: false }])
+  // And a night the call rule would end sooner is NOT posted sooner in log.
+  const { call: leftCall } = fakeCall(inputs('left', 5, 39))
+  const early = harness({ candidates: [cand()], minutesAfterEnd: 40 }, { call: leftCall })
+  assert.equal((await runNightCycle(early.deps, { ...OPTS, callCheck: 'log' })).posted, 0)
+})
+
+void test('call check on: in_call waits to 150 min, left posts at 30 min, unknown / stale / another game = the clock rule', async () => {
+  const run = async (minutes: number, loaded: NightCallInputs | null) => {
+    const { call } = fakeCall(loaded)
+    const h = harness({ candidates: [cand()], minutesAfterEnd: minutes }, { call })
+    return (await runNightCycle(h.deps, { ...OPTS, callCheck: 'on' })).posted
+  }
+  assert.deepEqual(
+    [await run(100, inputs('in_call', 0, 99)), await run(149, inputs('in_call', 0, 148))],
+    [0, 0],
+  )
+  assert.equal(await run(150, inputs('in_call', 0, 149)), 1)
+  assert.deepEqual(
+    [await run(29, inputs('left', 5, 28)), await run(30, inputs('left', 5, 29))],
+    [0, 1],
+  )
+  // left for 9 min is not over, even at 61 min; 10 min is.
+  assert.deepEqual(
+    [await run(61, inputs('left', 52, 60)), await run(62, inputs('left', 52, 61))],
+    [0, 1],
+  )
+  assert.equal(await run(60, inputs('unknown', 0, 59)), 1)
+  // A row older than 5 minutes: unknown = 60 min rule (posts at 60, not at 30; waits at 59).
+  assert.deepEqual(
+    [await run(59, inputs('in_call', 0, 50)), await run(60, inputs('in_call', 0, 50))],
+    [0, 1],
+  )
+  assert.equal(
+    await run(30, inputs('left', 5, 20)),
+    0,
+    'a stale left row does not end the night early',
+  )
+  // A row for another game, and a failed read (null): the clock rule.
+  assert.equal(await run(60, inputs('in_call', 0, 59, { matchId: MATCH + 1 })), 1)
+  assert.equal(await run(30, inputs('left', 5, 29, { matchId: MATCH + 1 })), 0)
+  assert.equal(await run(60, null), 1)
+})
+
+void test('call check on: the card of a night still in the call is labelled "so far" when /recap asks', async () => {
+  const request = [{ id: 7, night: '2026-12-18', requestedBy: 'u' }]
+  const on = fakeCall(inputs('in_call', 0, 99))
+  const h = harness({ requested: request, minutesAfterEnd: 100 }, { call: on.call })
+  await runNightCycle(h.deps, { ...OPTS, callCheck: 'on' })
+  assert.deepEqual(h.rendered, [{ night: '2026-12-18', soFar: true }])
+  // Off: 100 min after a late game the night is over by the clock.
+  const off = harness({ requested: request, minutesAfterEnd: 100 }, { call: exploding })
+  await runNightCycle(off.deps, OPTS)
+  assert.deepEqual(off.rendered, [{ night: '2026-12-18', soFar: false }])
+})
+
+void test('call check log or on with the night card off: nothing is posted, the comparison still runs', async () => {
+  const { call, calls } = fakeCall(inputs('left', 5, 39))
+  const h = harness({ candidates: [cand()], minutesAfterEnd: 40 }, { call })
+  const s = await runNightCycle(h.deps, { ...OPTS, enabled: false, callCheck: 'on' })
+  assert.deepEqual(s, { posted: 0, failed: 0, dryRun: 0, skipped: 0 })
+  assert.deepEqual(calls, { load: 1, observe: 1 })
+  assert.deepEqual(h.events, [])
 })

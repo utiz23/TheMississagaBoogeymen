@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { NightCallReading } from '@eanhl/db/news'
 import type { NightCandidate } from '@eanhl/db/queries'
 import {
   ARTICLE_WAIT_MS,
@@ -166,4 +167,85 @@ void test('/recap: the order of the refusals is stable (no game, then waiting, t
 void test('stale manual rows: a request expires in 30 min, a pending row is stale after 10 min', () => {
   assert.equal(MANUAL_REQUEST_EXPIRES_MS, 30 * MIN)
   assert.equal(MANUAL_PENDING_STALE_MS, 10 * MIN)
+})
+
+// ── The call check (NIGHT_CALL_CHECK=on): decision 3, line by line ──────────────────────────────────
+
+const reading = (
+  state: NightCallReading['state'],
+  sinceMin = 0,
+  end: Date = END,
+): NightCallReading => ({ state, since: at(sinceMin, end) })
+
+void test('call rule: no reading or unknown = the clock rule, to the minute', () => {
+  for (const call of [null, reading('unknown')]) {
+    assert.equal(decideNightCard(cand(), at(59), call).action, 'wait')
+    assert.equal(decideNightCard(cand(), at(60), call).action, 'post')
+    assert.equal(decideNightCard(early(), at(149, EARLY_END), call).action, 'wait')
+    assert.equal(decideNightCard(early(), at(150, EARLY_END), call).action, 'post')
+  }
+  assert.equal(isSoFar(END.toISOString(), at(59), reading('unknown')), true)
+  assert.equal(isSoFar(END.toISOString(), at(60), reading('unknown')), false)
+})
+
+void test('call rule, 18:59 / 19:00: before 19:00 the call is ignored', () => {
+  const e1859 = new Date('2026-12-19T01:59:00Z')
+  const e1900 = new Date('2026-12-19T02:00:00Z')
+  const a = cand({ lastGameEndedAt: e1859.toISOString(), coversUntil: e1859.toISOString() })
+  const b = cand({ lastGameEndedAt: e1900.toISOString(), coversUntil: e1900.toISOString() })
+  const leftA = reading('left', 0, e1859)
+  const leftB = reading('left', 0, e1900)
+  assert.equal(decideNightCard(a, at(40, e1859), leftA).action, 'wait', 'left, but 18:59: 150 min')
+  assert.equal(decideNightCard(a, at(150, e1859), leftA).action, 'post')
+  assert.equal(decideNightCard(b, at(29, e1900), leftB).action, 'wait')
+  assert.equal(decideNightCard(b, at(30, e1900), leftB).action, 'post', 'left, 19:00: 30 min')
+})
+
+void test('call rule: in_call waits for 150 min after the game; 149 vs 150', () => {
+  const call = reading('in_call')
+  assert.equal(decideNightCard(cand(), at(60), call).action, 'wait')
+  assert.equal(decideNightCard(cand(), at(149), call).action, 'wait')
+  assert.deepEqual(decideNightCard(cand(), at(150), call), { action: 'post', withLink: true })
+  assert.equal(isSoFar(END.toISOString(), at(149), call), true)
+  assert.equal(isSoFar(END.toISOString(), at(150), call), false)
+})
+
+void test('call rule: left needs 10 min away AND 30 min after the game (9 vs 10, 29 vs 30)', () => {
+  const early5 = reading('left', 5)
+  assert.equal(decideNightCard(cand(), at(29), early5).action, 'wait')
+  assert.equal(decideNightCard(cand(), at(30), early5).action, 'post')
+  const mid = reading('left', 40)
+  assert.equal(decideNightCard(cand(), at(49), mid).action, 'wait', '9 min after leaving')
+  assert.equal(decideNightCard(cand(), at(50), mid).action, 'post', '10 min after leaving')
+  // Left for less than 10 min: still not over, even when 60 min have passed; 150 min ends it anyway.
+  const recent = reading('left', 58)
+  assert.equal(decideNightCard(cand(), at(60), recent).action, 'wait')
+  assert.equal(decideNightCard(cand(), at(67), recent).action, 'wait')
+  assert.equal(decideNightCard(cand(), at(68), recent).action, 'post')
+  assert.equal(decideNightCard(cand(), at(149), reading('left', 145)).action, 'wait')
+  assert.equal(decideNightCard(cand(), at(150), reading('left', 149)).action, 'post')
+})
+
+void test('call rule: the article wait counts from the moment the night is over (45 min)', () => {
+  const pending = cand({ newsStatus: 'pending' })
+  const call = reading('left', 5) // over at 30
+  assert.equal(decideNightCard(pending, at(74), call).action, 'wait')
+  assert.deepEqual(decideNightCard(pending, at(75), call), { action: 'post', withLink: false })
+  // in_call: over at 150, so the wait runs to 195.
+  assert.equal(decideNightCard(pending, at(194), reading('in_call')).action, 'wait')
+  assert.deepEqual(decideNightCard(pending, at(195), reading('in_call')), {
+    action: 'post',
+    withLink: false,
+  })
+  // No reading: exactly the old rule (due at 60, posts without the link at 105).
+  assert.equal(decideNightCard(pending, at(104)).action, 'wait')
+  assert.equal(decideNightCard(pending, at(105)).action, 'post')
+})
+
+void test('call rule: the 6 hour window and a manual card still come first', () => {
+  assert.deepEqual(decideNightCard(cand(), at(361), reading('in_call')), { action: 'expired' })
+  assert.equal(
+    decideNightCard(cand({ manualCoversLastGame: true }), at(30), reading('left', 5)).action,
+    'skip',
+  )
 })
