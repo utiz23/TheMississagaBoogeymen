@@ -2,6 +2,9 @@
 
 > Research conducted: 2026-04-30 – 2026-05-01
 > Status: **Final v3** (frozen — do not redesign without evidence)
+> **Correction 2026-12-19:** this page says EA's Off/Def/Team ratings are not extracted. They are: `rating_offense`,
+> `rating_defense` and `rating_teamplay` are stored for every skater, ours and opponents. New design:
+> `docs/superpowers/specs/2026-12-19-overall-and-game-score-design.md`.
 
 ---
 
