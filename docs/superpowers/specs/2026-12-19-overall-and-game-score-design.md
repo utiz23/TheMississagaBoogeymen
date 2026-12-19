@@ -123,7 +123,10 @@ spread again, so the three parts have equal size.
 The looks are not decided. The operator picks from mock-ups before the pages are built.
 
 **Change (operator, 2026-12-19):** the Overall on the player card is now an option too. Five wireframes, each as its own component
-and on the card: <https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ>. Waiting for the pick.
+and on the card: <https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ>. Picked on
+2026-12-19: front **A1** (corner: OVR, position, cap hit, win %; the jersey number takes the badge slot; no "contract year" tag on the
+front) and back **K3** (two backs: skill and stats, then contract and badges). Still open: the block on the player page and the
+Stats page.
 
 **Not in this project:** Discord posts or bot talk about the Overall, the contracts (they keep their own
 rule), opponents' Overalls, a career Overall. Each can come later as its own request.
