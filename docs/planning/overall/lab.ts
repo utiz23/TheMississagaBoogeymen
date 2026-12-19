@@ -1000,7 +1000,7 @@ li .n{display:inline-block;width:18px;color:var(--red);font-weight:700}
 code{background:#1d1d22;padding:1px 5px}
 </style></head><body><main>
 <h1>Player <span>Overall</span>: the recipe report</h1>
-<p class="muted">Made from ${c.nGames} finished 6s games (NHL 26 and NHL 27). Recipe: ${esc(c.recipe.key)}. Nothing on the site has changed.</p>
+<p class="muted">Made from ${c.nGames} finished 6s games (NHL 26 and NHL 27). Recipe: ${esc(c.recipe.key)} with the results of section 4 (half-weight: ${halfName(c.half.chosen)}). Nothing on the site has changed.</p>
 
 <div class="lead"><b>In short</b><ul>
 <li>The Overall ranks our members. 70 means "the same as the average opponent in that position". The scale runs from 40 to 99.</li>
@@ -1011,7 +1011,7 @@ code{background:#1d1d22;padding:1px 5px}
 </ul></div>
 
 <h2>1. The ranking</h2>
-<p>Only games with 20 or more minutes count, and only for members. Games 3413 to 3420 (${esc(c.borrowed)} played on ${esc(c.lender)}'s account) are left out. A player needs 20 games for a rank and 10 games for a position number. Players with the same rank are too close to call: we are not 80% sure that the lower one is really lower.</p>
+<p>Only games with 20 or more minutes count, and only for members. Games 3413 to 3420 (${esc(c.borrowed)} played on ${esc(c.lender)}'s account) are left out. A player needs 20 games for a rank and 10 games for a position number. Players with the same rank are too close to call: we are not 80% sure that the lower one is really lower.${c.half.chosen === null ? ' Old and new games of a title count the same.' : ''}</p>
 ${c.rankings.map((r) => rankingTable(r, c.recipe)).join('')}
 
 <h2>2. The last 30 games: old stars and new stars</h2>
