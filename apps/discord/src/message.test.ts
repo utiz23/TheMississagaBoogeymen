@@ -145,7 +145,7 @@ void test('unlock texts: bold linked capital name, no link preview, one line per
     u('tier', 'ALL-STAR').content,
     '**[X\\_SNIPER\\_X](<https://boogeymen.app/roster/2>)** has unlocked the **ALL\\-STAR** card!',
   )
-  assert.match(u('tier', 'STUD').content, / has unlocked the \*\*STUD\*\* card!$/)
+  assert.match(u('tier', 'STARTER').content, / has unlocked the \*\*STARTER\*\* card!$/)
   assert.match(u('mythic', 'INFERNO').content, / has unlocked the \*\*INFERNO\*\* card!$/)
   assert.match(u('card_level', '5').content, / has reached \*\*card level 5\*\*!$/)
   const p = u('card_level', '5')
@@ -159,7 +159,7 @@ void test('unlock texts: bold linked capital name, no link preview, one line per
         playerId: 2,
         name: 'A',
         kind: 'tier',
-        subject: 'STUD',
+        subject: 'STARTER',
         graphic: 'none',
         discordUserId: null,
       },
@@ -178,12 +178,12 @@ void test('new-card unlocks ping exactly their player; nothing else pings', () =
     discordUserId: '447213088828030998',
   }
   const tier = buildUnlockPayload(
-    { ...base, kind: 'tier', subject: 'STUD' },
+    { ...base, kind: 'tier', subject: 'STARTER' },
     { siteUrl: 'https://boogeymen.app', hasImage: true },
   )
   assert.equal(
     tier.content,
-    '**[SILKY](<https://boogeymen.app/roster/2>)** <@447213088828030998> has unlocked the **STUD** card!',
+    '**[SILKY](<https://boogeymen.app/roster/2>)** <@447213088828030998> has unlocked the **STARTER** card!',
   )
   assert.deepEqual(tier.allowed_mentions, { parse: [], users: ['447213088828030998'] })
   const mythic = buildUnlockPayload(
@@ -198,7 +198,7 @@ void test('new-card unlocks ping exactly their player; nothing else pings', () =
   assert.deepEqual(level.allowed_mentions, { parse: [] })
   assert.doesNotMatch(level.content, /<@/)
   const none = buildUnlockPayload(
-    { ...base, kind: 'tier', subject: 'STUD', discordUserId: null },
+    { ...base, kind: 'tier', subject: 'STARTER', discordUserId: null },
     { siteUrl: 'https://boogeymen.app', hasImage: true },
   )
   assert.deepEqual(none.allowed_mentions, { parse: [] })

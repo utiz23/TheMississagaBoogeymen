@@ -3,7 +3,7 @@ import type { BadgeValues } from './progression.js'
 
 // NHL 27 season totals from the live database on 2026-10-08, five weeks into
 // the title (EA season totals + site-recorded mode games; Dekes = successful
-// dekes). Season-cards spec: regulars are Rookie by week 2, Stud by week 6-10.
+// dekes). Season-cards spec: regulars are Rookie by week 2, Starter by week 6-10.
 // prettier-ignore
 export const NHL27_2026_10_08: { gamertag: string; values: BadgeValues }[] = [
   { gamertag: 'Stick Menace', values: {p3v3: 6, p6v6: 64, p6g: 12, pwins: 35, pgoals: 67, pasts: 66, pshots: 302, pdekes: 94, pht: 7, pbrk: 10, phits: 156, pfo: 564, ptka: 189, pblk: 38, pfight: 6, gg: 0, gw: 0, gsv: 0, gdsv: 0, gpoke: 0, gso: 0} },

@@ -16,7 +16,7 @@ void test('unlock response: an explicit skip, or an unlock; anything else reject
     playerId: 2,
     name: 'A',
     kind: 'tier',
-    subject: 'STUD',
+    subject: 'STARTER',
     graphic: 'card',
     discordUserId: null,
   }
@@ -86,7 +86,7 @@ void test('unlock: valid round-trip; bad kind/graphic rejected; badges are gone'
     playerId: 2,
     name: 'SILKY',
     kind: 'tier',
-    subject: 'STUD',
+    subject: 'STARTER',
     graphic: 'card',
     discordUserId: null,
   }
@@ -99,7 +99,14 @@ void test('unlock: valid round-trip; bad kind/graphic rejected; badges are gone'
 })
 
 void test('unlock discordUserId: 17–20 digits or null', () => {
-  const v = { eventId: 9, playerId: 2, name: 'A', kind: 'tier', subject: 'STUD', graphic: 'card' }
+  const v = {
+    eventId: 9,
+    playerId: 2,
+    name: 'A',
+    kind: 'tier',
+    subject: 'STARTER',
+    graphic: 'card',
+  }
   assert.equal(
     parseDiscordUnlock({ ...v, discordUserId: '447213088828030998' }).discordUserId,
     '447213088828030998',

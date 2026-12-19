@@ -135,12 +135,12 @@ Do **not** reset yearly and do not add new top tiers each year.
 | ---: | --------- | --------------- | -------------- | ------------------------------------------ |
 |    1 | Common    | Prospect        | Away           | New, depth, or early contributor           |
 |    2 | Uncommon  | Rookie          | Home           | Regular contributor with basic proof       |
-|    3 | Rare      | Stud            | Alternate      | Clear role identity, meaningful production |
+|    3 | Rare      | Starter         | Alternate      | Clear role identity, meaningful production |
 |    4 | Epic      | Elite           | Carbon-Fiber   | High impact, several strong badge families |
 |    5 | Legendary | Franchise       | Smoke          | Club-history player or current pillar      |
 |    6 | Mythic    | Legend / 1-of-1 | Curated Mythic | Manual showcase of true legacy only        |
 
-Ladder: Prospect → Rookie → Stud → Elite → Franchise → Legend. Show the
+Ladder: Prospect → Rookie → Starter → Elite → Franchise → Legend. Show the
 status label on the card face (sounds like hockey); rarity is secondary.
 
 **Level** = 10 per tier, based on steady participation (GP, wins, role

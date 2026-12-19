@@ -10,7 +10,7 @@ const unlock = (id: number, graphic: DiscordUnlock['graphic'] = 'card'): Discord
   playerId: 2,
   name: 'SILKY',
   kind: 'tier',
-  subject: 'STUD',
+  subject: 'STARTER',
   graphic,
   discordUserId: null,
 })

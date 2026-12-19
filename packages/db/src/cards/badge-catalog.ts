@@ -389,7 +389,7 @@ export type CardTier = StatsTier | 6
 export const TIER_LABELS: Readonly<Record<CardTier, string>> = {
   1: 'Prospect',
   2: 'Rookie',
-  3: 'Stud',
+  3: 'Starter',
   4: 'Elite',
   5: 'Franchise',
   6: 'Legend',

@@ -23,7 +23,7 @@ void test('card level, tier, mythic; cleared mythic and missing mythic theme nev
   })
   assert.deepEqual(describeUnlock({ kind: 'tier_up', fromValue: 2, toValue: 3 }, none), {
     kind: 'tier',
-    subject: 'STUD',
+    subject: 'STARTER',
     graphic: 'card',
     cardTheme: 'alternate',
     cardTier: 3,

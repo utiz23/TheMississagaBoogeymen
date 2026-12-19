@@ -63,7 +63,7 @@ in this document.
 | ---: | --------- | ------------------- | -------------- | ------------------------------------------------------ |
 |    1 | Common    | Prospect            | Away           | New, depth, or early-contribution player               |
 |    2 | Uncommon  | Rookie              | Home           | Regular contributor with basic proof                   |
-|    3 | Rare      | Stud                | Alternate      | Clear role identity and meaningful production          |
+|    3 | Rare      | Starter             | Alternate      | Clear role identity and meaningful production          |
 |    4 | Epic      | Elite               | Carbon-Fiber   | High-impact player with multiple strong badge families |
 |    5 | Legendary | Franchise           | Smoke          | Club-history player or current pillar                  |
 |    6 | Mythic    | Legend / One of One | Curated Mythic | Manual showcase for true legacy cards                  |
@@ -81,7 +81,7 @@ Tier is status. Level is progress.
 Recommended model:
 
 ```txt
-Tier 3 Rare Stud
+Tier 3 Rare Starter
 Card Level 7
 ```
 
@@ -803,7 +803,7 @@ Goalie:
 
 ---
 
-## 11. Tier 3 — Rare Stud / Alternate
+## 11. Tier 3 — Rare Starter / Alternate
 
 ### Purpose
 
@@ -1172,7 +1172,7 @@ The card progression ladder is:
 | ---- | --------- | ------------- | ------------- |
 | 1    | Common    | Prospect      | Away          |
 | 2    | Uncommon  | Rookie        | Home          |
-| 3    | Rare      | Stud          | Alternate     |
+| 3    | Rare      | Starter       | Alternate     |
 | 4    | Epic      | Elite         | Carbon-Fiber  |
 | 5    | Legendary | Franchise     | Smoke         |
 | 6    | Mythic    | Legend        | One of One    |
@@ -1182,7 +1182,7 @@ Progression should feel like both a sports-card rarity system and an RPG-style p
 Core ladder:
 
 ```txt
-Prospect → Rookie → Stud → Elite → Franchise → Legend
+Prospect → Rookie → Starter → Elite → Franchise → Legend
 Away → Home → Alternate → Carbon-Fiber → Smoke → One of One
 ```
 
@@ -1237,7 +1237,7 @@ This prevents one random stat from making a player look too overpowered.
 | -------------------------- | -------------------------------------------------------------- |
 | Tier 1 Common Prospect     | Any Tier 1 milestone                                           |
 | Tier 2 Uncommon Rookie     | 3+ Tier 2 milestones or 1 major Tier 2 milestone               |
-| Tier 3 Rare Stud           | 3+ Tier 3 milestones                                           |
+| Tier 3 Rare Starter        | 3+ Tier 3 milestones                                           |
 | Tier 4 Epic Elite          | 2+ Tier 4 milestones                                           |
 | Tier 5 Legendary Franchise | 2+ Tier 5 milestones or 1 club record                          |
 | Tier 6 Mythic Legend       | Any Tier 6 milestone plus manual/admin approval for One of One |

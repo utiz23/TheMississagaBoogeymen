@@ -101,7 +101,7 @@ void test('goalie pool: requirement and rows use the 6 goalie families only', ()
     badges: levels({ gg: 12, gw: 12, gsv: 15, gdsv: 3, gso: 2, gpoke: 0, pgoals: 30, pbrk: 30 }),
   })
   assert.deepEqual(v.requirement, {
-    title: 'NEXT · T3 STUD',
+    title: 'NEXT · T3 STARTER',
     count: '3 / 4 BADGES',
     pct: 75,
     note: '4 goalie badges at Tier 3 (LVL 12+).',
@@ -249,7 +249,7 @@ void test('header strings, level note and tier track', () => {
     [
       [1, 'PROSPECT', 'AWAY', null, 'done'],
       [2, 'ROOKIE', 'HOME', null, 'done'],
-      [3, 'STUD', 'ALTERNATE', null, 'done'],
+      [3, 'STARTER', 'ALTERNATE', null, 'done'],
       [4, 'ELITE', 'CARBON-FIBER', null, 'now'],
       [5, 'FRANCHISE', 'HARDLIGHT', null, 'next'],
       [6, 'LEGEND', '5 MYTHICS', 'AWARDED', 'next'],
