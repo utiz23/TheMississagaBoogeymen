@@ -1,6 +1,6 @@
 # Task: Night card (end-of-night recap image)
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Discord + Web + Queries + Database
 - **Risk:** medium
 - **Slug:** night-card (branch `work/night-card`, worktree `.claude/worktrees/night-card`)
@@ -41,11 +41,15 @@ Approved look: `docs/planning/night-card/approved-look.png` (640 px wide, scale 
 3. **Database.** Migration `0095_discord_night_posts.sql`, hand-written and idempotent like 0093 (no GRANT needed, see
    0094). Table `discord_night_posts`: `id` bigserial, `night` date, `kind` ('auto','manual'), `status` ('requested',
    'pending','posted','failed','skipped'), `attempts`, `last_error`, `discord_message_id`, `requested_by` text,
-   `created_at`, `updated_at`, `posted_at`. Unique on `night` where `kind = 'auto'`; at most one manual row in
-   'requested' or 'pending' (partial unique index). `discord_posts` semantics: a pending row is never picked again
+   `created_at`, `updated_at`, `posted_at`, `covers_until` (end of the last counted game the card covers),
+   `deleted_at` (an old auto card deleted from Discord). Unique on (`night`, `covers_until`) where
+   `kind = 'auto'`; at most one manual row in 'requested' or 'pending' (partial unique index). `discord_posts` semantics: a pending row is never picked again
    (no double post); failed is retried up to 3 attempts.
 4. **Automatic post** (third pass in `apps/discord/src/index.ts`, after games and unlocks):
-   - Due when the night's last game ended 90 min or more ago and 6 h or less ago.
+   - Due when `now - last game end >= nightQuietMs(last game end)` and the last game ended 6 h or less ago.
+     `nightQuietMs` (new file `packages/db/src/news/night-end.ts`, exported from `@eanhl/db/news`; operator,
+     2026-12-19, from 91 nights / 437 games) = 150 min when the last game ended before 19:00 America/Edmonton
+     (and at or after the 06:00 cut), else 60 min (19:00 up to 06:00). The last game counts any result.
    - Then wait until the night's `news_jobs` row (kind 'night', not test) is done, failed or skipped, so the article
      link is right; wait 45 min at most, then post without the link.
    - Skip ('skipped') when a manual card was posted after the night's last game ended.
@@ -53,7 +57,7 @@ Approved look: `docs/planning/night-card/approved-look.png` (640 px wide, scale 
 5. **`/recap`** (guild command on Barlow's application, next to `/scrum`; same people as `/scrum`): writes a manual
    'requested' row and answers only the caller: "The night card posts in about a minute." It is for the latest night
    with a counted game. Refuse, only to the caller, when no game in the last 24 h, when a request already waits, or
-   when a card was posted in the last 10 min. It counts as "so far" when the last game ended under 90 min ago. The
+   when a card was posted in the last 10 min. It counts as "so far" when the night is not yet over by `nightQuietMs`. The
    `discord` service sends the post, so it always comes from Sped Bot, never from a reporter.
    When the card switch is off, `/recap` is not registered.
 6. **Switch.** `DISCORD_NIGHT_CARD`: on only when exactly `1`; default off, for `discord` and `press` (compose,
@@ -68,7 +72,7 @@ Approved look: `docs/planning/night-card/approved-look.png` (640 px wide, scale 
 ## Paths
 
 - **May edit:** `packages/db/migrations/0095_discord_night_posts.sql`, `packages/db/src/schema/` (new file + index),
-  `packages/db/src/queries/` (new file `discord-night-posts.ts` + index + its test), `packages/db/src/discord*` ,
+  `packages/db/src/queries/` (new file `discord-night-posts.ts` + index + its test), `packages/db/src/discord*`, `packages/db/src/news/night-end.ts` (+ test, + the news index export; Lead OK 2026-12-19),
   `apps/web/src/app/internal/discord/night/`, `apps/web/src/lib/discord/` (new night files),
   `apps/web/src/components/discord/night/`, `apps/discord/src/` top-level files, and in `apps/discord/src/press/` only
   `gateway.ts`, `interactions.ts`, `config.ts`, `store` files for `/recap` with their tests (a new `recap.ts` is best),
@@ -103,7 +107,23 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 ## Log
 
 - 2026-12-19 Lead4: task written from the approved mock-up.
+- 2026-12-19 Lead4: decisions 3 and 4 changed (timing from playing habits: `nightQuietMs`; `covers_until`; an early card is replaced by a new one and the old auto card deleted). Lead OK for `packages/db/src/news/night-end.ts` + test + index export.
+- 2026-12-19 task agent: State = Running.
+- 2026-12-19 task agent: built, checked, rebased on main. State = Verify. No live write, no deploy, no Discord post. Resume: Lead merges after the Verifier; the operator OKs the deploy (migration 0095 first).
 
 ## Report (task agent fills when state = Verify)
+
+- Branch `work/night-card`, 3 code commits + this task commit. Checks run: `@eanhl/db` build, typecheck, test (463 pass) and
+  `discord-night-posts.test.js` by hand (15 pass); `web` typecheck and `test:unit` (1323 pass); `@eanhl/discord` typecheck and test
+  (2295 pass); Prettier on all changed files.
+- The 2026-12-18 card, built from live rows (read-only) with the same SQL and the same builder as the loader: 8-2-1; goals 44-15;
+  shots 207-99; shutouts 3; Silky 10 GP 14-13-27, Erb 11 GP 8-17-25, Stick Menace 11 GP 14-10-24, Joey Flopfish 11 GP 6-15-21;
+  11 results as in the picture; NHL 27 record 137-62-9. All numbers equal the list. Milestones: the same 5, in the rank order of
+  `compareMilestones` (300 points, 100 goals, 100 assists, 100 games, 50 goals); the mock listed them in another order and
+  wrote "Joey" where the table says "Joey Flopfish". The card uses one name per player.
+- Not run: the migration and every write query (no database here), the real `/internal/discord/night/...` page on live data
+  (no read-only tunnel credentials; the page was shown through a temporary route that renders the same component from the live
+  numbers, and the loader SQL ran through `ssh ... psql` read-only), a real Discord send or delete, `/recap` in Discord.
+- Evidence: `/tmp/claude-1000/s/845339393491/scratchpad/night-card-evidence/`.
 
 ## Verifier result (Verifier fills)
