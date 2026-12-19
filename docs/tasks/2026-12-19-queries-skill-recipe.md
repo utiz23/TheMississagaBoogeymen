@@ -54,7 +54,11 @@ passes the star rule; an operator decision is needed; a live write, deploy or an
 - 2026-12-19 Task 1 steps 3-4: today's formula moved to `packages/db/src/skill/today-score.ts`; `match-recap.ts` imports and re-exports it; `recipe.ts`, `parts.ts`, `index.ts` written; `./skill` export added.
 - 2026-12-19 Task 1 step 5: db test 480 pass (9 new in skill); web test:unit 1323 pass (no web test edited); typecheck web, worker, discord ok. Committed.
 - 2026-12-19 Task 2: `overall.test.ts` (9 tests) written first, build failed; `overall.ts` written; db test 489 pass. Committed.
-  Resume: Task 3 step 1, the parity test in `lab.ts --check`.
+- 2026-12-19 Task 3 step 1: `node lab.ts` before it existed: "Cannot find module" (fails as wanted).
+- 2026-12-19 Task 3 step 2: `lab.ts --check` prints `parity OK` first run: regulars' Overall within 0.05 of parts2.py (whole-number columns of parts.py within rounding), games equal, star table equal at all 9 shares.
+- 2026-12-19 Task 3 step 3: rules written in `docs/planning/overall/README.md` first, then run. Half-weight: none (error 8.31 vs 9.07 for 60: more than 2% lower; 120 also lower). Mix: draft kept (no mix gains 0.05 in both). Parts share: 20% fails (D 24.7% of all stars), 30% passes, 40% fails (1 big night missed): 30%. Cap and constants: draft kept; order of regulars never changes.
+- 2026-12-19 Task 3 step 4: `report.html` (5 sections) and `results.json` written; copied to the scratchpad; both git-ignored.
+  Resume: rebase on main, run the checks, fill the Report, State = Verify. Then the Lead: Verifier (step 5), Gate 1 (step 7).
 
 ## Report (task agent fills when state = Verify)
 

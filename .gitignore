@@ -120,3 +120,8 @@ tools/game_ocr/diagnostics/
 
 # Front office simulator output (plan task F15): run folders, transcripts, Codex reports
 fo-sim-out/
+
+# Overall recipe lab: real names and game data, never commit
+docs/planning/overall/*.csv
+docs/planning/overall/report.html
+docs/planning/overall/results.json
