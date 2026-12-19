@@ -55,12 +55,15 @@
 }
 /* A long record ("10-12-3") shrinks so it stays on the red part of the header. */
 .ngt-rec[data-len='6'] {
+  letter-spacing: -0.03em;
   font-size: 132px;
 }
 .ngt-rec[data-len='7'] {
+  letter-spacing: -0.03em;
   font-size: 112px;
 }
 .ngt-rec[data-len='8'] {
+  letter-spacing: -0.03em;
   font-size: 98px;
 }
 .ngt-sub {
