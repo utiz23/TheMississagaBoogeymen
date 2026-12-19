@@ -1,6 +1,6 @@
 # Task: Night end, step 2: are the players still in the call?
 
-- **State:** Ready
+- **State:** Verify
 - **Lane:** Discord + Queries + Database + Ops (compose and `.env.example` only)
 - **Risk:** medium
 - **Slug:** night-call-check (branch `work/night-call-check`, worktree `.claude/worktrees/night-call-check`)
@@ -113,7 +113,51 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-12-19 Lead4: task written. Resume: wait for the night card merge, then set the paths and State = Ready.
 - 2026-12-19 Lead4: operator said start. Details and paths set, State = Ready. It starts before the first automatic night card:
   the switch is `off` by default, so the live card does not change.
+- 2026-12-19 11:01 task agent: started. Worktree `.claude/worktrees/night-call-check`, branch `work/night-call-check`, State = Running.
+- 2026-12-19 11:01 task agent: db done (a575e3ff): rule `isNightOver` in `news/night-end.ts`, table 0096, queries, ended-nights cut-off. Migration 0096 twice and each new query run in PGlite.
+- 2026-12-19 11:01 task agent: press done (cd00830f): `VoiceTracker.callWindow`, `gatewayUp`, AFK id, `NightCallTicker`.
+- 2026-12-19 11:01 task agent: discord + news done (ffcc0e92): switch, rule in `decideNightCard`/`isSoFar`/ended nights, comparison log, compose and `.env.example`.
+- 2026-12-19 11:01 task agent: checks green (see Report). State = Verify. Resume: Lead re-runs the checks, then the Verifier; deploy is the operator's OK (migration 0096 first).
 
 ## Report (task agent fills when state = Verify)
+
+**Branch:** `work/night-call-check` (3 commits on `main` 380bd291, no rebase needed): a575e3ff db, cd00830f press, ffcc0e92 discord/news/compose.
+
+**What I built**
+- One rule, one place: `packages/db/src/news/night-end.ts` has `nightOverAtMs` / `isNightOver(lastEnd, now, reading|null)` and `nightCallReading(row, game, now)` (stale = older than 5 min, other game = none). No reading = exactly `nightQuietMs`. 18:59 stays 150 min; from 19:00: in_call = 150, left = max(since+10, end+30) capped at 150, unknown = 60.
+- Table `discord_night_call` (migration 0096, hand-written, idempotent; one row: primary key + check `id = 1`; columns match_id, state, since, refreshed_at; no FK, no GRANT). Queries in `queries/discord-night-call.ts`: read row, upsert (keeps `since` when game and state are unchanged), latest game (any result, active title), linked user ids (humans, no AI goalie; sign-in id first, then manual id; read in memory by press only).
+- `press`: `VoiceTracker.callWindow` (2+ linked players in one non-AFK channel, from the game's end or the start of the memory; null when the tracker is not ready or the gateway is not up). `gatewayUp` checks every shard: in discord.js 14.27.0 `client.isReady()` stays true while a shard reconnects (the manager status is set once), shard status is `Ready` again only after resume or after all guilds (so the voice state) arrived. AFK id comes from GUILD_CREATE `afk_channel_id`. `NightCallTicker` (`press/night-call.ts`): writes at most once a minute, only for a game that ended from 19:00 and less than 150 min ago, never when the connection is down. Press restart rule as in Details 6 (`classifyCall`). Loop started from `press-main` only when the switch is `log` or `on` (dynamic import, so with `off` the DB port is never loaded).
+- `discord`: `nightCallMode` in `config.ts` (exactly `log` or `on`, trimmed; else off). `createNightCall` (reads row + latest game, never throws, one log line per outage, digit runs of 15+ cut out of error text). `runNightCycle` takes `deps.call` and `opts.callCheck`: off = never touched; log = read + comparison only, clock decides; on = `decideNightCard`, the card's "so far" flag (`isSoFar`) and the article wait use the call reading. `CallComparison` writes the comparison log line.
+- `news`: `createEndedNightsLister` in `news/store.ts`: not `on` = the old call, nothing read; `on` = `listEndedNights` with the call inputs: SQL cut-off 30 min (only a parameter changes) and `endedNights` uses `isNightOver`, the same answer as the card.
+- Compose + `.env.example`: one variable `NIGHT_CALL_CHECK` in `discord`, `news`, `press`.
+
+**Checks (all in the worktree, real exit codes)**
+- `@eanhl/db` build 0; typecheck 0; test 0, 470 tests, 470 pass, 0 fail; `discord-night-call.test.js` + `news.test.js` by name: 67 pass, 0 fail (and `discord-night-posts.test.js`: 15 pass).
+- `@eanhl/discord` typecheck 0; full test 0, 2336 tests, 2336 pass, 0 fail.
+- Prettier `--check` on all 32 changed code and compose files: clean (`.env.example` and the `.sql` file have no Prettier parser).
+- PGlite (`/tmp/claude-1000/s/845339393491/scratchpad/pg96/t.mjs`): migration 0096 twice OK (`table_exists` true, 0 rows); latest game, read row, upsert (same state keeps `since`, new state or new game moves it, `refreshed_at` moves), one-row check (id 2 rejected), state check, linked user ids (AI goalie and bad ids dropped, sign-in id wins over the manual id) all as expected.
+- Replay (`night-call.test.ts`, fake clock, real `runNightCycle`, one pass per minute; minutes after the last game at 22:00): in_call: off 60, log 60, on 150; left (left at +12): off 60, log 60, on 30; unknown: 60, 60, 60. Lines (log and on are the same): `night call: night 2026-12-19, game 9001, state in_call: clock rule over at 23:00, call rule over at 00:30` / `state left: ... call rule over at 22:30` / `state unknown: ... both 23:00`. Off: no read, no line. (Print them with `NIGHT_CALL_REPLAY=1 node --test src/night-call.test.ts`.)
+- Privacy test (`press/night-call.test.ts`): a tracker with recognisable user and channel ids, a move, AFK, leaves and failing DB calls whose error text holds ids. The rows written have exactly the keys `matchId`, `state`, `since`, `at`; no id appears in any row or log line (also no 15+ digit run).
+
+**Choices I made**
+1. Article wait in `on`: 45 min from the moment the night is over by the current reading (`nightOverAtMs + 45`). No reading = the old rule (due + 45).
+2. "Latest game" for press, discord and news is one query: the newest match of the active title by `played_at desc, id desc`. The row speaks only for the latest night's last game; another night, or a game whose end differs, has no reading.
+3. `left` since: from the memory the end of the last together stretch; after a press restart with `in_call` in the row = now; with `left` = the row's `since`. The upsert also keeps `since` when game and state did not change.
+4. Press writes `unknown` too (not only in_call and left), once a minute, while the connection is up. It writes nothing while down or not ready.
+5. Comparison log: the clock rule's time is exact (end + quiet), the call rule's time is the first pass that saw it say "over" (about 1 min grain). A game first seen 30 min or more after its end (service restart) prints "call rule not tracked (service started late)". Two line shapes: one when both rules said over (`... clock rule over at HH:mm, call rule over at HH:mm`), one when a later game starts a new clock (`... not yet` or `over at HH:mm (early)`), plus a follow-up line (`... a later game (N) followed; early: clock rule, call rule`) when the first line was already written. Times in Edmonton `HH:mm`.
+6. The comparison runs also when the night card switch is off (it reads the call state only if `NIGHT_CALL_CHECK` is `log` or `on`).
+7. `NIGHT_CALL_CHECK` is matched exactly (`on`, not `ON`), like `DISCORD_NIGHT_CARD`.
+
+**What was NOT tested**
+- No live run: no Discord gateway, no live database, no Docker (not available), `docker compose config` not run (compose YAML parses with PyYAML; one added line per service).
+- `gatewayUp` is tested with fake clients and the real `Status` enum; the real shard states were read in the installed discord.js 14.27.0 source, not exercised against Discord. Not seen: a real reconnect with the real gateway.
+- `press-main` wiring and `startNightCallLoop` (dynamic imports, the 60 s loop) have no test beyond typecheck; `ticker.tick()` is tested.
+- The comparison log is in memory: a restart can lose one line (or print "not tracked") for the night in progress. The log is also lost when the `discord` container is rebuilt (copy it to this Log before each deploy, as the task says).
+- AFK channel changes after start-up (GUILD_UPDATE) are not followed; the id is read from GUILD_CREATE (start-up and each reconnect with a new login).
+- `listEndedNights` with `call` was tested as SQL text plus the pure `endedNights`, not run in PGlite (only a parameter changes).
+
+**Doubtful / for the Lead**
+- If the voice state is wrong for a stretch (e.g. a missed gateway event during a down connection that resumed), the row can be wrong for up to the next snapshot; the fail-closed rule covers a connection that is down, not a missed event.
+- Deploy order: apply 0096, then `press`, `discord`, `news`. With the switch unset nothing reads the table, so the code may also run before 0096.
 
 ## Verifier result (Verifier fills)
