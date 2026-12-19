@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DRAFT_RECIPE, type SkillRecipe } from './recipe.js'
+import { RECIPE_V1, type SkillRecipe } from './recipe.js'
 import { todaySkaterScore } from './today-score.js'
 import {
   buildReference,
@@ -59,7 +59,7 @@ function lines(r: () => number, perPosition: number): SkaterLine[] {
   )
 }
 
-function fixture(recipe: SkillRecipe = DRAFT_RECIPE): {
+function fixture(recipe: SkillRecipe = RECIPE_V1): {
   opp: SkaterLine[]
   both: SkaterLine[]
   ref: ReferenceGroup
@@ -84,13 +84,13 @@ void test('gameParts is null without enough data', () => {
   const { ref } = fixture()
   const r = rng(99)
   const base = makeLine(r, 'center')
-  assert.notEqual(gameParts({ ...base, toiSeconds: 1200 }, ref, DRAFT_RECIPE), null)
-  assert.equal(gameParts({ ...base, toiSeconds: null }, ref, DRAFT_RECIPE), null)
-  assert.equal(gameParts({ ...base, toiSeconds: 1199 }, ref, DRAFT_RECIPE), null)
-  assert.equal(gameParts({ ...base, ratingOffense: null }, ref, DRAFT_RECIPE), null)
-  assert.equal(gameParts({ ...base, ratingDefense: null }, ref, DRAFT_RECIPE), null)
-  assert.equal(gameParts({ ...base, position: 'goalie' }, ref, DRAFT_RECIPE), null)
-  assert.equal(gameParts({ ...base, position: null }, ref, DRAFT_RECIPE), null)
+  assert.notEqual(gameParts({ ...base, toiSeconds: 1200 }, ref, RECIPE_V1), null)
+  assert.equal(gameParts({ ...base, toiSeconds: null }, ref, RECIPE_V1), null)
+  assert.equal(gameParts({ ...base, toiSeconds: 1199 }, ref, RECIPE_V1), null)
+  assert.equal(gameParts({ ...base, ratingOffense: null }, ref, RECIPE_V1), null)
+  assert.equal(gameParts({ ...base, ratingDefense: null }, ref, RECIPE_V1), null)
+  assert.equal(gameParts({ ...base, position: 'goalie' }, ref, RECIPE_V1), null)
+  assert.equal(gameParts({ ...base, position: null }, ref, RECIPE_V1), null)
 })
 
 void test('the average opponent scores zero', () => {
@@ -98,7 +98,7 @@ void test('the average opponent scores zero', () => {
   for (const group of ['C', 'W', 'D'] as const) {
     const parts = opp
       .filter((l) => positionGroup(l.position) === group)
-      .map((l) => gameParts(l, ref, DRAFT_RECIPE))
+      .map((l) => gameParts(l, ref, RECIPE_V1))
     for (const part of ['offence', 'defence', 'possession'] as const) {
       const xs = parts.map((p) => p?.[part] ?? Number.NaN)
       const mean = xs.reduce((a, b) => a + b, 0) / xs.length
@@ -112,15 +112,15 @@ void test('the average opponent scores zero', () => {
 void test('an ingredient stops at the cap', () => {
   const { ref } = fixture()
   const line = makeLine(rng(5), 'center', { goals: 40 })
-  const parts = gameParts(line, ref, DRAFT_RECIPE)
+  const parts = gameParts(line, ref, RECIPE_V1)
   assert.equal(parts?.ingredients.goals, 3)
 })
 
 void test('giveaways count against', () => {
   const { ref } = fixture()
   const base = makeLine(rng(5), 'defenseMen', { giveaways: 0 })
-  const careful = gameParts(base, ref, DRAFT_RECIPE)
-  const sloppy = gameParts({ ...base, giveaways: 6 }, ref, DRAFT_RECIPE)
+  const careful = gameParts(base, ref, RECIPE_V1)
+  const sloppy = gameParts({ ...base, giveaways: 6 }, ref, RECIPE_V1)
   assert.ok(careful && sloppy)
   assert.ok(sloppy.possession < careful.possession)
   assert.equal(sloppy.offence, careful.offence)
@@ -138,10 +138,10 @@ void test("the new score keeps today's size", () => {
   const today: number[] = []
   const next: number[] = []
   for (const l of both) {
-    const p = gameParts(l, ref, DRAFT_RECIPE)
+    const p = gameParts(l, ref, RECIPE_V1)
     if (p === null) continue
     today.push(todaySkaterScore(l, l.won))
-    next.push(newGameScore(l, p, ref, DRAFT_RECIPE))
+    next.push(newGameScore(l, p, ref, RECIPE_V1))
   }
   const a = meanSd(today)
   const b = meanSd(next)
@@ -150,7 +150,7 @@ void test("the new score keeps today's size", () => {
 })
 
 void test("share 0 is today's score", () => {
-  const recipe = { ...DRAFT_RECIPE, gameScorePartsShare: 0 }
+  const recipe = { ...RECIPE_V1, gameScorePartsShare: 0 }
   const { both, ref } = fixture(recipe)
   for (const l of both.slice(0, 50)) {
     const p = gameParts(l, ref, recipe)
@@ -165,8 +165,8 @@ void test('buildReference refuses a group that is too small or has no spread', (
   // 99 centres
   let n = 0
   const small = opp.filter((l) => l.position !== 'center' || ++n <= 99)
-  assert.throws(() => buildReference(small, small, DRAFT_RECIPE), /^Error: reference: /)
+  assert.throws(() => buildReference(small, small, RECIPE_V1), /^Error: reference: /)
   // nobody scores
   const flat = opp.map((l) => ({ ...l, goals: 0 }))
-  assert.throws(() => buildReference(flat, flat, DRAFT_RECIPE), /^Error: reference: /)
+  assert.throws(() => buildReference(flat, flat, RECIPE_V1), /^Error: reference: /)
 })

@@ -27,7 +27,7 @@ Workflow v2: Tasks 1 to 3 = one task file and branch (`work/skill-recipe`). Task
 - Draft part weights: Offence = EA offence .35, goals .25, assists .25, shots .15. Defence = EA defence .50, takeaways .20, interceptions .15, blocked shots .15. Possession = completed passes .40, pass % .25, giveaways per puck minute −.35.
 - Counts are per 60 minutes. Pass % = (completed + 7) / (attempts + 10). Giveaways = (giveaways + 1.5) / ((possession seconds + 50) / 60). Each ingredient is capped at ±3 steps. Standard deviation is the sample one (n − 1).
 - Comparison group: opponent lines only, same title and position, drop-in opponents too. At least 100 lines per position, else use the last earlier title's group.
-- Overall: mix C 40/30/30, W 45/25/30, D 25/45/30 (offence/defence/possession); 15 pretend average games per position; half-weight at 60 of the player's own games; 70 = average opponent, 25 points per step, limits 40 to 99.
+- Overall: mix C 40/30/30, W 45/25/30, D 25/45/30 (offence/defence/possession); 15 pretend average games per position; no half-weight (Gate 1, 2026-12-19: all games count the same); 70 = average opponent, 25 points per step, limits 40 to 99.
 - Minimum 10 games for a position number, 20 for the main Overall and a rank. Under the minimum we store the games and **no number**.
 - Team members only (`MEMBER_CONDITION`). Player 5, games 3413 to 3420, is left out of the Overall.
 - Shared rank unless at least 80% sure. Same games in, same rank out.

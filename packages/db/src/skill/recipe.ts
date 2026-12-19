@@ -18,7 +18,7 @@ export type Ingredient =
 export type PartMix = Record<Part, number>
 
 export interface SkillRecipe {
-  /** 'v1-draft' until the operator says yes, then 'v1'. */
+  /** Names the recipe. Any change to a value below needs a new key. */
   key: string
   /** A line with less ice time than this gets no part scores. */
   minToiSeconds: number
@@ -45,8 +45,9 @@ export interface SkillRecipe {
   minReferenceLines: number
 }
 
-export const DRAFT_RECIPE: SkillRecipe = {
-  key: 'v1-draft',
+/** Approved by the operator on 2026-12-19 (report: `docs/planning/overall/`). */
+export const RECIPE_V1: SkillRecipe = {
+  key: 'v1',
   minToiSeconds: 1200,
   cap: 3,
   weights: {
@@ -68,7 +69,7 @@ export const DRAFT_RECIPE: SkillRecipe = {
   },
   gameScorePartsShare: 0.3,
   priorGames: 15,
-  halfWeightGames: 60,
+  halfWeightGames: null,
   scale: { centre: 70, perStep: 25, min: 40, max: 99 },
   minGames: { position: 10, main: 20 },
   rank: { sure: 0.8, draws: 2000, seed: 20261219 },

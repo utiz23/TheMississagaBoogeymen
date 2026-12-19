@@ -51,7 +51,7 @@ Every skater's 6s game gives three part scores. A part is a mix of ingredients. 
 or below the average opponent in this position" (per 60 minutes, capped at 3 steps each way), then mixed, then put on the same
 spread again, so the three parts have equal size.
 
-| Part           | Ingredients in version 1 (draft weights)                                                  |
+| Part           | Ingredients in version 1 (approved)                                                       |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | **Offence**    | EA offence 35%, goals 25%, assists 25%, shots 15%                                         |
 | **Defence**    | EA defence 50%, takeaways 20%, interceptions 15%, blocked shots 15%                       |
@@ -64,7 +64,7 @@ spread again, so the three parts have equal size.
   opponents too (about a quarter): that is who we really play. It is saved as a numbered version and changes only when we
   recalculate on purpose, so old numbers do not drift. A new title uses the last title's group until each position has 100 counted
   opponent lines. NHL 27 has 177 C, 317 D and 328 W lines; NHL 26 has 106, 185 and 189.
-- The small constants (how hard pass % and giveaways are pulled to normal, the 3-step cap) start from `parts.py`. Step 1 settles them.
+- The small constants (how hard pass % and giveaways are pulled to normal, the 3-step cap) are those of `parts.py`. Step 1 tested others: the order of the regulars never changed, so they stay.
 
 ## The Overall
 
@@ -72,13 +72,16 @@ spread again, so the three parts have equal size.
   today: a member's older games count too). Games with drop-in teammates count.
 - **Left out:** games 3413 to 3420, when Silky played on Joey's account. The stats stay on Joey; the skill number does not use them.
   The effect is 0.1 point.
-- **Mix by position (draft):** C 40 offence / 30 defence / 30 possession; W 45 / 25 / 30; D 25 / 45 / 30.
+- **Mix by position:** C 40 offence / 30 defence / 30 possession; W 45 / 25 / 30; D 25 / 45 / 30.
 - **Slow and careful:** for each position, the average is taken together with 15 pretend games of an average opponent, so a short hot
-  streak cannot give a huge number. Recent games count more: 60 of the player's own games ago counts half. (The half-weight is new
-  and not tested yet; step 1 tests it.)
+  streak cannot give a huge number. All games of a title count the same: step 1 tested a lower weight for older games, and it
+  predicted the next 10 games worse.
+- **No position correction:** the same player scores about 4 points lower at centre than on the wing (the offence part). One correction
+  for everyone did not predict how other players change, so version 1 has none. The position numbers always stand next to the
+  main Overall, and the "How it works" page says that centre is harder.
 - **Main Overall:** the position numbers, weighted by games. A position with fewer than 10 games is not shown by itself, but its games
   count here.
-- **Scale:** 70 = the average opponent in that position. Range 40 to 99. With the draft, our regulars land between 70 and 87.
+- **Scale:** 70 = the average opponent in that position. Range 40 to 99. Our NHL 27 regulars land between 70 and 87.
 - **Minimum:** 10 games for a position, 20 for the main Overall and a rank. Below that the page says "12 of 20 games".
 - **Rank:** going down the list, a player shares the rank of the group above unless we are at least 80% sure that he is
   below the top of that group. Same games in, same rank out (a fixed random seed).
@@ -97,7 +100,7 @@ spread again, so the three parts have equal size.
   | Weight of the parts | First stars to D | All three stars to D | Big nights that miss the stars |
   | ------------------- | ---------------- | -------------------- | ------------------------------ |
   | 0% (today)          | 10%              | 21%                  | 0                              |
-  | **30% (draft)**     | 17%              | 26%                  | 0                              |
+  | **30% (version 1)** | 17%              | 26%                  | 0                              |
   | 50%                 | 20%              | 28%                  | 1                              |
   | 70%                 | 29%              | 31%                  | 3                              |
 

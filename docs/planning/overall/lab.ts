@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import {
   buildReference,
   computeOveralls,
-  DRAFT_RECIPE,
+  RECIPE_V1,
   gameParts,
   LEFT_OUT_OF_OVERALL,
   newGameScore,
@@ -347,7 +347,7 @@ function runParity(rows: readonly Row[]): { ok: boolean; lines: string[]; worst:
     ok = false
     lines.push(`FAIL ${m}`)
   }
-  const recipe: SkillRecipe = { ...DRAFT_RECIPE, halfWeightGames: null }
+  const recipe: SkillRecipe = { ...RECIPE_V1, halfWeightGames: null }
   const s27 = scoreTitle(rows, 'nhl27', recipe)
   const s26 = scoreTitle(rows, 'nhl26', recipe)
 
@@ -1119,7 +1119,7 @@ console.log(
 )
 if (args.includes('--check')) process.exit(0)
 
-const base = DRAFT_RECIPE
+const base = RECIPE_V1
 const half = testHalfWeight(rows, names, base)
 console.log('half-weight', JSON.stringify(half))
 const mix = testMix(rows, names, base)
