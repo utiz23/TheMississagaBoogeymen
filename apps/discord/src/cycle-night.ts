@@ -160,7 +160,7 @@ export async function runNightCycle(deps: NightDeps, opts: NightOptions): Promis
   return summary
 }
 
-/** The card's numbers; a night that is not over (last game under 90 min ago) is fetched "so far". */
+/** The card's numbers; a night that is not over (its quiet time has not passed) is fetched "so far". */
 async function fetchCard(deps: NightDeps, night: string, now: Date): Promise<DiscordNightCard> {
   const card = await deps.fetchNightCard(night, false)
   return isSoFar(card.lastGameEndedAt, now) ? deps.fetchNightCard(night, true) : card

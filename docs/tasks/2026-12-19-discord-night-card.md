@@ -127,3 +127,11 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - Evidence: `/tmp/claude-1000/s/845339393491/scratchpad/night-card-evidence/`.
 
 ## Verifier result (Verifier fills)
+
+- **Ran:** Lead4, 2026-12-19: read the full diff; migration 0095 twice and every new query in an in-memory Postgres (PGlite;
+  live is 16.16); six cards rendered with the real component.
+- **Got:** all SQL checks pass (claim once, cap of 3, replaced card, one open request, stale sweep); no overflow at 1, 11, 14
+  and 20 games. Fixed here: the dashes of a record touched a "4" (letter spacing), one old comment.
+- **Compared with claim:** the 12-18 card equals the task's numbers, checked against the Lead's own live query.
+- **Not tested:** the page on the live database, a real webhook send or delete, `/recap` in Discord. Do these at the rollout.
+- **Verdict:** pass with notes
