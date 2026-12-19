@@ -1,15 +1,16 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-14 08:00** (Lead4). All tasks: `docs/board.md`.
+Last update: **2026-12-19 00:15** (Lead4). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
-| ID  | Question                                                                                                                                         | My advice                                                                                                  | Without an answer                                          |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Q11 | Cast v2 (new voices for the 8 reporters; explained in chat 12-14): finish it or drop it?                                                         | Finish it: it fixes Quill's bio (it names data the bots do not have) and two Ready press tasks wait for it | stays paused; argument mode and same-position compare wait |
-| Q14 | Joey's send-down post: you deleted it (12-14). The "on notice" memory note (id 17409) is still readable by reporters until 01-04. Expire it now? | Yes (one small live write)                                                                                 | a reporter may ask Joey about a deleted post               |
+| ID  | Question                                                                                                                                         | My advice                                                                                                  | Without an answer                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Q11 | Cast v2 (new voices for the 8 reporters; explained in chat 12-14): finish it or drop it?                                                         | Finish it: it fixes Quill's bio (it names data the bots do not have) and two Ready press tasks wait for it | stays paused; argument mode and same-position compare wait     |
+| Q14 | Joey's send-down post: you deleted it (12-14). The "on notice" memory note (id 17409) is still readable by reporters until 01-04. Expire it now? | Yes (one small live write)                                                                                 | a reporter may ask Joey about a deleted post                   |
+| Q15 | Night recap: (a) deploy the article fix to `news`? (b) which night card look, A, B or C?                                                         | (a) Yes. (b) A, the score sheet                                                                            | (a) some night recaps stay blocked; (b) no night card is built |
 
 ## 2. Right now
 
@@ -19,6 +20,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 | Club insights                                 | LIVE at the top of /games since 12-14. Moving to a LEFT RAIL (like the player page; wide screens only, a folded bar below 1680 px): built, screenshots taken, one small label fix, then your OK for a `web` deploy                       |
 | Game Score page                               | REMOVED 12-14 (shelved; restore from `fb8a149b`)                                                                                                                                                                                         |
 | Reporter portraits                            | LIVE 12-14 on the site (`web`). Discord bot avatars = a separate OK                                                                                                                                                                      |
+| Night recap                                   | Article fix merged 12-19 (`4b6d20a5`), not deployed. Night card: 3 looks drawn with the 12-18 numbers (see Q15)                                                                                                                          |
 | Media scenes (reporters ask the front office) | LIVE in #chel since 12-18 (your "deploy both"); at most one after a game night and one a day after contract news; `/media` on Ray                                                                                                        |
 | Send-down threat                              | LIVE 12-14 06:51 (`frontoffice`); first warning went to Joey (see Q14). Absence fix being built                                                                                                                                          |
 | Marketing (Q10)                               | Answered 12-14: internal, in the team, to show off our work. WMK2 rules shrink to that; no public posts                                                                                                                                  |
