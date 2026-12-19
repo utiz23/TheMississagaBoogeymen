@@ -120,7 +120,15 @@ spread again, so the three parts have equal size.
 2. **A team ranking** on the Stats page: rank, player, Overall, parts, games.
 3. **Game page and the Discord game post:** the new game score and stars. The breakdown shows the parts.
 
-The looks are not decided. The operator picks from mock-ups before the pages are built.
+4. **An arrow next to the Overall** (operator, 2026-12-19), for example "87 ▲2": the Overall now against the Overall 10 of the
+   player's own counted games ago. The change is the difference between the two whole numbers on the page. No change: no arrow. No
+   Overall 10 games ago (under 30 counted games): no arrow. On the player page and in the team ranking, not on the card.
+5. **A "How it works" page** (operator, 2026-12-19), linked from the Overall on the player page and the Stats page. In plain words:
+   what 70 means, what is in each part, why hits and plus-minus are left out, why 20 games, what a shared rank means, what the arrow
+   means, and that the number is for comparing teammates, not for comparing with other sites. The operator reads the text
+   before it goes live.
+
+The operator picks the looks from mock-ups before the pages are built (picked, see below).
 
 **Change (operator, 2026-12-19):** the Overall on the player card is now an option too. Five wireframes, each as its own component
 and on the card: <https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ>. Picked on

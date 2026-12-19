@@ -436,7 +436,7 @@ Going back: start the rollback image. The tables can stay, because nothing reads
 
 Each gets its own plan after the step before it is live, because the mock-up pick and the report can change it.
 
-- **Step 3, pages (Web).** Mock-ups first: the player page block and the team ranking on the Stats page. New read queries for the newest Overall per title. It shows "12 of 20 games" from `games`, a shared rank, and one line that says why, from `ingredients`.
+- **Step 3, pages (Web).** Looks are picked: B on the player page, E on the Stats page, card A1 and K3. Also the up or down arrow (read from the saved copies in `skill_overalls`: newest against the one 10 counted games earlier, same version; no new storage) and a "How it works" page, whose numbers come from the active recipe, not typed by hand. New read queries for the newest Overall per title. It shows "12 of 20 games" from `games`, a shared rank, and one line that says why, from `ingredients`.
 - **Step 4, the switch (Web, Discord, news).** A switch date. `starsForMatch` and `buildAllTeamScores` take the stored scores, so the game page (`games/[id]/page.tsx`), the Discord post (`load-game-result.ts`) and the news sheet (`load-facts.ts`) change together. The breakdown shows the parts. `getSeasonPlayerMatchStats` returns the stored scores, so "vs season average" compares new with new. Two traps found while planning: game pages are cached for good (`revalidate = false`), so a page opened before its scores exist must be refreshed; and reporters must still never quote the game score.
 - **Step 5, contribution wheel.** New name or new parts: the operator picks.
 - **Step 6, engine data.** A new recipe key, run as an inactive version next to the active one.
