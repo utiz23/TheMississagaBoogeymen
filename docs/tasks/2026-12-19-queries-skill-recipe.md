@@ -1,6 +1,6 @@
 # Task: Player Overall, part 1: the recipe and the report
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Queries
 - **Risk:** medium
 - **Slug:** skill-recipe (branch `work/skill-recipe`, worktree `.claude/worktrees/skill-recipe`)
@@ -49,6 +49,11 @@ passes the star rule; an operator decision is needed; a live write, deploy or an
 
 - 2026-12-19 Lead4: task written; exports made read-only (437 games, the last is 3543, the same games as the design's analysis).
   Resume: a task agent takes it.
+- 2026-12-19 Task agent: worktree `work/skill-recipe` made; install and builds ok.
+- 2026-12-19 Task 1 steps 1-2: tests written first (today-score, parts, boundary); build failed on missing `parts.js` as expected.
+- 2026-12-19 Task 1 steps 3-4: today's formula moved to `packages/db/src/skill/today-score.ts`; `match-recap.ts` imports and re-exports it; `recipe.ts`, `parts.ts`, `index.ts` written; `./skill` export added.
+- 2026-12-19 Task 1 step 5: db test 480 pass (9 new in skill); web test:unit 1323 pass (no web test edited); typecheck web, worker, discord ok. Committed.
+  Resume: Task 2, the Overall tests.
 
 ## Report (task agent fills when state = Verify)
 
