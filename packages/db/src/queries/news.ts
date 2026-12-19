@@ -13,6 +13,7 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import { db } from '../client.js'
+import { NIGHT_QUIET_LATE_MS, nightQuietMs } from '../news/night-end.js'
 import {
   newsAiUsage,
   newsItems,
@@ -109,19 +110,21 @@ export async function listGameJobCandidates(args: {
 export const NIGHT_SETTLE_CEILING_MS = 3 * 60 * 60 * 1000
 
 /**
- * Night keys ('YYYY-MM-DD', active title) that are over: the last game ended
- * before `now - endedForMs` and after `since`; no night job yet (or a failed one
+ * Nights ('YYYY-MM-DD', active title) that may be over, with the end of their last game
+ * (`endedNights` applies the clock rule): the last game ended at least
+ * NIGHT_QUIET_LATE_MS (the shortest quiet time) ago and after `since`; no night job yet (or a failed one
  * under the cap); and every counted (non-DNF) game of the night already has a
  * settled game job: done, skipped, pending (the news service runs one pass at a
  * time and the game pass runs first, so a pending job seen here is dead), or
  * failed for good (attempts at the cap). A night whose last game ended more than
  * NIGHT_SETTLE_CEILING_MS ago is over whatever its game jobs say.
  */
-export function listEndedNightsSql(args: { now: Date; endedForMs: number; since: Date }): SQL {
-  const cutoff = new Date(args.now.getTime() - args.endedForMs)
+export function listEndedNightsSql(args: { now: Date; since: Date }): SQL {
+  const cutoff = new Date(args.now.getTime() - NIGHT_QUIET_LATE_MS)
   const ceiling = new Date(args.now.getTime() - NIGHT_SETTLE_CEILING_MS)
   return sql`
-    select to_char(n.night, 'YYYY-MM-DD') as night
+    select to_char(n.night, 'YYYY-MM-DD') as night,
+      (extract(epoch from n.last_end) * 1000)::bigint as last_end_ms
     from (
       select ${nightKeySql('m')} as night, max(m.played_at) as last_end
       from matches m
@@ -150,13 +153,24 @@ export function listEndedNightsSql(args: { now: Date; endedForMs: number; since:
     order by n.night`
 }
 
-export async function listEndedNights(args: {
-  now: Date
-  endedForMs: number
-  since: Date
-}): Promise<string[]> {
-  const rows = await db.execute<{ night: string }>(listEndedNightsSql(args))
-  return rows.map((r) => String(r.night))
+/** The nights of `rows` that are over at `now` by the clock rule (`nightQuietMs`, same as the night card). */
+export function endedNights(
+  rows: readonly { night: string; last_end_ms: string | number }[],
+  now: Date,
+): string[] {
+  return rows
+    .filter((r) => {
+      const lastEnd = new Date(Number(r.last_end_ms))
+      return now.getTime() - lastEnd.getTime() >= nightQuietMs(lastEnd)
+    })
+    .map((r) => String(r.night))
+}
+
+export async function listEndedNights(args: { now: Date; since: Date }): Promise<string[]> {
+  const rows = await db.execute<{ night: string; last_end_ms: string | number }>(
+    listEndedNightsSql(args),
+  )
+  return endedNights(rows, args.now)
 }
 
 /** Counted (non-DNF, active-title) games whose night key is in `nights`. */

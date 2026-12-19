@@ -10,6 +10,7 @@ import type {
 } from '@eanhl/db/queries'
 import {
   REPORTER_IDS,
+  nightQuietMs,
   REPORTERS,
   planBuzz,
   type MemberReturn,
@@ -237,11 +238,11 @@ function harness(
       events.push(`candidates:${String(NOW.getTime() - since.getTime())}:${String(limit)}`)
       return state.candidates.filter((id) => open(jobs.get(`game:${String(id)}`))).slice(0, limit)
     },
-    listEndedNights: async ({ now, endedForMs, since }) =>
+    listEndedNights: async ({ now, since }) =>
       state.nights
         .filter(
           (n) =>
-            n.lastEnd.getTime() < now.getTime() - endedForMs &&
+            now.getTime() - n.lastEnd.getTime() >= nightQuietMs(n.lastEnd) &&
             n.lastEnd.getTime() > since.getTime() &&
             open(jobs.get(`night:${n.night}`)),
         )
@@ -853,18 +854,18 @@ void test('gates: after NewsStopError the desk waits an hour before writing agai
 
 // ── Night jobs ──────────────────────────────────────────────────────────────
 
-void test('night: ended 89 min ago ⇒ no article', async () => {
+void test('night: ended 59 min ago (late evening: 60 min) ⇒ no article', async () => {
   const h = harness()
-  h.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 89 * MIN) }]
+  h.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 59 * MIN) }]
   h.state.nightGames['2026-10-12'] = 2
   await runNewsCycle(h.deps, h.opts)
   assert.equal(h.items.size, 0)
   assert.equal(h.writerCalls.length, 0)
 })
 
-void test('night: ended 91 min ago ⇒ one article; Discord content ends with the article link', async () => {
+void test('night: ended 61 min ago ⇒ one article; Discord content ends with the article link', async () => {
   const h = harness()
-  h.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 91 * MIN) }]
+  h.state.nights = [{ night: '2026-10-12', lastEnd: new Date(NOW.getTime() - 61 * MIN) }]
   h.state.nightGames['2026-10-12'] = 2
   const s = await runNewsCycle(h.deps, h.opts)
   assert.equal(h.items.size, 1)

@@ -135,8 +135,6 @@ export const NEWS_GAME_WINDOW_MS = 86_400_000
 export const NEWS_GAME_LIMIT = 5
 /** Discord allows ~30 messages a minute per channel, by webhook or as a bot. */
 export const NEWS_GAP_MS = 2100
-/** A night is over 90 minutes after its last game. */
-export const NIGHT_ENDED_FOR_MS = 90 * 60_000
 /** Nights older than this are never written up (e.g. after a long outage). */
 export const NIGHT_SINCE_MS = 3 * 86_400_000
 /** After the API refuses the key, write nothing for this long (so attempts are not burned every pass). */
@@ -274,7 +272,8 @@ export interface NewsStore {
   /** The reporter of item `id` (for a reply's "↪ to" prefix on a retry), or null when unknown. */
   newsItemReporter(id: number): Promise<ReporterId | null>
   listGameJobCandidates(args: { since: Date; limit: number }): Promise<number[]>
-  listEndedNights(args: { now: Date; endedForMs: number; since: Date }): Promise<string[]>
+  /** Nights that are over by the clock rule (`nightQuietMs`). */
+  listEndedNights(args: { now: Date; since: Date }): Promise<string[]>
   countNightGames(nights: string[]): Promise<number>
   claimNewsJob(kind: Kind, key: string, isTest: boolean): Promise<number | null>
   markNewsJob(
@@ -1599,7 +1598,6 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     const now = deps.now()
     const nights = await store.listEndedNights({
       now,
-      endedForMs: NIGHT_ENDED_FOR_MS,
       since: new Date(now.getTime() - NIGHT_SINCE_MS),
     })
     for (const night of nights) {

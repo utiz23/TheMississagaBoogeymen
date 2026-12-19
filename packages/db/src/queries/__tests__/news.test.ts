@@ -13,6 +13,7 @@ process.env.DATABASE_URL = 'postgresql://news-test:unused@127.0.0.1:1/unused'
 
 const {
   listGameJobCandidatesSql,
+  endedNights,
   listEndedNightsSql,
   claimNewsJobSql,
   newsFeedSql,
@@ -106,7 +107,6 @@ void test('ended nights: night key, cut-off, since, job cap, every counted game 
   const q = dialect.sqlToQuery(
     listEndedNightsSql({
       now: new Date('2026-10-24T20:00:00Z'),
-      endedForMs: 90 * 60_000,
       since: new Date('2026-10-20T00:00:00Z'),
     }),
   )
@@ -116,7 +116,7 @@ void test('ended nights: night key, cut-off, since, job cap, every counted game 
   assert.match(s, /join game_titles g on g\.id = m\.game_title_id and g\.is_active/)
   assert.match(s, /max\(m\.played_at\) < \$\d+::timestamptz/)
   assert.match(s, /max\(m\.played_at\) > \$\d+::timestamptz/)
-  assert.ok(q.params.includes('2026-10-24T18:30:00.000Z'), 'now minus endedForMs')
+  assert.ok(q.params.includes('2026-10-24T19:00:00.000Z'), 'now minus the shortest quiet time')
   assert.ok(q.params.includes('2026-10-20T00:00:00.000Z'))
   assert.ok(q.params.every((p) => !(p instanceof Date)))
   assert.match(
@@ -137,7 +137,19 @@ void test('ended nights: night key, cut-off, since, job cap, every counted game 
     /and \( ?n\.last_end < \$\d+::timestamptz or not exists \( ?select 1 from matches m2/,
   )
   assert.ok(q.params.includes('2026-10-24T17:00:00.000Z'), 'now minus 3 h')
+  assert.match(s, /\(extract\(epoch from n\.last_end\) \* 1000\)::bigint as last_end_ms/)
   assert.match(s, /order by n\.night/)
+})
+
+void test('ended nights: the clock rule decides (150 min before 19:00 Edmonton, else 60)', () => {
+  const at = (iso: string) => Date.parse(iso)
+  const row = (iso: string) => [{ night: '2026-12-18', last_end_ms: String(at(iso)) }]
+  const ended = (last: string, minutes: number) =>
+    endedNights(row(last), new Date(at(last) + minutes * 60_000)).length === 1
+  const early = '2026-12-19T01:59:00Z' // 18:59
+  const late = '2026-12-19T05:43:47Z' // 22:43, the last game of 12-18
+  assert.deepEqual([ended(early, 90), ended(early, 149), ended(early, 150)], [false, false, true])
+  assert.deepEqual([ended(late, 59), ended(late, 60)], [false, true])
 })
 
 void test('claim: insert pending, or flip only a failed row under the cap of the same mode', () => {
