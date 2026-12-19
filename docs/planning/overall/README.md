@@ -65,3 +65,18 @@ weighted by how sure each difference is. Compared with "no correction", which pr
 2. Centre against wing, in the mixed value, is more than 2 standard errors from 0 (400 re-drawn sets of nights).
 3. Centre against wing keeps its direction when each player gets a separate level for the first and second half of each title. This
    guards against "he played wing in the weeks when he was in form".
+
+**Result (2026-12-19, `position.py`, run once; not yet repeated by a Verifier): the correction is not used.** 1,234 lines, 77 nights.
+
+| Rule                                    | Result                                        | Passes |
+| --------------------------------------- | --------------------------------------------- | ------ |
+| 1. Leave-one-out error 10% lower        | 53.3 without, 52.5 with: 1.4% lower           | **no** |
+| 2. Centre against wing over 2 SE from 0 | -4.3 points, standard error 1.0               | yes    |
+| 3. Same direction with half-title level | -4.8 points (each title alone: -3.9 and -3.9) | yes    |
+
+- Centre is harder, by about 4 points, not 7. The rest of the first look was the night: good wing games came on good team nights.
+- The loss at centre is in offence (about 6 points against wing). In defence a centre scores a little higher than a winger.
+- One number for everyone does not predict how a single player's positions differ. It misses most on defence: some play it better
+  than wing, others much worse.
+- With the correction, NHL 27 would be 86.8, 86.7, 82.6 (silky), 82.4 (Joey), 79.1, 71.0, 68.9: only places 3 and 4 change.
+- Test it again when more members have 10 or more games at centre (4 in NHL 27 now).
