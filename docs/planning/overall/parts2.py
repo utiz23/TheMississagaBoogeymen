@@ -44,7 +44,7 @@ for _ in range(1500):
     b=pd.concat([x.iloc[rng.integers(0,len(x),len(x))] for x in groups.values()]); B.append(ovr(b,'ovr'))
 B=70+25*pd.concat(B,axis=1).T; B.columns=[nm[c] for c in B.columns]; o=tab.sort_values('ovr',ascending=False).index
 print('90% range',{c:(round(B[c].quantile(.05)),round(B[c].quantile(.95))) for c in o}); print('chance row really above next',{f'{a}>{b}':round((B[a]>B[b]).mean(),2) for a,b in zip(o[:-1],o[1:])})
-a=u.copy(); a['rk']=a.groupby('pid').cumcount(); h1=ovr(a[a.rk%2==0],'ovr'); h2=ovr(a[a.rk%2==1],'ovr'); print('odd/even rank corr',round(h1.corr(h2,method='spearman'),2)); 
+a=u.copy(); a['rk']=a.groupby('pid').cumcount(); h1=ovr(a[a.rk%2==0],'ovr'); h2=ovr(a[a.rk%2==1],'ovr'); print('odd/even rank corr',round(h1.corr(h2,method='spearman'),2));
 a['half']=a.rk/a.pid.map(gp)<.5; h1=ovr(a[a.half],'ovr'); h2=ovr(a[~a.half],'ovr'); print('first/second half rank corr',round(h1.corr(h2,method='spearman'),2))
 
 print('--- reference lines per title/position', s[s.side=='opp'].groupby(['slug','pg']).size().to_dict())
