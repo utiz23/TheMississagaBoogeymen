@@ -65,6 +65,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-19 · "against the average for player page, team line for stats page" → Overall layouts picked: B on the player page, E on the Stats page. Built in a later step.
 - 2026-12-19 · "lets do a1, keep the contract number, ditch the contract year type tag, then add back in the win % / k3" → the card is picked: A1 front with cap hit and win %, K3 (two backs). [Wireframes](https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ), last row. Built in a later step.
 - 2026-12-19 · "I like A for the cards … lets revaluate the slot that the badge is taking up on the front … The back of the card might need some tweaking" → Overall on the card = A (big number, top left). [Round 2 wireframes](https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ): fronts A1 to A4, backs K1 to K3; waiting for your pick.
 - 2026-12-19 · "lets wireframe 5 options for how the overall will be displayed. Two versions: Component, and existing card modification" → [wireframes](https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ) A to E made; waiting for your pick. Nothing on the site changes.
