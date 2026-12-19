@@ -243,7 +243,71 @@ late game (before game 300): store + rebuild of 144 games' Overalls: 20044 ms
 
 ## Verifier result (Verifier fills)
 
-- **Ran:**
+- **Ran:** (2026-12-19, own worktree `.claude/worktrees/verify-skill-store`, detached at `85a1b4f1`; scripts and outputs in the Verifier's
+  scratch folder, nothing new in the repo.) The built worker code ran against a PGlite SOCKET server (`pglite-server`, 127.0.0.1,
+  `--max-connections=10`), through the real postgres-js client (`max: 10`, unchanged). No code change was needed. Database name shown by the
+  tool: `postgres` (PGlite has one). Schema: ALL 97 repo migrations (0000 to 0097) applied in order: 0 failures. 0097 applied three times:
+  no error. The export (`rows.csv`, `names.csv`, ids only: gamertags `p<id>`) was loaded: 437 games, 2404 own lines, 1902 opponent lines,
+  11 members. Real `persistTransform`, `storeGameSkill`, `updateOveralls` and the `pnpm --filter @eanhl/worker skill-recompute` command line.
+  Then the task checks and the path check.
 - **Got:**
-- **Compared with claim:**
-- **Verdict:**
+  - **a. No version / tables missing: pass.** No version: transformed game stored (5 own lines, 3 opponent lines), `storeGameSkill` returns
+    `no version`, `updateOveralls` returns 0, 0 skill rows, no log line. Three skill tables dropped: the game is stored (own 5, opp 3 lines;
+    second game 10 own, 7 opp total), the log has `[skill] game N failed: Failed query: select ... from skill_versions` and `[skill] overalls nhl25 failed: ...`,
+    nothing thrown.
+  - **b. Active version: pass.** New 6s game (real EA fixture, 5 own + 6 opponent lines): 5 `us` + 6 `opp` score rows; `updateOveralls` filled
+    1 game, 28 Overall rows (7 players x 4 scopes). The same game again: same 11 rows, no doubles. A 3s game and a DNF game are stored,
+    0 score rows, `storeGameSkill` returns `not counted`, `updateOveralls` returns 0.
+  - **c. Faults: pass.** Insert refused by a CHECK (false), a renamed column, and a refusing `skill_overalls`: each time the game and all
+    its player rows are stored, the caller does not throw, and one `[skill] ... failed:` line per fault is logged. A reprocess of an
+    existing game while inserts were refused kept its 11 old rows (delete and insert are one transaction). After the fault was removed,
+    `storeGameSkill` plus `updateOveralls` filled the missing games (4 games), no leftover.
+  - **d. jsonb and numbers: pass.** `jsonb_typeof` = `object` for recipe, reference and ingredients; postgres-js returns objects, not strings.
+    Through the real queries: ratings, `toiSeconds`, `matchId` (bigint), `playerId` are numbers; `playedAt` is a Date. 0 NaN or Infinity in
+    scores or Overalls. (Nothing reads `skill_overalls` through a query function yet: its numeric columns were only read with a raw query,
+    which returns text, as normal for numeric.)
+  - **e. The tool: pass.** `--bogus`: stops, `unknown argument: --bogus`, exit 1. Plain recompute and plain `--dry-run` with no version: stop with
+    `no skill version for this title or an earlier one: run with --new-version first`, exit 1, nothing written. `--new-version --dry-run`:
+    works, `version=none`, writes nothing. `--new-version` NHL 26: version 1, games=119, scoreRows=1002, overallGamesSaved=108 (5.3 s wall);
+    NHL 27: version 2, games=190, scoreRows=1684, overallGamesSaved=181 (9.4 s wall). Independent count from the CSV with Python: 1002 and
+    1684 lines, 108 and 181 games with a counted line: equal. Ranking against `results.json`, both from the printed dry run and from the
+    stored rows after the last game: same order, same ranks, same games, same null pattern, biggest gap 0.0000 (limit 0.05), also for the
+    three parts. NHL 26: 9 players (7 ranked), NHL 27: 7 players.
+  - **f. Late game: pass.** A game placed at the middle of NHL 27 (93 later games): `updateOveralls` rebuilt 94 games (= later games + itself); the
+    Overalls and scores of all earlier games (1971 rows) did not change; the result equals a full `skill-recompute` (hash of scores and
+    Overalls equal, 4593 rows). Reprocessed with +3 goals: rebuilt 94 games, rows changed, equal to the full recompute again. A late game at 1/3 of
+    191 games rebuilt 130 games in 5.6 s through the socket driver. A deleted game takes its own score and Overall rows away (cascade); the next
+    game's Overalls keep its lines until a recompute (as the Report says).
+  - **g. Repeat: pass.** After the first back-fill: hash of all rows (versions, scores, Overalls per version). Then plain recompute x2 and
+    plain `--dry-run` x2: all hashes identical. A second `--new-version` for NHL 27 gave version 3 (2 became inactive, 3 active): scores and
+    Overalls of version 3 are byte-equal to version 2, recipe and reference equal.
+  - **h. Order in the pass: pass (by reading).** `ingest.ts` lines 58 to 64: `runIngestionCycle` = `try { runIngestionCycleSteps() } finally { markCycleFinished() }`.
+    The skill step is line 118, inside the title loop, after `recomputeAggregates` (110) and before Club Finals (121), the EA fetches (128 to 158)
+    and card progression (166); `markCycleFinished` is line 62, after all of it. `skillStep` has a try/catch around `await run()`: it cannot throw,
+    so the later steps always run. Quick check: line 191 inside `afterNewGames`; `quick-check.ts` 82 to 85 wraps `afterNewGames` in try/catch and
+    line 95 to 96 `finally { markFinished }`. `reprocess.ts` hook is after the aggregates in the same loop. Run proof: step c (a `skillStep` with a
+    fault returns normally). Not run: a full pass (it calls EA; not allowed). A SLOW (not failing) skill step has no time limit: it delays the
+    following steps and the stamp (so the Discord post), it does not skip them; the 15-minute watchdog is the only stop. Same as `recomputeAggregates`.
+  - **Checks:** `@eanhl/db` build 0 errors; `test` 489/489; `node --test .../skill.test.js` 9/9; typecheck 0 errors. Worker build 0 errors, typecheck
+    0 errors; `skill.test.js` 17/17, `quick-check.test.js` 5/5, `live-checks.test.js` 12/12 (34/34). Web typecheck and discord typecheck: 0 errors.
+    Prettier on the 12 changed code files and this task file: clean (the `.sql` file has no prettier parser).
+  - **Paths:** `git diff --name-only main...work/skill-store` = 13 files: all 12 are in "May edit" or the two shared index files
+    (`schema/index.ts`, `queries/index.ts`), plus this task file. Nothing under `packages/db/src/skill/**`, no journal file, no other path.
+    Two commits only. In the added lines of both commits: no gamertag from `names.csv` (147 names checked, also the short ones), no CSV row,
+    no secret pattern. I never read `.env`.
+  - **Timing (real driver, 195 games in the title, machine load average 27 to 30):** first new game: `persistTransform` incl. its skill step
+    82 ms; `updateOveralls` 94 ms; `storeGameSkill` alone 12 ms. So one new game costs about 0.1 to 0.2 s, limit 2 s.
+- **Compared with claim:** Equal on every number I could compare: 1002 and 1684 rows, 108 and 181 Overall games, 2686 score rows and 7309 Overall rows
+  in total (2943 + 4366), the ranking gap 0.0000, the test counts (489, 9, 34), the fix for the jsonb key order (the tool reads the version back).
+  Differences:
+  1. The Report says the hooks in `ingest.ts` and `reprocess.ts` were only read. I ran `persistTransform` with the real driver: it works as written.
+     `reprocess.ts` itself was not run (it calls `transformMatch` and `persistTransform`, both run; its own `updateOveralls` hook is read only).
+  2. The Report timed one new game at 216 to 264 ms (437 games of one title, in-process PGlite); I got 94 to 144 ms (195 games of the title, socket).
+     Not the same load, both far under 2 s. The late-game rebuild: 20 s for 144 games (Report) against 5.6 s for 130 games (mine): same order, no concern.
+  3. The `skill_overalls` numeric columns come back as text through a raw query; nothing in the code reads them yet (Pages part). The Pages task must
+     convert them, as the plan says for ratings.
+     Remarks (no failure): (i) the skill step has no time limit (see h). (ii) `listGamesWithoutOverall` would ask again each pass for a game with score rows and
+     no counted member; the export has none (also in my run: 0). (iii) A game with score rows but a failed store is only repaired by `reprocess` or
+     `skill-recompute` (as the Report says). (iv) Not checked: the Report's mutation checks, real PostgreSQL 16 (PGlite only, but with the real postgres-js
+     driver and the full migration chain), `psql` apply of 0097, the worker database suite (no Docker), the live database (not allowed).
+- **Verdict:** pass with remarks.
