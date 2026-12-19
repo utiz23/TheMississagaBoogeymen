@@ -37,3 +37,31 @@ Every test changes one thing and keeps the rest of the draft. "Regulars" are our
 | Overall mix             | Draft; equal thirds; the draft with 0.10 moved from one part to another in all three positions (6 ways). Two numbers per mix: the link with goal difference (as `parts.py`: games with 4 or more counted lines a side, both titles, the correlation of the team's mean Overall value minus the opponent's with the goal difference) and the odd/even rank correlation. | Keep the draft unless another is better by 0.05 or more in both numbers. If several qualify, take the one whose smaller gain is largest.                                              |
 | Parts in the game score | 20%, 30%, 40%, on NHL 27 and NHL 26. Stars among counted skaters (as `parts2.py`). Big night = 4 or more goals, or 6 or more points.                                                                                                                                                                                                                                   | Passes when no big night misses the stars (both titles) and defencemen get 25% or more of all three stars in NHL 27. If more than one passes, take 30%. If none passes, stop and ask. |
 | Cap and constants       | Cap 2.5, 3, 4. Pass and giveaway constants halved and doubled (all four together).                                                                                                                                                                                                                                                                                     | Keep the draft. Report who moves, and flag it when the order of the regulars changes.                                                                                                 |
+
+### Position correction (added 2026-12-19, after the first report)
+
+**Why.** The operator asked why one player was behind another. The answer was mostly position: in NHL 27 the same players score about
+7 Overall points lower at centre than at wing (a first look: -6.9, standard error 1.5; NHL 26: -1.3, standard error 4.0). The
+operator's reason: a winger has little defensive work, a centre supports everyone. These first numbers were seen before the rule
+below was written. The results of the correction itself were not. The operator is one of the players who can gain from it, so the rule is
+fixed first.
+
+**The correction.** One number per position and per part (offence, defence, possession), taken away from each game's part score before
+the Overall is made. It is the same for every player. It is not used in the game score or the stars.
+
+- Estimated from our members with 20 or more counted games in a title, both titles together. Model: part score = player in that
+  title + position + that night. "That night" takes out how well the whole team played.
+- Pulled towards 0 (a ridge penalty that expects position effects of about 0.2 steps, which is 5 Overall points), because the
+  sample is small.
+- Centred so that the mean correction over all those games is 0.
+
+**The test.** Leave one player out: estimate the correction without him, then predict how his own positions differ (each pair of
+positions with 10 or more games each, per title). Error = the mean squared error of the predicted difference in mean mixed value,
+weighted by how sure each difference is. Compared with "no correction", which predicts no difference.
+
+**The rule.** Use the correction only when all three are true. Otherwise keep the recipe without it.
+
+1. The leave-one-out error is at least 10% lower than with no correction.
+2. Centre against wing, in the mixed value, is more than 2 standard errors from 0 (400 re-drawn sets of nights).
+3. Centre against wing keeps its direction when each player gets a separate level for the first and second half of each title. This
+   guards against "he played wing in the weeks when he was in form".
