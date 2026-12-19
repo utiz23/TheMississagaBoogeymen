@@ -1901,3 +1901,93 @@ void test('contracts: the approved night is a date, not a stat; seasons and cap 
   assert.equal(a.has(19), false)
   for (const n of [12_850_000, 12.85, 6, 4, 3, 11]) assert.ok(a.has(n), String(n))
 })
+
+// ── The summary is the reporter's own memory: readers never see it (night recap blocks, 12-18) ──
+
+const recap = (over: object = {}) => ({
+  headline: 'Shake N Bake run the table',
+  dek: 'The Boogeymen fall again.',
+  paragraphs: [pad(260)],
+  summary: 'S.',
+  mentions: [] as string[],
+  clubs: [] as string[],
+  criticized: [] as string[],
+  ...over,
+})
+const FULL_LINE = 'The Boogeymen lost 2-6 and 0-6 and were outshot 45-17 and 29-14.'
+
+void test('summary: many sheet numbers in one sentence and sheet wording pass', () => {
+  for (const summary of [
+    FULL_LINE,
+    'The sheet has two losses, 2-6 and 0-6.',
+    'It was not luck, but structure. It was not tired legs, but shots.',
+    'Skater A had no goals.',
+  ]) {
+    assert.deepEqual(problems(checkArticleFacts(recap({ summary }), night, FORBIDDEN)), [], summary)
+    assert.deepEqual(
+      problems(
+        checkFeatureFacts(feature({ summary }), oct12Facts('week'), FORBIDDEN, {
+          kind: 'trend',
+          previousPrediction: null,
+        }),
+      ),
+      [],
+      summary,
+    )
+  }
+})
+
+void test('summary: a wrong number, a hidden name, a false claim and strong words still fail', () => {
+  for (const [summary, re] of [
+    ['They won 7-1.', /7/],
+    ['Hidden Hank scored.', new RegExp(FORBIDDEN_NAME_PROBLEM.slice(0, 20))],
+    ['A career-high night for Skater A.', /career high/],
+    ['Skater A was plus-minus king.', /Plus-minus/],
+    ['What a shitty night.', /never prints/],
+  ] as const) {
+    const r = problems(checkArticleFacts(recap({ summary }), night, FORBIDDEN))
+    assert.ok(
+      r.some((p) => re.test(p)),
+      `${summary}: ${r.join('\n')}`,
+    )
+    const f = problems(
+      checkFeatureFacts(feature({ summary }), oct12Facts('week'), FORBIDDEN, {
+        kind: 'trend',
+        previousPrediction: null,
+      }),
+    )
+    assert.ok(
+      f.some((p) => re.test(p)),
+      `feature, ${summary}: ${f.join('\n')}`,
+    )
+  }
+})
+
+void test('the number limit still holds for what readers see: headline, dek and body', () => {
+  for (const over of [
+    { headline: FULL_LINE },
+    { dek: FULL_LINE },
+    { paragraphs: [`${FULL_LINE} ${pad(255)}`] },
+  ]) {
+    const r = problems(checkArticleFacts(recap(over), night, FORBIDDEN))
+    assert.ok(
+      r.some((p) => /has 4 numbers/.test(p)),
+      r.join('\n'),
+    )
+  }
+})
+
+void test('the front office cast may be listed in mentions; a stranger or a criticised coach may not', () => {
+  for (const name of ['Bunk McAllister', 'Ray Dufresne', 'Dot Vasquez', 'Hal Brennan']) {
+    const r = checkArticleFacts(recap({ mentions: [name] }), night, FORBIDDEN)
+    assert.deepEqual(problems(r), [], name)
+  }
+  assert.deepEqual(
+    problems(checkArticleFacts(recap({ mentions: ['Some Stranger'] }), night, FORBIDDEN)),
+    ['"Some Stranger" is not a person on the fact sheet.'],
+  )
+  assert.equal(
+    checkArticleFacts(recap({ criticized: ['Bunk McAllister'] }), night, FORBIDDEN).ok,
+    false,
+  )
+})

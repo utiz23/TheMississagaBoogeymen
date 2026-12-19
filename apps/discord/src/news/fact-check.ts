@@ -759,21 +759,20 @@ export function zeroSubject(sentence: string, facts: NewsFacts): string | null {
 }
 
 /**
- * The style and craft rules of spec §12.12 / §12.18-5 that the code can
- * check (C3a.5). `body` is true for an article body (the clock limit and
- * the opening rule apply).
+ * The rules for text that readers see (headline, dek, body, post): format labels, contrasts,
+ * sheet wording, pronouns, numbers per sentence and zero call-outs. The summary is only the
+ * reporter's own memory, so these do not apply to it: they blocked whole night recaps
+ * (2026-12-05, -07 and -17).
  */
-function styleProblems(
+function readerStyleProblems(
   text: string,
   facts: NewsFacts,
   out: ListedOutput,
-  length: LengthRule,
   ctx: PieceContext,
 ): string[] {
   const problems: string[] = []
   const flat = collapse(text)
   if (flat === '') return problems
-  const isArticle = length !== 'post' && length !== 'none'
 
   if (FORMAT_LABELS.test(flat)) {
     problems.push(
@@ -821,6 +820,29 @@ function styleProblems(
       )
     }
   }
+  problems.push(...zeroCalledProblems(text, facts, out.zeroCalled, ctx))
+  return problems
+}
+
+/**
+ * The style and craft rules of spec §12.12 / §12.18-5 that the code can
+ * check (C3a.5). `body` is true for an article body (the clock limit and
+ * the opening rule apply).
+ */
+function styleProblems(
+  text: string,
+  facts: NewsFacts,
+  out: ListedOutput,
+  length: LengthRule,
+  ctx: PieceContext,
+): string[] {
+  const problems: string[] = []
+  const flat = collapse(text)
+  if (flat === '') return problems
+  const isArticle = length !== 'post' && length !== 'none'
+
+  const unnamed = withoutSheetNames(text, facts)
+  const unnamedFlat = collapse(unnamed)
   if (isArticle) {
     const clocks = countMatches(text, CLOCK)
     if (clocks > MAX_ARTICLE_CLOCKS) {
@@ -882,7 +904,6 @@ function styleProblems(
     }
   }
   problems.push(...labelClaims(flat, facts))
-  problems.push(...zeroCalledProblems(text, facts, out.zeroCalled, ctx))
   if (out.stances !== undefined) {
     const keys = new Set(facts.threads.map((t) => t.key))
     for (const st of out.stances) {
@@ -952,12 +973,27 @@ function headlineProblems(article: {
 }
 
 /**
+ * The front office cast: the MEMORY block may name them (a coach's warning), so `mentions` may too.
+ * Copied names, never an import: no news file may reach a front office module (PRIV-06). A test in
+ * `front-office/voices.test.ts` keeps the two lists the same.
+ */
+export const CAST_NAMES: readonly string[] = [
+  'Ray Dufresne',
+  'Dot Vasquez',
+  'Bunk McAllister',
+  'Hal Brennan',
+  'Sully Price',
+]
+
+/**
  * `numbers`: allowed beyond the sheet (a GM note's numbers). `wordsOf`: the
  * text whose words the length rule counts, when `text` has quotes removed.
  */
 interface CheckExtra {
   numbers?: ReadonlySet<number>
   wordsOf?: string
+  /** Text for the reporter's own memory (the summary): the facts are checked, the style for readers is not. */
+  unread?: boolean
 }
 
 function check(
@@ -998,6 +1034,7 @@ function check(
     ...contractNewsNames(facts),
     // Bot memory: people the writer's MEMORY block names.
     ...(ctx.extraNames ?? []),
+    ...CAST_NAMES,
   ])
   for (const m of out.mentions) {
     if (allowedNames.has(m)) continue
@@ -1042,6 +1079,7 @@ function check(
       }
     }
   }
+  if (extra.unread !== true) problems.push(...readerStyleProblems(text, facts, out, ctx))
   problems.push(...styleProblems(text, facts, out, length, ctx))
   return [...new Set(problems)]
 }
@@ -1231,7 +1269,7 @@ function listed(a: {
   }
 }
 
-/** Headline, dek, summary and stance texts: number, name and club rules, no length (and no signature count). */
+/** Headline, dek and stance texts (the summary is checked apart, as unread text): number, name and club rules, no length (and no signature count). */
 function sideText(parts: (string | undefined)[]): string {
   return parts.filter((x): x is string => x !== undefined && x.trim() !== '').join('\n')
 }
@@ -1272,12 +1310,7 @@ export function checkArticleFacts(
       { numbers, wordsOf: body },
     ),
     ...check(
-      sideText([
-        article.headline,
-        article.dek,
-        article.summary,
-        ...(article.stances ?? []).map((st) => st.stance),
-      ]),
+      sideText([article.headline, article.dek, ...(article.stances ?? []).map((st) => st.stance)]),
       facts,
       forbiddenNames,
       { mentions: [], clubs: [] },
@@ -1285,6 +1318,16 @@ export function checkArticleFacts(
       [],
       ctx.reporter === undefined ? {} : { reporter: ctx.reporter },
       { numbers },
+    ),
+    ...check(
+      article.summary,
+      facts,
+      forbiddenNames,
+      { mentions: [], clubs: [] },
+      'none',
+      [],
+      ctx.reporter === undefined ? {} : { reporter: ctx.reporter },
+      { numbers, unread: true },
     ),
     ...headlineProblems(article),
     ...mildTotalProblems(
@@ -1445,7 +1488,6 @@ export function checkFeatureFacts(
       sideText([
         feature.headline,
         feature.dek,
-        feature.summary,
         feature.receipt,
         feature.prediction,
         ...(feature.stances ?? []).map((st) => st.stance),
@@ -1457,6 +1499,19 @@ export function checkFeatureFacts(
       [],
       ctx.reporter === undefined ? {} : { reporter: ctx.reporter },
       ctx.extraNumbers === undefined ? {} : { numbers: ctx.extraNumbers },
+    ),
+    ...check(
+      feature.summary,
+      facts,
+      forbiddenNames,
+      { mentions: [], clubs: [] },
+      'none',
+      [],
+      ctx.reporter === undefined ? {} : { reporter: ctx.reporter },
+      {
+        ...(ctx.extraNumbers === undefined ? {} : { numbers: ctx.extraNumbers }),
+        unread: true,
+      },
     ),
     ...headlineProblems(feature),
     ...mildTotalProblems(

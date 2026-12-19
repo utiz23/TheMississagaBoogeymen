@@ -11,6 +11,7 @@ import {
   voiceBlock,
   type FoSpeaker,
 } from './voices.ts'
+import { CAST_NAMES } from '../news/fact-check.ts'
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex')
 
@@ -123,4 +124,13 @@ void test('voice blocks are pinned', () => {
   }
   const got = Object.fromEntries(FO_BOT_IDS.map((id) => [id, sha(voiceBlock(id, [...FO_BOT_IDS]))]))
   assert.deepEqual(got, pins)
+})
+
+void test("the news desk's copy of the cast names is the cast", () => {
+  assert.deepEqual(
+    [...CAST_NAMES].sort(),
+    Object.values(FO_VOICES)
+      .map((v) => v.name)
+      .sort(),
+  )
 })
