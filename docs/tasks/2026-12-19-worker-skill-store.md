@@ -1,6 +1,6 @@
 # Task: Player Overall, part 2: store the scores
 
-- **State:** Verify
+- **State:** Merged 2026-12-19, not deployed (Gate 2: the operator's OK)
 - **Lane:** Worker + Database + Queries
 - **Risk:** high (new migration, and it runs inside the ingestion pass)
 - **Slug:** skill-store (branch `work/skill-store`, worktree `.claude/worktrees/skill-store`)
