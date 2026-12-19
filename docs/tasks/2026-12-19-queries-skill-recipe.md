@@ -81,7 +81,37 @@ passes the star rule; an operator decision is needed; a live write, deploy or an
 
 ## Verifier result (Verifier fills)
 
-- **Ran:**
-- **Got:**
-- **Compared with claim:**
-- **Verdict:**
+- **Ran:** Own Python script from the spec, the plan and `recipe.ts` only, written and its numbers saved before the report,
+  `results.json`, `lab.ts`, `parts.py` and `parts2.py` were opened. (The task Report text was seen by mistake before the script
+  was written; its figures were not used.) Then: db build, typecheck and test (489 pass, 0 fail); web typecheck and `test:unit`
+  (1323 pass, 0 fail, no web test edited); worker and discord typecheck; prettier on the changed files; `lab.ts --check`; a 20,000-input
+  test that the moved formula equals the old one in `main`; a path check against "May edit"; a scan of the branch diff for names,
+  secrets and data.
+- **Got:** All three parts of the recalculation match the claim. Overall (7 NHL 27 and 7 NHL 26 regulars, no half-weight): same to 2
+  decimals, all parts, all games, all shared ranks. With the 60-game half-weight of `recipe.ts` (what the code has now) the
+  order is different (NHL 27: Stick 1, Henry 2, Joey 3, camrazz 4, silky 4); the library gives the same numbers as my script.
+  Parts share: 20% fails (D 24.7% of all stars), 30% passes (26.3%), 40% fails (1 big night missed); NHL 26 never misses.
+  Half-weight errors 8.31 / 9.89 / 9.07 / 8.68 (none/30/60/120), 59 predictions. Last 30 NHL 27 games (the site's own star
+  list: goalies at .900, uncounted skaters, both teams): stars change as a set in 7 games, the first star in 1. All 26 rows of the
+  season star table equal.
+- **Compared with claim:** Equal, with these differences that I explain. (1) My first star counts used counted skaters with our
+  own `player_dnf` lines in; the lab leaves our DNF lines out (15 lines in NHL 27). That moves D's share of all stars by one star
+  (24.5% vs 24.7% at 20%, 26.2% vs 26.3% at 30%); no pass or fail changes. With the DNF lines out I equal the lab. (2) "Last 30": on
+  counted skaters only I get 11 games with a changed set (13 if the order counts) and 3 first-star changes; on the site's own
+  list I get 7 and 1, the claim. The report uses the site's list and says so; the plan does not say which one. (3) One cell of the mix test:
+  odd/even for "0.10 from offence to defence" is 0.89 in the report and 0.93 with me. The lab rounds each Overall to 2
+  decimals, which makes a tie (78.53 and 78.53 in one half) and a tie breaks by sort order. The rule outcome (keep draft) is the same.
+  (4) "Constants doubled" largest move 0.12 vs my 0.114: rounding. (5) My rank draws differ from the lab's seeds; the
+  "sure" chance of camrazz (6) and silky (2) is 0.81 to 0.83 against 0.80, so those two are inside the 3-point band; my rank for
+  them equals the report's.
+- **Report text:** One thing a reader can miss: the header says "Recipe: v1-draft", and `DRAFT_RECIPE` still has half-weight 60,
+  but every number in section 1 uses no half-weight (the rule result). The page never says that the ranking has no recency
+  weight. Add one sentence, or set the code to match at Gate 1. "Only 7 regulars", "same games for choosing and testing" and the goalie
+  note are fair. No sentence claims more than the numbers show.
+- **Path check:** every file of `git diff --name-only main...work/skill-recipe` is inside "May edit"; `packages/db/package.json`
+  changes only the `./skill` export. No web test changed. `match-recap.ts` change: formula moved, exports kept, `1.0` became
+  `WIN_BONUS` (= 1.0); 0 differences in 20,000 random inputs. No gamertag, hash, CSV, report, `results.json`, key or secret in any commit
+  (4 commits checked); the three files are ignored by `.gitignore`.
+- **Not checked:** the 2000-draw rank with the lab's exact seed; the report on a phone; the live site; DB tests (none needed here).
+  `main` has moved since the branch's merge base (5c0f2f47); I did not rebuild on the new `main`.
+- **Verdict:** pass with remarks.
