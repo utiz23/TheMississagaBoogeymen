@@ -65,6 +65,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-19 · "lets wireframe 5 options for how the overall will be displayed. Two versions: Component, and existing card modification" → [wireframes](https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ) A to E made; waiting for your pick. Nothing on the site changes.
 - 2026-12-19 · "approved, start part 1, the recipe and the report" → plan approved; part 1 started. Part 2 (live database, worker) still needs your OK.
 - 2026-12-19 13:59 · "approved, write the build plan" → the Overall + game score design is approved; plan for steps 1 and 2 written. Building starts only after your yes to the plan.
 - 2026-12-11 11:41 · "be advised, Phase 2 flopfish return authorized for tonight" → `phase2_ok` made 11:41 (13 posts, 12:00 to 17:45; dry run passed: Day 64, 106 games, 65-28-2, streak 16); Joey back to full press level; Monday's return memory (events 9956, 9961) expired so the bots do not say he returned Monday. Phase 3 by hand after the games (+ held pieces).

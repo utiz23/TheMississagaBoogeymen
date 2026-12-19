@@ -122,7 +122,10 @@ spread again, so the three parts have equal size.
 
 The looks are not decided. The operator picks from mock-ups before the pages are built.
 
-**Not in this project:** the Overall on player cards, Discord posts or bot talk about the Overall, the contracts (they keep their own
+**Change (operator, 2026-12-19):** the Overall on the player card is now an option too. Five wireframes, each as its own component
+and on the card: <https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ>. Waiting for the pick.
+
+**Not in this project:** Discord posts or bot talk about the Overall, the contracts (they keep their own
 rule), opponents' Overalls, a career Overall. Each can come later as its own request.
 
 ## Version 2: the engine
