@@ -64,7 +64,13 @@ decision is needed; a live write, deploy or anything irreversible comes next.
   scale, no position mix of the opponents, form and arrow off by one: each makes a test fail. Found: the
   plan's "points add up" passes even with wrong weights (the fit forces the total), so the test also checks
   the rows BEFORE the fit (`plainPoints`) against the unclamped number. `pnpm --filter @eanhl/db test`: 501 pass.
-  Resume: plan Task 2 (table 0098 and queries), failing tests first.
+- 2026-12-22 12:09 task agent: plan Task 2 done: migration 0098, Drizzle table `skillProfiles`, `profileGamesQuery`,
+  `listProfileGames`, `countProfiles`, `replaceProfiles`, `getTitleProfiles` (and `TitleSkater.playedAt` for the
+  dry run). Red first, then 13 of 13 pass in `dist/queries/__tests__/skill.test.js`. `countedGamesQuery` gives the
+  same SQL and parameters as main's build (compared). PGlite (scratch folder): all 98 migrations in order, 0 failures,
+  then 0098 a second time: no error, same table, index and constraint list (0094's `GRANT CONNECT ON DATABASE`
+  block left out: PGlite cannot run it). eanhl_app gets SELECT, INSERT, UPDATE, DELETE on the new table (0094).
+  Resume: plan Task 3 (worker), failing tests first.
 
 ## Report (task agent fills when state = Verify)
 

@@ -17,7 +17,12 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
-import type { PositionGroup, ReferenceGroup, SkillRecipe } from '../skill/index.js'
+import type {
+  PositionGroup,
+  ReferenceGroup,
+  SkillProfileDetail,
+  SkillRecipe,
+} from '../skill/index.js'
 import { gameTitles } from './game-titles.js'
 import { matches } from './matches.js'
 import { players } from './players.js'
@@ -151,6 +156,41 @@ export const skillOveralls = pgTable(
   ],
 )
 
+/**
+ * The profile behind the Overall section of the player page (migration 0098; task skill-profiles):
+ * one row per version, title and player, the latest only. The worker replaces all rows of a version
+ * and title after it saves the Overalls (`after_match_id` = the last counted game). The page only
+ * reads them. `detail` is a `SkillProfileDetail`; no number in it is NaN or infinite.
+ */
+export const skillProfiles = pgTable(
+  'skill_profiles',
+  {
+    versionId: integer('version_id')
+      .notNull()
+      .references(() => skillVersions.id, { onDelete: 'cascade' }),
+    gameTitleId: integer('game_title_id')
+      .notNull()
+      .references(() => gameTitles.id),
+    playerId: integer('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    afterMatchId: bigint('after_match_id', { mode: 'number' })
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    games: integer('games').notNull(),
+    detail: jsonb('detail').$type<SkillProfileDetail>().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'skill_profiles_pk',
+      columns: [table.versionId, table.gameTitleId, table.playerId],
+    }),
+    index('skill_profiles_after_match_idx').on(table.afterMatchId),
+  ],
+)
+
 export type SkillVersionRow = typeof skillVersions.$inferSelect
 export type SkillGameScoreRow = typeof skillGameScores.$inferSelect
 export type SkillOverallRow = typeof skillOveralls.$inferSelect
+export type SkillProfileRow = typeof skillProfiles.$inferSelect

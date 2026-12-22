@@ -9,13 +9,19 @@ import { players } from '../schema/players.js'
 import {
   skillGameScores,
   skillOveralls,
+  skillProfiles,
   skillVersions,
   type SkillScope,
   type SkillSide,
 } from '../schema/skill.js'
 import {
+  findNonFinite,
   LEFT_OUT_OF_OVERALL,
   type CountedGame,
+  type Ingredient,
+  type PlayerProfile,
+  type ProfileGame,
+  type SkillProfileDetail,
   type PlayerOverall,
   type PositionGroup,
   type ReferenceGroup,
@@ -54,6 +60,7 @@ export interface MatchSkaters {
 
 export interface TitleSkater {
   matchId: number
+  playedAt: Date
   side: SkillSide
   playerId: number | null
   eaPlayerId: string | null
@@ -429,6 +436,7 @@ export async function listTitleSkaters(
       at: r.playedAt.getTime(),
       skater: {
         matchId: r.matchId,
+        playedAt: r.playedAt,
         side: 'us' as const,
         playerId: r.playerId,
         eaPlayerId: null,
@@ -440,6 +448,7 @@ export async function listTitleSkaters(
       at: r.playedAt.getTime(),
       skater: {
         matchId: r.matchId,
+        playedAt: r.playedAt,
         side: 'opp' as const,
         playerId: null,
         eaPlayerId: r.eaPlayerId,
@@ -559,6 +568,39 @@ export async function listGamesWithoutOverall(
 }
 
 /**
+ * The rule of a counted game (a scored line of ours under this version, a member, a finished 6s game,
+ * no DNF, not left out), for the alias `p` of `players`. `until` (a condition on the game) goes in
+ * before the member rule, so the SQL of `countedGamesQuery` stays as it was.
+ */
+function countedWhere(
+  p: ReturnType<typeof alias<typeof players, 'p'>>,
+  versionId: number,
+  gameTitleId: number,
+  until: SQL | null,
+): SQL | undefined {
+  return and(
+    eq(skillGameScores.versionId, versionId),
+    eq(skillGameScores.side, 'us'),
+    isNotNull(skillGameScores.playerId),
+    eq(matches.gameTitleId, gameTitleId),
+    eq(matches.gameMode, '6s'),
+    ne(matches.result, 'DNF'),
+    eq(playerMatchStats.playerDnf, false),
+    ...(until === null ? [] : [until]),
+    countsInOverallSql(p.id, matches.id),
+  )
+}
+
+const countedColumns = {
+  playerId: skillGameScores.playerId,
+  matchId: skillGameScores.matchId,
+  position: skillGameScores.positionGroup,
+  offence: skillGameScores.offence,
+  defence: skillGameScores.defence,
+  possession: skillGameScores.possession,
+}
+
+/**
  * Our scored lines that count in the Overall, up to and including `untilMatchId`, oldest first
  * (`played_at`, then match id). The same rule as `listTitleSkaters`: a member, no DNF, not left out.
  */
@@ -570,14 +612,7 @@ export function countedGamesQuery(
 ) {
   const p = alias(players, 'p')
   return conn
-    .select({
-      playerId: skillGameScores.playerId,
-      matchId: skillGameScores.matchId,
-      position: skillGameScores.positionGroup,
-      offence: skillGameScores.offence,
-      defence: skillGameScores.defence,
-      possession: skillGameScores.possession,
-    })
+    .select(countedColumns)
     .from(skillGameScores)
     .innerJoin(matches, eq(matches.id, skillGameScores.matchId))
     .innerJoin(p, eq(p.id, skillGameScores.playerId))
@@ -589,16 +624,11 @@ export function countedGamesQuery(
       ),
     )
     .where(
-      and(
-        eq(skillGameScores.versionId, versionId),
-        eq(skillGameScores.side, 'us'),
-        isNotNull(skillGameScores.playerId),
-        eq(matches.gameTitleId, gameTitleId),
-        eq(matches.gameMode, '6s'),
-        ne(matches.result, 'DNF'),
-        eq(playerMatchStats.playerDnf, false),
+      countedWhere(
+        p,
+        versionId,
+        gameTitleId,
         sql`(${matches.playedAt}, ${matches.id}) <= (select u.played_at, u.id from matches u where u.id = ${untilMatchId})`,
-        countsInOverallSql(p.id, matches.id),
       ),
     )
     .orderBy(asc(matches.playedAt), asc(matches.id), asc(skillGameScores.playerId))
@@ -704,4 +734,147 @@ export async function listPlayerGamertags(
       )})`,
     )
   return new Map(rows.map((r) => [r.id, r.gamertag]))
+}
+
+// ─── Profiles (migration 0098; task skill-profiles) ──────────────────────────────
+
+/**
+ * Every counted game of the title under this version (the rule of `countedGamesQuery`, all games),
+ * with its capped steps and its date, oldest first.
+ */
+export function profileGamesQuery(conn: SkillDb, versionId: number, gameTitleId: number) {
+  const p = alias(players, 'p')
+  return conn
+    .select({
+      ...countedColumns,
+      ingredients: skillGameScores.ingredients,
+      playedAt: matches.playedAt,
+    })
+    .from(skillGameScores)
+    .innerJoin(matches, eq(matches.id, skillGameScores.matchId))
+    .innerJoin(p, eq(p.id, skillGameScores.playerId))
+    .innerJoin(
+      playerMatchStats,
+      and(
+        eq(playerMatchStats.matchId, skillGameScores.matchId),
+        eq(playerMatchStats.playerId, skillGameScores.playerId),
+      ),
+    )
+    .where(countedWhere(p, versionId, gameTitleId, null))
+    .orderBy(asc(matches.playedAt), asc(matches.id), asc(skillGameScores.playerId))
+}
+
+export async function listProfileGames(
+  versionId: number,
+  gameTitleId: number,
+  conn: SkillDb = db,
+): Promise<ProfileGame[]> {
+  const rows = await profileGamesQuery(conn, versionId, gameTitleId)
+  return rows.flatMap((r) =>
+    r.playerId === null
+      ? []
+      : [
+          {
+            playerId: r.playerId,
+            matchId: r.matchId,
+            position: r.position,
+            offence: r.offence,
+            defence: r.defence,
+            possession: r.possession,
+            playedAt: r.playedAt,
+            // Written by gameParts with every ingredient; a missing one stays missing (NaN later, refused).
+            ingredients: r.ingredients as Record<Ingredient, number>,
+          },
+        ],
+  )
+}
+
+export function countProfilesQuery(conn: SkillDb, versionId: number, gameTitleId: number) {
+  return conn
+    .select({ n: sql<number>`count(*)::int` })
+    .from(skillProfiles)
+    .where(and(eq(skillProfiles.versionId, versionId), eq(skillProfiles.gameTitleId, gameTitleId)))
+}
+
+/** The number of profile rows of this version and title (0: none written yet). */
+export async function countProfiles(
+  versionId: number,
+  gameTitleId: number,
+  conn: SkillDb = db,
+): Promise<number> {
+  const [row] = await countProfilesQuery(conn, versionId, gameTitleId)
+  return row?.n ?? 0
+}
+
+/**
+ * Replaces every profile of this version and title with `profiles`, in one transaction (an empty
+ * list leaves none). Throws, and writes nothing, when any number in a profile is NaN or infinite.
+ */
+export async function replaceProfiles(
+  versionId: number,
+  gameTitleId: number,
+  afterMatchId: number,
+  profiles: readonly PlayerProfile[],
+  conn: SkillDb = db,
+): Promise<void> {
+  for (const p of profiles) {
+    const bad = findNonFinite({ games: p.games, detail: p.detail })
+    if (bad !== null) {
+      throw new Error(
+        `skill: the profile of player ${String(p.playerId)} has a number that is not finite (${bad}); nothing was written`,
+      )
+    }
+  }
+  await conn.transaction(async (tx) => {
+    await tx
+      .delete(skillProfiles)
+      .where(
+        and(eq(skillProfiles.versionId, versionId), eq(skillProfiles.gameTitleId, gameTitleId)),
+      )
+    const rows = profiles.map((p) => ({
+      versionId,
+      gameTitleId,
+      playerId: p.playerId,
+      afterMatchId,
+      games: p.games,
+      detail: p.detail,
+    }))
+    for (let i = 0; i < rows.length; i += 500) {
+      await tx.insert(skillProfiles).values(rows.slice(i, i + 500))
+    }
+  })
+}
+
+export interface TitleProfile {
+  playerId: number
+  gamertag: string
+  games: number
+  detail: SkillProfileDetail
+}
+
+export function titleProfilesQuery(conn: SkillDb, versionId: number, gameTitleId: number) {
+  return conn
+    .select({
+      playerId: skillProfiles.playerId,
+      gamertag: players.gamertag,
+      games: skillProfiles.games,
+      detail: skillProfiles.detail,
+    })
+    .from(skillProfiles)
+    .innerJoin(players, eq(players.id, skillProfiles.playerId))
+    .where(and(eq(skillProfiles.versionId, versionId), eq(skillProfiles.gameTitleId, gameTitleId)))
+    .orderBy(asc(skillProfiles.playerId))
+}
+
+/**
+ * The stored profiles of one title, under the version the worker scores it with (`getSkillVersionFor`,
+ * with its fall-back to the earlier title's version). No version: [].
+ */
+export async function getTitleProfiles(
+  gameTitleId: number,
+  conn: SkillDb = db,
+): Promise<TitleProfile[]> {
+  const version = await getSkillVersionFor(gameTitleId, conn)
+  if (version === null) return []
+  return titleProfilesQuery(conn, version.id, gameTitleId)
 }

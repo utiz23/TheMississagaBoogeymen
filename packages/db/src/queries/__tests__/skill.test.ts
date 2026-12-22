@@ -11,6 +11,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { SkillDb } from '../skill.js'
 
 process.env.DATABASE_URL = 'postgresql://skill-test:unused@127.0.0.1:1/unused'
 
@@ -154,4 +155,110 @@ void test('replaceGameScores and insertOveralls refuse a number that is not fini
       /not finite/,
     )
   }
+})
+
+// ─── Profiles (migration 0098; task skill-profiles) ─────────────────────────────
+
+/** The where clause of a query, with the parameter numbers taken out. */
+const whereOf = (text: string) =>
+  text.slice(text.indexOf(' where '), text.lastIndexOf(' order by ')).replace(/\$\d+/g, '$')
+
+void test('profileGamesQuery: the counted games with their steps and dates, all of the title', () => {
+  const { text, params } = sqlOf(q.profileGamesQuery(db, 7, 2))
+  assert.ok(text.includes('"skill_game_scores"."ingredients"'))
+  assert.ok(text.includes('"matches"."played_at"'))
+  // The same conditions as countedGamesQuery, without the "until this game" one.
+  const until = '(select u.played_at, u.id from matches u where u.id = $)'
+  const counted = whereOf(sqlOf(q.countedGamesQuery(db, 7, 2, 900)).text)
+  assert.ok(counted.includes(until))
+  const withoutUntil = counted.replace(
+    /\("matches"\."played_at", "matches"\."id"\) <= \(select u\.played_at, u\.id from matches u where u\.id = \$\) and /,
+    '',
+  )
+  assert.notEqual(withoutUntil, counted, 'the until condition was found and taken out')
+  assert.equal(whereOf(text), withoutUntil)
+  assert.ok(!text.includes('from matches u'))
+  assert.ok(
+    text.endsWith(
+      'order by "matches"."played_at" asc, "matches"."id" asc, "skill_game_scores"."player_id" asc',
+    ),
+  )
+  assert.deepEqual(params.slice(0, 2), [7, 'us'])
+  assert.ok(params.includes(2) && !params.includes(900))
+})
+
+void test('replaceProfiles refuses a number that is not finite and writes nothing', async () => {
+  const calls: string[] = []
+  // A connection that records every use: a guard that ran after the first write would show here.
+  const recorder: SkillDb = new Proxy({} as SkillDb, {
+    get(_t, prop) {
+      calls.push(String(prop))
+      return () => {
+        throw new Error(`used ${String(prop)}`)
+      }
+    },
+  })
+  const stat = { mine: 1, average: 1 }
+  const stats = Object.fromEntries(
+    [
+      'eaOffence',
+      'goals',
+      'assists',
+      'shots',
+      'eaDefence',
+      'takeaways',
+      'interceptions',
+      'blockedShots',
+      'passesCompleted',
+      'passPct',
+      'giveawaysPerPuckMinute',
+    ].map((k) => [k, stat]),
+  ) as Parameters<typeof q.replaceProfiles>[3][number]['detail']['stats']
+  const profile = (overall: number, mine: number) => ({
+    playerId: 1,
+    games: 25,
+    detail: {
+      overall: { overall, offence: 70, defence: 70, possession: 70 },
+      rank: 1,
+      rankedPlayers: 1,
+      positions: [{ position: 'W' as const, games: 25, overall: 71 }],
+      stats: { ...stats, goals: { mine, average: 1 } },
+      points: null,
+      form: null,
+      arrowFrom: null,
+    },
+  })
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(
+      q.replaceProfiles(1, 2, 3, [profile(80, 1), profile(bad, 1)], recorder),
+      /not finite.*overall\.overall/,
+    )
+    await assert.rejects(
+      q.replaceProfiles(1, 2, 3, [profile(80, bad)], recorder),
+      /not finite.*stats\.goals\.mine/,
+    )
+  }
+  await assert.rejects(
+    q.replaceProfiles(1, 2, 3, [{ ...profile(80, 1), games: Number.NaN }], recorder),
+    /not finite/,
+  )
+  assert.deepEqual(calls, [], 'nothing touched the connection')
+})
+
+void test('getTitleProfiles: one version and one title, with the table names on the columns', () => {
+  const { text, params } = sqlOf(q.titleProfilesQuery(db, 7, 2))
+  assert.ok(text.includes('from "skill_profiles"'))
+  assert.ok(text.includes('"skill_profiles"."version_id" = $1'))
+  assert.ok(text.includes('"skill_profiles"."game_title_id" = $2'))
+  assert.ok(text.includes('"players"."gamertag"'))
+  assert.ok(text.includes('"players"."id" = "skill_profiles"."player_id"'))
+  assert.deepEqual(params, [7, 2])
+})
+
+void test('countProfiles: one version and one title', () => {
+  const { text, params } = sqlOf(q.countProfilesQuery(db, 7, 2))
+  assert.ok(text.includes('from "skill_profiles"'))
+  assert.ok(text.includes('"skill_profiles"."version_id" = $1'))
+  assert.ok(text.includes('"skill_profiles"."game_title_id" = $2'))
+  assert.deepEqual(params, [7, 2])
 })
