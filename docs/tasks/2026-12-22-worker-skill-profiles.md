@@ -70,7 +70,13 @@ decision is needed; a live write, deploy or anything irreversible comes next.
   same SQL and parameters as main's build (compared). PGlite (scratch folder): all 98 migrations in order, 0 failures,
   then 0098 a second time: no error, same table, index and constraint list (0094's `GRANT CONNECT ON DATABASE`
   block left out: PGlite cannot run it). eanhl_app gets SELECT, INSERT, UPDATE, DELETE on the new table (0094).
-  Resume: plan Task 3 (worker), failing tests first.
+- 2026-12-22 12:16 task agent: plan Task 3 Steps 1-5 done: `SkillDeps` gains the three profile queries;
+  `updateProfiles`; the hook in `updateOveralls` (inside `skillStep('profiles')`, after the Overalls are saved;
+  only after a filled game or when the title has no profile); `skill-recompute` writes them last and prints
+  `profiles: N`, and on `--dry-run` builds them in memory and prints the points per part. Red first, then 23 of 23
+  pass in `dist/__tests__/skill.test.js` (6 new). Mutation checks: no `skillStep`, always write, never on the first
+  run, a dry run that writes: each makes a test fail. Typecheck worker, web, discord: 0 errors.
+  Resume: dry-run evidence (PGlite or live read-only), then rebase, checks, Report, Verify.
 
 ## Report (task agent fills when state = Verify)
 

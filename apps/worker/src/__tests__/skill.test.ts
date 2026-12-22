@@ -9,16 +9,21 @@
 import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  buildProfiles,
   buildReference,
+  gameParts,
   RECIPE_V1,
   type CountedGame,
   type PlayerOverall,
+  type PlayerProfile,
+  type ProfileGame,
   type ReferenceGroup,
   type SkaterLine,
 } from '@eanhl/db/skill'
 import type { MatchSkaters, NewSkillGameScore, SkillVersion, TitleSkater } from '@eanhl/db/queries'
 import {
   parseSkillRecomputeArgs,
+  profileLines,
   recomputeTitle,
   skillStep,
   storeGameSkill,
@@ -121,6 +126,7 @@ function sixOnSix(): MatchSkaters {
 interface Fake {
   deps: SkillDeps
   calls: string[]
+  profiles: { versionId: number; titleId: number; after: number; list: readonly PlayerProfile[] }[]
   scores: Map<number, NewSkillGameScore[]>
   overalls: { after: number; games: CountedGame[]; versionId: number }[]
 }
@@ -132,6 +138,8 @@ function fake(
     withoutOverall?: number[]
     counted?: CountedGame[]
     skaters?: TitleSkater[]
+    profileGames?: ProfileGame[]
+    profileCount?: number
     /** Functions that read a skill table: calling one throws. */
     noSkillReads?: boolean
   } = {},
@@ -139,6 +147,7 @@ function fake(
   const calls: string[] = []
   const scores = new Map<number, NewSkillGameScore[]>()
   const overalls: Fake['overalls'] = []
+  const profiles: Fake['profiles'] = []
   const log = (name: string) => calls.push(name)
   const skillRead = (name: string): void => {
     log(name)
@@ -192,12 +201,31 @@ function fake(
       log('listPlayerGamertags')
       return Promise.resolve(new Map())
     },
+    listProfileGames: () => {
+      skillRead('listProfileGames')
+      return Promise.resolve(over.profileGames ?? [])
+    },
+    countProfiles: () => {
+      skillRead('countProfiles')
+      return Promise.resolve(over.profileCount ?? 0)
+    },
+    replaceProfiles: (versionId, titleId, after, list) => {
+      log(`replaceProfiles ${String(after)}`)
+      profiles.push({ versionId, titleId, after, list })
+      return Promise.resolve()
+    },
     ...over,
   }
-  return { deps, calls, scores, overalls }
+  return { deps, calls, scores, overalls, profiles }
 }
 
-const WRITES = ['createSkillVersion', 'activateSkillVersion', 'replaceGameScores', 'insertOveralls']
+const WRITES = [
+  'createSkillVersion',
+  'activateSkillVersion',
+  'replaceGameScores',
+  'insertOveralls',
+  'replaceProfiles',
+]
 const wrote = (calls: string[]) => calls.some((c) => WRITES.some((w) => c.startsWith(w)))
 
 // ─── storeGameSkill ─────────────────────────────────────────────────────────────
@@ -358,6 +386,7 @@ function titleSkaters(games: number, perPositionOpp = 120): TitleSkater[] {
     for (let p = 1; p <= 3; p++) {
       out.push({
         matchId: g,
+        playedAt: new Date(Date.UTC(2026, 10, 1, 3) + g * 86_400_000),
         side: 'us',
         playerId: p,
         eaPlayerId: null,
@@ -368,6 +397,7 @@ function titleSkaters(games: number, perPositionOpp = 120): TitleSkater[] {
     while (o < opp.length && o < g * Math.ceil(opp.length / games)) {
       out.push({
         matchId: g,
+        playedAt: new Date(Date.UTC(2026, 10, 1, 3) + g * 86_400_000),
         side: 'opp',
         playerId: null,
         eaPlayerId: `e${String(o)}`,
@@ -539,4 +569,167 @@ void test('arguments: --title is needed, unknown arguments stop the tool', () =>
     () => parseSkillRecomputeArgs(['--title', 'nhl27', 'nhl26']),
     /unknown argument: nhl26/,
   )
+})
+
+// ─── Profiles (task skill-profiles) ─────────────────────────────────────────────
+
+/** Counted games with their steps: players 1 and 2 in matches 1 to `games` (player 2 from match 3). */
+function profileGames(games: number): ProfileGame[] {
+  const rand = rng(44)
+  const out: ProfileGame[] = []
+  for (let m = 1; m <= games; m++) {
+    for (const playerId of m >= 3 ? [1, 2] : [1]) {
+      const parts = gameParts(line(rand, playerId === 1 ? 'center' : 'leftWing'), REF, RECIPE_V1)
+      if (parts === null) throw new Error('fixture: a line that cannot be scored')
+      out.push({
+        playerId,
+        matchId: m,
+        position: parts.position,
+        offence: parts.offence,
+        defence: parts.defence,
+        possession: parts.possession,
+        playedAt: new Date(Date.UTC(2026, 10, 1, 3) + m * 86_400_000),
+        ingredients: parts.ingredients,
+      })
+    }
+  }
+  return out
+}
+
+void test('updateOveralls writes profiles after a new game', async () => {
+  const f = fake({
+    withoutOverall: [42],
+    counted: [counted(42)],
+    profileGames: profileGames(42),
+  })
+  assert.equal(await updateOveralls(3, f.deps), 1)
+  assert.equal(f.profiles.length, 1)
+  const [p] = f.profiles
+  assert.ok(p)
+  assert.equal(p.versionId, VERSION.id)
+  assert.equal(p.titleId, 3)
+  assert.equal(p.after, 42, 'the last counted game')
+  // In rank order; one per player with counted games.
+  assert.deepEqual(
+    p.list.map((x) => [x.playerId, x.games]).sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0)),
+    [
+      [1, 42],
+      [2, 40],
+    ],
+  )
+  assert.ok(p.list.every((x) => x.detail.overall !== null))
+  // After the Overalls of the game are saved.
+  assert.ok(f.calls.indexOf('insertOveralls 42') < f.calls.indexOf('replaceProfiles 42'))
+})
+
+void test('updateOveralls skips profiles when nothing changed', async () => {
+  const saved = fake({ withoutOverall: [], profileCount: 5, profileGames: profileGames(25) })
+  assert.equal(await updateOveralls(3, saved.deps), 0)
+  assert.equal(saved.profiles.length, 0)
+  assert.ok(!saved.calls.includes('listProfileGames'), 'no work when nothing changed')
+
+  // The first pass after the deploy: no profile yet, so they are written.
+  const first = fake({ withoutOverall: [], profileCount: 0, profileGames: profileGames(25) })
+  assert.equal(await updateOveralls(3, first.deps), 0)
+  assert.equal(first.profiles.length, 1)
+  assert.equal(first.profiles[0]?.after, 25)
+
+  // No counted game at all: nothing to write, and no empty replace.
+  const none = fake({ withoutOverall: [], profileCount: 0, profileGames: [] })
+  assert.equal(await updateOveralls(3, none.deps), 0)
+  assert.equal(none.profiles.length, 0)
+})
+
+void test('a profile failure does not fail the Overalls', async () => {
+  const log = mock.method(console, 'error', () => undefined)
+  try {
+    for (const broken of [
+      {
+        replaceProfiles: () =>
+          Promise.reject(new Error('relation "skill_profiles" does not exist')),
+      },
+      { listTitleSkaters: () => Promise.reject(new Error('connection reset')) },
+      { listProfileGames: () => Promise.reject(new Error('timeout')) },
+    ] satisfies Partial<SkillDeps>[]) {
+      const f = fake({
+        withoutOverall: [42],
+        counted: [counted(42)],
+        profileGames: profileGames(42),
+        ...broken,
+      })
+      assert.equal(await updateOveralls(3, f.deps), 1, 'the filled count')
+      assert.ok(f.calls.includes('insertOveralls 42'), 'the Overalls are saved')
+    }
+    // The count is 0 (first run) and the read fails: still no throw.
+    const g = fake({
+      withoutOverall: [],
+      countProfiles: () => Promise.reject(new Error('relation "skill_profiles" does not exist')),
+    })
+    assert.equal(await updateOveralls(3, g.deps), 0)
+    assert.equal(log.mock.callCount(), 4, 'one line per failure')
+    for (const c of log.mock.calls) {
+      assert.ok(
+        String(c.arguments[0]).startsWith('[skill] profiles failed:'),
+        String(c.arguments[0]),
+      )
+    }
+  } finally {
+    log.mock.restore()
+  }
+})
+
+void test('recompute dry run writes no profiles', async () => {
+  const f = fake({ skaters: titleSkaters(40) })
+  const r = await recomputeTitle({ titleId: 3, newVersion: false, dryRun: true }, f.deps)
+  assert.ok(!f.calls.some((c) => c.startsWith('replaceProfiles')))
+  assert.ok(!wrote(f.calls), f.calls.join(','))
+  assert.equal(r.profiles, 3)
+  assert.equal(r.profileList.length, 3)
+  for (const p of r.profileList) {
+    assert.equal(p.games, 40)
+    assert.ok(p.detail.points !== null, 'ranked: points for the printed lines')
+  }
+  // With --new-version too, and still no skill table is read.
+  const fresh = fake({ skaters: titleSkaters(40), noSkillReads: true })
+  const n = await recomputeTitle({ titleId: 3, newVersion: true, dryRun: true }, fresh.deps)
+  assert.equal(n.profiles, 3)
+  assert.ok(!wrote(fresh.calls))
+})
+
+void test('recompute (write) stores the profiles once, after the Overalls', async () => {
+  const f = fake({
+    skaters: titleSkaters(8),
+    listGamesWithoutOverall: () => Promise.resolve([1, 2]),
+    listSkillCountedGames: () => Promise.resolve([counted(1)]),
+    profileGames: profileGames(30),
+  })
+  const r = await recomputeTitle({ titleId: 3, newVersion: false, dryRun: false }, f.deps)
+  assert.equal(f.profiles.length, 1)
+  assert.equal(r.profiles, 2)
+  const lastInsert = f.calls.map((c) => c.startsWith('insertOveralls')).lastIndexOf(true)
+  assert.ok(f.calls.indexOf('replaceProfiles 30') > lastInsert)
+})
+
+void test('printProfileLines: one line per part and the Overall for a ranked player', () => {
+  const all = buildProfiles({
+    recipe: RECIPE_V1,
+    reference: REF,
+    games: profileGames(30),
+    lines: [],
+  })
+  const few = buildProfiles({
+    recipe: RECIPE_V1,
+    reference: REF,
+    games: profileGames(10),
+    lines: [],
+  })
+  const out = profileLines([...all, ...few], new Map([[1, 'Stick Menace']]))
+  // Two ranked players (30 and 28 games), four lines each; the players under 20 games print nothing.
+  assert.equal(out.length, 8)
+  const stick = out.filter((l) => l.startsWith('  Stick Menace '))
+  const other = out.filter((l) => l.startsWith('  #2 '))
+  assert.equal(stick.length, 4)
+  assert.equal(other.length, 4, 'no name: the player id')
+  assert.match(stick[0] ?? '', /offence +\d+\.\d{2} [+-]\d+\.\d = eaOffence [+-]\d+\.\d goals [+-]/)
+  assert.match(stick[3] ?? '', /overall +\d+\.\d{2} [+-]\d+\.\d = offence [+-]\d+\.\d defence /)
 })

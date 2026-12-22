@@ -10,13 +10,18 @@
  * file does not need DATABASE_URL.
  */
 import {
+  buildProfiles,
   buildReference,
   computeOveralls,
   gameParts,
   newGameScore,
   RECIPE_V1,
   type CountedGame,
+  type Ingredient,
   type PlayerOverall,
+  type PlayerProfile,
+  type ProfileGame,
+  type ProfileLine,
   type ReferenceGroup,
   type SkaterLine,
   type SkillRecipe,
@@ -48,6 +53,15 @@ export interface SkillDeps {
     overalls: PlayerOverall[],
   ): Promise<void>
   listPlayerGamertags(playerIds: readonly number[]): Promise<Map<number, string>>
+  /** Profiles (migration 0098; task skill-profiles). */
+  listProfileGames(versionId: number, gameTitleId: number): Promise<ProfileGame[]>
+  countProfiles(versionId: number, gameTitleId: number): Promise<number>
+  replaceProfiles(
+    versionId: number,
+    gameTitleId: number,
+    afterMatchId: number,
+    profiles: readonly PlayerProfile[],
+  ): Promise<void>
 }
 
 /** The real queries, loaded on first use (the db client needs DATABASE_URL at import time). */
@@ -65,6 +79,9 @@ async function realDeps(): Promise<SkillDeps> {
     listSkillCountedGames: (v, t, until) => q.listSkillCountedGames(v, t, until),
     insertOveralls: (v, t, after, list) => q.insertOveralls(v, t, after, list),
     listPlayerGamertags: (ids) => q.listPlayerGamertags(ids),
+    listProfileGames: (v, t) => q.listProfileGames(v, t),
+    countProfiles: (v, t) => q.countProfiles(v, t),
+    replaceProfiles: (v, t, after, list) => q.replaceProfiles(v, t, after, list),
   }
 }
 
@@ -163,12 +180,57 @@ async function fillOveralls(
   return ids.length
 }
 
-/** Returns the number of games filled in (0 with no version). */
+/** The title's skater lines as the profile rules read them. */
+function profileLinesOf(skaters: readonly TitleSkater[]): ProfileLine[] {
+  return skaters.map((s) => ({
+    matchId: s.matchId,
+    side: s.side,
+    playerId: s.playerId,
+    line: s.line,
+  }))
+}
+
+/**
+ * Writes every profile of the title (the numbers behind the Overall section of the player page) from
+ * the stored scores, in place of the old ones. No counted game: nothing is written. Returns the
+ * number of profiles written.
+ */
+export async function updateProfiles(
+  version: SkillVersion,
+  gameTitleId: number,
+  deps?: SkillDeps,
+): Promise<number> {
+  const d = deps ?? (await realDeps())
+  const games = await d.listProfileGames(version.id, gameTitleId)
+  const last = games.at(-1)
+  if (last === undefined) return 0
+  const lines = profileLinesOf(await d.listTitleSkaters(gameTitleId))
+  const profiles = buildProfiles({
+    recipe: version.recipe,
+    reference: version.reference,
+    games,
+    lines,
+  })
+  await d.replaceProfiles(version.id, gameTitleId, last.matchId, profiles)
+  return profiles.length
+}
+
+/**
+ * Returns the number of games filled in (0 with no version). Then the profiles: after a filled game,
+ * or when the title has none yet (the first pass after the deploy). A profile failure is logged as
+ * `[skill] profiles failed:` and never stops the Overalls (they are saved first).
+ */
 export async function updateOveralls(gameTitleId: number, deps?: SkillDeps): Promise<number> {
   const d = deps ?? (await realDeps())
   const version = await d.getSkillVersionFor(gameTitleId)
   if (version === null) return 0
-  return fillOveralls(version, gameTitleId, d)
+  const filled = await fillOveralls(version, gameTitleId, d)
+  await skillStep('profiles', async () => {
+    if (filled > 0 || (await d.countProfiles(version.id, gameTitleId)) === 0) {
+      await updateProfiles(version, gameTitleId, d)
+    }
+  })
+  return filled
 }
 
 // ─── The tool: skill-recompute ──────────────────────────────────────────────────
@@ -229,12 +291,17 @@ export interface RecomputeResult {
   /** Games stored after the new version went active (they came in meanwhile). */
   lateGames: number
   ranking: RankedPlayer[]
+  /** Profiles written (dry run: built in memory, not written). */
+  profiles: number
+  /** The profiles of a dry run (empty after a write: they are in the table). */
+  profileList: PlayerProfile[]
 }
 
 interface Prepared {
   matchIds: number[]
   rowsByMatch: Map<number, NewSkillGameScore[]>
-  counted: CountedGame[]
+  /** The counted games, with their steps and dates (a ProfileGame is a CountedGame). */
+  counted: ProfileGame[]
 }
 
 /** Groups the skater lines by game and scores them in memory: the rows, and the counted games for the Overall. */
@@ -244,7 +311,9 @@ function prepare(
 ): Prepared {
   const byMatch = new Map<number, { us: MatchSkaters['us']; opp: MatchSkaters['opp'] }>()
   const countsIn = new Set<string>()
+  const playedAt = new Map<number, Date>()
   for (const s of skaters) {
+    playedAt.set(s.matchId, s.playedAt)
     const g = byMatch.get(s.matchId) ?? { us: [], opp: [] }
     if (s.side === 'us' && s.playerId !== null) {
       g.us.push({ playerId: s.playerId, ...s.line })
@@ -256,15 +325,18 @@ function prepare(
   }
   const matchIds = [...byMatch.keys()]
   const rowsByMatch = new Map<number, NewSkillGameScore[]>()
-  const counted: CountedGame[] = []
+  const counted: ProfileGame[] = []
   for (const id of matchIds) {
     const rows = scoreRows(
       byMatch.get(id) as { us: MatchSkaters['us']; opp: MatchSkaters['opp'] },
       v,
     )
     rowsByMatch.set(id, rows)
+    // Every game here came from a skater line, so it has a date.
+    const at = playedAt.get(id)
     for (const r of rows) {
       if (
+        at !== undefined &&
         r.side === 'us' &&
         r.playerId !== null &&
         countsIn.has(`${String(id)}:${String(r.playerId)}`)
@@ -276,6 +348,8 @@ function prepare(
           offence: r.offence,
           defence: r.defence,
           possession: r.possession,
+          playedAt: at,
+          ingredients: r.ingredients as Record<Ingredient, number>,
         })
       }
     }
@@ -356,8 +430,20 @@ export async function recomputeTitle(
     overallsSaved: 0,
     lateGames: 0,
     ranking: await rankingOf(p.counted, version.recipe, d),
+    profiles: 0,
+    profileList: [],
   }
-  if (opts.dryRun) return result
+  if (opts.dryRun) {
+    // The profiles in memory, from the same scores: nothing is written.
+    result.profileList = buildProfiles({
+      recipe: version.recipe,
+      reference: version.reference,
+      games: p.counted,
+      lines: profileLinesOf(skaters),
+    })
+    result.profiles = result.profileList.length
+    return result
+  }
 
   // Oldest first. The first replace also clears the saved Overalls of this version for every later
   // game, so the fill after the loop rebuilds them from the start.
@@ -376,5 +462,32 @@ export async function recomputeTitle(
     result.lateGames = late.length
     if (late.length > 0) await updateOveralls(opts.titleId, d)
   }
+  // Last, after every Overall is saved: the profiles from the stored scores.
+  result.profiles = await updateProfiles(version, opts.titleId, d)
   return result
+}
+
+const signed = (x: number): string => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`
+
+/**
+ * The printed points of a dry run: per ranked player one line per part and one for the Overall,
+ * `  <name> offence  78.40 +8.4 = eaOffence +3.1 goals +2.0 ...`. Players under the minimum print nothing.
+ */
+export function profileLines(
+  profiles: readonly PlayerProfile[],
+  names: ReadonlyMap<number, string>,
+): string[] {
+  const out: string[] = []
+  for (const p of profiles) {
+    const { overall, points } = p.detail
+    if (overall === null || points === null) continue
+    const name = names.get(p.playerId) ?? `#${String(p.playerId)}`
+    for (const key of ['offence', 'defence', 'possession', 'overall'] as const) {
+      const rows = points[key].map((r) => `${r.key} ${signed(r.points)}`).join(' ')
+      out.push(
+        `  ${name.padEnd(18)} ${key.padEnd(10)} ${overall[key].toFixed(2)} ${signed(overall[key] - 70)} = ${rows}`,
+      )
+    }
+  }
+  return out
 }

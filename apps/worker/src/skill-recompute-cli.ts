@@ -9,16 +9,25 @@
  *                   under it, and only then makes it active; last, stores any game that came in meanwhile.
  *   (without it)    calculates the active version (or the earlier title's) again. With none, it stops.
  *   --dry-run       calculates in memory, prints the ranking with parts, games and shared ranks, and
- *                   writes nothing. With --new-version it reads no skill table, so it also works
- *                   before migration 0097 exists.
+ *                   per ranked player the points behind each part and the Overall (the profile of
+ *                   the player page), and writes nothing. With --new-version it reads no skill table,
+ *                   so it also works before migrations 0097 and 0098 exist.
  *
- * Unknown arguments stop the tool. Needs migration 0097 for a write (and for a dry run without
- * --new-version).
+ * After the Overalls are saved, a write also replaces the title's profiles (`skill_profiles`, migration
+ * 0098; task skill-profiles) and prints `profiles: N`.
+ *
+ * Unknown arguments stop the tool. Needs migrations 0097 and 0098 for a write (and 0097 for a dry run
+ * without --new-version).
  */
 import { sql as dbSql } from '@eanhl/db'
 import { getGameTitleBySlug } from '@eanhl/db/queries'
 import { currentDatabase } from './card-progression.js'
-import { parseSkillRecomputeArgs, recomputeTitle, type RankedPlayer } from './skill.js'
+import {
+  parseSkillRecomputeArgs,
+  profileLines,
+  recomputeTitle,
+  type RankedPlayer,
+} from './skill.js'
 
 const fmt = (n: number | null): string => (n === null ? '   - ' : n.toFixed(2).padStart(5))
 
@@ -48,6 +57,14 @@ async function main(): Promise<void> {
     dryRun: args.dryRun,
   })
   printRanking(r.ranking)
+  if (args.dryRun) {
+    console.log('  points behind each number (shown, shown - 70 = rows; one decimal):')
+    const names = new Map(r.ranking.map((p) => [p.playerId, p.gamertag]))
+    for (const l of profileLines(r.profileList, names)) console.log(l)
+  }
+  console.log(
+    `profiles: ${String(r.profiles)}${args.dryRun ? ' (built in memory, not written)' : ''}`,
+  )
   console.log(
     `[skill-recompute] ${args.titleSlug}: recipe=${r.recipeKey} version=${r.versionId === null ? 'none (dry run)' : String(r.versionId)} games=${String(r.games)} scoreRows=${String(r.scoreRows)} overallGamesSaved=${String(r.overallsSaved)} lateGames=${String(r.lateGames)}${args.dryRun ? ' (nothing written)' : ''}`,
   )
