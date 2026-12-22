@@ -102,8 +102,7 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 - **Member logins** (Discord, invite-only): Discord apps "Boogeymen" (prod,
   creds in Hotel-Echo `.env`) and "Boogeymen Dev" (local `.env`,
   `localhost:3000` only). Settings, first-admin command, checks and the
-  sign-everyone-out lever (`DELETE FROM sessions`): `DEPLOY.md` §7. Legal
-  footer notice ends 2026-11-09 (`LEGAL_CHANGE_NOTICE`).
+  sign-everyone-out lever (`DELETE FROM sessions`): `DEPLOY.md` §7.
 - NHL 27 ingestion has been live since 2026-09-05. Since migration 0057
   three settings are separate: collection (`is_active`: **NHL 27 only** —
   NHL 26 was switched off 2026-10-06; its pages remain), site default
@@ -150,5 +149,6 @@ Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operat
 2. **Operator:** OK to delete HE `.env.bak-2026-12-17-pre-db-roles` (12-18 backup passed, B2 copy locked to 01-17);
    cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Monthly HE check-up: first
    Monday, early morning (H7).
-3. **Player Overall + game score:** [plan](docs/superpowers/plans/2026-12-19-overall-and-game-score.md) part 2 merged; deploy needs OK.
+3. **Player Overall:** part 2 deploy (backup, 0097, `worker`, fill-in) 12-22 07:13; then Part 1 of the
+   [section plan](docs/superpowers/plans/2026-12-21-overall-player-section.md) (0098, worker). [Journal](docs/journal/2026-12.md) 12-21.
 4. **Built, Lead next:** Card A + game-day questions (real-model run, then deploy OK).
