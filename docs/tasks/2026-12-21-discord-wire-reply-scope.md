@@ -67,8 +67,8 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   sheet), rule 14, `replyFactsRequest` (reply keeps game sheet; addressed asks night sheet) used by
   `handleWireReply`. Needed from the Lead: (1) `apps/discord/src/press/addressed.ts` ~line 592-595
   builds its own sheet request (`item.matchId !== null ? fetchFacts('game', …) : fetchFacts('night', …)`):
-  replace with `const ask = replyFactsRequest('addressed', item, night); const res = await
-deps.fetchFacts(ask.kind, ask.key)` (import from `./wire-replies.ts`). Without it the addressed path
+  replace with `replyFactsRequest('addressed', item, night)` and pass its kind and key to
+  `deps.fetchFacts` (import it from `./wire-replies.ts`). Without it the addressed path
   still gets a game sheet (now with the one-game line, so "tonight" is banned, but the night numbers
   are still missing). (2) `apps/discord/src/press/memory-wiring.test.ts` pins a SHA of the reply prompt
   (`GOLDEN.reply`, `GOLDEN.addressed`); the prompt changed on purpose, so 1 test fails
@@ -85,10 +85,10 @@ deps.fetchFacts(ask.kind, ask.key)` (import from `./wire-replies.ts`). Without i
   played that night. Never call these numbers "tonight" or "the night"…" instead of "The night: …".
   New `WIRE_REPLY_RULES` rule 14 (scope). `replyFactsRequest('reply'|'addressed', item, night)` picks
   the sheet; the Reply path uses it (game sheet for a game post). Night and week sheets are unchanged.
-- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/discord typecheck` pass; wire-replies
-  - addressed tests 70 pass, 0 fail (6 new "wire reply scope" tests); full `pnpm --filter @eanhl/discord
-test`: 2342 tests, 2341 pass, 1 FAIL = `memory-wiring.test.ts` golden hash (see Log; expected, file
-    outside my paths); prettier check pass on the 2 changed files.
+- **How it was checked (commands, numbers):** typecheck pass; the wire-replies and addressed test
+  files: 70 pass, 0 fail (6 new "wire reply scope" tests); full discord test run: 2342 tests, 2341
+  pass, 1 FAIL = the `memory-wiring.test.ts` golden hash (see Log; expected, file outside my
+  paths); prettier check pass on the 2 changed code files.
 - **Tried, no gain:** none.
 - **Not done:** `addressed.ts` still builds its own sheet request (the addressed night-sheet part of the
   fix is not live until it calls `replyFactsRequest`); `memory-wiring.test.ts` golden hashes not
