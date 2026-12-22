@@ -3,6 +3,7 @@ import {
   REPORTERS,
   mulberry32,
   levelForPress,
+  nightLabel,
   type MemoryForWriter,
   type NewsFacts,
   type NewsFactsResponse,
@@ -167,6 +168,7 @@ export const WIRE_REPLY_RULES: readonly string[] = [
   RELATIONSHIP_RULE.replace(/^16\./, '11.'),
   '12. Politics and public figures: if the teammate raises politics, an election, a government, a country or a public figure, you never raise it yourself. Take no side, state no real-world claim, repeat no name from the message and say nothing about the subject. Answer only in reaction, in one short line in your voice, preferably a clever or funny deflection: a light joke about yourself, the desk or the question itself (for example: "No, I am not. Why do you ask?"), never a lecture, and do not turn it into a hockey criticism of the teammate: the deflection is the whole answer. If you cannot do that without taking a side, set "answer" to false. Never answer a message that has a slur or hate against a group.',
   '13. Abuse aimed at you (only when the request says so). Never repeat, quote or describe the words, and never name a harm, a threat or a wish (no death, injury, accident or travel): refer to it only as "that", "this" or "abuse". Never threaten back, never swear, never insult the teammate, never touch their real life, family, looks or play. "Harsh abuse": do not be amused and do not play along: a cooler, unimpressed answer, one dry line; you may say it is beneath the room. "Over the line": answer ONCE with outrage and condemnation, a shocked, firm professional ("That\'s unacceptable." in your own voice), one or two short sentences, no joke, no banter, no hockey talk; set "answer" to true, rule 7 does not apply. A teammate at press level "easy" still gets this reply: condemning the abuse is not criticism of their hockey.',
+  '14. Scope. When the request says the fact sheet is ONE game, its numbers are that game only. Other games may have been played that night. Never call them "tonight", "the night", "tonight\'s" or "on the night"; write "that game", "that one" or "against" the opponent club, and never add one game\'s numbers up as the night. When the request says it is the night, you may speak of the night.',
 ]
 
 function systemPrompt(reporter: ReporterId): string {
@@ -202,6 +204,18 @@ function memoryLines(mem: MemoryForWriter | undefined): string[] {
   return block === null ? [] : ['', block]
 }
 
+/**
+ * What the sheet covers, in words. A night or week sheet keeps `whenLine`. A game sheet is ONE game:
+ * it says so, names the opponent club and the night, and tells the writer never to call the numbers
+ * "tonight" (12-21: Mercer called one game "6 shots on net tonight"; the member had played 5).
+ * Every digit comes from the sheet (`games[0].night` through `nightLabel`, as `whenLine` does).
+ */
+export function scopeLine(facts: NewsFacts): string {
+  const g = facts.kind === 'game' ? facts.games[0] : undefined
+  if (g === undefined) return whenLine(facts)
+  return `This fact sheet is ONE game: the game against ${g.opponentName}, played on the night of ${nightLabel(g.night)}. Other games may have been played that night. Never call these numbers "tonight" or "the night"; say "that game" or "against ${g.opponentName}" (rule 14).`
+}
+
 export function wireReplyPrompt(ctx: WireReplyContext): string {
   const r = REPORTERS[ctx.reporter]
   const name = ctx.member.name
@@ -209,7 +223,7 @@ export function wireReplyPrompt(ctx: WireReplyContext): string {
     'Fact sheet (JSON):',
     sheet(ctx.facts),
     '',
-    whenLine(ctx.facts),
+    scopeLine(ctx.facts),
     '',
     `Your post (${r.name}, id "${r.id}"):`,
     ctx.post,
@@ -464,6 +478,22 @@ export async function replyMemory(
   })
 }
 
+/**
+ * Which fact sheet answers a member's message. A Discord Reply to a game post speaks to that game:
+ * the game sheet. A plain message that names the reporter (`addressed`) speaks now, about the night
+ * so far: always the night sheet, whatever the reporter's latest post was about. A post with no
+ * game gets the night sheet too.
+ */
+export function replyFactsRequest(
+  kind: 'reply' | 'addressed',
+  item: Pick<ReactionItem, 'matchId'>,
+  night: string,
+): { kind: 'game' | 'night'; key: string } {
+  return kind === 'reply' && item.matchId !== null
+    ? { kind: 'game', key: String(item.matchId) }
+    : { kind: 'night', key: night }
+}
+
 async function handleWireReply(
   deps: PressDeps,
   config: PressConfig,
@@ -494,10 +524,8 @@ async function handleWireReply(
   }
 
   // The sheet: the game, else the night. A member not on it (or now "Leave me out") gets nothing.
-  const res =
-    item.matchId !== null
-      ? await deps.fetchFacts('game', String(item.matchId))
-      : await deps.fetchFacts('night', night)
+  const ask = replyFactsRequest('reply', item, night)
+  const res = await deps.fetchFacts(ask.kind, ask.key)
   if (res.forbiddenNames.some((n) => containsName(member.name, n))) return skip('Leave me out')
   if (res.forbiddenNames.some((n) => containsName(input.text, n))) {
     return skip('the reply names a person the desk may not name')

@@ -21,9 +21,12 @@ import {
 } from './test-fakes.ts'
 import {
   WIRE_REPLY_NIGHT_LIMIT,
+  WIRE_REPLY_RULES,
   WIRE_REPLY_SCHEMA,
   onWireReply,
   repeatsWords,
+  replyFactsRequest,
+  wireReplyPrompt,
   wireReplyChosen,
   wireReplyProblems,
 } from './wire-replies.ts'
@@ -368,6 +371,82 @@ void test('wireReplyProblems: other teammates, numbers off the sheet, the reply�
   )
   assert.ok(wireReplyProblems('x'.repeat(281), ctx).some((p) => p.includes('281 characters')))
   assert.equal(repeatsWords('a b c', 'a b c'), false)
+})
+
+// ── Scope: one game is never "the night" (12-21, game 3550 called "tonight") ──
+
+/** A game sheet as production builds it: one game. */
+function oneGameFacts() {
+  const res = oct12Response('game')
+  return { ...res, facts: { ...res.facts, games: [res.facts.games[0]!] } }
+}
+
+function promptCtx(res: ReturnType<typeof oct12Response>, kind?: 'reply' | 'addressed') {
+  return {
+    facts: res.facts,
+    forbiddenNames: res.forbiddenNames,
+    reporter: 'mercer' as const,
+    post: 'Skater A had 2 goals.',
+    member: { name: 'Skater A', pressLevel: 'full' as const },
+    reply: 'yo chill',
+    ...(kind === undefined ? {} : { kind }),
+  }
+}
+
+void test('wire reply scope: an addressed message asks for the night sheet, a Reply to a game post asks for the game sheet', () => {
+  const item = itemRow({ id: 5, matchId: 3550 })
+  assert.deepEqual(replyFactsRequest('addressed', item, NIGHT), { kind: 'night', key: NIGHT })
+  assert.deepEqual(replyFactsRequest('reply', item, NIGHT), { kind: 'game', key: '3550' })
+  // A post that is not about one game (a night wrap, a feature) always gets the night sheet.
+  const nightPost = itemRow({ id: 6, matchId: null })
+  assert.deepEqual(replyFactsRequest('reply', nightPost, NIGHT), { kind: 'night', key: NIGHT })
+  assert.deepEqual(replyFactsRequest('addressed', nightPost, NIGHT), { kind: 'night', key: NIGHT })
+})
+
+void test('wire reply scope: a Discord Reply to a game post fetches the game sheet', async () => {
+  const w = world()
+  const asked: [string, string][] = []
+  const inner = w.t.deps.fetchFacts
+  w.t.deps.fetchFacts = (kind, key) => {
+    asked.push([kind, key])
+    return inner(kind, key)
+  }
+  const id = postFor(USER_A)
+  await reply(w, post(w.t, id, { matchId: 90001 }))
+  assert.deepEqual(asked, [['game', '90001']])
+})
+
+void test('wire reply scope: a game-sheet prompt says one game, names the opponent, and has no "The night:" line', () => {
+  const res = oneGameFacts()
+  const p = wireReplyPrompt(promptCtx(res))
+  assert.ok(!p.includes('The night:'), 'no "The night:" line')
+  assert.ok(p.includes('ONE game'))
+  assert.ok(p.includes('Shake N Bake'))
+  assert.ok(p.includes('Monday, October 12'))
+  assert.ok(p.includes('Other games may have been played that night'))
+  assert.ok(p.includes('Never call these numbers "tonight" or "the night"'))
+  // The same for an addressed message that still holds a game sheet.
+  assert.ok(!wireReplyPrompt(promptCtx(res, 'addressed')).includes('The night:'))
+})
+
+void test('wire reply scope: a night-sheet prompt keeps "The night:" and has no one-game line', () => {
+  const p = wireReplyPrompt(promptCtx(oct12Response('night'), 'addressed'))
+  assert.ok(p.includes('The night: Monday, October 12.'))
+  assert.ok(!p.includes('ONE game'))
+})
+
+void test('wire reply scope: the one-game line adds no number the fact check would refuse', () => {
+  const res = oneGameFacts()
+  const ctx = promptCtx(res)
+  // A reply that follows the line ("that game", "against Shake N Bake") passes the code check.
+  assert.deepEqual(wireReplyProblems('Against Shake N Bake? That game was ugly.', ctx), [])
+})
+
+void test('wire reply scope: rule 14 says one game is never "tonight"; rules 1-13 keep their numbers', () => {
+  assert.equal(WIRE_REPLY_RULES.length, 14)
+  WIRE_REPLY_RULES.forEach((r, i) => assert.ok(r.startsWith(`${String(i + 1)}. `), r.slice(0, 20)))
+  assert.ok(WIRE_REPLY_RULES[13]!.includes('"tonight"'))
+  assert.ok(WIRE_REPLY_RULES[13]!.includes('that game'))
 })
 
 // ── Memory step 2: claims from a wire reply (C9) ────────────────────────────
