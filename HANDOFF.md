@@ -46,7 +46,7 @@ unattended backup nights 10-06 → 10-09). Next: post-launch polish.
 
 **Awards trophy case is live** (10-08): trophies/banners on `/admin/awards`; ranks ALL SKATERS totals.
 
-**Member-only player pages are live** (2026-10-09, `fafeefb`; rollback `:rollback-he-2026-10-09-pre-members`): only team members, present and past (EA member list for any title, member archive, pinned, AI goalies — 18 of 92) have a `/roster/[id]` page; guests 404 and show as plain text elsewhere (`PlayerLink` + `MemberLinks`), and the home carousel shows members only.
+**Member-only player pages are live** (2026-10-09, `fafeefb`; rollback `:rollback-he-2026-10-09-pre-members`): only team members, present and past have a `/roster/[id]` page; guests 404 and show as plain text elsewhere (`PlayerLink` + `MemberLinks`), and the home carousel shows members only.
 
 **Player cards are live** (2026-10-08): season cards (one per NHL title, from NHL 27), badges, the EDIT locker, Build Locker v2 and the Career Action Map. Spec: [`2026-10-07-player-cards-badges-design.md`](docs/superpowers/specs/2026-10-07-player-cards-badges-design.md), amended by [season cards](docs/superpowers/specs/2026-10-08-season-cards-design.md).
 
@@ -142,13 +142,13 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Next 1-3 Actions
 
-Lead: **Lead4** until 12-21 night; the next Lead updates the `docs/board.md` first line. Open questions: `docs/decisions.md`.
+Lead: **Lead5** since 12-21 23:30; the next Lead updates the `docs/board.md` first line. Open questions: `docs/decisions.md`.
 
 1. **Media scenes LIVE in #chel since 12-18** (operator OK): watch the first automatic scene (3-20 h after a game
    night). Off = `FO_MEDIA_MODE=off` + recreate `frontoffice`.
 2. **Operator:** delete HE `.env.bak-2026-12-17-pre-db-roles`? Q11 cast v2; Q14 Joey note 17409. Monthly HE
    check-up: first Monday, early morning (H7).
-3. **12-22 morning (approved):** Overall part 2 live steps, then `discord` (wire-reply fix); steps: each
-   task's last Log line. Then Part 1 of the [section plan](docs/superpowers/plans/2026-12-21-overall-player-section.md).
-   **Storylines** (brainstorm; "mixed" 12-21; open: may the desk start arcs?). [Journal](docs/journal/2026-12.md) 12-21.
+3. **LIVE 12-21/22:** Overall part 2 (0097, `worker`, back-fill; nothing visible) and the Mercer reply fix (`press`).
+   Next: Part 1 of the [section plan](docs/superpowers/plans/2026-12-21-overall-player-section.md); watch the next game night.
+   **Storylines** (brainstorm; "mixed" 12-21).
 4. **Lead next:** Card A + game-day questions (real-model run, then deploy OK).

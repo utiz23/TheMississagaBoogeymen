@@ -1,12 +1,12 @@
 # Task: Wire replies call one game's numbers "tonight"
 
-- **State:** Merged
+- **State:** Deployed 2026-12-22 00:30 CST (`press`)
 - **Lane:** Discord
 - **Risk:** low
 - **Slug:** wire-reply-scope (branch `work/wire-reply-scope`, worktree `.claude/worktrees/wire-reply-scope`)
 - **Operator approval:** 2026-12-21 ("fix the mercer bug")
 - **Operator gate before merge:** no
-- **Needs a deploy:** yes: `discord` (the operator's OK)
+- **Needs a deploy:** yes: `press` (the wire replies run in `press-main.js`; first written as `discord` by mistake)
 
 ## Goal and visible result
 
@@ -87,6 +87,8 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-21 Lead: diff read, typecheck + 2343/2343 discord tests + prettier re-run green; merged --ff-only. Resume: operator OK for a `discord` deploy.
 - 2026-12-21 Lead4 (handover): operator approved "yes add discord to the morning deploy" (12-22, after the Overall deploy). Resume: no game in progress; on HE `git checkout main && git pull` (HE web may be on a detached feed branch); tag `discord` `:rollback-he-2026-12-22-pre-wire-scope` BEFORE the build; `docker compose build discord`; `up -d --no-deps discord`; read the logs; set Deployed; board + journal; tell the operator. First real proof is the next game night.
+- 2026-12-21 23:37 Lead5: `discord` deployed as approved (rollback `:rollback-he-2026-12-22-pre-wire-scope`; started live, night card on, restarts 0). Then found: the wire-reply code runs in the `press` service (`press-main.js` imports `press/gateway.ts`), not `discord`, so the fix was not live. Operator asked: "Deploy press now".
+- 2026-12-22 00:30 Lead5: `press` tagged `:rollback-he-2026-12-22-pre-wire-scope`, built, `up -d --no-deps`; "started (live) … 9 bots", addressed roles mapped, restarts 0; `replyFactsRequest` is in the built `addressed.js` and `wire-replies.js`. Thread-join 429 retries at start (known). Resume: first proof on the next game night (an addressed message gets the night sheet; no "tonight" for one game).
 
 ## Report (task agent fills when state = Verify)
 

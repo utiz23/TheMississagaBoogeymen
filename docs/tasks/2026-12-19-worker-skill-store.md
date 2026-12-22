@@ -1,6 +1,6 @@
 # Task: Player Overall, part 2: store the scores
 
-- **State:** Merged 2026-12-19, not deployed (Gate 2: the operator's OK)
+- **State:** Deployed 2026-12-21 23:34 CST (0097 + `worker` + back-fill; operator "Deploy now")
 - **Lane:** Worker + Database + Queries
 - **Risk:** high (new migration, and it runs inside the ingestion pass)
 - **Slug:** skill-store (branch `work/skill-store`, worktree `.claude/worktrees/skill-store`)
@@ -65,6 +65,7 @@ is needed; a live write, deploy or anything irreversible comes next.
 - 2026-12-19 task agent: found in PGlite: jsonb does not keep key order, so a recipe read back from the database sums the weights in another order (last digit differs, 1e-14). Fix: the tool makes the version, reads it back (`getSkillVersionById`), and scores from the stored copy.
 - 2026-12-19 task agent: ranking check on the export: NHL 27 and NHL 26 equal to the approved report (order, ranks, games, Overall gap 0.0000). Timing: worst new game 264 ms. All checks green. State = Verify.
 - 2026-12-21 Lead4 (handover): operator approved the live steps for 12-22 morning ("keep version 1, deploy it tomorrow morning"). Resume for the next Lead, in order: (1) no game in progress, HE healthy, else stop and tell the operator; (2) manual `pg_dump` backup on HE; (3) 0097 in a `BEGIN … ROLLBACK` practice run, then for real (`psql`, hand-written migration); (4) tag `worker` `:rollback-he-2026-12-22-pre-skill` BEFORE the build, `git pull`, build, `up -d --no-deps worker`, read the logs; (5) `skill-recompute` for `nhl26` and `nhl27` (new version); (6) compare with the 12-21 read-only dry run in the journal (NHL 27: Stick 87.0 = Erb 86.5, Joey 82.7 = Silky 81.5, cam 79.8, MrH 71.4, Samich 69.4; new games since may move them slightly); (7) report to the operator, set Deployed, board + journal.
+- 2026-12-21 23:29-23:36 Lead5: operator "Deploy now" (at 23:31, earlier than the approved 07:13). No game in progress (last game 3552 ended 21:03). Backup `~/eanhl-backups/manual/eanhl-pre-0097-2026-12-22.dump` (30.8 MB, 113 table-data entries). 0097 practice run in BEGIN … ROLLBACK passed (nothing left), then applied; `eanhl_app` has SELECT/INSERT/UPDATE/DELETE on the 3 tables and USAGE on both sequences. HE `git pull` to `200d8db2`; `worker` tagged `:rollback-he-2026-12-22-pre-skill`, built, `up -d --no-deps`; first pass normal, restarts 0 (one EA 500 on opponent club 7641, the known H1 case). `skill-recompute --new-version`: nhl26 version 1 (119 games, 1002 score rows, 108 games with Overalls, 8 s); nhl27 version 2 (198 games, 1754 rows, 189, 14 s); both active, 0 NaN/infinite. NHL 27 vs the 12-21 dry run (193 games): same order; Stick 86.94 (87.0), Erb 86.80 (86.5), Joey 83.03 (82.7), Silky 81.86 (81.5), cam 79.86, MrH 71.42, Samich 69.50. NHL 26: Stick 84.27, Joey 83.20, Erb 81.66, cam 80.50, Silky 78.09, Samich 73.02, MrH 69.48. Old rollback images not pruned (deleting needs the operator's OK). Resume: watch the next game night for `skill` lines in the worker log; Part 1 of the section plan.
 
 ## Report (task agent fills when state = Verify)
 

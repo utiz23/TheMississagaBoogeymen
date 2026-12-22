@@ -130,6 +130,9 @@ None yet. The line for 2026-12-18 (game 3543, "service started late") is from th
 - 2026-12-19 (Lead4 read 12-21): games 3544 to 3547, last game ended 20:21. `night call: night 2026-12-19, game 3547, state left: clock
 rule over at 21:21, call rule over at 22:32`. Row: `left` since 22:21 (04:21 UTC). The card went out on the clock rule at 21:24. The
   players stayed in the call about 2 hours after the last game, so the call rule would have posted it about 70 minutes later. Night 1 of 5.
+- 2026-12-21 (Lead5 read 12-21 23:36, before the `discord` restart): games 3548 to 3552, last game ended 21:03. `night call: night
+2026-12-21, game 3552, state left: clock rule over at 22:03, call rule over at 21:59` (logged 22:03). The players left the call
+  soon after the last game, so the call rule would have ended the night 4 minutes earlier than the clock rule. Night 2 of 5.
 
 ## Report (task agent fills when state = Verify)
 
