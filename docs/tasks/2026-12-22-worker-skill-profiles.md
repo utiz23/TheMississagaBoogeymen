@@ -157,7 +157,28 @@ profiles: 7 (built in memory, not written)
 
 ## Verifier result (Verifier fills)
 
-- **Ran:**
-- **Got:**
-- **Compared with claim:**
-- **Verdict:** pass | fail | pass with notes
+- **Ran:** 2026-12-22, own worktree at `a61de5d9`, `pnpm install --offline`, builds of db and ea-client. The task's checks
+  (db build, typecheck, test, the two named test files; worker build, typecheck, skill test, `test:safety`; web and
+  discord typecheck; prettier on the changed files). 0098 applied twice on my own PGlite (0097 and 0098 on small stand-in
+  tables for `game_titles`, `players`, `matches`). Code read for the "Not done if" rule. Read the Report last.
+- **Got:** all exit 0. db test 501/501; `profile.test.js` 12/12; queries `skill.test.js` 13/13; worker `skill.test.js`
+  23/23; `test:safety` 73/73; web and discord typecheck 0 errors; prettier clean. Every test of plan Tasks 1-3 is there
+  and passes. 0098: two runs, no error; 2 indexes (primary key, `after_match_id`), 4 foreign keys as written.
+  Diff = 11 files, all in "May edit". No change to `RECIPE_V1`, `parts.ts`, `overall.ts`, `today-score.ts`, `ingest.ts`
+  or the journal.
+  - Game save, pass, Overalls, post: safe. The hook runs after the Overalls are saved and is inside `skillStep`, which
+    catches the error (the outer call in `ingest.ts` is wrapped too). A missing table only gives a log line.
+  - NaN/Infinity: cannot reach the table. `replaceProfiles` checks every number before the transaction and writes nothing
+    if one is bad; divisions by zero give `null`.
+- **Compared with claim:** same counts as the Report. Not repeated by me: the mutation checks, the all-migrations PGlite
+  run, the real-tool run on PGlite (24/24 drop-downs, 11/11 Form), `format:check`, ESLint.
+- **Notes (none blocks the merge):**
+  1. "Done when" says five Review Focus cases. Part 1 has four. Case 4 (`defaultCompareTarget edge cases`) is plan Task 4
+     (Part 2), so it does not exist yet. The Report's "five Review Focus cases among them" is wrong.
+  2. If a profile write fails when the title already has rows, the old rows stay until the next new game (the error is
+     logged). The same if a game that is not the last one is changed or left out. `skill-recompute` fixes it.
+  3. In `skill-recompute` (the tool, not the worker) a profile write is not caught: without 0098 it stops with an error
+     after the Overalls are saved. So apply 0098 first, as the deploy order says.
+  4. Not run: `test:integration` and real PostgreSQL 16 (no Docker); the comparison with the mock-up numbers (the
+     tolerance line; plan Task 3 Step 6, the Lead's).
+- **Verdict:** pass with notes
