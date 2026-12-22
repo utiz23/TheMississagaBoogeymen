@@ -1,6 +1,6 @@
 # Task: Wire replies call one game's numbers "tonight"
 
-- **State:** Verify
+- **State:** Merged
 - **Lane:** Discord
 - **Risk:** low
 - **Slug:** wire-reply-scope (branch `work/wire-reply-scope`, worktree `.claude/worktrees/wire-reply-scope`)
@@ -61,7 +61,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 ## Log
 
 - 2026-12-21 Lead: task written after the 12-21 #chel night; root cause traced in the live
-  `news_wire_replies` rows 16 and 18. Resume: task agent builds the fix.
+  `news_wire_replies` rows 16 and 18.
 - 2026-12-21 21:55 task agent: Blocked on 2 paths outside "May edit". Done in the allowed paths
   (wire-replies.ts + its test, commit below): `scopeLine` (one-game line, no "The night:" for a game
   sheet), rule 14, `replyFactsRequest` (reply keeps game sheet; addressed asks night sheet) used by
@@ -76,14 +76,16 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   reply `51b41e792a53d8a9253002d687b3be46b346d1fa4656fde0e63254d101a54300`; addressed
   `dc6b05a91cd89b52b6146f5f7babea81ad9bf4621f36d51a89ca6e6976c42503` (the addressed one is the actual
   value after fixing the reply hash; with addressed.ts changed it may differ: re-measure). I did not edit
-  either file. Resume: Lead OKs the two paths (or does them), then run the full discord tests.
+  either file.
 - 2026-12-21 21:57 task agent: Lead OK received for both paths. Done: `addressed.ts` now asks
   `replyFactsRequest('addressed', item, night)`; new test in `addressed.test.ts` (night sheet even when
   the latest post has a matchId). `memory-wiring.test.ts` golden hashes re-pinned
   (`GOLDEN.reply` `51b41e79…`, `GOLDEN.addressed` `dc6b05a9…`): the reply prompt changed on purpose
   (one-game line replaces "The night:" for a game sheet); `addressed.ts` did not change the prompt, so
   the hashes measured before and after are the same. Full discord tests 2343/2343, typecheck and
-  prettier pass. Resume: Lead verifies, merges (`--ff-only`), then the operator OKs a `discord` deploy.
+  prettier pass.
+
+- 2026-12-21 Lead: diff read, typecheck + 2343/2343 discord tests + prettier re-run green; merged --ff-only. Resume: operator OK for a `discord` deploy.
 
 ## Report (task agent fills when state = Verify)
 
