@@ -1,6 +1,6 @@
 # Task: Overall section, part 1: the profiles (rules, table 0098, worker)
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Queries + Database + Worker
 - **Risk:** high (new migration, and code inside the ingestion pass)
 - **Slug:** skill-profiles (branch `work/skill-profiles`, worktree `.claude/worktrees/skill-profiles`)
@@ -58,6 +58,8 @@ decision is needed; a live write, deploy or anything irreversible comes next.
 ## Log
 
 - 2026-12-22 Lead5: task written from plan Part 1 (operator approval 12-21). Resume: a task agent takes it.
+- 2026-12-22 00:35 task agent: worktree made, install and builds OK. State = Running.
+  Resume: plan Task 1 (profile rules), failing tests first.
 
 ## Report (task agent fills when state = Verify)
 
