@@ -1,6 +1,6 @@
 # Task: Overall section, part 1: the profiles (rules, table 0098, worker)
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Queries + Database + Worker
 - **Risk:** high (new migration, and code inside the ingestion pass)
 - **Slug:** skill-profiles (branch `work/skill-profiles`, worktree `.claude/worktrees/skill-profiles`)
@@ -76,15 +76,84 @@ decision is needed; a live write, deploy or anything irreversible comes next.
   `profiles: N`, and on `--dry-run` builds them in memory and prints the points per part. Red first, then 23 of 23
   pass in `dist/__tests__/skill.test.js` (6 new). Mutation checks: no `skillStep`, always write, never on the first
   run, a dry run that writes: each makes a test fail. Typecheck worker, web, discord: 0 errors.
-  Resume: dry-run evidence (PGlite or live read-only), then rebase, checks, Report, Verify.
+- 2026-12-22 12:24 task agent: dry-run evidence from PGlite (invented title, below). Rebased on main `db2e9012`, all
+  checks run again (Report; repo-wide `format:check` is red on old files only). State = Verify.
+  Resume: the Lead reads the Report, re-runs the checks, gets a Verifier, then plan Task 3 Step 6 (Lead).
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
+- **What changed (visible effect):** nothing on the site yet. After each game the worker writes one profile per player
+  and title (table `skill_profiles`, migration 0098): the Overall and rank, the plain stats against the average
+  opponent, the points behind each part and the Overall, Form and the arrow. `skill-recompute` writes them too
+  (`profiles: N`). `--dry-run` prints the points per part for each ranked player and writes nothing.
+  - `packages/db/src/skill/profile.ts`: `buildProfiles`, `fitPoints`, `edmontonDate`, plus `plainPoints`,
+    `pointWeights` and `findNonFinite` (exported for the tests and `replaceProfiles`).
+  - `packages/db/src/queries/skill.ts`: `profileGamesQuery`, `listProfileGames`, `countProfilesQuery`, `countProfiles`,
+    `replaceProfiles`, `titleProfilesQuery`, `getTitleProfiles`, `TitleProfile`. `TitleSkater` gains `playedAt` (the dry run
+    needs the dates). `countedGamesQuery` now shares its conditions with `profileGamesQuery`: same SQL and parameters as
+    main's build (compared).
+  - `apps/worker/src/skill.ts`: three new `SkillDeps`, `updateProfiles`, the hook in `updateOveralls` (whole step inside
+    `skillStep('profiles')`, after the Overalls are saved, only after a filled game or when the title has no profile yet),
+    `profileLines`; `RecomputeResult` gains `profiles` and `profileList`.
+  - Not touched: `RECIPE_V1`, `parts.ts`, `overall.ts`, `today-score.ts`, the journal, `ingest.ts`.
+- **How it was checked (commands, numbers):** after `git rebase main` (`db2e9012`):
+  - `pnpm --filter @eanhl/db build`, `typecheck`: OK. `pnpm --filter @eanhl/db test`: 501 of 501 pass.
+    `node --test packages/db/dist/skill/profile.test.js`: 12 of 12 (the 11 plan tests, the five Review Focus cases among them,
+    plus `points add up over random players (property)`). `node --test packages/db/dist/queries/__tests__/skill.test.js`: 13 of
+    13 (4 new).
+  - `pnpm --filter @eanhl/worker build`, `typecheck`: OK. `node --test apps/worker/dist/__tests__/skill.test.js`: 23 of 23 (6 new).
+    `pnpm --filter @eanhl/worker test:safety` (the worker test script that runs here): 73 of 73. **Not run:** `test:integration`
+    (needs Docker; this PC has none).
+  - `pnpm --filter web typecheck`, `pnpm --filter @eanhl/discord typecheck`: 0 errors. Prettier on every changed file: clean.
+    `pnpm format:check` (whole repo): red, on 45 old files only (docs, research JSON, `archive-season-detail.ts`,
+    `health-endpoint.test.ts`); none is a file of this branch, and `archive-season-detail.ts` warns on main too. ESLint on
+    the changed files: clean.
+  - Red first for each task: the tests did not build before the code existed. Mutation checks (built code changed by hand):
+    wrong game weights, no pretend games, always scale, no position mix for the opponents, Form and arrow off by one, no
+    `skillStep`, always write, never write on the first run, a dry run that writes: each one makes a named test fail.
+  - **PGlite, 0098 twice** (`@electric-sql/pglite` in the scratch folder only, not the repo): all 98 migrations in order, 0
+    failures, then 0098 again: no error. Both runs end with `{"profiles_table":true,"profile_rows":0}`; the table shape is the
+    same after run 1 and run 2. Columns `version_id int`, `game_title_id int`, `player_id int`, `after_match_id bigint`,
+    `games int`, `detail jsonb`, `updated_at timestamptz default now()`, all NOT NULL. Indexes: `skill_profiles_pk` (unique,
+    version, title, player) and `skill_profiles_after_match_idx`. Foreign keys: version, player and match CASCADE; title plain.
+    `eanhl_app` gets SELECT, INSERT, UPDATE, DELETE through 0094's default privileges. One PGlite limit: 0094's
+    `GRANT CONNECT ON DATABASE` block cannot run in PGlite ("tuple concurrently deleted"); only that block was left out.
+  - **The real tool on PGlite** (socket server, real postgres-js client, invented title: 200 games, 7 members and 1 guest,
+    names Alpha to Hotel). `skill-recompute --title nhl27 --new-version`: 7 profiles, the guest has none, 18.5 s.
+    Stored rows: 24 of 24 drop-downs add up to the shown number minus 70 within the tolerance; no NaN or Infinity in any
+    `detail`. `getTitleProfiles`: 7 rows with gamertags. A new game 201 through the real `storeGameSkill` + `updateOveralls`:
+    1 game filled, profiles rewritten after match 201 (375 ms); a second `updateOveralls`: 0, nothing written. Form "before"
+    and the arrow equal the saved `skill_overalls` rows the spec names: 11 of 11.
+  - **Dry run** (`skill-recompute --title nhl27 --dry-run`, same PGlite, invented names), first lines:
+
+```
+  Alpha              offence    81.22 +11.2 = eaOffence +2.3 goals +5.6 assists +1.1 shots +2.2
+  Alpha              defence    67.98 -2.0 = eaDefence -3.3 takeaways +0.9 interceptions +0.0 blockedShots +0.4
+  Alpha              possession 71.58 +1.6 = passesCompleted +2.2 passPct +1.2 giveawaysPerPuckMinute -1.9 other +0.1
+  Alpha              overall    74.93 +4.9 = offence +5.0 defence -0.5 possession +0.5
+  Foxtrot            defence    63.44 -6.6 = eaDefence -4.6 takeaways -1.2 interceptions -1.0 blockedShots +0.2
+profiles: 7 (built in memory, not written)
+```
+
+- **Tried, no gain:** the plan's `points add up` test alone does not catch wrong game weights, because the fit forces any
+  rows to the target. So the test also checks the rows before the fit (`plainPoints`): they equal the unclamped number minus
+  70 plus the comparison-group mean term (parts), or exactly (the Overall), within 0.006.
 - **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+  - Plan Task 3 Step 6 (the Lead's real-data check against `_local/design-mockups/bd.json` and `form.json`). No dry run on live:
+    the PGlite run above is the evidence. The live steps (backup, 0098, `worker`, `skill-recompute`) are the operator's OK.
+  - The worker's Docker suite (`test:integration`) and real PostgreSQL 16: not run (no Docker on this PC). PGlite only.
+  - Notes for the Lead:
+    (a) `clamped part adds up`: I set possession "all at the cap" on the good side (passes and pass % +3, giveaways -3).
+    With giveaways at +3 (bad) the part is not clamped, so the test could not test the clamp.
+    (b) "Other" rows of +0.0 are common for players near 70 (|plain sum| under 2 keeps the rows). Part 2 can hide a 0.0 row.
+    (c) The Overall drop-down uses the plan's per-game formula (`perStep × Σ weight × mix × part`), not the spec's
+    `share × (part − 70)`. For a player at one position they are the same; for a mixed player they differ a little.
+    (d) A stored game with a missing ingredient gives NaN, so `replaceProfiles` refuses the whole title (logged, the
+    Overalls stay). No real row has a missing ingredient (`gameParts` writes all 11).
+    (e) The hook reads all skater lines of the title after each filled game (one more read per game).
+    (f) A new version with late games writes the profiles twice (once in the hook, once at the end). Harmless.
+- **Git state:** branch `work/skill-profiles`, 5 commits on main `db2e9012` (rebased). Not pushed. Checks pass (see above).
+  Scratch evidence (invented data only): `/tmp/claude-1000/s/058630686788/scratchpad/evidence/` (`mig.out`, `write.out`, `dry.out`).
 
 ## Verifier result (Verifier fills)
 
