@@ -38,8 +38,8 @@ game 3550 only. Erb had 6 goals in 5 games that night.
 ## Paths
 
 - **May edit:** `apps/discord/src/press/wire-replies.ts`, its tests (`apps/discord/src/press/*wire-repl*.test.ts`, a new test file is fine), this task file
-- **Shared paths needed (Lead OK required):** none
-- **Must not touch:** everything else (not `addressed.ts`, not `news/prompts.ts`)
+- **Shared paths needed (Lead OK required):** `apps/discord/src/press/addressed.ts` (call `replyFactsRequest('addressed', …)` for its sheet) and `apps/discord/src/press/memory-wiring.test.ts` (re-pin the two GOLDEN reply prompt hashes; the prompt changes on purpose). Lead OK 2026-12-21: my task text excluded `addressed.ts` by mistake; it is the path the 12-21 reply took.
+- **Must not touch:** everything else (not `news/prompts.ts`)
 
 ## Checks
 
