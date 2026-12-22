@@ -1,6 +1,6 @@
 # Board
 
-**Lead chat now:** `Lead4` (session ref `61e2ae`; the Lead since 2026-12-06 18:30 CST; task chats and the engine Lead send to "Lead4"; a new Lead updates this line first). Earlier: `Lead3` (ref `f177cb`, first as `eanhl-team-website-bc`; 2026-11-20 21:03 to 2026-12-06 18:30, stood down); `Lead2` (2026-11-14 03:16 to 2026-11-20 21:03); `Lead` (ref `08efa5`; 2026-11-13 to 2026-11-14 03:16).
+**Lead chat now:** `Lead5` (session ref `67f7b7`; the Lead since 2026-12-21 23:30 CST; task chats and the engine Lead send to "Lead5"; a new Lead updates this line first). Earlier: `Lead4` (ref `61e2ae`; 2026-12-06 18:30 to 2026-12-21 23:30, stood down); `Lead3` (ref `f177cb`, first as `eanhl-team-website-bc`; 2026-11-20 21:03 to 2026-12-06 18:30, stood down); `Lead2` (2026-11-14 03:16 to 2026-11-20 21:03); `Lead` (ref `08efa5`; 2026-11-13 to 2026-11-14 03:16).
 
 Only the Lead edits this file. One line per open task. Guide: `docs/operations/workflow-v2.md`.
 Template: `docs/tasks/TEMPLATE.md`. Operator's live page: `docs/decisions.md`.
