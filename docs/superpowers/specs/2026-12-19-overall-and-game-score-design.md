@@ -128,7 +128,7 @@ spread again, so the three parts have equal size.
    Overall 10 games ago (under 30 counted games): no arrow. On the player page and in the team ranking, not on the card.
 5. **A "How it works" page** (operator, 2026-12-19), linked from the Overall on the player page and the Stats page. In plain words:
    what 70 means, what is in each part, why hits and plus-minus are left out, why 20 games, what a shared rank means, what the arrow
-   means, and that the number is for comparing teammates, not for comparing with other sites. The operator reads the text
+   means, and that the number is for comparing teammates, not for comparing with other sites. Also: the mix for each position is fixed; the top 4 stayed the same under all eight mixes tried on 2026-12-21. The operator reads the text
    before it goes live.
 
 The operator picks the looks from mock-ups before the pages are built (picked, see below).
