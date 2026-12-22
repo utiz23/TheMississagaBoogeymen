@@ -19,7 +19,7 @@ import { createMessageRouter, type MessageInput } from './gateway.ts'
 import { OFFLIMITS_LOG, SCREEN_SYSTEM, screenPrompt, type MessageScreen } from './hard-lines.ts'
 import { withReplyStore } from './replies-fakes.ts'
 import type { ReplyStore } from './replies-store.ts'
-import { NOW, USER_A, USER_B, config, itemRow, setup } from './test-fakes.ts'
+import { NIGHT, NOW, USER_A, USER_B, config, itemRow, setup } from './test-fakes.ts'
 import { WIRE_REPLY_RULES, WIRE_REPLY_SCHEMA } from './wire-replies.ts'
 
 /**
@@ -239,6 +239,22 @@ void test('addressed: "Talia ur the goat" goes to Talia, answered as a Discord r
   assert.ok(
     w.t.logs.includes(`[press] addressed: message member-1 user ${USER_A}: answered by voss`),
   )
+})
+
+void test('addressed: asks for the night sheet, also when the latest post has a matchId (12-21 Mercer bug)', async () => {
+  const w = world({
+    screen: () => Promise.resolve({ ...OK, praise: 'nice', target: 'voss', addressedTo: 'voss' }),
+  })
+  const asked: [string, string][] = []
+  const inner = w.t.deps.fetchFacts
+  w.t.deps.fetchFacts = (kind, key) => {
+    asked.push([kind, key])
+    return inner(kind, key)
+  }
+  post(w, 'voss', { matchId: 3550 })
+  await say(w, 'Talia ur the goat')
+  assert.equal(w.t.sent.length, 1)
+  assert.deepEqual(asked, [['night', NIGHT]])
 })
 
 void test('addressed: "sybau gord" goes to Gord with insult points; the text is never stored or logged', async () => {

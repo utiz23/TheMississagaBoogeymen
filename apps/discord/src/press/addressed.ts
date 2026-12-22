@@ -18,6 +18,7 @@ import {
   gate,
   inWireChain,
   offReporters,
+  replyFactsRequest,
   replyMemory,
   writeWireReply,
 } from './wire-replies.ts'
@@ -589,10 +590,9 @@ async function handleAddressed(
     return skip(`the night limit of ${String(WIRE_REPLY_NIGHT_LIMIT)}`)
   }
 
-  const res =
-    item.matchId !== null
-      ? await deps.fetchFacts('game', String(item.matchId))
-      : await deps.fetchFacts('night', night)
+  // The member speaks now, about the night so far: the night sheet, whatever the latest post was about.
+  const ask = replyFactsRequest('addressed', item, night)
+  const res = await deps.fetchFacts(ask.kind, ask.key)
   if (res.forbiddenNames.some((n) => containsName(member.name, n))) return skip('Leave me out')
   if (res.forbiddenNames.some((n) => containsName(c.text, n))) {
     return skip('the message names a person the desk may not name')
