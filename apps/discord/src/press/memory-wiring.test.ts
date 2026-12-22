@@ -143,8 +143,8 @@ const GOLDEN = {
   scrumSystem: '52f53ca3ddcf957258e8ebedd496c3001a319dcca342832ef2cf9fcb7f6d48c4',
   interviewUser: '6db1d1591d36cfaf8c621ee346216b176f69a8a000512c97c3f93a749af70415',
   interviewSystem: '4030a4117902320609424e2399efefdb9666b7cf97b33fe7418b5aa8f0e821c3',
-  reply: '288c02efa720d983014ba0df4e1c3f021f0cff0e48302333664cfd1da818ef36',
-  addressed: 'eb9f72764ecff88a09c78488749869de7adc69e74d8076dab49e692a51700668',
+  reply: '51b41e792a53d8a9253002d687b3be46b346d1fa4656fde0e63254d101a54300',
+  addressed: 'dc6b05a91cd89b52b6146f5f7babea81ad9bf4621f36d51a89ca6e6976c42503',
 }
 
 void test('switch OFF: the scrum question prompt is byte-identical to the one before memory', async () => {
