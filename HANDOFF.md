@@ -142,13 +142,13 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 ## Next 1-3 Actions
 
-Lead: **Lead4** since 2026-12-06 18:30 (`docs/board.md` first line). Open operator questions: `docs/decisions.md`.
+Lead: **Lead4** until 12-21 night; the next Lead updates the `docs/board.md` first line. Open questions: `docs/decisions.md`.
 
 1. **Media scenes LIVE in #chel since 12-18** (operator OK): watch the first automatic scene (3-20 h after a game
    night). Off = `FO_MEDIA_MODE=off` + recreate `frontoffice`.
-2. **Operator:** OK to delete HE `.env.bak-2026-12-17-pre-db-roles` (12-18 backup passed, B2 copy locked to 01-17);
-   cast v2 restart or not (Q11); expire Joey's "on notice" memory note 17409 (Q14). Monthly HE check-up: first
-   Monday, early morning (H7).
-3. **Player Overall:** part 2 deploy (backup, 0097, `worker`, fill-in) 12-22 07:13; then Part 1 of the
-   [section plan](docs/superpowers/plans/2026-12-21-overall-player-section.md) (0098, worker). [Journal](docs/journal/2026-12.md) 12-21.
-4. **Built, Lead next:** Card A + game-day questions (real-model run, then deploy OK).
+2. **Operator:** delete HE `.env.bak-2026-12-17-pre-db-roles`? Q11 cast v2; Q14 Joey note 17409. Monthly HE
+   check-up: first Monday, early morning (H7).
+3. **12-22 morning (approved):** Overall part 2 live steps, then `discord` (wire-reply fix); steps: each
+   task's last Log line. Then Part 1 of the [section plan](docs/superpowers/plans/2026-12-21-overall-player-section.md).
+   **Storylines** (brainstorm; "mixed" 12-21; open: may the desk start arcs?). [Journal](docs/journal/2026-12.md) 12-21.
+4. **Lead next:** Card A + game-day questions (real-model run, then deploy OK).

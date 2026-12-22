@@ -86,6 +86,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   prettier pass.
 
 - 2026-12-21 Lead: diff read, typecheck + 2343/2343 discord tests + prettier re-run green; merged --ff-only. Resume: operator OK for a `discord` deploy.
+- 2026-12-21 Lead4 (handover): operator approved "yes add discord to the morning deploy" (12-22, after the Overall deploy). Resume: no game in progress; on HE `git checkout main && git pull` (HE web may be on a detached feed branch); tag `discord` `:rollback-he-2026-12-22-pre-wire-scope` BEFORE the build; `docker compose build discord`; `up -d --no-deps discord`; read the logs; set Deployed; board + journal; tell the operator. First real proof is the next game night.
 
 ## Report (task agent fills when state = Verify)
 
