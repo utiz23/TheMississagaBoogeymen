@@ -1,6 +1,6 @@
 # Task: Wire replies call one game's numbers "tonight"
 
-- **State:** Running
+- **State:** Running (Blocked: see Log; Report is filled)
 - **Lane:** Discord
 - **Risk:** low
 - **Slug:** wire-reply-scope (branch `work/wire-reply-scope`, worktree `.claude/worktrees/wire-reply-scope`)
@@ -62,14 +62,39 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-21 Lead: task written after the 12-21 #chel night; root cause traced in the live
   `news_wire_replies` rows 16 and 18. Resume: task agent builds the fix.
+- 2026-12-21 21:55 task agent: Blocked on 2 paths outside "May edit". Done in the allowed paths
+  (wire-replies.ts + its test, commit below): `scopeLine` (one-game line, no "The night:" for a game
+  sheet), rule 14, `replyFactsRequest` (reply keeps game sheet; addressed asks night sheet) used by
+  `handleWireReply`. Needed from the Lead: (1) `apps/discord/src/press/addressed.ts` ~line 592-595
+  builds its own sheet request (`item.matchId !== null ? fetchFacts('game', …) : fetchFacts('night', …)`):
+  replace with `const ask = replyFactsRequest('addressed', item, night); const res = await
+deps.fetchFacts(ask.kind, ask.key)` (import from `./wire-replies.ts`). Without it the addressed path
+  still gets a game sheet (now with the one-game line, so "tonight" is banned, but the night numbers
+  are still missing). (2) `apps/discord/src/press/memory-wiring.test.ts` pins a SHA of the reply prompt
+  (`GOLDEN.reply`, `GOLDEN.addressed`); the prompt changed on purpose, so 1 test fails
+  ("switch OFF: the wire and addressed reply prompts are byte-identical…"). New hashes, measured:
+  reply `51b41e792a53d8a9253002d687b3be46b346d1fa4656fde0e63254d101a54300`; addressed
+  `dc6b05a91cd89b52b6146f5f7babea81ad9bf4621f36d51a89ca6e6976c42503` (the addressed one is the actual
+  value after fixing the reply hash; with addressed.ts changed it may differ: re-measure). I did not edit
+  either file. Resume: Lead OKs the two paths (or does them), then run the full discord tests.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+- **What changed (visible effect):** a game-sheet reply prompt now says "This fact sheet is ONE game:
+  the game against <opponent>, played on the night of <weekday, month day>. Other games may have been
+  played that night. Never call these numbers "tonight" or "the night"…" instead of "The night: …".
+  New `WIRE_REPLY_RULES` rule 14 (scope). `replyFactsRequest('reply'|'addressed', item, night)` picks
+  the sheet; the Reply path uses it (game sheet for a game post). Night and week sheets are unchanged.
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/discord typecheck` pass; wire-replies
+  - addressed tests 70 pass, 0 fail (6 new "wire reply scope" tests); full `pnpm --filter @eanhl/discord
+test`: 2342 tests, 2341 pass, 1 FAIL = `memory-wiring.test.ts` golden hash (see Log; expected, file
+    outside my paths); prettier check pass on the 2 changed files.
+- **Tried, no gain:** none.
+- **Not done:** `addressed.ts` still builds its own sheet request (the addressed night-sheet part of the
+  fix is not live until it calls `replyFactsRequest`); `memory-wiring.test.ts` golden hashes not
+  re-pinned. Both need the Lead's OK (Log).
+- **Git state:** branch work/wire-reply-scope, code commit above, not rebased (main not moved by me);
+  typecheck and own tests pass, 1 outside test fails on purpose.
 
 ## Verifier result (Verifier fills)
 
