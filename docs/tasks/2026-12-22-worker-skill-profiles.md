@@ -59,7 +59,12 @@ decision is needed; a live write, deploy or anything irreversible comes next.
 
 - 2026-12-22 Lead5: task written from plan Part 1 (operator approval 12-21). Resume: a task agent takes it.
 - 2026-12-22 00:35 task agent: worktree made, install and builds OK. State = Running.
-  Resume: plan Task 1 (profile rules), failing tests first.
+- 2026-12-22 12:00 task agent: plan Task 1 done (`profile.ts`, 12 tests: the 11 of the plan and one random-players test).
+  Red first (no `profile.js`), then green. Mutation checks: wrong game weights, no pretend games, always
+  scale, no position mix of the opponents, form and arrow off by one: each makes a test fail. Found: the
+  plan's "points add up" passes even with wrong weights (the fit forces the total), so the test also checks
+  the rows BEFORE the fit (`plainPoints`) against the unclamped number. `pnpm --filter @eanhl/db test`: 501 pass.
+  Resume: plan Task 2 (table 0098 and queries), failing tests first.
 
 ## Report (task agent fills when state = Verify)
 
