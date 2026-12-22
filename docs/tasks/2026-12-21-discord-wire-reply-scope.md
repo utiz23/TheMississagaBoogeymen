@@ -1,6 +1,6 @@
 # Task: Wire replies call one game's numbers "tonight"
 
-- **State:** Running (Blocked: see Log; Report is filled)
+- **State:** Verify
 - **Lane:** Discord
 - **Risk:** low
 - **Slug:** wire-reply-scope (branch `work/wire-reply-scope`, worktree `.claude/worktrees/wire-reply-scope`)
@@ -77,24 +77,31 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
   `dc6b05a91cd89b52b6146f5f7babea81ad9bf4621f36d51a89ca6e6976c42503` (the addressed one is the actual
   value after fixing the reply hash; with addressed.ts changed it may differ: re-measure). I did not edit
   either file. Resume: Lead OKs the two paths (or does them), then run the full discord tests.
+- 2026-12-21 21:57 task agent: Lead OK received for both paths. Done: `addressed.ts` now asks
+  `replyFactsRequest('addressed', item, night)`; new test in `addressed.test.ts` (night sheet even when
+  the latest post has a matchId). `memory-wiring.test.ts` golden hashes re-pinned
+  (`GOLDEN.reply` `51b41e79…`, `GOLDEN.addressed` `dc6b05a9…`): the reply prompt changed on purpose
+  (one-game line replaces "The night:" for a game sheet); `addressed.ts` did not change the prompt, so
+  the hashes measured before and after are the same. Full discord tests 2343/2343, typecheck and
+  prettier pass. Resume: Lead verifies, merges (`--ff-only`), then the operator OKs a `discord` deploy.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):** a game-sheet reply prompt now says "This fact sheet is ONE game:
+- **What changed (visible effect):** an addressed message (a plain message that names a reporter) now
+  gets the NIGHT sheet, not the game sheet of the reporter's latest post. Also: a game-sheet reply prompt now says "This fact sheet is ONE game:
   the game against <opponent>, played on the night of <weekday, month day>. Other games may have been
   played that night. Never call these numbers "tonight" or "the night"…" instead of "The night: …".
   New `WIRE_REPLY_RULES` rule 14 (scope). `replyFactsRequest('reply'|'addressed', item, night)` picks
   the sheet; the Reply path uses it (game sheet for a game post). Night and week sheets are unchanged.
-- **How it was checked (commands, numbers):** typecheck pass; the wire-replies and addressed test
-  files: 70 pass, 0 fail (6 new "wire reply scope" tests); full discord test run: 2342 tests, 2341
-  pass, 1 FAIL = the `memory-wiring.test.ts` golden hash (see Log; expected, file outside my
-  paths); prettier check pass on the 2 changed code files.
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/discord typecheck` pass;
+  `pnpm --filter @eanhl/discord test`: 2343 tests, 2343 pass, 0 fail (7 new tests: 6 "wire reply
+  scope" in `wire-replies.test.ts`, 1 in `addressed.test.ts`); prettier check pass on all 5 changed
+  code files. The new addressed test failed before the `addressed.ts` change and passes after.
 - **Tried, no gain:** none.
-- **Not done:** `addressed.ts` still builds its own sheet request (the addressed night-sheet part of the
-  fix is not live until it calls `replyFactsRequest`); `memory-wiring.test.ts` golden hashes not
-  re-pinned. Both need the Lead's OK (Log).
-- **Git state:** branch work/wire-reply-scope, code commit above, not rebased (main not moved by me);
-  typecheck and own tests pass, 1 outside test fails on purpose.
+- **Not done:** no deploy (the operator's OK). The old model answer is not re-checked against a live
+  model: the tests prove the prompt and the sheet request, not the model's wording.
+- **Git state:** branch `work/wire-reply-scope`, on top of `main` 8f4c4995 (already an ancestor, so no
+  rebase needed); checks pass. Golden hashes re-pinned in `memory-wiring.test.ts` (reason in the Log).
 
 ## Verifier result (Verifier fills)
 
