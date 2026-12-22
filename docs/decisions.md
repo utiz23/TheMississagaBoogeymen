@@ -65,10 +65,10 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
-- 2026-12-21 · "keep version 1, deploy it tomorrow morning" → seven other weight mixes shown; version 1 stays. Live steps (backup, 0097, `worker`, fill-in of old games) on 12-22 in the morning.
-- 2026-12-19 · "approved, merge version 1 and start part 2" → recipe version 1 is locked, without a position correction. Centre is about 4 points harder than wing; the "How it works" page will say so.
 - 2026-12-21 · "approved, start part 1 after the deploy" → plan for the player-page Overall section approved; Part 1 (profile rules, table 0098, worker) starts after the 12-22 deploy. Live steps still need your OK.
 - 2026-12-21 · "keep EA ratings, write the design doc" → EA's ratings stay in version 1 (without them the number tracks winning less well and jumps more). Design for the player-page section written and approved: six tabs (Overview, Breakdown, Positions, Form, Compare, Team), point drop-downs, icons, the triangle; "Improve" replaced by "Form".
+- 2026-12-21 · "keep version 1, deploy it tomorrow morning" → seven other weight mixes shown; version 1 stays. Live steps (backup, 0097, `worker`, fill-in of old games) on 12-22 in the morning.
+- 2026-12-19 · "approved, merge version 1 and start part 2" → recipe version 1 is locked, without a position correction. Centre is about 4 points harder than wing; the "How it works" page will say so.
 - 2026-12-19 · "yes add the arrow and the how it works page" → both added to the Overall design, built with the pages. You read the page text before it goes live.
 - 2026-12-19 · "against the average for player page, team line for stats page" → Overall layouts picked: B on the player page, E on the Stats page. Built in a later step.
 - 2026-12-19 · "lets do a1, keep the contract number, ditch the contract year type tag, then add back in the win % / k3" → the card is picked: A1 front with cap hit and win %, K3 (two backs). [Wireframes](https://claude.ai/artifact/Fb82HxEksHWCzTFUJJWRgQ), last row. Built in a later step.
