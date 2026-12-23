@@ -1,6 +1,6 @@
 # Task: Overall section, part 2: the section on the player page
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Web (`apps/web/src/lib/overall/`, `apps/web/src/components/roster/overall/`, the player page)
 - **Risk:** medium (a new section on a public page; read-only, no database change)
 - **Slug:** overall-section (branch `work/overall-section`, worktree `.claude/worktrees/overall-section`)
@@ -68,3 +68,4 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 
 - 2026-12-23 Lead5: task written from plan Part 2 (operator approval 12-21; Part 1 live 03:19). Mock-up screenshots taken
   with Playwright from v10. No other branch changes the player page. Resume: a task agent takes it.
+- 2026-12-23 task agent: started. Worktree and branch from main 7d435b75. Resume: plan Task 4 (tests first).
