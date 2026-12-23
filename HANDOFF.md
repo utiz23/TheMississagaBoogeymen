@@ -143,10 +143,10 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 Lead: **Lead5** since 12-21 23:30; the next Lead updates the `docs/board.md` first line. Open questions: `docs/decisions.md`.
 
 1. **Media scenes LIVE since 12-18.** Off = `FO_MEDIA_MODE=off` + recreate `frontoffice`.
-2. **Operator (decisions page):** Q16 `web` deploy (Overall section + phone lineup fix, merged and previewed);
-   Q17 read the "How the Overall works" text (branch `work/overall-how-it-works`, merge after his OK); Q18 story
-   editor rollout (merged 12-23; backup, 0099, news/press/frontoffice/web in `log`, one game night, then `on`).
-   Also: Server Members Intent for Barlow; delete HE `.env.bak-2026-12-17-pre-db-roles`? Monthly HE check-up (H7).
+2. **LIVE 12-23:** `web` (Overall section, phone lineup fix, /overall page) and the story editor in `log` (0099;
+   `news`/`press`/`frontoffice`; reads #chel, posts nothing). After one game night the operator reads its list on
+   `/admin/press-box/memory` and decides `on`. Operator to-do: Server Members Intent for Barlow. Credit cycle resets
+   about the 16th; about $70 left to 01-16 (no spare).
 3. **LIVE 12-23 03:19:** Overall Part 1 (0098, `worker`, profiles). Joey note 17409 expired. Cast v2: finish after
    the story editor is live (same files). Next unbuilt Overall parts: Stats page ranking (E) and card A1/K3 need a
    short design with the operator. Rule from 12-23: no paid model call without his own OK.
