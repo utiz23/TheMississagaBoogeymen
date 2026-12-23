@@ -41,10 +41,11 @@ Morning list with plain-word summaries, exact steps, checks and the way back: [2
 
 ## 4. Can start when you say so
 
-| Item                                 | Size  | Note                                                                           |
-| ------------------------------------ | ----- | ------------------------------------------------------------------------------ |
-| Contribution Wheel hydration warning | small | Old warning in the browser console; no visible fault.                          |
-| Prettier red on 8 old files          | tiny  | `pnpm format:check` fails on old docs and 2 code files; no effect on the site. |
+| Item                                    | Size  | Note                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Story editor limit with a cheaper model | tiny  | The $0.50 night limit prices the model the editor asks for. If `STORY_EDITOR_MODEL` is set to a cheaper model and the server answers with a dearer one, a night can pass $0.50. Safe with the default (Opus). Fix: price the call at the dearest model the server can fall back to, or refuse a cheaper `STORY_EDITOR_MODEL`. Before anyone changes that setting. |
+| Contribution Wheel hydration warning    | small | Old warning in the browser console; no visible fault.                                                                                                                                                                                                                                                                                                             |
+| Prettier red on 8 old files             | tiny  | `pnpm format:check` fails on old docs and 2 code files; no effect on the site.                                                                                                                                                                                                                                                                                    |
 
 ## 5. Watch (no action now)
 
