@@ -158,8 +158,11 @@ export function LineupModuleRow({ slot, mode, isOpen, panelId, onToggle }: Lineu
       {/* Identity */}
       <span className="flex min-w-0 flex-col gap-[5px]">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          {/* The name must stop before the numbers. On a phone the column is
+              55–110px, so it takes two smaller lines there; both fit inside the
+              row's minimum height. */}
           <span
-            className={`whitespace-nowrap font-condensed text-[16px] font-black uppercase leading-none tracking-[0.03em] ${
+            className={`line-clamp-2 min-w-0 max-w-full font-condensed text-[16px] font-black uppercase leading-none tracking-[0.03em] [overflow-wrap:anywhere] max-sm:text-[12px] max-sm:leading-[1.05] max-sm:tracking-normal ${
               slot.human ? 'text-fg-1' : 'text-fg-4'
             }`}
           >
@@ -191,8 +194,10 @@ export function LineupModuleRow({ slot, mode, isOpen, panelId, onToggle }: Lineu
               ★
             </span>
           ) : null}
+          {/* Hidden on narrow screens, where it ran into the numbers; the
+              "EA AI · no tracked data" line below says the same. */}
           {!slot.human ? (
-            <span className="flex-none border border-dashed border-border px-[7px] py-0.5 font-condensed text-[12px] font-bold uppercase leading-none tracking-[0.14em] text-fg-4">
+            <span className="flex-none border border-dashed border-border px-[7px] py-0.5 font-condensed text-[12px] font-bold uppercase leading-none tracking-[0.14em] text-fg-4 max-md:hidden">
               No human dressed
             </span>
           ) : null}
