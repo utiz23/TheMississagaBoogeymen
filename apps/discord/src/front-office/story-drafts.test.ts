@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { DraftStatus, MemoryEventDraft, StoryDraft } from '@eanhl/db/news'
+import type { DraftStatus, MemoryEventDraft, PressLevel, StoryDraft } from '@eanhl/db/news'
 import type { ListDraftsArgs } from '@eanhl/db/queries'
 import type { StoryMessage } from '../memory/editor/post-reporter.ts'
+import type { EditorRosterEntry } from '../memory/editor/run.ts'
 import { FO_BOT_IDS, foTokenVar, loadFoConfig, type FoBotId, type FoConfig } from './config.ts'
 import type { FoDiscordOps } from './discord-ops.ts'
 import {
@@ -49,6 +50,22 @@ function draft(p: Partial<StoryDraft> = {}): StoryDraft {
   }
 }
 
+/** The roster: Stick (5) plays; Beev (9) is on "Leave me out". */
+const ROSTER: EditorRosterEntry[] = [
+  { playerId: 5, name: 'Stick', gamertag: 'StickHandler', nicknames: [], pressLevel: 'full' },
+  {
+    playerId: 9,
+    name: 'Beev',
+    gamertag: 'BeevTheBear',
+    nicknames: ['the bear'],
+    pressLevel: 'out',
+  },
+]
+const LEVELS = new Map<number, PressLevel>([
+  [5, 'full'],
+  [9, 'out'],
+])
+
 const FACT: MemoryEventDraft = {
   dedupeKey: 'story_fact:stick:suspended:2026-12-22b',
   kind: 'story_fact',
@@ -70,8 +87,16 @@ const FACT: MemoryEventDraft = {
 /** The draft table in memory, with the same compare-and-set as `setDraftStatus`. */
 function fakeDrafts(rows: StoryDraft[]) {
   const byId = new Map(rows.map((r) => [r.id, { ...r }]))
+  /** Writes that throw once each (a lost connection), by the target status of the move. */
+  const failNext: DraftStatus[] = []
   return {
     byId,
+    failNext,
+    getDraft: async (id: number): Promise<StoryDraft | null> => {
+      await Promise.resolve()
+      const d = byId.get(id)
+      return d === undefined ? null : { ...d }
+    },
     listDrafts: async (a: ListDraftsArgs): Promise<StoryDraft[]> => {
       await Promise.resolve()
       return [...byId.values()]
@@ -89,6 +114,11 @@ function fakeDrafts(rows: StoryDraft[]) {
       extra: { dmMessageId?: string; postedMessageId?: string } = {},
     ): Promise<boolean> => {
       await Promise.resolve()
+      const fail = failNext.indexOf(to)
+      if (fail >= 0 && from.includes(to)) {
+        failNext.splice(fail, 1)
+        throw new Error('connection lost')
+      }
       const d = byId.get(id)
       if (d === undefined || !from.includes(d.status)) return false
       d.status = to
@@ -105,9 +135,16 @@ function rig(rows: StoryDraft[], now = NOW) {
   const dms: { content: string; components: unknown[] }[] = []
   const facts: MemoryEventDraft[] = []
   const logs: string[] = []
+  const sleeps: number[] = []
   const deps = {
     listDrafts: store.listDrafts,
     setDraftStatus: store.setDraftStatus,
+    loadPressLevels: () => Promise.resolve(new Map(LEVELS)),
+    roster: () => Promise.resolve(ROSTER),
+    sleep: (ms: number) => {
+      sleeps.push(ms)
+      return Promise.resolve()
+    },
     postAs: async (bot: FoBotId, body: StoryMessage): Promise<string> => {
       await Promise.resolve()
       posts.push({ bot, body })
@@ -127,7 +164,7 @@ function rig(rows: StoryDraft[], now = NOW) {
       logs.push(m)
     },
   }
-  return { store, posts, dms, facts, logs, deps }
+  return { store, posts, dms, facts, logs, sleeps, deps }
 }
 
 /** The button deps with the reply captured. */
@@ -135,7 +172,7 @@ function buttonRig(rows: StoryDraft[]) {
   const store = fakeDrafts(rows)
   const replies: string[] = []
   const deps = {
-    listDrafts: store.listDrafts,
+    getDraft: store.getDraft,
     setDraftStatus: store.setDraftStatus,
     reply: async (text: string): Promise<void> => {
       await Promise.resolve()
@@ -298,7 +335,7 @@ void test('the story buttons route, also from a DM', async () => {
   }
   const b = buttonRig([draft({ id: 7 })])
   const handler = storyButtonHandler({
-    listDrafts: b.store.listDrafts,
+    getDraft: b.store.getDraft,
     setDraftStatus: b.store.setDraftStatus,
   })
   const route = createFoRouter({ deps, config, handlers: { ...noHandlers(), onStory: handler } })
@@ -345,4 +382,79 @@ void test('the DM to the operator: open the channel, then one message with butto
       body: { content: 'hello', allowed_mentions: { parse: [] }, components },
     },
   ])
+})
+
+void test('the DM id write is retried', async () => {
+  const r = rig([draft({ id: 7 })])
+  // The first waiting → waiting (the DM id) write throws; the second works.
+  r.store.failNext.push('waiting')
+  assert.equal(await foStoryDraftPass(r.deps), 1)
+  assert.equal(r.store.byId.get(7)?.dmMessageId, '700000000000000001')
+  assert.equal(r.sleeps.length, 1)
+  // The next pass finds the id: no second DM.
+  assert.equal(await foStoryDraftPass(r.deps), 0)
+  assert.equal(r.dms.length, 1)
+})
+
+void test('a left-out player gets no DM and no post', async () => {
+  const r = rig([
+    draft({ id: 1, body: 'Beev is done with this club.' }),
+    draft({ id: 2, factToSave: { ...FACT, subjectPlayerIds: [9] } }),
+    draft({ id: 3, status: 'queued', origin: 'auto', body: 'the bear sits. Ray' }),
+    draft({ id: 4 }),
+  ])
+  assert.equal(await foStoryDraftPass(r.deps), 1)
+  assert.equal(r.posts.length, 0)
+  assert.equal(r.dms.length, 1)
+  assert.ok(r.dms[0]?.components.length === 1)
+  for (const id of [1, 2, 3]) assert.equal(r.store.byId.get(id)?.status, 'skipped')
+  assert.equal(r.store.byId.get(4)?.dmMessageId, '700000000000000001')
+  assert.equal(r.logs.filter((l) => l.startsWith('[story] skipped: left out')).length, 3)
+})
+
+void test('a failed press-level read sends no DM and no post', async () => {
+  const r = rig([draft({ id: 7 }), draft({ id: 8, status: 'queued', origin: 'auto' })])
+  const failing = { ...r.deps, roster: () => Promise.reject(new Error('db down')) }
+  assert.equal(await foStoryDraftPass(failing), 0)
+  assert.equal(r.dms.length, 0)
+  assert.equal(r.posts.length, 0)
+  assert.equal(r.store.byId.get(7)?.dmMessageId, null)
+  assert.equal(r.store.byId.get(8)?.status, 'queued')
+  assert.ok(r.logs.some((l) => l.includes('db down')))
+})
+
+void test('an expired click on a swept draft says expired', async () => {
+  // The editor run already moved it to expired (its night ended).
+  const b = buttonRig([draft({ id: 7, status: 'expired' })])
+  await onFoStoryButton(b.deps, 'post', 7, GM, GM, NOW)
+  await onFoStoryButton(b.deps, 'skip', 7, GM, GM, NOW)
+  assert.deepEqual(b.replies, [STORY_EXPIRED_TEXT, STORY_EXPIRED_TEXT])
+  assert.equal(b.store.byId.get(7)?.status, 'expired')
+})
+
+void test('cook drafts get no DM', async () => {
+  // The GM gets those in the private /gm cook reply.
+  const r = rig([draft({ id: 7, origin: 'cook' }), draft({ id: 8, origin: 'tap' })])
+  assert.equal(await foStoryDraftPass(r.deps), 1)
+  assert.equal(r.dms.length, 1)
+  assert.ok(r.dms[0]?.content.includes('Story draft 8'))
+  assert.equal(r.store.byId.get(7)?.dmMessageId, null)
+  assert.equal(r.store.byId.get(7)?.status, 'waiting')
+})
+
+void test('no draft to send, no press-level read', async () => {
+  const r = rig([
+    draft({ id: 7, dmMessageId: '700000000000000009' }),
+    draft({ id: 8, status: 'posted' }),
+  ])
+  let reads = 0
+  const counted = {
+    ...r.deps,
+    loadPressLevels: () => {
+      reads++
+      return Promise.resolve(new Map(LEVELS))
+    },
+  }
+  assert.equal(await foStoryDraftPass(counted), 0)
+  assert.equal(reads, 0)
 })

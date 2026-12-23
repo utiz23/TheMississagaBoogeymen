@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { DraftStatus, MemoryEventDraft, ReporterId, StoryDraft } from '@eanhl/db/news'
+import type {
+  DraftStatus,
+  MemoryEventDraft,
+  PressLevel,
+  ReporterId,
+  StoryDraft,
+} from '@eanhl/db/news'
 import type { ListDraftsArgs } from '@eanhl/db/queries'
 import { sendBotMessage } from '../../bot-rest.ts'
 import {
@@ -9,6 +15,7 @@ import {
   reporterPostingOff,
   type StoryMessage,
 } from './post-reporter.ts'
+import type { EditorRosterEntry } from './run.ts'
 
 // 21:00 Edmonton on 2026-12-22: night 2026-12-22, it ends 2026-12-23 06:00 Edmonton (13:00Z).
 const NOW = new Date('2026-12-23T04:00:00Z')
@@ -33,6 +40,22 @@ function draft(p: Partial<StoryDraft> = {}): StoryDraft {
   }
 }
 
+/** The roster: Stick (5) plays; Beev (9) is on "Leave me out". */
+const ROSTER: EditorRosterEntry[] = [
+  { playerId: 5, name: 'Stick', gamertag: 'StickHandler', nicknames: [], pressLevel: 'full' },
+  {
+    playerId: 9,
+    name: 'Beev',
+    gamertag: 'BeevTheBear',
+    nicknames: ['the bear'],
+    pressLevel: 'out',
+  },
+]
+const LEVELS = new Map<number, PressLevel>([
+  [5, 'full'],
+  [9, 'out'],
+])
+
 const FACT: MemoryEventDraft = {
   dedupeKey: 'story_fact:stick:suspended:2026-12-22',
   kind: 'story_fact',
@@ -55,9 +78,12 @@ const FACT: MemoryEventDraft = {
 function fakeDrafts(rows: StoryDraft[]) {
   const byId = new Map(rows.map((r) => [r.id, { ...r }]))
   const moves: { id: number; from: DraftStatus[]; to: DraftStatus }[] = []
+  /** Writes that throw once each (a lost connection), by the target status of the move. */
+  const failNext: DraftStatus[] = []
   return {
     byId,
     moves,
+    failNext,
     listDrafts: async (a: ListDraftsArgs): Promise<StoryDraft[]> => {
       await Promise.resolve()
       return [...byId.values()]
@@ -75,6 +101,11 @@ function fakeDrafts(rows: StoryDraft[]) {
       extra: { dmMessageId?: string; postedMessageId?: string } = {},
     ): Promise<boolean> => {
       await Promise.resolve()
+      const fail = failNext.indexOf(to)
+      if (fail >= 0 && from.includes(to)) {
+        failNext.splice(fail, 1)
+        throw new Error('connection lost')
+      }
       const d = byId.get(id)
       if (d === undefined || !from.includes(d.status)) return false
       moves.push({ id, from, to })
@@ -91,10 +122,17 @@ function rig(rows: StoryDraft[], now = NOW) {
   const sent: { reporter: ReporterId; body: StoryMessage }[] = []
   const facts: MemoryEventDraft[] = []
   const logs: string[] = []
+  const sleeps: number[] = []
   let n = 0
   const deps = {
     listDrafts: store.listDrafts,
     setDraftStatus: store.setDraftStatus,
+    loadPressLevels: () => Promise.resolve(new Map(LEVELS)),
+    roster: () => Promise.resolve(ROSTER),
+    sleep: (ms: number) => {
+      sleeps.push(ms)
+      return Promise.resolve()
+    },
     send: async (reporter: ReporterId, body: StoryMessage): Promise<string> => {
       await Promise.resolve()
       sent.push({ reporter, body })
@@ -110,7 +148,7 @@ function rig(rows: StoryDraft[], now = NOW) {
       logs.push(m)
     },
   }
-  return { store, sent, facts, logs, deps }
+  return { store, sent, facts, logs, sleeps, deps }
 }
 
 void test('a reply post has no pings', async () => {
@@ -234,4 +272,52 @@ void test('a broken store never throws into the news loop', async () => {
   })
   assert.equal(posted, 0)
   assert.ok(r.logs.some((l) => l.includes('db down')))
+})
+
+void test('the message id write is retried', async () => {
+  const r = rig([draft({ id: 4 })])
+  // The first posted → posted (the id) write throws; the second works.
+  r.store.failNext.push('posted')
+  assert.equal(await postReporterDrafts(r.deps), 1)
+  assert.equal(r.store.byId.get(4)?.postedMessageId, '900000000000000001')
+  assert.equal(r.sleeps.length, 1)
+  assert.equal(r.sent.length, 1)
+})
+
+void test('a left-out player is never posted', async () => {
+  const r = rig([
+    // The fact it saves is about Beev.
+    draft({ id: 1, factToSave: { ...FACT, subjectPlayerIds: [9] } }),
+    // The text names Beev by a nickname, any case.
+    draft({ id: 2, body: 'Word is The Bear is back next week.' }),
+    // The text names his gamertag.
+    draft({ id: 3, status: 'approved', body: 'BeevTheBear again?' }),
+    // A word that only contains a name is not that name.
+    draft({ id: 4, body: 'Beevers and bears. Stick sits.' }),
+  ])
+  assert.equal(await postReporterDrafts(r.deps), 1)
+  assert.deepEqual(
+    r.sent.map((s) => s.body.content),
+    ['Beevers and bears. Stick sits.'],
+  )
+  for (const id of [1, 2, 3]) assert.equal(r.store.byId.get(id)?.status, 'skipped')
+  assert.deepEqual(r.facts, [])
+  assert.equal(r.logs.filter((l) => l.startsWith('[story] skipped: left out')).length, 3)
+})
+
+void test('a failed press-level read sends nothing', async () => {
+  const r = rig([draft({ id: 1 })])
+  const posted = await postReporterDrafts({
+    ...r.deps,
+    loadPressLevels: () => Promise.reject(new Error('db down')),
+  })
+  assert.equal(posted, 0)
+  assert.equal(r.sent.length, 0)
+  assert.equal(r.store.byId.get(1)?.status, 'queued')
+  const roster = await postReporterDrafts({
+    ...r.deps,
+    roster: () => Promise.reject(new Error('db down')),
+  })
+  assert.equal(roster, 0)
+  assert.equal(r.sent.length, 0)
 })

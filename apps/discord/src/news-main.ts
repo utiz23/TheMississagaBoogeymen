@@ -130,6 +130,15 @@ async function main(): Promise<void> {
           postReporterDrafts({
             listDrafts: (a) => q.listDrafts(a),
             setDraftStatus: (id, from, to, extra) => q.setDraftStatus(id, from, to, extra),
+            loadPressLevels: (ids) => q.loadPressLevels(ids),
+            roster: async () =>
+              (await q.listPressRoster()).map((r) => ({
+                playerId: r.playerId,
+                name: r.name,
+                gamertag: r.gamertag,
+                nicknames: r.aliases,
+                pressLevel: r.pressLevel,
+              })),
             send: (reporter, body) => {
               const token = bots.tokens[reporter]
               if (token.trim() === '') return Promise.reject(new Error(`no token for ${reporter}`))

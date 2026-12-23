@@ -209,13 +209,25 @@ runFoService({
         listDrafts: storyQ.listDrafts,
         setDraftStatus: storyQ.setDraftStatus,
       }
-      onStory = storyButtonHandler(storyDrafts)
+      onStory = storyButtonHandler({
+        getDraft: (id) => storyQ.getDraft(id),
+        setDraftStatus: storyQ.setDraftStatus,
+      })
       const storyMode = storyEditorMode(process.env)
       if (storyMode === 'on') {
         const dmOperator = restDmOperator(config.tokens.ray, config.gmUserId)
         story = () =>
           foStoryDraftPass({
             ...storyDrafts,
+            loadPressLevels: (ids) => storyQ.loadPressLevels(ids),
+            roster: async () =>
+              (await storyQ.listPressRoster()).map((r) => ({
+                playerId: r.playerId,
+                name: r.name,
+                gamertag: r.gamertag,
+                nicknames: r.aliases,
+                pressLevel: r.pressLevel,
+              })),
             postAs: (bot, body) => deps.ops.send(bot, config.channelId, body),
             dmOperator,
             saveFact: async (e) => {

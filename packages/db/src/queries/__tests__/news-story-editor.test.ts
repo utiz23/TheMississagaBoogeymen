@@ -233,6 +233,36 @@ void test('listDrafts: the statuses, and the author kind and night when given', 
   assert.deepEqual(none.calls, [])
 })
 
+void test('getDraft: one draft by id, whatever its status, or null', async () => {
+  const { text, params } = sqlOf(q.getDraftQuery(db, 7))
+  assert.ok(text.includes('where "news_story_drafts"."id" = $1'))
+  assert.ok(!text.includes('"status" in'))
+  assert.equal(params[0], 7)
+  const at = new Date('2026-12-23T03:00:00Z')
+  const row = {
+    id: '7',
+    night: '2026-12-22',
+    origin: 'tap',
+    status: 'expired',
+    authorKind: 'reporter',
+    authorId: 'barlow',
+    body: 'b',
+    replyToMessageId: null,
+    groupKey: null,
+    factToSave: null,
+    why: 'w',
+    dmMessageId: '5',
+    postedMessageId: null,
+    createdAt: at,
+  }
+  const fake = fakeConn([[row], []])
+  const d = await q.getDraft(7, fake.conn)
+  assert.equal(d?.id, 7)
+  assert.equal(d?.status, 'expired')
+  assert.deepEqual(d?.author, { kind: 'reporter', id: 'barlow' })
+  assert.equal(await q.getDraft(8, fake.conn), null)
+})
+
 void test('listPostedMessageIds: posted rows with a message id in the last N days', async () => {
   const { text, params } = sqlOf(q.listPostedMessageIdsQuery(db, 7))
   assert.ok(text.includes('"news_story_drafts"."status" = $'))

@@ -7,26 +7,35 @@
 //   draft, this service an approved front-office draft, in their next loop); Skip = `skipped`.
 //   Only the GM may click; a draft of an ended night says "expired".
 //
-// One DM per draft, never a reminder: the DM's id is saved on the draft (waiting → waiting) and a
-// draft with a DM id is never sent again. A failed DM saves the id `failed`: it is not tried again
-// (a send with an unknown outcome may have arrived). The Press Box still lists the draft.
+// One DM per draft, never a reminder: the DM's id is saved on the draft (waiting → waiting, tried up
+// to 3 times) and a draft with a DM id is never sent again. A failed DM saves the id `failed`: it is
+// not tried again (a send with an unknown outcome may have arrived). The Press Box still lists the
+// draft. Cook drafts (`/gm cook`) get no DM: the GM sees them in the private cook reply.
+// "Leave me out" is checked again before each post and each DM (post-reporter.ts): a draft about or
+// naming an `out` player moves to `skipped`; when the press levels cannot be read, nothing is sent.
 // Nothing here runs unless `STORY_EDITOR=on` (front-office-main.ts). No log line holds draft text.
-import {
-  REPORTERS,
-  draftExpired,
-  type DraftStatus,
-  type MemoryEventDraft,
-  type StoryDraft,
-} from '@eanhl/db/news'
-import type { ListDraftsArgs } from '@eanhl/db/queries'
+//
+// Lead follow-up: the pass is a front-office poll step, and a step must name one of the service's
+// switches (`FoPassStep.needs` in service.ts, outside this task's "May edit"). It uses `talks_on`:
+// with talks OFF the front-office drafts and the DMs wait (approved reporter drafts still post from
+// the news service).
+import { REPORTERS, draftExpired, type DraftStatus, type StoryDraft } from '@eanhl/db/news'
 import { sendBotMessage } from '../bot-rest.ts'
-import { postDraftsOf, type StoryMessage } from '../memory/editor/post-reporter.ts'
+import {
+  draftLeavesOut,
+  loadLeftOut,
+  postDraftsOf,
+  retryWrite,
+  type DraftPostDeps,
+  type LeftOut,
+  type StoryMessage,
+} from '../memory/editor/post-reporter.ts'
 import type { FoBotId } from './config.ts'
 import type { FoCtx, FoReply, FoRoute } from './gateway.ts'
 
 export const STORY_GM_ONLY_TEXT = 'GM only.'
 export const STORY_EXPIRED_TEXT = 'This draft has expired. Nothing was posted.'
-export const STORY_GONE_TEXT = 'This draft was already handled, or it has expired.'
+export const STORY_GONE_TEXT = 'This draft was already handled.'
 export const STORY_APPROVED_TEXT = 'Approved. It posts in the next few minutes.'
 export const STORY_SKIPPED_TEXT = 'Skipped. Nothing was posted.'
 
@@ -98,21 +107,11 @@ export function storyDmText(d: StoryDraft): string {
   return `${head}\n\n${body}\n\n${why}\n${end}`
 }
 
-export interface FoStoryPassDeps {
-  listDrafts(args: ListDraftsArgs): Promise<StoryDraft[]>
-  setDraftStatus(
-    id: number,
-    from: DraftStatus[],
-    to: DraftStatus,
-    extra?: { dmMessageId?: string; postedMessageId?: string },
-  ): Promise<boolean>
+export interface FoStoryPassDeps extends DraftPostDeps {
   /** Post as a front-office bot in the front-office channel; returns the message id. */
   postAs(bot: FoBotId, body: StoryMessage): Promise<string>
   /** One DM to the GM from Ray; returns the message id. */
   dmOperator(content: string, components: unknown[]): Promise<string>
-  saveFact(e: MemoryEventDraft): Promise<void>
-  now(): Date
-  log(m: string): void
 }
 
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -122,10 +121,19 @@ const reason = (err: unknown): string => (err instanceof Error ? err.message : S
  * the number of messages sent (posts and DMs). Never throws.
  */
 export async function foStoryDraftPass(deps: FoStoryPassDeps): Promise<number> {
-  let sent = await postDraftsOf(deps, 'fo', (d) => (body) => {
-    if (d.author.kind !== 'fo') return Promise.reject(new Error('not a front-office draft'))
-    return deps.postAs(d.author.id, body)
-  })
+  // One "Leave me out" read for the whole pass, made only when there is something to send; a failed
+  // read sends nothing (fail closed).
+  let outRead: Promise<LeftOut> | null = null
+  const out = (): Promise<LeftOut> => (outRead ??= loadLeftOut(deps))
+  let sent = await postDraftsOf(
+    deps,
+    'fo',
+    (d) => (body) => {
+      if (d.author.kind !== 'fo') return Promise.reject(new Error('not a front-office draft'))
+      return deps.postAs(d.author.id, body)
+    },
+    out,
+  )
   let waiting: StoryDraft[]
   try {
     waiting = await deps.listDrafts({ statuses: ['waiting'] })
@@ -133,12 +141,28 @@ export async function foStoryDraftPass(deps: FoStoryPassDeps): Promise<number> {
     deps.log(`[story] DMs: drafts not read (${reason(err)})`)
     return sent
   }
+  waiting = waiting.filter(
+    (d) => d.status === 'waiting' && d.dmMessageId === null && d.origin !== 'cook',
+  )
+  if (waiting.length === 0) return sent
+  let leftOut: LeftOut
+  try {
+    leftOut = await out()
+  } catch (err: unknown) {
+    deps.log(`[story] DMs: press levels not read (${reason(err)}); nothing sent this pass`)
+    return sent
+  }
   for (const d of waiting) {
-    if (d.status !== 'waiting' || d.dmMessageId !== null) continue
     const id = String(d.id)
     try {
       if (draftExpired(d, deps.now())) {
         await deps.setDraftStatus(d.id, ['waiting'], 'expired')
+        continue
+      }
+      if (draftLeavesOut(d, leftOut)) {
+        if (await deps.setDraftStatus(d.id, ['waiting'], 'skipped')) {
+          deps.log(`[story] skipped: left out (draft ${id}, no DM)`)
+        }
         continue
       }
       let dmId: string
@@ -150,7 +174,10 @@ export async function foStoryDraftPass(deps: FoStoryPassDeps): Promise<number> {
       }
       // waiting → waiting with the DM id: a second pass never DMs it again. A click that came
       // first (approved, skipped) is kept: then the id is not saved, and the draft no longer waits.
-      await deps.setDraftStatus(d.id, ['waiting'], 'waiting', { dmMessageId: dmId })
+      await retryWrite(
+        () => deps.setDraftStatus(d.id, ['waiting'], 'waiting', { dmMessageId: dmId }),
+        deps.sleep,
+      )
       if (dmId !== DM_FAILED) {
         sent++
         deps.log(`[story] draft ${id}: DM sent to the GM`)
@@ -163,13 +190,15 @@ export async function foStoryDraftPass(deps: FoStoryPassDeps): Promise<number> {
 }
 
 export interface FoStoryButtonDeps {
-  listDrafts(args: ListDraftsArgs): Promise<StoryDraft[]>
+  /** One draft by id, whatever its status. */
+  getDraft(id: number): Promise<StoryDraft | null>
   setDraftStatus(id: number, from: DraftStatus[], to: DraftStatus): Promise<boolean>
 }
 
 /**
- * A Post or Skip click. Only the GM; a draft that no longer waits changes nothing; a draft of an
- * ended night becomes `expired`. Post = `waiting → approved`, Skip = `waiting → skipped`.
+ * A Post or Skip click. Only the GM. An expired draft (swept already, or its night has ended) says
+ * "expired" (a waiting one becomes `expired`); any other draft that no longer waits changes
+ * nothing. Post = `waiting → approved`, Skip = `waiting → skipped`.
  */
 export async function onFoStoryButton(
   deps: FoStoryButtonDeps & { reply(text: string): Promise<void> },
@@ -183,8 +212,16 @@ export async function onFoStoryButton(
     await deps.reply(STORY_GM_ONLY_TEXT)
     return
   }
-  const d = (await deps.listDrafts({ statuses: ['waiting'] })).find((x) => x.id === draftId)
-  if (d === undefined) {
+  const d = await deps.getDraft(draftId)
+  if (d === null) {
+    await deps.reply(STORY_GONE_TEXT)
+    return
+  }
+  if (d.status === 'expired') {
+    await deps.reply(STORY_EXPIRED_TEXT)
+    return
+  }
+  if (d.status !== 'waiting') {
     await deps.reply(STORY_GONE_TEXT)
     return
   }

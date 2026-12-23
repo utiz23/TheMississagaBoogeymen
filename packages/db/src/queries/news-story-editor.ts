@@ -281,25 +281,30 @@ export interface ListDraftsArgs {
   night?: string
 }
 
+function draftColumns() {
+  const t = newsStoryDrafts
+  return {
+    id: t.id,
+    night: t.night,
+    origin: t.origin,
+    status: t.status,
+    authorKind: t.authorKind,
+    authorId: t.authorId,
+    body: t.body,
+    replyToMessageId: t.replyToMessageId,
+    groupKey: t.groupKey,
+    factToSave: t.factToSave,
+    why: t.why,
+    dmMessageId: t.dmMessageId,
+    postedMessageId: t.postedMessageId,
+    createdAt: t.createdAt,
+  }
+}
+
 export function listDraftsQuery(conn: StoryEditorDb, args: ListDraftsArgs) {
   const t = newsStoryDrafts
   return conn
-    .select({
-      id: t.id,
-      night: t.night,
-      origin: t.origin,
-      status: t.status,
-      authorKind: t.authorKind,
-      authorId: t.authorId,
-      body: t.body,
-      replyToMessageId: t.replyToMessageId,
-      groupKey: t.groupKey,
-      factToSave: t.factToSave,
-      why: t.why,
-      dmMessageId: t.dmMessageId,
-      postedMessageId: t.postedMessageId,
-      createdAt: t.createdAt,
-    })
+    .select(draftColumns())
     .from(t)
     .where(
       and(
@@ -319,6 +324,18 @@ export async function listDrafts(
   if (args.statuses.length === 0) return []
   const rows = (await listDraftsQuery(conn, args)) as DraftRow[]
   return rows.map(draftFromRow)
+}
+
+export function getDraftQuery(conn: StoryEditorDb, id: number) {
+  const t = newsStoryDrafts
+  return conn.select(draftColumns()).from(t).where(eq(t.id, id)).limit(1)
+}
+
+/** One draft by id, whatever its status (a Post or Skip click); null when there is none. */
+export async function getDraft(id: number, conn: StoryEditorDb = db): Promise<StoryDraft | null> {
+  const rows = (await getDraftQuery(conn, id)) as DraftRow[]
+  const r = rows[0]
+  return r === undefined ? null : draftFromRow(r)
 }
 
 export function setDraftStatusQuery(
