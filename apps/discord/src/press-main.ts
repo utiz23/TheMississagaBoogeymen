@@ -15,6 +15,7 @@
  * `/recap` is registered; anything else = off), NIGHT_CALL_CHECK (`log` or `on` = write the call state
  * of the latest game about once a minute; anything else = off).
  */
+import { loadPressCook } from './memory/editor/press-cook.ts'
 import { loadPressConfig } from './press/config.ts'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -68,13 +69,14 @@ async function main(): Promise<void> {
   // `/recap` (the night card) needs the database port only while its switch is on.
   const recap =
     config.nightCard === true ? (await import('./press/recap-db.ts')).dbRecapPort : undefined
-  const { pressCookDeps } = await import('./memory/editor/db-store.ts')
+  // `/gm cook`: a failed import or build logs one line; the router then starts without `cook`.
+  const cook = await loadPressCook(deps, config, process.env, log)
   const route = createRouter({
     deps,
     config,
-    cook: pressCookDeps(deps, config, process.env),
     log,
     debug,
+    ...(cook === undefined ? {} : { cook }),
     ...(recap === undefined ? {} : { recap }),
   })
   const clients = await startClients(config, log)
