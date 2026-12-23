@@ -16,7 +16,8 @@
  * PRESS_* channel IDs) instead of the webhook (news/delivery.ts). STORY_EDITOR (`off` default, `log`,
  * `on`): the story editor reads #chel inside the memory pass (needs NEWS_MEMORY_PASS=1 and
  * PRESS_MODE=live: Barlow's token reads); STORY_FO_BOT_IDS (`ray=<id>,bunk=<id>,...`) names the
- * front-office bots so their posts count as story facts.
+ * front-office bots so their posts count as story facts. With STORY_EDITOR=on (and NEWS_DRY_RUN=0,
+ * PRESS_MODE=live) each loop posts the queued and approved reporter drafts as their bots.
  */
 import { nightCallMode } from './config.ts'
 import { loadNewsConfig } from './news/config.ts'
@@ -107,6 +108,46 @@ async function main(): Promise<void> {
     }
   }
 
+  // Story editor posts (plan Task 7): each loop, the queued and approved reporter drafts go out as
+  // their bots. Only with STORY_EDITOR=on, the desk out of test mode and the reporter bots: `log`
+  // and a desk in test mode post nothing and leave the rows as they are.
+  let postStoryDrafts: (() => Promise<number>) | undefined
+  if (editorMode !== 'off') {
+    try {
+      const { postReporterDrafts, reporterPostingOff } =
+        await import('./memory/editor/post-reporter.ts')
+      const off = reporterPostingOff({
+        mode: editorMode,
+        dryRun: config.dryRun,
+        hasBots: config.bots !== null,
+      })
+      if (off !== null) log(`story posts: off (${off})`)
+      else if (config.bots !== null) {
+        const bots = config.bots
+        const q = await import('@eanhl/db/queries')
+        const { sendBotMessage } = await import('./bot-rest.ts')
+        postStoryDrafts = () =>
+          postReporterDrafts({
+            listDrafts: (a) => q.listDrafts(a),
+            setDraftStatus: (id, from, to, extra) => q.setDraftStatus(id, from, to, extra),
+            send: (reporter, body) => {
+              const token = bots.tokens[reporter]
+              if (token.trim() === '') return Promise.reject(new Error(`no token for ${reporter}`))
+              return sendBotMessage(token, bots.channelId, body)
+            },
+            saveFact: async (e) => {
+              await q.insertMemoryEvents([e])
+            },
+            now: () => new Date(),
+            log,
+          })
+        log('story posts: on')
+      }
+    } catch (err: unknown) {
+      log(`story posts: off (setup failed: ${err instanceof Error ? err.message : String(err)})`)
+    }
+  }
+
   for (;;) {
     const start = Date.now()
     try {
@@ -160,6 +201,14 @@ async function main(): Promise<void> {
         })
       } catch (err: unknown) {
         log(`memory pass error: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+    // After the memory pass: the drafts its editor run just queued go out in the same loop.
+    if (postStoryDrafts !== undefined) {
+      try {
+        await postStoryDrafts()
+      } catch (err: unknown) {
+        log(`story posts error: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
     await sleep(Math.max(0, config.pollIntervalMs - (Date.now() - start)))

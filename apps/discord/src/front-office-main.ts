@@ -15,6 +15,8 @@
  * write-ups; without it Ray and Hal still post and Barlow is skipped with one log line).
  * Media scenes (task press-fo-media): FO_MEDIA_MODE (`off` unless `trial` or `live`; live needs
  * FO_MODE=live) and the reporters' PRESS_TOKEN_* (a reporter without a token never asks).
+ * Story editor (plan Task 7): STORY_EDITOR (`on` only: post the front-office drafts and DM the GM
+ * the waiting drafts with Post and Skip; `off` and `log` send nothing). Runs while talks are ON.
  */
 import type { FoSettings } from '@eanhl/db/front-office'
 import {
@@ -24,6 +26,7 @@ import {
   type Announcer,
 } from './front-office/announce.ts'
 import type { GoalsRuntime } from './front-office/goals-wire.ts'
+import type { FoHandlers } from './front-office/gateway.ts'
 import { createDeadlineStep, type DeadlineDeps } from './front-office/deadline.ts'
 import { createGoalPassStep, scoreOpenGoalsAt } from './front-office/goals-pass.ts'
 import {
@@ -64,6 +67,8 @@ let deadline: DeadlineDeps | null = null
 let ready: ReadyRuntime | null = null
 // Set once the Discord side has started, when FO_MEDIA_MODE is trial or live: media scenes.
 let media: MediaRuntime | null = null
+// Set once the Discord side has started, when STORY_EDITOR=on: the story drafts pass.
+let story: (() => Promise<number>) | null = null
 
 runFoService({
   env: process.env,
@@ -81,6 +86,7 @@ runFoService({
     ...announceSteps(() => announcer),
     readyStep(() => ready),
     mediaStep(() => media),
+    { name: 'story', needs: 'talksOn', run: () => story?.() ?? Promise.resolve() },
   ],
   // Imported after the config check so a misconfigured host never opens a DB pool.
   loadStore: async (config, onSettingsError) => {
@@ -190,6 +196,41 @@ runFoService({
     } else if (config.media !== undefined && config.media.problems.length > 0) {
       log(`[frontoffice] media scenes off: ${config.media.problems.join('; ')}`)
     }
+    // Story editor drafts (plan Task 7): the buttons always answer (an old DM still works); the
+    // pass (posts and DMs) runs only with STORY_EDITOR=on. A setup failure turns them off and never
+    // stops the rest of the front office from starting.
+    let onStory: FoHandlers['onStory']
+    try {
+      const storyQ = await import('@eanhl/db/queries')
+      const { foStoryDraftPass, restDmOperator, storyButtonHandler } =
+        await import('./front-office/story-drafts.ts')
+      const { storyEditorMode } = await import('./memory/editor/run.ts')
+      const storyDrafts = {
+        listDrafts: storyQ.listDrafts,
+        setDraftStatus: storyQ.setDraftStatus,
+      }
+      onStory = storyButtonHandler(storyDrafts)
+      const storyMode = storyEditorMode(process.env)
+      if (storyMode === 'on') {
+        const dmOperator = restDmOperator(config.tokens.ray, config.gmUserId)
+        story = () =>
+          foStoryDraftPass({
+            ...storyDrafts,
+            postAs: (bot, body) => deps.ops.send(bot, config.channelId, body),
+            dmOperator,
+            saveFact: async (e) => {
+              await storyQ.insertMemoryEvents([e])
+            },
+            now: deps.now,
+            log,
+          })
+        log('[frontoffice] story drafts on')
+      } else if (storyMode === 'log') {
+        log('[frontoffice] story drafts: log mode, nothing posts and no DM')
+      }
+    } catch (err: unknown) {
+      log(`[frontoffice] story drafts: off (setup failed: ${reason(err)})`)
+    }
     const route = gateway.createFoRouter({
       deps,
       config,
@@ -202,6 +243,7 @@ runFoService({
         onMedia: async (ctx, options) => ({
           text: media === null ? MEDIA_OFF_TEXT : await media.onCommand(ctx.userId, options),
         }),
+        ...(onStory === undefined ? {} : { onStory }),
       },
     })
     const clients = await gateway.startFoClients(config, log)

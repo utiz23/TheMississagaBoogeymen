@@ -58,6 +58,7 @@ export type FoRoute =
   | { kind: 'pick'; talkId: number; seq: number; seasons: number }
   | { kind: 'goal'; goalId: number }
   | { kind: 'dot'; playerId: number }
+  | { kind: 'story'; action: 'post' | 'skip'; draftId: number }
 
 const ID_RE = /^[1-9][0-9]{0,14}$/
 const VERSION_RE = /^[1-9][0-9]{0,5}$/
@@ -68,7 +69,8 @@ const SEASONS_RE = /^[1-7]$/
  * `fo:menu:<open|dot|check|agent>`, `fo:accept:<talk>:<version>:<hash8>` or
  * `fo:notyet:<talk>:<version>`, `fo:pick:<talk>:<options post number>:<seasons>` (one of the two deals
  * of an offer post), `fo:goal:<goal id>` (a goal's Accept) or `fo:dot:<player>` (a
- * teammate button of "Ask Dot"); anything else is null (never a guess).
+ * teammate button of "Ask Dot") or `fo:story:<post|skip>:<draft>` (a story draft's DM button);
+ * anything else is null (never a guess).
  */
 export function routeFoCustomId(customId: string): FoRoute | null {
   const parts = customId.split(':')
@@ -99,6 +101,12 @@ export function routeFoCustomId(customId: string): FoRoute | null {
     if (rest.length !== 3 || !ID_RE.test(talk) || !VERSION_RE.test(seq)) return null
     if (!SEASONS_RE.test(seasons)) return null
     return { kind, talkId: Number(talk), seq: Number(seq), seasons: Number(seasons) }
+  }
+  if (kind === 'story') {
+    const [action = '', draft = ''] = rest
+    if (rest.length !== 2 || !ID_RE.test(draft)) return null
+    if (action !== 'post' && action !== 'skip') return null
+    return { kind, action, draftId: Number(draft) }
   }
   if (kind === 'goal') {
     const [goal = ''] = rest
@@ -277,6 +285,8 @@ export interface FoHandlers {
   onDotPick?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'dot' }>): Promise<FoReply>
   /** `/media` (task press-fo-media): the GM's scene. Its own switch (`FO_MEDIA_MODE`), not `talks_on`. */
   onMedia?(ctx: FoCtx, options: Readonly<Record<string, string>>): Promise<FoReply>
+  /** A story draft's Post or Skip (story-drafts.ts). Sent in a DM: the handler checks the GM itself. */
+  onStory?(ctx: FoCtx, route: Extract<FoRoute, { kind: 'story' }>): Promise<FoReply>
 }
 
 export const SKELETON_HANDLERS: FoHandlers = {
@@ -335,6 +345,8 @@ export function createFoRouter(args: {
      * `none`: the command has its own switch (`/media`: `FO_MEDIA_MODE`).
      */
     needs?: 'goalsOn' | 'none'
+    /** The handler checks who may use it (a DM has no guild): no access check here. */
+    ownAccess?: true
     run: (ctx: FoCtx) => Promise<FoReply>
   }
   function plan(input: FoInteractionInput): Plan | null {
@@ -380,6 +392,14 @@ export function createFoRouter(args: {
               ? Promise.resolve({ text: NOT_OPEN_TEXT })
               : h.onGoalAccept(ctx, r),
         }
+      case 'story':
+        return {
+          kind: `story ${r.action}`,
+          needs: 'none',
+          ownAccess: true,
+          run: (ctx) =>
+            h.onStory === undefined ? Promise.resolve({ text: NOT_OPEN_TEXT }) : h.onStory(ctx, r),
+        }
       case 'dot':
         return {
           kind: 'dot',
@@ -409,7 +429,7 @@ export function createFoRouter(args: {
     try {
       await port.deferReply()
       deferred = true
-      const access = accessOf(config, input)
+      const access = p.ownAccess === true ? 'ok' : accessOf(config, input)
       if (access !== 'ok') {
         const text = access === 'trial_gm_only' ? TRIAL_TEXT : MEMBERS_TEXT
         deps.log(`[frontoffice] interaction ${p.kind}: refused (${access})`)
