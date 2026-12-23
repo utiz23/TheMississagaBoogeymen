@@ -1,6 +1,9 @@
 import {
   getClaimSwitches,
+  getEditorState,
   getMemoryToWriters,
+  listDrafts,
+  listEditorItems,
   listMemoryEvents,
   listMemoryStorylines,
   listPressBoxAudit,
@@ -29,8 +32,15 @@ import {
   type ClaimRow,
   type JournalFilters,
 } from '../memory-data'
+import {
+  STORY_EDITOR_MISSING_TEXT,
+  loadStoryEditor,
+  withStoryEditor,
+  type StoryEditorReads,
+  type StoryEditorView,
+} from './story-editor-data'
 
-export type { ClaimRow }
+export type { ClaimRow, StoryEditorView }
 
 /**
  * The reads of the Press Box memory page (bot memory, step 1). Read only. Every part fails soft:
@@ -85,6 +95,16 @@ export interface MemoryPageData {
   claimSwitches: { extract: boolean; toWriters: boolean }
   /** Players an event may be about: the roster minus "Leave me out". */
   eventPlayers: { playerId: number; name: string }[]
+  /** The Story editor section (spec 5.7); a short note when migration 0099 is not applied. */
+  storyEditor: StoryEditorView
+}
+
+/** The real reads of the Story editor section (they fail soft in `loadStoryEditor`). */
+const storyReads: StoryEditorReads = {
+  listEditorItems: (sinceNights, now) => listEditorItems(sinceNights, now),
+  listDrafts: (args) => listDrafts(args),
+  getEditorState: () => getEditorState(),
+  loadDisplayNames: (ids) => loadDisplayNames(ids),
 }
 
 const soft = async <T>(p: Promise<T>): Promise<T | null> => {
@@ -106,7 +126,7 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
   ])
   const tablesReady = probe !== null
   const switchChange = audit?.find((a) => a.kind === 'memory_switch') ?? null
-  const base: MemoryPageData = {
+  const base: Omit<MemoryPageData, 'storyEditor'> = {
     tablesReady,
     switchOn,
     lastChange:
@@ -122,7 +142,7 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     claimSwitches,
     eventPlayers: [],
   }
-  if (!tablesReady) return base
+  if (!tablesReady) return { ...base, storyEditor: { ok: false, note: STORY_EDITOR_MISSING_TEXT } }
 
   // Every profile's level (past members too), so a row about anyone on "Leave me out" is masked.
   // Without a level read, the roster's own level (the same column) still hides current members.
@@ -132,6 +152,9 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     ...slots.filter((s) => s.kind === 'hidden').map((s) => s.playerId),
     ...[...levels].filter(([, level]) => level === 'out').map(([id]) => id),
   ])
+
+  // Started now, read in parallel with the rest; it never throws.
+  const storyEditor = loadStoryEditor(now, outIds, storyReads)
 
   const [events, storylines, coverage, cardInputs, clubInputs, claimEvents] = await Promise.all([
     soft(
@@ -235,15 +258,18 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     })
   }
 
-  return {
-    ...base,
-    journal,
-    storylines: storyView,
-    cards,
-    clubCard: clubInputs === null ? null : renderCard(buildClubCard(clubInputs, now)),
-    claims: buildClaimRows(claimEvents, names, outIds),
-    eventPlayers: slots.flatMap((s) =>
-      s.kind === 'card' ? [{ playerId: s.playerId, name: s.name }] : [],
-    ),
-  }
+  return withStoryEditor(
+    {
+      ...base,
+      journal,
+      storylines: storyView,
+      cards,
+      clubCard: clubInputs === null ? null : renderCard(buildClubCard(clubInputs, now)),
+      claims: buildClaimRows(claimEvents, names, outIds),
+      eventPlayers: slots.flatMap((s) =>
+        s.kind === 'card' ? [{ playerId: s.playerId, name: s.name }] : [],
+      ),
+    },
+    () => storyEditor,
+  )
 }
