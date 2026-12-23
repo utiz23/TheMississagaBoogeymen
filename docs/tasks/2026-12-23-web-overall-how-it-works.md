@@ -63,6 +63,8 @@ disagree, the code wins; write the difference in the Log.
 Stop and write "Blocked" in the Log when a path outside "May edit" is needed, the code and the designs disagree in a way that
 changes the meaning, or anything live or irreversible comes next.
 
+- 2026-12-23 03:55 Lead5: 4 code paths, all in "May edit". Checks re-run: web typecheck, numbers.test 5/5, eslint, prettier: pass. Text read in full: answers every Goal point, no player names, no live numbers. Gate: the operator reads the text (decisions Q17) before the merge; 3 points for him: the hits sentence is new wording (no reason in the designs), "eight mixes" wording, "about 8 games" from a draft. Resume: his answer, then merge.
+
 ## Report
 
 **Branch head:** see the last commit on `work/overall-how-it-works` (the Report commit; the code commit is `6a3d7581`).
