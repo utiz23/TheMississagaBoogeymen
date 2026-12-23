@@ -82,6 +82,12 @@ export interface MemoryPassDeps {
   store: MemoryStore
   /** True: compute and report, write nothing. */
   dryRun: boolean
+  /**
+   * Optional: the story editor (memory/editor/run.ts), run before the detectors so its new events
+   * derive storylines in this same pass. Never in a dry run. A throw is logged (`[story] ...`) and
+   * the pass goes on.
+   */
+  editor?: () => Promise<unknown>
 }
 
 export interface MemoryPassReport {
@@ -210,7 +216,17 @@ async function runPass(deps: MemoryPassDeps, report: MemoryPassReport): Promise<
     log(`memory pass: claims failed (${msg(err)})`)
   }
 
-  // 2b. Detectors. Each source is on its own: a failure is logged and the others still run.
+  // 2b. The story editor (#chel). Its own try: it never stops the pass.
+  if (deps.editor !== undefined && !deps.dryRun) {
+    try {
+      await deps.editor()
+    } catch (err: unknown) {
+      report.failures.push(`story editor failed: ${msg(err)}`)
+      log(`[story] editor failed: ${msg(err)}`)
+    }
+  }
+
+  // 2c. Detectors. Each source is on its own: a failure is logged and the others still run.
   const found: MemoryEventDraft[] = []
   const source = async (name: string, run: () => Promise<MemoryEventDraft[]>): Promise<void> => {
     try {

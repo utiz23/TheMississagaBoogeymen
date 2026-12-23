@@ -13,10 +13,14 @@
  * (1 = write the bot-memory journal and storylines, default off), NIGHT_CALL_CHECK (`on` = the recap
  * article waits for the call rule of the night card; anything else = the clock rule). With
  * PRESS_MODE=live the posts go out as the reporters' bots (PRESS_TOKEN_*,
- * PRESS_* channel IDs) instead of the webhook (news/delivery.ts).
+ * PRESS_* channel IDs) instead of the webhook (news/delivery.ts). STORY_EDITOR (`off` default, `log`,
+ * `on`): the story editor reads #chel inside the memory pass (needs NEWS_MEMORY_PASS=1 and
+ * PRESS_MODE=live: Barlow's token reads); STORY_FO_BOT_IDS (`ray=<id>,bunk=<id>,...`) names the
+ * front-office bots so their posts count as story facts.
  */
 import { nightCallMode } from './config.ts'
 import { loadNewsConfig } from './news/config.ts'
+import { CHEL_ROLE_ID } from './press/config.ts'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const log = (m: string) => console.log(`[news] ${m}`)
@@ -44,6 +48,7 @@ async function main(): Promise<void> {
   const { writeDryRunFiles } = await import('./dry-run.ts')
   const { testModePayload } = await import('./news/messages.ts')
   const { runMemoryPass, memoryPassEnabled, createDbMemoryStore } = await import('./memory/pass.ts')
+  const { storyEditorMode } = await import('./memory/editor/run.ts')
 
   if (!config.dryRun) {
     // Release step: nothing written in test mode is ever published (jobs are kept, R8).
@@ -66,6 +71,41 @@ async function main(): Promise<void> {
   let memoryStore: Awaited<ReturnType<typeof createDbMemoryStore>> | null = null
   let lastMemoryPass = 0
   if (memoryOn) log('memory pass: on')
+  // Story editor (migration 0099): inside the memory pass, after its claim check. Off unless
+  // STORY_EDITOR=log|on. It never throws into the pass; `log` posts and DMs nothing.
+  const editorMode = storyEditorMode(process.env)
+  let editor: (() => Promise<unknown>) | undefined
+  if (editorMode !== 'off') {
+    if (!memoryOn) log('story editor: off (it runs inside the memory pass: NEWS_MEMORY_PASS=1)')
+    else if (config.bots === null)
+      log('story editor: off (it reads #chel as Barlow: PRESS_MODE=live)')
+    else {
+      // a setup failure (a db import) turns the editor off; it never stops the news desk
+      try {
+        const { createStoryEditorDeps, storyEditorHook } =
+          await import('./memory/editor/db-store.ts')
+        const editorDeps = await createStoryEditorDeps({
+          mode: editorMode,
+          tokens: config.bots.tokens,
+          guildId: config.bots.guildId,
+          channelId: config.bots.channelId,
+          chelRoleId: CHEL_ROLE_ID,
+          env: process.env,
+          call: writer,
+          monthlyLimitUsd: config.monthlyLimitUsd,
+          fetchFacts: (night) => fetchNewsFacts({ ...web, kind: 'night', key: night }),
+          log,
+        })
+        if (editorDeps === null) log('story editor: off (no Barlow token)')
+        else {
+          editor = storyEditorHook(editorDeps)
+          log(`story editor: ${editorMode}`)
+        }
+      } catch (err: unknown) {
+        log(`story editor: off (setup failed: ${err instanceof Error ? err.message : String(err)})`)
+      }
+    }
+  }
 
   for (;;) {
     const start = Date.now()
@@ -101,6 +141,9 @@ async function main(): Promise<void> {
         },
       )
       if (Object.values(s).some((n) => n > 0)) log(`cycle: ${JSON.stringify(s)}`)
+      // A post went out (a game post among them): the memory pass, and so the story editor,
+      // runs once right after it instead of waiting for its 30 minutes.
+      if (s.posted > 0 && editor !== undefined) lastMemoryPass = 0
     } catch (err: unknown) {
       log(`cycle error: ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -108,7 +151,13 @@ async function main(): Promise<void> {
       lastMemoryPass = Date.now()
       try {
         memoryStore ??= await createDbMemoryStore()
-        await runMemoryPass({ now: () => new Date(), log, store: memoryStore, dryRun: false })
+        await runMemoryPass({
+          now: () => new Date(),
+          log,
+          store: memoryStore,
+          dryRun: false,
+          ...(editor === undefined ? {} : { editor }),
+        })
       } catch (err: unknown) {
         log(`memory pass error: ${err instanceof Error ? err.message : String(err)}`)
       }

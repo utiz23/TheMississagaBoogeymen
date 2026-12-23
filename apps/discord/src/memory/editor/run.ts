@@ -1,0 +1,861 @@
+// Story editor, one run (spec 5.5, 5.8): keep the open story facts current, find new club members,
+// read #chel after the cursor, ask the model, save the items, then plan and write the drafts.
+//
+// Order and safety:
+// - One run at a time over every service: the store's run lock (a DB try-lock). A second run that
+//   finds it taken does nothing ("busy").
+// - Facts first: a lifted or ended story fact gets its end (`expires_at`), so its lore storyline
+//   resolves. Only facts still open go to the item gate.
+// - The cursor is saved only after the batch's items are stored. A failed cursor write stops the
+//   run before any draft, so the next run reads the same messages again: the items dedupe by key
+//   and the beats are drafted once.
+// - Spend: $0.50 a night (the state row, added in SQL) and the monthly cap; checked before every
+//   model call. Every call is recorded.
+// - It never throws: a failure is logged as `[story] ...` and the run returns `stopped: 'error'`.
+// - It posts nothing and DMs nothing: it writes drafts (`logged` in log mode).
+import {
+  FACT_STATUSES,
+  REPORTERS,
+  acceptEditorItems,
+  applyAddedSource,
+  detectFactConflicts,
+  detectNewMembers,
+  factEndsAt,
+  factsLiftedBy,
+  nightKey,
+  planEditorActions,
+  proposeDiscordLinks,
+  welcomeRef,
+  type AcceptContext,
+  type ChelMessage,
+  type DraftOrigin,
+  type EditorBeat,
+  type FactStatus,
+  type FoAuthorId,
+  type GameNight,
+  type LinkProposal,
+  type MemoryEvent,
+  type MemoryEventDraft,
+  type MemoryForWriter,
+  type NewStoryDraft,
+  type NewsFactsResponse,
+  type PressLevel,
+  type ReporterId,
+  type StoryDraft,
+} from '@eanhl/db/news'
+import type { EditorState, EditorStatePatch, ListDraftsArgs, TitleMembers } from '@eanhl/db/queries'
+import { costUsd } from '../../news/cost.ts'
+import { allowedNumbers, numbersIn } from '../../news/fact-check.ts'
+import { reporterVoice } from '../../news/prompts.ts'
+import type { ModelCall } from '../../news/writer.ts'
+import type { Recorder } from '../../press/asker.ts'
+import { extrasBudgetLeft } from '../../press/rules.ts'
+import {
+  EXTRACT_BATCH_MAX,
+  chelBatches,
+  extractStory,
+  outNamesOf,
+  type Beat,
+  type ExtractContext,
+} from './extract.ts'
+import { readChelSince, type ReadDeps } from './read.ts'
+import { BEAT_MAX_CHARS, writeBeatText } from './write-beat.ts'
+
+export type EditorMode = 'off' | 'log' | 'on'
+
+/** `STORY_EDITOR`: exactly `log` or `on` (case and spaces ignored); anything else is off. */
+export function storyEditorMode(env: Record<string, string | undefined>): EditorMode {
+  const v = env['STORY_EDITOR']?.trim().toLowerCase()
+  return v === 'on' ? 'on' : v === 'log' ? 'log' : 'off'
+}
+
+/** The editor's model spend in one night (spec 5.8). */
+export const STORY_NIGHT_LIMIT_USD = 0.5
+/** Messages one run reads at most (4 batches); the rest wait for the next run. */
+export const STORY_READ_MAX = 4 * EXTRACT_BATCH_MAX
+/** The editor's own posts of this many days are read as context only. */
+export const STORY_OWN_POST_DAYS = 14
+/** Club nights read back at least this far (the recent nights and the sheet fallback). */
+const NIGHTS_BACK_DAYS = 14
+const DAY_MS = 24 * 60 * 60 * 1000
+/** Discord gives at most 1000 guild members a request. */
+const GUILD_MEMBERS_LIMIT = 1000
+
+const FO_AUTHORS: readonly FoAuthorId[] = ['ray', 'bunk', 'hal', 'dot', 'sully']
+
+/**
+ * The front-office voices, short. The full voices live in front-office/voices.ts, which public
+ * code must not import (front-office/boundary.test.ts); `EditorDeps.foVoices` may pass longer ones.
+ * Each line carries the character's full name.
+ */
+export const FO_VOICE_LINES: Readonly<Record<FoAuthorId, string>> = {
+  ray: 'You are Ray Dufresne, General Manager of the Boogeymen. Calm executive confidence, warmth and quiet wit. Fair, a closer, never cruel. Clean language: no swearing at all.',
+  bunk: 'You are Bunk McAllister, Head Coach of the Boogeymen. Direct and terse, short sentences, old school. Compete level, defence and roles; no excuses. Criticise hockey, never the person. Clean language: no swearing at all.',
+  hal: 'You are Hal Brennan, Owner of the Boogeymen. Grand, impatient and deeply sentimental about hockey; the dynasty is your legacy. Clean language: no swearing at all.',
+  dot: 'You are Dot Vasquez, Capologist of the Boogeymen. Concise, literal, deadpan; one or two short sentences. Clean language: no swearing at all.',
+  sully:
+    "You are Sully Price, the players' agent. Flashy, smooth and loyal to your clients, with a salesman's smile. Clean language: no swearing at all.",
+}
+
+/** The cast lines for the model (who the front-office authors are). */
+const CAST: readonly string[] = [
+  'Ray Dufresne (ray), General Manager: signings, suspensions, send-downs, captaincy',
+  'Bunk McAllister (bunk), Head Coach: lineup and roles',
+  'Hal Brennan (hal), Owner',
+  'Dot Vasquez (dot), Capologist: contracts and the cap',
+  "Sully Price (sully), players' agent",
+]
+
+const FO_FULL_NAMES: Readonly<Record<FoAuthorId, string>> = {
+  ray: 'Ray Dufresne',
+  bunk: 'Bunk McAllister',
+  hal: 'Hal Brennan',
+  dot: 'Dot Vasquez',
+  sully: 'Sully Price',
+}
+
+const DISCORD_ID_RE = /^[0-9]{17,20}$/
+
+/**
+ * `STORY_FO_BOT_IDS`: the front-office bots' Discord user ids, `ray=<id>,bunk=<id>,...` (ids are not
+ * secrets). A pair with an unknown name or a bad id is dropped. Map: user id → character id.
+ */
+export function parseFoBotIds(value: string | undefined): Map<string, FoAuthorId> {
+  const out = new Map<string, FoAuthorId>()
+  for (const part of (value ?? '').split(',')) {
+    const [name, id] = part.split(/[=:]/).map((s) => s.trim())
+    if (name === undefined || id === undefined) continue
+    const fo = name.toLowerCase() as FoAuthorId
+    if (FO_AUTHORS.includes(fo) && DISCORD_ID_RE.test(id)) out.set(id, fo)
+  }
+  return out
+}
+
+export interface EditorRosterEntry {
+  playerId: number
+  name: string
+  gamertag: string
+  /** Nicknames (news_player_aliases). */
+  nicknames: string[]
+  pressLevel: PressLevel
+}
+
+/** Thin interface over the db functions, so tests use a fake. */
+export interface EditorStore {
+  /** One editor run at a time over every service; `{ ran: false }` when another run holds it. */
+  withRunLock<T>(fn: () => Promise<T>): Promise<{ ran: true; value: T } | { ran: false }>
+  getEditorState(): Promise<EditorState>
+  /** Writes only the given columns (cursor, known members, link proposals). */
+  updateEditorState(patch: EditorStatePatch): Promise<void>
+  /** Adds to the night's spend in SQL (a new night starts from 0); returns the night's total. */
+  addNightSpend(night: string, usd: number): Promise<number>
+  monthNewsSpendUsd(now: Date): Promise<number>
+  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{ inserted: number; existing: number }>
+  /** Story facts not expired at `now`. */
+  listOpenFacts(now: Date): Promise<MemoryEvent[]>
+  /** Sets `expires_at = endAt` of a story fact (never later than an end it has). */
+  closeFact(eventId: number, endAt: Date): Promise<boolean>
+  /** A repeat of an open story fact: its new data and expiry (`applyAddedSource`). */
+  addFactSource(
+    eventId: number,
+    data: Record<string, unknown>,
+    expiresAt: Date | null,
+    now: Date,
+  ): Promise<boolean>
+  /** The active title's club nights (games, each with its lineup) from `since` to `now`. */
+  listNights(since: Date, now: Date): Promise<GameNight[]>
+  listTitleMembers(): Promise<TitleMembers | null>
+  linkedDiscordUsers(): Promise<{ playerId: number; discordUserId: string }[]>
+  listPostedMessageIds(sinceDays: number): Promise<Set<string>>
+  insertDrafts(drafts: NewStoryDraft[]): Promise<number[]>
+  listDrafts(args: ListDraftsArgs): Promise<StoryDraft[]>
+  setDraftStatus(
+    id: number,
+    from: StoryDraft['status'][],
+    to: StoryDraft['status'],
+  ): Promise<boolean>
+  countAutoPosted(night: string): Promise<number>
+  loadPressLevels(ids: number[] | null): Promise<Map<number, PressLevel>>
+  /** Team members with names, gamertags, nicknames and press levels. */
+  roster(): Promise<EditorRosterEntry[]>
+  /** Bot memory for one beat's writer (a Discord writer); null = none. */
+  memoryFor(args: {
+    reporter: ReporterId | null
+    playerId: number | null
+    facts: NewsFactsResponse['facts']
+    forbiddenNames: string[]
+    now: Date
+  }): Promise<MemoryForWriter | null>
+}
+
+/** Process state kept between runs (not in the DB). */
+export interface EditorRunState {
+  /** The night the "members list refused" line was last logged (once a night). */
+  roleWarnNight: string | null
+}
+
+export function createEditorRunState(): EditorRunState {
+  return { roleWarnNight: null }
+}
+
+export interface EditorDeps {
+  mode: EditorMode
+  now(): Date
+  log(m: string): void
+  /** Barlow's reads (GET, base https://discord.com/api/v10) and the bots' user ids. */
+  read: Pick<ReadDeps, 'fetchJson' | 'botIds'>
+  guildId: string
+  channelId: string
+  /** The Chel role (link proposals and `member_joined.data.chelRole`). */
+  chelRoleId: string
+  call: ModelCall
+  record: Recorder
+  monthlyLimitUsd: number
+  /** The night fact sheet (`/internal/news/night/<night>`). */
+  fetchFacts(night: string): Promise<NewsFactsResponse>
+  store: EditorStore
+  runState?: EditorRunState
+  /** Longer front-office voices by id (else `FO_VOICE_LINES`). */
+  foVoices?: Partial<Record<FoAuthorId, string>>
+}
+
+export interface EditorRunOptions {
+  origin: DraftOrigin
+  /** `/gm cook`: the GM's steer for the beats. */
+  direction: string | null
+  maxBeats: number
+}
+
+export interface EditorResult {
+  saved: number
+  drafts: number[]
+  spentUsd: number
+  /** Why the run stopped early: off, busy, night limit, month budget, model, error; null = done. */
+  stopped: string | null
+}
+
+const msg = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+const cut = (s: string, n: number): string => Array.from(s).slice(0, n).join('')
+
+const EMPTY_MEMORY: MemoryForWriter = {
+  cards: [],
+  storylines: [],
+  numbers: [],
+  offeredStorylineIds: [],
+  blocked: [],
+  claimLineCount: 0,
+  chars: 0,
+}
+
+/** Runs the editor once. Never throws. */
+export async function runStoryEditor(
+  deps: EditorDeps,
+  opts: EditorRunOptions,
+): Promise<EditorResult> {
+  const result: EditorResult = { saved: 0, drafts: [], spentUsd: 0, stopped: null }
+  if (deps.mode === 'off') return { ...result, stopped: 'off' }
+  try {
+    const locked = await deps.store.withRunLock(() => runLocked(deps, opts, result))
+    if (!locked.ran) {
+      deps.log('[story] another editor run is busy; this one does nothing')
+      return { ...result, stopped: 'busy' }
+    }
+  } catch (err: unknown) {
+    deps.log(`[story] run failed: ${cut(msg(err), 200)}`)
+    result.stopped = 'error'
+  }
+  return result
+}
+
+function factStatus(e: MemoryEvent): FactStatus | null {
+  const s = e.data['status']
+  return typeof s === 'string' && (FACT_STATUSES as readonly string[]).includes(s)
+    ? (s as FactStatus)
+    : null
+}
+
+function isForbidden(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status
+  return status === 403 || /\bHTTP 403\b/.test(msg(err))
+}
+
+interface GuildMember {
+  discordUserId: string
+  names: string[]
+  roles: string[]
+}
+
+function guildMembersOf(page: unknown): GuildMember[] {
+  if (!Array.isArray(page)) return []
+  return page.flatMap((m): GuildMember[] => {
+    const o = m as Record<string, unknown> | null
+    const user = o?.['user'] as Record<string, unknown> | undefined
+    const id = user?.['id']
+    if (user === undefined || typeof id !== 'string' || user['bot'] === true) return []
+    const names = [user['username'], user['global_name'], o?.['nick']].filter(
+      (n): n is string => typeof n === 'string' && n.trim() !== '',
+    )
+    const roles = Array.isArray(o?.['roles'])
+      ? (o['roles'] as unknown[]).filter((r): r is string => typeof r === 'string')
+      : []
+    return [{ discordUserId: id, names, roles }]
+  })
+}
+
+async function runLocked(
+  deps: EditorDeps,
+  opts: EditorRunOptions,
+  result: EditorResult,
+): Promise<void> {
+  const { store, log } = deps
+  const mode = deps.mode === 'on' ? 'on' : 'log'
+  const now = deps.now()
+  const night = nightKey(now)
+  const cook = opts.origin === 'cook'
+
+  const state = await store.getEditorState()
+  const [levels, roster, linked, monthSpend] = await Promise.all([
+    store.loadPressLevels(null),
+    store.roster(),
+    store.linkedDiscordUsers(),
+    store.monthNewsSpendUsd(now),
+  ])
+  const isOut = (ids: readonly number[]): boolean => ids.some((id) => levels.get(id) === 'out')
+  const names = new Map(roster.map((r) => [r.playerId, r.name] as const))
+
+  // ── Spend ──────────────────────────────────────────────────────────────────
+  let nightSpend = state.nightKey === night ? state.nightSpendUsd : 0
+  let limitLogged = false
+  /** null = money left; else why the editor may not call the model now. */
+  const moneyStop = (): string | null => {
+    if (nightSpend >= STORY_NIGHT_LIMIT_USD) {
+      if (!limitLogged) log('[story] night limit reached')
+      limitLogged = true
+      return 'night limit'
+    }
+    if (!extrasBudgetLeft(monthSpend + result.spentUsd, deps.monthlyLimitUsd)) {
+      if (!limitLogged) log('[story] the monthly news budget is spent; no model call')
+      limitLogged = true
+      return 'month budget'
+    }
+    return null
+  }
+  const record: Recorder = async (purpose, model, usage) => {
+    await deps.record(purpose, model, usage)
+    const usd = costUsd(model, usage)
+    result.spentUsd += usd
+    nightSpend = await store.addNightSpend(night, usd)
+  }
+
+  // ── Open facts: lifts, conflicts, ends ─────────────────────────────────────
+  const firstOpen = await store.listOpenFacts(now)
+  const oldest = firstOpen.reduce(
+    (min, f) => Math.min(min, f.occurredAt.getTime()),
+    now.getTime() - NIGHTS_BACK_DAYS * DAY_MS,
+  )
+  const nights = await store.listNights(new Date(oldest - DAY_MS), now)
+  const conflicts: MemoryEventDraft[] = []
+
+  /** Closes lifted and ended facts; returns the facts still open. New conflicts are saved. */
+  const maintain = async (facts: MemoryEvent[]): Promise<MemoryEvent[]> => {
+    const byId = new Map(facts.map((f) => [f.id, { ...f }] as const))
+    const sorted = [...byId.values()].sort(
+      (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
+    )
+    const lifted = new Set<number>()
+    for (const g of sorted) {
+      const status = factStatus(g)
+      if (status === null) continue
+      const older = sorted.filter((f) => f.occurredAt.getTime() < g.occurredAt.getTime())
+      for (const id of factsLiftedBy({ status, subjectPlayerIds: g.subjectPlayerIds }, older)) {
+        const f = byId.get(id)
+        if (f === undefined || lifted.has(id)) continue
+        lifted.add(id)
+        if (f.expiresAt === null || f.expiresAt.getTime() > g.occurredAt.getTime()) {
+          byId.set(id, { ...f, expiresAt: g.occurredAt })
+        }
+        await store.closeFact(id, g.occurredAt)
+      }
+    }
+    // a lifted fact still counts the games before its lift
+    const found = detectFactConflicts([...byId.values()], nights, now).filter(
+      (c) => !isOut(c.subjectPlayerIds) && !conflicts.some((x) => x.dedupeKey === c.dedupeKey),
+    )
+    if (found.length > 0) {
+      result.saved += (await store.insertMemoryEvents(found)).inserted
+      conflicts.push(...found)
+    }
+    const open: MemoryEvent[] = []
+    for (const f of byId.values()) {
+      if (lifted.has(f.id)) continue
+      const r = factEndsAt(f, nights, now)
+      if (r.ended && r.endedAt !== null) {
+        await store.closeFact(f.id, r.endedAt)
+        continue
+      }
+      open.push(f)
+    }
+    return open
+  }
+  let open = await maintain(firstOpen)
+
+  // ── New members and link proposals ─────────────────────────────────────────
+  const joined: MemoryEventDraft[] = []
+  const title = await store.listTitleMembers()
+  if (title !== null) {
+    const chel = await chelMembers(deps, night)
+    const playerByDiscord = new Map(linked.map((l) => [l.discordUserId, l.playerId] as const))
+    let chelRole: Map<number, boolean> | null = null
+    if (chel !== null) {
+      chelRole = new Map()
+      for (const l of linked) chelRole.set(l.playerId, false)
+      for (const m of chel) {
+        const p = playerByDiscord.get(m.discordUserId)
+        if (p !== undefined && m.roles.includes(deps.chelRoleId)) chelRole.set(p, true)
+      }
+    }
+    const current = title.members.map((m) => m.playerId)
+    const memberNames = new Map(title.members.map((m) => [m.playerId, m.name] as const))
+    const found = detectNewMembers(state.knownMemberIds, current, now, memberNames, {
+      titleSlug: title.titleSlug,
+      gameTitleId: title.gameTitleId,
+      chelRole,
+    }).filter((d) => !isOut(d.subjectPlayerIds))
+    if (found.length > 0) {
+      const res = await store.insertMemoryEvents(found)
+      result.saved += res.inserted
+      joined.push(...found)
+    }
+    const known = [...new Set([...state.knownMemberIds, ...current])]
+
+    // proposals: a Chel-role member whose name is the gamertag of an unlinked member
+    const linkedPlayers = new Set(linked.map((l) => l.playerId))
+    const linkedIds = new Set(linked.map((l) => l.discordUserId))
+    const kept = state.linkProposals.filter(
+      (p) => !linkedPlayers.has(p.playerId) && !linkedIds.has(p.discordUserId),
+    )
+    let proposals: LinkProposal[] = kept
+    if (chel !== null) {
+      const unlinked = title.members
+        .filter((m) => !linkedPlayers.has(m.playerId) && levels.get(m.playerId) !== 'out')
+        .map((m) => ({ playerId: m.playerId, gamertag: m.gamertag }))
+      const withRole = chel
+        .filter((m) => m.roles.includes(deps.chelRoleId))
+        .map((m) => ({ discordUserId: m.discordUserId, names: m.names }))
+      // one proposal per player and per Discord user: a waiting one is kept as it is
+      const fresh = proposeDiscordLinks(unlinked, withRole, linkedIds, now).filter(
+        (p) => !kept.some((k) => k.playerId === p.playerId || k.discordUserId === p.discordUserId),
+      )
+      proposals = [...kept, ...fresh]
+      for (const p of fresh) log(`[story] link proposal: player ${String(p.playerId)}`)
+    }
+    await store.updateEditorState({ knownMemberIds: known, linkProposals: proposals })
+  }
+
+  // ── Read and understand ────────────────────────────────────────────────────
+  const stop = moneyStop()
+  if (stop !== null) {
+    result.stopped = stop
+    return
+  }
+  const ownMessageIds = await store.listPostedMessageIds(STORY_OWN_POST_DAYS)
+  const readDeps: ReadDeps = {
+    fetchJson: deps.read.fetchJson,
+    botIds: deps.read.botIds,
+    memberByDiscordId: new Map(linked.map((l) => [l.discordUserId, l.playerId] as const)),
+    ownMessageIds,
+  }
+  let read: { messages: ChelMessage[]; lastId: string | null }
+  try {
+    read = await readChelSince(readDeps, deps.channelId, state.cursorMessageId, STORY_READ_MAX)
+  } catch (err: unknown) {
+    log(`[story] #chel read failed; the cursor stays (${cut(msg(err), 120)})`)
+    result.stopped = 'read'
+    read = { messages: [], lastId: state.cursorMessageId }
+  }
+  // A cook with nothing new reads the last messages again as context (the items dedupe); the
+  // cursor does not move for them.
+  let saveCursor = true
+  if (cook && read.messages.length === 0 && result.stopped === null) {
+    read = await readChelSince(readDeps, deps.channelId, null, EXTRACT_BATCH_MAX)
+    saveCursor = false
+  }
+
+  const extractRoster = roster.map((r) => ({
+    playerId: r.playerId,
+    name: r.name,
+    nicknames: [...new Set([r.gamertag, ...r.nicknames])],
+    pressLevel: r.pressLevel,
+  }))
+  const knownPlayerIds = new Set<number>([
+    ...roster.map((r) => r.playerId),
+    ...(title?.members.map((m) => m.playerId) ?? []),
+  ])
+
+  // the night sheet: tonight's, else the last club night's (a night without games has none)
+  let sheet: NewsFactsResponse | null | undefined
+  const loadSheet = async (): Promise<NewsFactsResponse | null> => {
+    if (sheet !== undefined) return sheet
+    const tries = [night, ...nights.map((n) => n.night).reverse()].filter(
+      (n, i, all) => all.indexOf(n) === i,
+    )
+    for (const key of tries.slice(0, 2)) {
+      try {
+        sheet = await deps.fetchFacts(key)
+        return sheet
+      } catch {
+        // try the next night
+      }
+    }
+    sheet = null
+    return null
+  }
+
+  const allMessages = new Map<string, ChelMessage>()
+  const beats: { beat: EditorBeat; sources: ChelMessage[] }[] = []
+  const batches = chelBatches(read.messages)
+  for (let b = 0; b < batches.length; b++) {
+    const batch = batches[b]!
+    const why = moneyStop()
+    if (why !== null) {
+      result.stopped = why
+      break
+    }
+    for (const m of batch) allMessages.set(m.id, m)
+    const facts = batch.some((m) => !m.own) ? await loadSheet() : null
+    const ctx: ExtractContext = {
+      messages: batch,
+      openFacts: open,
+      roster: extractRoster,
+      cast: [...CAST],
+      recentNights:
+        facts?.facts.recentNights.map(
+          (n) =>
+            `${n.night}: ${String(n.wins)}-${String(n.losses)}-${String(n.otl)}, goals ${String(n.goalsFor)}-${String(n.goalsAgainst)}`,
+        ) ?? nights.slice(-3).map((n) => `${n.night}: ${String(n.games.length)} club game(s)`),
+      events: [...conflicts, ...joined],
+      direction: opts.direction,
+      maxBeats: Math.max(0, opts.maxBeats - beats.length),
+    }
+    const res = await extractStory(deps.call, ctx, record)
+    if (res === null) {
+      log('[story] the model answer was not usable; the cursor stays before this batch')
+      result.stopped = 'model'
+      break
+    }
+    const acceptCtx: AcceptContext = {
+      now,
+      guildId: deps.guildId,
+      channelId: deps.channelId,
+      messages: new Map(batch.map((m) => [m.id, m] as const)),
+      pressLevels: levels,
+      knownPlayerIds,
+      openFacts: open,
+    }
+    const accepted = acceptEditorItems(res.items, acceptCtx)
+    for (const d of accepted.dropped) log(`[story] item ${String(d.index)} dropped: ${d.why}`)
+    if (accepted.drafts.length > 0) {
+      result.saved += (await store.insertMemoryEvents(accepted.drafts)).inserted
+    }
+    for (const a of accepted.addSources) {
+      const fact = open.find((f) => f.id === a.eventId)
+      const m = acceptCtx.messages.get(a.source)
+      if (fact === undefined || m === undefined) continue
+      const next = applyAddedSource(fact, a.source, m.at)
+      await store.addFactSource(fact.id, next.data, next.expiresAt, now)
+    }
+
+    // the cursor, only after the items are stored (a failure here stops the run before any draft)
+    if (saveCursor) {
+      const last = b === batches.length - 1 ? read.lastId : batch.at(-1)!.id
+      await store.updateEditorState({ cursorMessageId: last })
+    }
+
+    open = await maintain(await store.listOpenFacts(now))
+    for (const [i, raw] of res.beats.entries()) {
+      const r = resolveBeat(raw, `beat:${String(b)}:${String(i)}`, accepted, open, acceptCtx)
+      if ('skip' in r) {
+        log(`[story] beat dropped: ${r.skip}`)
+        continue
+      }
+      const sources = [raw.replyTo, factSourceOf(r.beat.aboutKey, open, accepted.drafts)]
+        .filter((id): id is string => id !== null)
+        .flatMap((id) => {
+          const m = allMessages.get(id)
+          return m === undefined ? [] : [m]
+        })
+      beats.push({ beat: r.beat, sources: [...new Map(sources.map((m) => [m.id, m])).values()] })
+    }
+  }
+  // nothing usable to read (system messages only): the cursor still moves
+  if (
+    batches.length === 0 &&
+    saveCursor &&
+    read.lastId !== state.cursorMessageId &&
+    read.lastId !== null
+  ) {
+    await store.updateEditorState({ cursorMessageId: read.lastId })
+  }
+
+  // ── Plan, write, store the drafts ──────────────────────────────────────────
+  if (beats.length === 0 && joined.length === 0) {
+    finish(deps, result)
+    return
+  }
+  const queued = await store.listDrafts({
+    statuses: mode === 'log' ? ['queued', 'logged'] : ['queued'],
+    night,
+  })
+  const pendingGroups = new Set(
+    queued.filter((d) => d.origin === 'auto').map((d) => d.groupKey ?? `id:${String(d.id)}`),
+  )
+  const waitingDrafts = await store.listDrafts({ statuses: ['waiting'] })
+  const planInput = {
+    night,
+    now,
+    beats: beats.map((x) => x.beat),
+    newMembers: joined,
+    openFacts: open,
+    autoPostedTonight: (await store.countAutoPosted(night)) + pendingGroups.size,
+    waitingDrafts,
+    mode,
+    origin: opts.origin,
+    conflicts,
+  } as const
+  const first = planEditorActions(planInput)
+  if (first.insert.length === 0) {
+    for (const s of first.skipped) log(`[story] beat skipped: ${s.why}`)
+    finish(deps, result)
+    return
+  }
+
+  const facts = await loadSheet()
+  if (facts === null) {
+    log('[story] no fact sheet for tonight or the last club night; no draft is written')
+    finish(deps, result)
+    return
+  }
+  const outNames = [...outNamesOf(extractRoster), ...facts.forbiddenNames]
+  // the digits in a member's name or gamertag ("fafafooey99") are no stated number
+  const nameNumbers = [
+    ...extractRoster.flatMap((r) => [r.name, ...r.nicknames]),
+    ...(title?.members.flatMap((m) => [m.name, m.gamertag]) ?? []),
+  ].flatMap((n) => [...numbersIn(n)])
+  const allowed = [...new Set([...allowedNumbers(facts.facts), ...nameNumbers])]
+  const bodies = new Map<string, string>()
+  for (const d of first.insert) {
+    const why = moneyStop()
+    if (why !== null) {
+      result.stopped = why
+      break
+    }
+    const planned = beats.find((x) => x.beat.ref === d.ref)
+    const beat: Beat = {
+      author: d.author,
+      size: planned?.beat.size ?? 'small',
+      aboutKey: planned?.beat.aboutKey ?? null,
+      aboutSource: null,
+      replyTo: d.replyToMessageId,
+      factToSave: null,
+      why: planned === undefined ? welcomeWhy(d, joined) : d.why,
+    }
+    const sources = planned?.sources ?? []
+    const replyMsg = d.replyToMessageId === null ? undefined : allMessages.get(d.replyToMessageId)
+    let memory: MemoryForWriter | null = null
+    try {
+      memory = await store.memoryFor({
+        reporter: d.author.kind === 'reporter' ? d.author.id : null,
+        playerId: replyMsg?.playerId ?? null,
+        facts: facts.facts,
+        forbiddenNames: facts.forbiddenNames,
+        now,
+      })
+    } catch (err: unknown) {
+      log(`[story] memory read failed; the beat is written without it (${cut(msg(err), 80)})`)
+    }
+    const text = await writeBeatText(
+      deps.call,
+      beat,
+      {
+        voice:
+          d.author.kind === 'reporter'
+            ? reporterVoice(REPORTERS[d.author.id])
+            : (deps.foVoices?.[d.author.id] ?? FO_VOICE_LINES[d.author.id]),
+        memory: memory ?? EMPTY_MEMORY,
+        chatQuotes: sources.filter((m) => m.authorKind === 'member').map((m) => m.text),
+        allowedNumbers: allowed,
+        maxChars:
+          d.replyToMessageId !== null
+            ? BEAT_MAX_CHARS.reply
+            : d.author.kind === 'fo'
+              ? BEAT_MAX_CHARS.ray
+              : BEAT_MAX_CHARS.wire,
+        facts: facts.facts,
+        sourceLines: sources.map((m) => `${authorLabel(m, names)}: ${m.text}`),
+        outNames,
+      },
+      record,
+    )
+    if (text === null) log(`[story] no usable text for a ${d.author.id} draft; no draft`)
+    else bodies.set(d.ref, text)
+  }
+
+  // the final plan: only beats with a text, and welcomes with both texts
+  const plan = planEditorActions({
+    ...planInput,
+    beats: planInput.beats.filter((b) => bodies.has(b.ref)),
+    newMembers: joined.filter((m) => {
+      const p = m.subjectPlayerIds[0]
+      return (
+        p !== undefined && bodies.has(welcomeRef(p, 'ray')) && bodies.has(welcomeRef(p, 'wire'))
+      )
+    }),
+    bodies,
+  })
+  for (const s of plan.skipped) log(`[story] beat skipped: ${s.why}`)
+  if (plan.insert.length > 0) {
+    result.drafts = await store.insertDrafts(plan.insert.map(({ ref: _ref, ...row }) => row))
+    if (mode === 'log') {
+      for (const d of plan.insert) {
+        log(
+          `[story] log mode: would post as ${d.author.id} (${d.status === 'logged' ? d.origin : d.status}): ${d.body}`,
+        )
+      }
+    }
+  }
+  for (const id of plan.expire) await store.setDraftStatus(id, ['waiting'], 'expired')
+  finish(deps, result)
+}
+
+function finish(deps: EditorDeps, result: EditorResult): void {
+  if (result.saved > 0 || result.drafts.length > 0) {
+    deps.log(
+      `[story] run: ${String(result.saved)} item(s) saved, ${String(result.drafts.length)} draft(s), $${result.spentUsd.toFixed(4)}`,
+    )
+  }
+}
+
+/** The guild members (Barlow's token), or null when Discord refuses (no Server Members Intent). */
+async function chelMembers(deps: EditorDeps, night: string): Promise<GuildMember[] | null> {
+  try {
+    return guildMembersOf(
+      await deps.read.fetchJson(
+        `/guilds/${deps.guildId}/members?limit=${String(GUILD_MEMBERS_LIMIT)}`,
+      ),
+    )
+  } catch (err: unknown) {
+    const st = deps.runState
+    if (st === undefined || st.roleWarnNight !== night) {
+      if (st !== undefined) st.roleWarnNight = night
+      deps.log(
+        isForbidden(err)
+          ? '[story] the guild members list was refused (403): turn on Server Members Intent for Barlow; no Chel roles, no link proposals'
+          : `[story] the guild members list failed; no Chel roles, no link proposals (${cut(msg(err), 80)})`,
+      )
+    }
+    return null
+  }
+}
+
+function authorLabel(m: ChelMessage, names: ReadonlyMap<number, string>): string {
+  if (m.authorKind === 'member' && m.playerId !== null) return names.get(m.playerId) ?? 'a member'
+  if (m.authorKind === 'reporter' && m.reporter !== null) return REPORTERS[m.reporter].name
+  if (m.authorKind === 'fo' && m.fo !== null) {
+    const id = m.fo.toLowerCase() as FoAuthorId
+    return FO_FULL_NAMES[id] ?? m.fo
+  }
+  return 'someone'
+}
+
+/** The source message of the fact a beat is about (an open fact, or a fact new in this batch). */
+function factSourceOf(
+  key: string | null,
+  open: readonly MemoryEvent[],
+  fresh: readonly MemoryEventDraft[],
+): string | null {
+  if (key === null) return null
+  const e = open.find((f) => f.dedupeKey === key) ?? fresh.find((f) => f.dedupeKey === key)
+  const s = e?.data['source']
+  return typeof s === 'string' ? s : null
+}
+
+function welcomeWhy(
+  d: { ref: string; author: NewStoryDraft['author'] },
+  joined: readonly MemoryEventDraft[],
+): string {
+  const playerId = Number(/^welcome:(\d+):/.exec(d.ref)?.[1])
+  const m = joined.find((j) => j.subjectPlayerIds[0] === playerId)
+  const raw = m?.data['name']
+  const name = typeof raw === 'string' ? raw : 'a new player'
+  return d.author.kind === 'fo'
+    ? `Welcome ${name}: new on the club's EA roster. One short signing line in the club's story.`
+    : `${name} joined the club. A short wire welcome.`
+}
+
+/**
+ * One beat from the model, ready to plan, or why it is dropped. The anchor: `aboutKey`, else the
+ * key of the item of this answer whose source is `aboutSource` (a new fact, or the open fact a
+ * repeat added to). A fact to save is a front-office post only and must pass the item gate.
+ */
+function resolveBeat(
+  raw: Beat,
+  ref: string,
+  accepted: ReturnType<typeof acceptEditorItems>,
+  open: readonly MemoryEvent[],
+  ctx: AcceptContext,
+): { beat: EditorBeat } | { skip: string } {
+  let aboutKey = raw.aboutKey
+  if (aboutKey === null && raw.aboutSource !== null) {
+    const src = raw.aboutSource
+    aboutKey =
+      accepted.drafts.find(
+        (d) => (d.kind === 'story_fact' || d.kind === 'claim') && d.data['source'] === src,
+      )?.dedupeKey ??
+      open.find((f) => accepted.addSources.some((a) => a.eventId === f.id && a.source === src))
+        ?.dedupeKey ??
+      // a message read again (a cook, or a run after a failed cursor write): its fact is open
+      open.find((f) => {
+        const known = f.data['sources']
+        return f.data['source'] === src || (Array.isArray(known) && known.includes(src))
+      })?.dedupeKey ??
+      null
+  }
+  let factToSave: MemoryEventDraft | null = null
+  if (raw.factToSave !== null) {
+    if (raw.author.kind !== 'fo') return { skip: 'a consequence is a front-office post' }
+    const src = ctx.messages.get(raw.factToSave.source)
+    if (src === undefined) return { skip: 'its fact has an unknown source message' }
+    // the fact is the front-office post the draft becomes: the gate reads it as one
+    const asPost: ChelMessage = {
+      ...src,
+      authorKind: 'fo',
+      fo: raw.author.id,
+      playerId: null,
+      reporter: null,
+      own: false,
+    }
+    const g = acceptEditorItems([raw.factToSave], {
+      ...ctx,
+      messages: new Map([[asPost.id, asPost]]),
+      openFacts: [...open],
+    })
+    const d = g.drafts[0]
+    if (d === undefined || d.kind !== 'story_fact') {
+      const why =
+        g.dropped[0]?.why ?? (g.addSources.length > 0 ? 'the fact is already open' : 'not a fact')
+      return { skip: `its fact was dropped (${why})` }
+    }
+    factToSave = d
+  }
+  return {
+    beat: {
+      ref,
+      author: raw.author,
+      size: raw.size,
+      aboutKey,
+      replyTo: raw.replyTo,
+      factToSave,
+      why: raw.why,
+    },
+  }
+}
