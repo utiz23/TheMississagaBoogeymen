@@ -2,6 +2,7 @@ import {
   getClaimSwitches,
   getEditorState,
   getMemoryToWriters,
+  listAliases,
   listDrafts,
   listEditorItems,
   listMemoryEvents,
@@ -34,6 +35,7 @@ import {
 } from '../memory-data'
 import {
   STORY_EDITOR_MISSING_TEXT,
+  leftOutNames,
   loadStoryEditor,
   withStoryEditor,
   type StoryEditorReads,
@@ -153,8 +155,25 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
     ...[...levels].filter(([, level]) => level === 'out').map(([id]) => id),
   ])
 
-  // Started now, read in parallel with the rest; it never throws.
-  const storyEditor = loadStoryEditor(now, outIds, storyReads)
+  // The Story editor masks rows that name a player on "Leave me out" (drafts often have no
+  // subjects), so it needs every name they go by: roster name, gamertag, nicknames, and the
+  // display name of a past member. Started now, read in parallel with the rest; never throws.
+  const storyEditor = (async () => {
+    const [aliasRows, outDisplay] = await Promise.all([
+      soft(listAliases()),
+      soft(loadDisplayNames([...outIds])),
+    ])
+    const out = {
+      ids: outIds,
+      names: leftOutNames({
+        outIds,
+        roster: roster ?? [],
+        aliases: aliasRows ?? [],
+        displayNames: outDisplay ?? new Map<number, string>(),
+      }),
+    }
+    return loadStoryEditor(now, out, storyReads)
+  })()
 
   const [events, storylines, coverage, cardInputs, clubInputs, claimEvents] = await Promise.all([
     soft(

@@ -30,14 +30,17 @@ export interface StoryEditorActionDeps {
   getEditorState(): Promise<StoryEditorStateLike>
   saveEditorState(s: StoryEditorStateLike): Promise<void>
   setPlayerDiscordUserId(playerId: number, id: string | null): Promise<void>
+  /** The player's current Discord id (sign-in first, then the manual id), or null. */
+  getPlayerDiscordUserId(playerId: number): Promise<string | null>
+  /** The player who has this Discord id now, or null. */
+  getPlayerForDiscordUser(discordUserId: string): Promise<{ playerId: number } | null>
+  /** The Discord user id rule: `DISCORD_USER_ID_RE` from `@eanhl/db/queries` (17 to 20 digits). */
+  isDiscordUserId(id: string): boolean
 }
 
 export type StoryEditorNotice =
   | { ok: true; code: 'se_undone' | 'se_linked' }
   | { ok: false; code: 'bad_input' | 'se_undo_gone' | 'se_link_gone' | 'se_busy' }
-
-/** A Discord user id (a snowflake): 17 to 20 digits. Same rule as `DISCORD_USER_ID_RE`. */
-const SNOWFLAKE_RE = /^[0-9]{17,20}$/
 
 const str = (v: FormDataEntryValue | null): string | null => (typeof v === 'string' ? v : null)
 
@@ -56,9 +59,12 @@ export async function undoEditorItemBox(
 /**
  * Confirm one proposed Discord link: save the link on the player, then take the proposal (and
  * any other proposal for the same player or the same Discord user) out of the editor state. Only
- * a link that is in the state is saved. The state is read and written under the editor's run
- * lock, so an editor run can not overwrite it in between; while a run holds the lock nothing
- * changes and the page says "try again".
+ * a link that is in the state is saved, and only while neither side is linked yet: when the
+ * player already has a Discord id, or the Discord user is already some player's, no link is
+ * written (never overwrite, never two players on one Discord user) and the stale proposals are
+ * dropped. The state is read and written under the editor's run lock, so an editor run can not
+ * overwrite it in between; while a run holds the lock nothing changes and the page says "try
+ * again".
  */
 export async function confirmDiscordLinkBox(
   form: FormData,
@@ -67,7 +73,7 @@ export async function confirmDiscordLinkBox(
   await deps.requireAdmin()
   const playerId = parseId(str(form.get('playerId')))
   const discordUserId = str(form.get('discordUserId'))
-  if (playerId === null || discordUserId === null || !SNOWFLAKE_RE.test(discordUserId)) {
+  if (playerId === null || discordUserId === null || !deps.isDiscordUserId(discordUserId)) {
     return { ok: false, code: 'bad_input' }
   }
   const run = await deps.withEditorRunLock(async (): Promise<StoryEditorNotice> => {
@@ -76,6 +82,21 @@ export async function confirmDiscordLinkBox(
       (p) => p.playerId === playerId && p.discordUserId === discordUserId,
     )
     if (!proposed) return { ok: false, code: 'se_link_gone' }
+    const [playerHas, userOwner] = await Promise.all([
+      deps.getPlayerDiscordUserId(playerId),
+      deps.getPlayerForDiscordUser(discordUserId),
+    ])
+    if (playerHas !== null || userOwner !== null) {
+      await deps.saveEditorState({
+        ...state,
+        linkProposals: state.linkProposals.filter(
+          (p) =>
+            !(playerHas !== null && p.playerId === playerId) &&
+            !(userOwner !== null && p.discordUserId === discordUserId),
+        ),
+      })
+      return { ok: false, code: 'se_link_gone' }
+    }
     await deps.setPlayerDiscordUserId(playerId, discordUserId)
     await deps.saveEditorState({
       ...state,
@@ -93,7 +114,8 @@ export const STORY_EDITOR_NOTICE_TEXT: Readonly<Record<string, string>> = {
   se_undone: 'Undone. The item has expired; its storyline closes on the next memory pass.',
   se_undo_gone: 'Nothing changed: this item is already undone or is not a story editor item.',
   se_linked: 'Discord link saved.',
-  se_link_gone: 'Nothing changed: this link is no longer proposed.',
+  se_link_gone:
+    'No link saved: this link is no longer proposed, or the player or the Discord user is already linked.',
   se_busy: 'Nothing changed: the story editor is running. Try again in a minute.',
 }
 

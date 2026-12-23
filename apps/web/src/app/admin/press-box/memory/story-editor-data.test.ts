@@ -5,6 +5,7 @@ import {
   STORY_EDITOR_MISSING_TEXT,
   STORY_EDITOR_READ_FAILED_TEXT,
   STORY_EDITOR_NIGHTS,
+  leftOutNames,
   loadStoryEditor,
   withStoryEditor,
   type StoryEditorReads,
@@ -12,6 +13,7 @@ import {
 
 // 2026-12-23 05:00 UTC = 2026-12-22 22:00 Edmonton: night 2026-12-22.
 const NOW = new Date('2026-12-23T05:00:00Z')
+const NOBODY = { ids: new Set<number>(), names: [] as string[] }
 const LINK = 'https://discord.com/channels/111111111111111111/222222222222222222/333333333333333333'
 
 function event(id: number, over: Partial<MemoryEvent> = {}): MemoryEvent {
@@ -77,7 +79,7 @@ const missingTable = () => {
 void test('story editor reads: a missing table shows the note and the rest of the page is kept', async () => {
   const page = { tablesReady: true, switchOn: true, journal: [{ id: 1 }], cards: null }
   const out = await withStoryEditor(page, () =>
-    loadStoryEditor(NOW, new Set(), reads({ listDrafts: missingTable })),
+    loadStoryEditor(NOW, NOBODY, reads({ listDrafts: missingTable })),
   )
   assert.deepEqual(out.storyEditor, { ok: false, note: STORY_EDITOR_MISSING_TEXT })
   assert.equal(
@@ -87,14 +89,14 @@ void test('story editor reads: a missing table shows the note and the rest of th
   const { storyEditor: _s, ...rest } = out
   assert.deepEqual(rest, page)
   // The state table missing too: the same note.
-  const s = await loadStoryEditor(NOW, new Set(), reads({ getEditorState: missingTable }))
+  const s = await loadStoryEditor(NOW, NOBODY, reads({ getEditorState: missingTable }))
   assert.deepEqual(s, { ok: false, note: STORY_EDITOR_MISSING_TEXT })
 })
 
 void test('story editor reads: any other read error is a short note, never a throw', async () => {
   const s = await loadStoryEditor(
     NOW,
-    new Set(),
+    NOBODY,
     reads({ listEditorItems: () => Promise.reject(new Error('connection reset')) }),
   )
   assert.deepEqual(s, { ok: false, note: STORY_EDITOR_READ_FAILED_TEXT })
@@ -108,7 +110,7 @@ void test('story editor reads: items, posts, drafts and proposals for the last 7
   let since: number | null = null
   const s = await loadStoryEditor(
     NOW,
-    new Set([9]),
+    { ids: new Set([9]), names: [] },
     reads({
       listEditorItems: (n) => {
         since = n
@@ -187,5 +189,71 @@ void test('story editor reads: items, posts, drafts and proposals for the last 7
   assert.deepEqual(
     s.proposals.map((p) => [p.playerId, p.playerName, p.discordUserId, p.discordName]),
     [[7, 'P7', '123456789012345678', 'faf']],
+  )
+})
+
+void test('story editor reads: a draft or item that names a player on Leave me out is masked', async () => {
+  // Player 9 (display name "Beev", gamertag "beevster_77", nickname "the wall") is on Leave me out.
+  const out = {
+    ids: new Set([9]),
+    names: leftOutNames({
+      outIds: new Set([9]),
+      roster: [
+        { playerId: 9, name: 'Beev', gamertag: 'beevster_77', aliases: ['the wall'] },
+        { playerId: 4, name: 'Stick', gamertag: 'stick44', aliases: [] },
+      ],
+      aliases: [{ alias: 'beevo', playerId: 9 }],
+      displayNames: new Map([[9, 'Beev']]),
+    }),
+  }
+  assert.deepEqual(out.names.sort(), ['Beev', 'beevo', 'beevster_77', 'the wall'])
+  const s = await loadStoryEditor(
+    NOW,
+    out,
+    reads({
+      listEditorItems: () =>
+        Promise.resolve([
+          // Subject is Stick (4), but the summary names Beev: masked.
+          event(1, { summary: 'Stick and BEEV were both benched.' }),
+          // Only the why names a nickname: masked.
+          event(2, { data: { why: 'The Wall said so.', link: LINK } }),
+          // "Beevers" is not the word "Beev": not masked.
+          event(3, { summary: 'Beevers is a new name.' }),
+        ]),
+      listDrafts: () =>
+        Promise.resolve([
+          // No fact to save (no subjects): masked because the body names him.
+          draft(10, { factToSave: null, body: 'Word is beev is on IR until the new year.' }),
+          draft(11, {
+            status: 'waiting',
+            factToSave: null,
+            body: 'Trade talk tonight.',
+            why: 'beevster_77 asked',
+          }),
+          draft(12, { factToSave: null, body: 'Stick sits two.' }),
+        ]),
+    }),
+  )
+  assert.ok(s.ok)
+  if (!s.ok) return
+  assert.deepEqual(
+    s.items.map((i) => [i.id, i.masked, i.summary === null, i.why === null, i.link === null]),
+    [
+      [1, true, true, true, true],
+      [2, true, true, true, true],
+      [3, false, false, false, false],
+    ],
+  )
+  assert.deepEqual(s.items[0]!.subjects, [])
+  assert.deepEqual(
+    s.posts.map((p) => [p.id, p.masked, p.body]),
+    [
+      [10, true, null],
+      [12, false, 'Stick sits two.'],
+    ].sort((a, b) => Number(b[0]) - Number(a[0])),
+  )
+  assert.deepEqual(
+    s.drafts.map((d) => [d.id, d.masked, d.body, d.why]),
+    [[11, true, null, null]],
   )
 })

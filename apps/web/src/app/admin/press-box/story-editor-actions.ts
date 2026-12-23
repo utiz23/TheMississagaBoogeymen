@@ -3,8 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
+  DISCORD_USER_ID_RE,
   expireMemoryEventWithAudit,
   getEditorState,
+  getPlayerDiscordUserId,
+  getPlayerForDiscordUser,
   saveEditorState,
   setPlayerDiscordUserId,
   withEditorRunLock,
@@ -29,6 +32,9 @@ const deps: StoryEditorActionDeps = {
   getEditorState: () => getEditorState(),
   saveEditorState: (s) => saveEditorState(s),
   setPlayerDiscordUserId: (playerId, id) => setPlayerDiscordUserId(playerId, id),
+  getPlayerDiscordUserId: (playerId) => getPlayerDiscordUserId(playerId),
+  getPlayerForDiscordUser: (discordUserId) => getPlayerForDiscordUser(discordUserId),
+  isDiscordUserId: (id) => DISCORD_USER_ID_RE.test(id),
 }
 
 function done(code: string): never {

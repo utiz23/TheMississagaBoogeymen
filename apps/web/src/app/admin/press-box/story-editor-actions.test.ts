@@ -30,8 +30,24 @@ const proposal = (playerId: number, discordUserId: string): LinkProposal => ({
 })
 
 /** Fake deps that record every call; `admin: false` makes the admin check throw (a redirect). */
-function fakes(opts: { admin?: boolean; undoResult?: boolean; lockFree?: boolean } = {}) {
-  const { admin = true, undoResult = true, lockFree = true } = opts
+function fakes(
+  opts: {
+    admin?: boolean
+    undoResult?: boolean
+    lockFree?: boolean
+    /** The player's Discord id now (null = not linked). */
+    playerHas?: string | null
+    /** The player who has the Discord id now (null = nobody). */
+    userOwner?: number | null
+  } = {},
+) {
+  const {
+    admin = true,
+    undoResult = true,
+    lockFree = true,
+    playerHas = null,
+    userOwner = null,
+  } = opts
   const calls: string[] = []
   const expired: { id: number; actor: string; now: Date }[] = []
   const links: { playerId: number; id: string | null }[] = []
@@ -74,6 +90,16 @@ function fakes(opts: { admin?: boolean; undoResult?: boolean; lockFree?: boolean
       links.push({ playerId, id })
       return Promise.resolve()
     },
+    getPlayerDiscordUserId: () => {
+      calls.push('getPlayerDiscordUserId')
+      return Promise.resolve(playerHas)
+    },
+    getPlayerForDiscordUser: () => {
+      calls.push('getPlayerForDiscordUser')
+      return Promise.resolve(userOwner === null ? null : { playerId: userOwner })
+    },
+    // The real dep is DISCORD_USER_ID_RE.test (the queries package can not load without a database).
+    isDiscordUserId: (id) => /^[0-9]{17,20}$/.test(id),
   }
   return { deps, calls, expired, links, saved }
 }
@@ -135,6 +161,8 @@ void test('confirm saves the link after requireAdmin', async () => {
     'requireAdmin',
     'withEditorRunLock',
     'getEditorState',
+    'getPlayerDiscordUserId',
+    'getPlayerForDiscordUser',
     'setPlayerDiscordUserId',
     'saveEditorState',
   ])
@@ -178,6 +206,35 @@ void test('confirm: a proposal that is not in the state, a busy editor or bad fi
   )
 })
 
+void test('confirm: a player who already has a Discord id is never overwritten', async () => {
+  const f = fakes({ playerHas: '323456789012345678' })
+  assert.deepEqual(
+    await confirmDiscordLinkBox(form({ playerId: '7', discordUserId: SNOWFLAKE }), f.deps),
+    { ok: false, code: 'se_link_gone' },
+  )
+  assert.equal(f.links.length, 0)
+  // The stale proposal is dropped; the other player's proposal stays.
+  assert.equal(f.saved.length, 1)
+  assert.deepEqual(
+    f.saved[0]!.linkProposals.map((p) => p.playerId),
+    [8],
+  )
+})
+
+void test('confirm: a Discord user already linked to a player is never linked twice', async () => {
+  const f = fakes({ userOwner: 12 })
+  assert.deepEqual(
+    await confirmDiscordLinkBox(form({ playerId: '7', discordUserId: SNOWFLAKE }), f.deps),
+    { ok: false, code: 'se_link_gone' },
+  )
+  assert.equal(f.links.length, 0)
+  assert.equal(f.saved.length, 1)
+  assert.deepEqual(
+    f.saved[0]!.linkProposals.map((p) => p.discordUserId),
+    [OTHER],
+  )
+})
+
 void test('a non-admin cannot confirm', async () => {
   const f = fakes({ admin: false })
   await assert.rejects(
@@ -205,6 +262,9 @@ void test('structure: each box starts with the admin check; the server actions o
     assert.match(actions, new RegExp(`await ${fn}\\(`))
   }
   assert.match(actions, /revalidatePath\(/)
+  // The Discord id rule is the exported one.
+  assert.match(actions, /isDiscordUserId: \(id\) => DISCORD_USER_ID_RE\.test\(id\)/)
+  assert.doesNotMatch(source, /17,20/)
 })
 
 void test('notice codes: fixed text only, unknown codes ignored', () => {
