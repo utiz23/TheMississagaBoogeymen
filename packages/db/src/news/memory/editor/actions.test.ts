@@ -357,3 +357,32 @@ void test('a beat that saves a fact carries it on the draft', () => {
   assert.equal(r.insert[0]?.factToSave, save)
   assert.equal(r.insert[0]?.replyToMessageId, 'm7')
 })
+
+void test('a front-office or fact-saving beat always waits, whatever its size', () => {
+  const save = member(STICK)
+  const r = planEditorActions(
+    input({
+      beats: [
+        beat({ ref: 'fo', author: { kind: 'fo', id: 'ray' }, size: 'small' }),
+        beat({ ref: 'fact', size: 'small', factToSave: save }),
+        beat({ ref: 'plain', size: 'small' }),
+      ],
+      newMembers: [member(FAFA)],
+    }),
+  )
+  const by = new Map(r.insert.map((d) => [d.ref, d]))
+  assert.equal(by.get('fo')?.status, 'waiting')
+  assert.equal(by.get('fo')?.origin, 'tap')
+  assert.equal(by.get('fact')?.status, 'waiting')
+  assert.equal(by.get('fact')?.origin, 'tap')
+  assert.equal(by.get('plain')?.status, 'queued')
+  // the welcome is the only automatic front-office post
+  assert.equal(by.get(welcomeRef(FAFA, 'ray'))?.status, 'queued')
+  assert.deepEqual(by.get(welcomeRef(FAFA, 'ray'))?.author, { kind: 'fo', id: 'ray' })
+  // in log mode they are logged, never queued
+  const log = planEditorActions(
+    input({ mode: 'log', beats: [beat({ author: { kind: 'fo', id: 'ray' }, size: 'small' })] }),
+  )
+  assert.equal(log.insert[0]?.status, 'logged')
+  assert.equal(log.insert[0]?.origin, 'tap')
+})

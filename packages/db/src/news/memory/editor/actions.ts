@@ -6,6 +6,8 @@
 //   fact_conflict or a member_joined event. Banter never starts a post ("banter").
 // - Small beats post by themselves (`queued`; `logged` in log mode) while the night's automatic
 //   posts stay under 3 ("cap"). A welcome (Ray's line + one reporter wire, one group key) counts once.
+// - A front-office beat or one that saves a fact is a consequence: it always waits, whatever size
+//   the model gave it. The new-member welcome is the only front-office post that goes out by itself.
 // - Big beats wait for the operator's tap (`waiting`, origin `tap`; `logged` in log mode). At most 3
 //   wait at a time: a new one expires the oldest. A draft of an ended night expires.
 // - A cook (`/gm cook`): every beat waits (origin `cook`), anchor or not, and none counts toward the cap.
@@ -181,7 +183,7 @@ export function planEditorActions(p: PlanInput): ActionPlan {
     if (cook) {
       origin = 'cook'
       status = p.mode === 'on' ? 'waiting' : 'logged'
-    } else if (b.size === 'small') {
+    } else if (b.size === 'small' && b.author.kind !== 'fo' && b.factToSave === null) {
       if (!capLeft()) {
         skipped.push({ why: 'cap', ref: b.ref })
         continue

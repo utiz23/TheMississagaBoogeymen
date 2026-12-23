@@ -20,6 +20,7 @@ import {
   applyAddedSource,
   detectFactConflicts,
   detectNewMembers,
+  draftExpired,
   factEndsAt,
   factsLiftedBy,
   nightKey,
@@ -45,7 +46,7 @@ import {
 } from '@eanhl/db/news'
 import type { EditorState, EditorStatePatch, ListDraftsArgs, TitleMembers } from '@eanhl/db/queries'
 import { costUsd } from '../../news/cost.ts'
-import { allowedNumbers, numbersIn } from '../../news/fact-check.ts'
+import { allowedNumbers } from '../../news/fact-check.ts'
 import { reporterVoice } from '../../news/prompts.ts'
 import type { ModelCall } from '../../news/writer.ts'
 import type { Recorder } from '../../press/asker.ts'
@@ -71,6 +72,12 @@ export function storyEditorMode(env: Record<string, string | undefined>): Editor
 
 /** The editor's model spend in one night (spec 5.8). */
 export const STORY_NIGHT_LIMIT_USD = 0.5
+/**
+ * The run sits on the news loop's path (the memory pass): no new model call starts after this long,
+ * and one call may take at most `STORY_CALL_TIMEOUT_MS`.
+ */
+export const STORY_TIME_BUDGET_MS = 90_000
+export const STORY_CALL_TIMEOUT_MS = 60_000
 /** Messages one run reads at most (4 batches); the rest wait for the next run. */
 export const STORY_READ_MAX = 4 * EXTRACT_BATCH_MAX
 /** The editor's own posts of this many days are read as context only. */
@@ -217,6 +224,12 @@ export interface EditorDeps {
   runState?: EditorRunState
   /** Longer front-office voices by id (else `FO_VOICE_LINES`). */
   foVoices?: Partial<Record<FoAuthorId, string>>
+  /** The run's clock in ms (tests); default `Date.now`. */
+  clock?: () => number
+  /** No new model call starts this long after the run's start; default `STORY_TIME_BUDGET_MS`. */
+  timeBudgetMs?: number
+  /** One model call may take this long, then it counts as no answer; default `STORY_CALL_TIMEOUT_MS`. */
+  callTimeoutMs?: number
 }
 
 export interface EditorRunOptions {
@@ -230,7 +243,10 @@ export interface EditorResult {
   saved: number
   drafts: number[]
   spentUsd: number
-  /** Why the run stopped early: off, busy, night limit, month budget, model, error; null = done. */
+  /**
+   * Why the run stopped early: off, busy, night limit, month budget, time budget, read, model,
+   * error; null = done.
+   */
   stopped: string | null
 }
 
@@ -313,7 +329,18 @@ async function runLocked(
   const night = nightKey(now)
   const cook = opts.origin === 'cook'
 
+  const clock = deps.clock ?? Date.now
+  const startedAt = clock()
+  const budgetMs = deps.timeBudgetMs ?? STORY_TIME_BUDGET_MS
+  const timeoutMs = deps.callTimeoutMs ?? STORY_CALL_TIMEOUT_MS
+  const timeUp = (): boolean => clock() - startedAt >= budgetMs
+
   const state = await store.getEditorState()
+
+  // Drafts of an ended night expire (their buttons then say "expired"), on every run.
+  for (const d of await store.listDrafts({ statuses: ['waiting', 'queued'] })) {
+    if (draftExpired(d, now)) await store.setDraftStatus(d.id, [d.status], 'expired')
+  }
   const [levels, roster, linked, monthSpend] = await Promise.all([
     store.loadPressLevels(null),
     store.roster(),
@@ -326,8 +353,14 @@ async function runLocked(
   // ── Spend ──────────────────────────────────────────────────────────────────
   let nightSpend = state.nightKey === night ? state.nightSpendUsd : 0
   let limitLogged = false
-  /** null = money left; else why the editor may not call the model now. */
+  let timeLogged = false
+  /** null = money and time left; else why the editor may not call the model now. */
   const moneyStop = (): string | null => {
+    if (timeUp()) {
+      if (!timeLogged) log('[story] time budget reached')
+      timeLogged = true
+      return 'time budget'
+    }
     if (nightSpend >= STORY_NIGHT_LIMIT_USD) {
       if (!limitLogged) log('[story] night limit reached')
       limitLogged = true
@@ -340,11 +373,34 @@ async function runLocked(
     }
     return null
   }
+  // The spend counts first: a failed usage row must not hide it from the night limit.
   const record: Recorder = async (purpose, model, usage) => {
-    await deps.record(purpose, model, usage)
     const usd = costUsd(model, usage)
     result.spentUsd += usd
-    nightSpend = await store.addNightSpend(night, usd)
+    nightSpend += usd
+    try {
+      nightSpend = await store.addNightSpend(night, usd)
+    } catch (err: unknown) {
+      log(`[story] night spend not stored (${cut(msg(err), 80)})`)
+    }
+    await deps.record(purpose, model, usage)
+  }
+  // Every model call: none after the time budget, and each one raced against a timeout (a call
+  // that times out counts as no answer).
+  const call: ModelCall = async (req) => {
+    if (timeUp()) throw new Error('story editor: time budget reached')
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        log(`[story] a model call timed out after ${String(Math.round(timeoutMs / 1000))} s`)
+        reject(new Error('story editor: model call timed out'))
+      }, timeoutMs)
+    })
+    try {
+      return await Promise.race([deps.call(req), timeout])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   // ── Open facts: lifts, conflicts, ends ─────────────────────────────────────
@@ -516,13 +572,19 @@ async function runLocked(
   const batches = chelBatches(read.messages)
   for (let b = 0; b < batches.length; b++) {
     const batch = batches[b]!
+    for (const m of batch) allMessages.set(m.id, m)
+    const cursorAfter = b === batches.length - 1 ? read.lastId : batch.at(-1)!.id
+    // only own posts (or posts of "Leave me out" players): nothing to read, no model call
+    if (!batch.some((m) => !m.own && !(m.playerId !== null && levels.get(m.playerId) === 'out'))) {
+      if (saveCursor) await store.updateEditorState({ cursorMessageId: cursorAfter })
+      continue
+    }
     const why = moneyStop()
     if (why !== null) {
       result.stopped = why
       break
     }
-    for (const m of batch) allMessages.set(m.id, m)
-    const facts = batch.some((m) => !m.own) ? await loadSheet() : null
+    const facts = await loadSheet()
     const ctx: ExtractContext = {
       messages: batch,
       openFacts: open,
@@ -537,7 +599,7 @@ async function runLocked(
       direction: opts.direction,
       maxBeats: Math.max(0, opts.maxBeats - beats.length),
     }
-    const res = await extractStory(deps.call, ctx, record)
+    const res = await extractStory(call, ctx, record)
     if (res === null) {
       log('[story] the model answer was not usable; the cursor stays before this batch')
       result.stopped = 'model'
@@ -566,10 +628,7 @@ async function runLocked(
     }
 
     // the cursor, only after the items are stored (a failure here stops the run before any draft)
-    if (saveCursor) {
-      const last = b === batches.length - 1 ? read.lastId : batch.at(-1)!.id
-      await store.updateEditorState({ cursorMessageId: last })
-    }
+    if (saveCursor) await store.updateEditorState({ cursorMessageId: cursorAfter })
 
     open = await maintain(await store.listOpenFacts(now))
     for (const [i, raw] of res.beats.entries()) {
@@ -623,81 +682,76 @@ async function runLocked(
     conflicts,
   } as const
   const first = planEditorActions(planInput)
-  if (first.insert.length === 0) {
-    for (const s of first.skipped) log(`[story] beat skipped: ${s.why}`)
-    finish(deps, result)
-    return
-  }
-
-  const facts = await loadSheet()
-  if (facts === null) {
-    log('[story] no fact sheet for tonight or the last club night; no draft is written')
-    finish(deps, result)
-    return
-  }
-  const outNames = [...outNamesOf(extractRoster), ...facts.forbiddenNames]
-  // the digits in a member's name or gamertag ("fafafooey99") are no stated number
-  const nameNumbers = [
-    ...extractRoster.flatMap((r) => [r.name, ...r.nicknames]),
-    ...(title?.members.flatMap((m) => [m.name, m.gamertag]) ?? []),
-  ].flatMap((n) => [...numbersIn(n)])
-  const allowed = [...new Set([...allowedNumbers(facts.facts), ...nameNumbers])]
   const bodies = new Map<string, string>()
-  for (const d of first.insert) {
-    const why = moneyStop()
-    if (why !== null) {
-      result.stopped = why
-      break
+  const facts = first.insert.length === 0 ? null : await loadSheet()
+  if (first.insert.length > 0 && facts === null) {
+    log('[story] no fact sheet for tonight or the last club night; no draft is written')
+  }
+  if (facts !== null) {
+    const outNames = [...outNamesOf(extractRoster), ...facts.forbiddenNames]
+    // their digits ("fafafooey99") are masked before the number check, never allowed numbers
+    const memberNames = [
+      ...extractRoster.flatMap((r) => [r.name, ...r.nicknames]),
+      ...(title?.members.flatMap((m) => [m.name, m.gamertag]) ?? []),
+    ]
+    const allowed = [...allowedNumbers(facts.facts)]
+    for (const d of first.insert) {
+      const why = moneyStop()
+      if (why !== null) {
+        result.stopped = why
+        break
+      }
+      const planned = beats.find((x) => x.beat.ref === d.ref)
+      const beat: Beat = {
+        author: d.author,
+        size: planned?.beat.size ?? 'small',
+        aboutKey: planned?.beat.aboutKey ?? null,
+        aboutSource: null,
+        replyTo: d.replyToMessageId,
+        factToSave: null,
+        why: planned === undefined ? welcomeWhy(d, joined) : d.why,
+      }
+      const sources = planned?.sources ?? []
+      const replyMsg = d.replyToMessageId === null ? undefined : allMessages.get(d.replyToMessageId)
+      let memory: MemoryForWriter | null = null
+      try {
+        memory = await store.memoryFor({
+          reporter: d.author.kind === 'reporter' ? d.author.id : null,
+          playerId: replyMsg?.playerId ?? null,
+          facts: facts.facts,
+          forbiddenNames: facts.forbiddenNames,
+          now,
+        })
+      } catch (err: unknown) {
+        log(`[story] memory read failed; the beat is written without it (${cut(msg(err), 80)})`)
+      }
+      const text = await writeBeatText(
+        call,
+        beat,
+        {
+          voice:
+            d.author.kind === 'reporter'
+              ? reporterVoice(REPORTERS[d.author.id])
+              : (deps.foVoices?.[d.author.id] ?? FO_VOICE_LINES[d.author.id]),
+          memory: memory ?? EMPTY_MEMORY,
+          chatQuotes: sources.filter((m) => m.authorKind === 'member').map((m) => m.text),
+          allowedNumbers: allowed,
+          maxChars:
+            d.replyToMessageId !== null
+              ? BEAT_MAX_CHARS.reply
+              : d.author.kind === 'fo'
+                ? BEAT_MAX_CHARS.ray
+                : BEAT_MAX_CHARS.wire,
+          facts: facts.facts,
+          sourceLines: sources.map((m) => `${authorLabel(m, names)}: ${m.text}`),
+          outNames,
+          memberNames,
+        },
+        record,
+      )
+      if (text === null) log(`[story] no usable text for a ${d.author.id} draft; no draft`)
+      else bodies.set(d.ref, text)
     }
-    const planned = beats.find((x) => x.beat.ref === d.ref)
-    const beat: Beat = {
-      author: d.author,
-      size: planned?.beat.size ?? 'small',
-      aboutKey: planned?.beat.aboutKey ?? null,
-      aboutSource: null,
-      replyTo: d.replyToMessageId,
-      factToSave: null,
-      why: planned === undefined ? welcomeWhy(d, joined) : d.why,
-    }
-    const sources = planned?.sources ?? []
-    const replyMsg = d.replyToMessageId === null ? undefined : allMessages.get(d.replyToMessageId)
-    let memory: MemoryForWriter | null = null
-    try {
-      memory = await store.memoryFor({
-        reporter: d.author.kind === 'reporter' ? d.author.id : null,
-        playerId: replyMsg?.playerId ?? null,
-        facts: facts.facts,
-        forbiddenNames: facts.forbiddenNames,
-        now,
-      })
-    } catch (err: unknown) {
-      log(`[story] memory read failed; the beat is written without it (${cut(msg(err), 80)})`)
-    }
-    const text = await writeBeatText(
-      deps.call,
-      beat,
-      {
-        voice:
-          d.author.kind === 'reporter'
-            ? reporterVoice(REPORTERS[d.author.id])
-            : (deps.foVoices?.[d.author.id] ?? FO_VOICE_LINES[d.author.id]),
-        memory: memory ?? EMPTY_MEMORY,
-        chatQuotes: sources.filter((m) => m.authorKind === 'member').map((m) => m.text),
-        allowedNumbers: allowed,
-        maxChars:
-          d.replyToMessageId !== null
-            ? BEAT_MAX_CHARS.reply
-            : d.author.kind === 'fo'
-              ? BEAT_MAX_CHARS.ray
-              : BEAT_MAX_CHARS.wire,
-        facts: facts.facts,
-        sourceLines: sources.map((m) => `${authorLabel(m, names)}: ${m.text}`),
-        outNames,
-      },
-      record,
-    )
-    if (text === null) log(`[story] no usable text for a ${d.author.id} draft; no draft`)
-    else bodies.set(d.ref, text)
   }
 
   // the final plan: only beats with a text, and welcomes with both texts
@@ -723,6 +777,7 @@ async function runLocked(
       }
     }
   }
+  // the planner's expiries on every path (a fourth waiting draft replaces the oldest)
   for (const id of plan.expire) await store.setDraftStatus(id, ['waiting'], 'expired')
   finish(deps, result)
 }

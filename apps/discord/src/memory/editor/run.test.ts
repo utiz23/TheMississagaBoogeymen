@@ -823,3 +823,116 @@ void test('no fact sheet: items are saved, no draft is written', async () => {
   assert.equal(store.drafts.length, 0)
   assert.ok(x.logs.some((l) => l.startsWith('[story]') && l.includes('fact sheet')))
 })
+
+// ─── Fix round 1 ─────────────────────────────────────────────────────────────
+
+void test('the time budget stops further model calls', async () => {
+  const store = new FakeStore()
+  let t = 0
+  const inner = model([ANSWER])
+  // every model call takes 60 s of the run's clock
+  const call: ModelCall = (req) => {
+    t += 60_000
+    return inner.call(req)
+  }
+  const x = deps({ store, call, clock: () => t, timeBudgetMs: 90_000 })
+  const r = await runStoryEditor(x, AUTO)
+  // the read at 0 s and the first write at 60 s start; the review at 120 s does not
+  assert.equal(inner.reqs.length, 2)
+  assert.equal(r.stopped, 'time budget')
+  assert.ok(x.logs.includes('[story] time budget reached'))
+  assert.equal(store.drafts.length, 0)
+  assert.equal(
+    store.state.cursorMessageId,
+    sid(2),
+    'the items were stored before the budget ran out',
+  )
+
+  // the budget is reached before the read: the cursor stays
+  const late = new FakeStore()
+  const m2 = model([ANSWER])
+  let t2 = 0
+  const y = deps({
+    store: late,
+    call: m2.call,
+    clock: () => {
+      t2 += 100_000
+      return t2
+    },
+    timeBudgetMs: 90_000,
+  })
+  const r2 = await runStoryEditor(y, AUTO)
+  assert.equal(m2.reqs.length, 0)
+  assert.equal(r2.stopped, 'time budget')
+  assert.equal(late.state.cursorMessageId, null)
+})
+
+void test('a hung model call times out and the run returns', async () => {
+  const store = new FakeStore()
+  const hung: ModelCall = () => new Promise(() => undefined)
+  const x = deps({ store, call: hung, callTimeoutMs: 20 })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, 'model')
+  assert.ok(x.logs.some((l) => l.startsWith('[story]') && l.includes('timed out')))
+  assert.equal(store.state.cursorMessageId, null, 'the batch is read again next time')
+})
+
+void test('ended-night drafts expire on every run', async () => {
+  const store = new FakeStore()
+  store.state = { ...store.state, cursorMessageId: sid(9), knownMemberIds: [STICK, BEEV] }
+  const draft = (id: number, night: string, status: StoryDraft['status']): StoryDraft => ({
+    id,
+    night,
+    origin: status === 'queued' ? 'auto' : 'tap',
+    status,
+    author: { kind: 'reporter', id: 'barlow' },
+    body: 'x',
+    replyToMessageId: null,
+    groupKey: null,
+    factToSave: null,
+    why: '',
+    dmMessageId: null,
+    postedMessageId: null,
+    createdAt: NOW,
+  })
+  store.drafts = [
+    draft(901, '2026-12-20', 'waiting'),
+    draft(902, '2026-12-20', 'queued'),
+    draft(903, NIGHT, 'waiting'),
+    draft(904, '2026-12-20', 'logged'),
+  ]
+  const m = model([ANSWER])
+  await runStoryEditor(deps({ store, call: m.call }, discord([])), AUTO)
+  assert.deepEqual(
+    store.drafts.map((d) => [d.id, d.status]),
+    [
+      [901, 'expired'],
+      [902, 'expired'],
+      [903, 'waiting'],
+      [904, 'logged'],
+    ],
+  )
+})
+
+void test('the spend counts when the usage row fails', async () => {
+  const store = new FakeStore()
+  const m = model([ANSWER])
+  const x = deps({
+    store,
+    call: m.call,
+    record: () => Promise.reject(new Error('usage insert failed')),
+  })
+  await runStoryEditor(x, AUTO)
+  assert.ok(store.spendAdds.length >= 1)
+  assert.ok(store.state.nightSpendUsd > 0)
+})
+
+void test('a batch of own posts only makes no model call', async () => {
+  const store = new FakeStore()
+  store.listPostedMessageIds = () => Promise.resolve(new Set([sid(1), sid(2)]))
+  const m = model([ANSWER])
+  const r = await runStoryEditor(deps({ store, call: m.call }), AUTO)
+  assert.equal(m.reqs.length, 0)
+  assert.equal(r.stopped, null)
+  assert.equal(store.state.cursorMessageId, sid(2))
+})

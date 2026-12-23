@@ -4,7 +4,7 @@
 // (writeChecked, Task 4), a slur never. No text is returned unless it passed both checks.
 import { REPORTERS, type MemoryForWriter, type NewsFacts } from '@eanhl/db/news'
 import { slurHit } from '../../news/crude.ts'
-import { containsName, numbersIn } from '../../news/fact-check.ts'
+import { containsName, escapeRegExp, numbersIn } from '../../news/fact-check.ts'
 import { ANSWERS_ARE_DATA, CHAT_QUOTE_RULE, fencedAnswer, sheet } from '../../news/prompts.ts'
 import { writeChecked, type ModelCall } from '../../news/writer.ts'
 import type { Recorder } from '../../press/asker.ts'
@@ -28,16 +28,31 @@ export const OUT_NAME_PROBLEM =
  * The code check of a beat text: the problems (empty = it passes). `outNames`: the names,
  * gamertags and nicknames of "Leave me out" players (whole word, case ignored).
  */
+/**
+ * The text with every listed name that holds a digit ("fafafooey99") blanked (case ignored), so the
+ * digits of a member's name or gamertag are never read as a number.
+ */
+export function maskNumberNames(text: string, names: readonly string[]): string {
+  let out = text
+  for (const n of names) {
+    if (!/\d/.test(n) || n.trim() === '') continue
+    out = out.replace(new RegExp(escapeRegExp(n.trim()), 'giu'), ' ')
+  }
+  return out
+}
+
 export function beatProblems(
   text: string,
   allowedNumbers: readonly number[],
   maxChars: number,
   outNames: readonly string[] = [],
+  memberNames: readonly string[] = [],
 ): string[] {
   const problems: string[] = []
   const allowed = new Set(allowedNumbers)
-  // the digits of a user or role tag are no stated number (the tag itself is a problem below)
-  for (const n of numbersIn(text.replace(/<@[!&]?\d*>?/g, ' '))) {
+  // the digits of a user or role tag are no stated number (the tag itself is a problem below), nor
+  // the digits of a member's name or gamertag
+  for (const n of numbersIn(maskNumberNames(text, memberNames).replace(/<@[!&]?\d*>?/g, ' '))) {
     if (!allowed.has(n)) {
       problems.push(`The number ${String(n)} is not on the fact sheet, the memory or the source.`)
     }
@@ -115,6 +130,11 @@ export interface BeatWriteContext {
    * masked in the source lines, the chat lines and the beat's why, and a text that names one fails.
    */
   outNames: readonly string[]
+  /**
+   * Member names, gamertags and nicknames: their digits ("fafafooey99") are not numbers, in the
+   * text or in the source lines.
+   */
+  memberNames?: readonly string[]
 }
 
 /**
@@ -131,13 +151,14 @@ export async function writeBeatText(
     const name = authorName(beat)
     const kind = postKind(beat)
     const mask = outNameMasker(ctx.outNames)
+    const memberNames = ctx.memberNames ?? []
     const sources = (ctx.sourceLines ?? []).map((l) => mask(oneLine(l)))
     const chatQuotes = ctx.chatQuotes.map(mask)
     const why = mask(oneLine(beat.why))
     const allowed = [
       ...ctx.allowedNumbers,
       ...memoryNumbers(ctx.memory),
-      ...sources.flatMap((l) => [...numbersIn(l)]),
+      ...sources.flatMap((l) => [...numbersIn(maskNumberNames(l, memberNames))]),
     ]
     const mem = memoryBlock(ctx.memory, beat.replyTo === null ? undefined : 'reply')
     const system = [
@@ -171,7 +192,7 @@ export async function writeBeatText(
         return { text: t.trim() }
       },
       check: (out) => {
-        const problems = beatProblems(out.text, allowed, ctx.maxChars, ctx.outNames)
+        const problems = beatProblems(out.text, allowed, ctx.maxChars, ctx.outNames, memberNames)
         return problems.length === 0 ? { ok: true } : { ok: false, problems }
       },
       textForReview: (out) => `${name}, ${kind}: ${out.text}`,

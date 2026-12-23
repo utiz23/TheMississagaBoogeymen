@@ -173,3 +173,31 @@ void test('the why is one line in the prompt', async () => {
   await writeBeatText(call, { ...BEAT, why: 'line one\nline two' }, args(), () => Promise.resolve())
   assert.match(reqs[0]!.user, /What the post is about: line one line two\n/)
 })
+
+void test('digits inside a member name are no number; a real number still fails', () => {
+  const names = ['fafafooey99']
+  assert.deepEqual(beatProblems('Welcome to the club, fafafooey99.', [], 280, [], names), [])
+  assert.deepEqual(beatProblems('Welcome to the club, FaFaFooey99.', [], 280, [], names), [])
+  assert.equal(beatProblems('fafafooey99 scored 99 goals.', [], 280, [], names).length, 1)
+  // without the names the gamertag's digits count
+  assert.equal(beatProblems('Welcome, fafafooey99.', [], 280).length, 1)
+})
+
+void test('a source line with a gamertag gives no allowed number', async () => {
+  const { call } = scripted([
+    { text: 'fafafooey99 put up 99 points. Big debut.' },
+    OK_REVIEW,
+    { text: 'x' },
+  ])
+  const out = await writeBeatText(
+    call,
+    BEAT,
+    {
+      ...args(),
+      sourceLines: ['Ray: welcome fafafooey99 to the club'],
+      memberNames: ['fafafooey99'],
+    },
+    () => Promise.resolve(),
+  )
+  assert.equal(out, null)
+})
