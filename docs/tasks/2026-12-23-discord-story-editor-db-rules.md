@@ -1,6 +1,6 @@
 # Task: Story editor: items must pass the database rules (first live run failed)
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord + Database (`apps/discord/src/memory/editor/`, `packages/db/src/news/memory/`)
 - **Risk:** medium (code that runs on live; no migration)
 - **Slug:** story-editor-db-rules (branch `work/story-editor-db-rules`, worktree `.claude/worktrees/story-editor-db-rules`)
@@ -61,3 +61,178 @@ database rule was checked. The log line cut the error at 200 characters, so the 
 - 2026-12-23 Lead5: task written after the first live run failed (see "What happened"). Resume: a task agent takes it.
 - 2026-12-23 task agent: State Running. Worktree `.claude/worktrees/story-editor-db-rules`, branch
   `work/story-editor-db-rules`. Resume: read the rules in 0091/0092/0099, write the failing PGlite test.
+- 2026-12-23 14:35 task agent: PGlite script written first (scratch folder); on `main` code it fails 11 of 14 checks and
+  shows the live fault (run stopped by `news_memory_events_subject_check`, nothing saved, cursor not moved, the log line
+  is SQL text). Ruling for goal 1: an item about characters only is **dropped**, never given a subject: the gate has no
+  certain player (the model gave none, and a name in the text is a guess), and `subject_club` would make a joke a club
+  event.
+- 2026-12-23 14:49 task agent: fix commit `c8c49d2b` (rebased on `main` `8b1f3140`). All checks pass (Report). PGlite
+  18 of 18. State Verify. Resume: Lead check, then the redeploy and `STORY_EDITOR=log` with the operator's OK.
+
+## Report
+
+### The rules the editor's rows must pass, and how the code handles each now
+
+Tables the editor writes: `news_memory_events` (items, conflicts, new members), `news_story_drafts`,
+`news_story_editor_state`. Migrations 0091 and 0099 define them; 0092 only adds claim switches and
+`news_memory_claim_runs` (the editor does not write it); no migration after 0099 touches them (a test checks this).
+The rules are now in code in `packages/db/src/news/memory/editor/db-rules.ts` (`memoryEventRuleProblem`,
+`storyDraftRuleProblem`), pinned to the SQL text of 0091 and 0099 by `db-rules.test.ts`.
+
+| Table, rule                                                              | Can model output break it?                                       | Now                                                                                                                     |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| events `subject_check` (player, club or reporter)                        | **Yes: the live fault.** The gate took "characters" as a subject | Gate: characters alone are no subject, item dropped ("no subject: characters only"). Rule check again before the insert |
+| events `kind`, `source`, `trust` CHECKs                                  | No (code sets them)                                              | Rule check before the insert                                                                                            |
+| events `reporter_check`                                                  | Model gives the reporter; the gate checks the list               | Same list in the rule check                                                                                             |
+| events `summary_check` 1 to 240 code points                              | Model text; the gate checked 240                                 | Rule check (code points, as `char_length`)                                                                              |
+| events `importance_check` 1 to 5                                         | No (code)                                                        | Rule check                                                                                                              |
+| events NOT NULL columns, `night` (date), `occurred_at`, `expires_at`     | A bad date from the reader                                       | Rule check (valid date, real day)                                                                                       |
+| events `subject_player_ids` int4[]                                       | Model ids; gate checks known ids                                 | Rule check (int4)                                                                                                       |
+| events text and `data` jsonb: no U+0000 (SQLSTATE 22021 / 22P05)         | Yes (model text, `why`, characters)                              | Rule check: NUL in summary or any data string drops the item                                                            |
+| events FK `game_title_id`, FK `match_id`                                 | No (code sets null or a read id)                                 | Shape checked; a missing row is caught at the insert (below)                                                            |
+| events UNIQUE `dedupe_key`                                               | Repeats                                                          | `ON CONFLICT DO NOTHING` (as before)                                                                                    |
+| drafts `night_check`, `origin_check`, `status_check`, `author_check`     | Author from the model (checked in extract)                       | `storyDraftRuleProblem` in the run before `insertDrafts`, and in `saveEditorDrafts`                                     |
+| drafts `body_check` 1 to 2000, `why_check` at most 300, NUL in text      | Body is model text                                               | Same; a bad draft is dropped and logged ("draft not saved (<author>): <rule>")                                          |
+| drafts `fact_to_save` jsonb                                              | A gate draft                                                     | Checked with the event rules                                                                                            |
+| state `single_row_check`, `numeric(8,4)` spend, int[] members            | No (code)                                                        | Unchanged: `checkState`, `least(..., 9999.9999)`, positive-integer check (already there)                                |
+| `news_memory_storylines` (written by the memory pass from editor events) | No: title cut to 80, angle empty                                 | Read only, not changed (not in the PGlite script)                                                                       |
+
+Saves (goal 2): new `insertEditorMemoryEvents` and `saveEditorDrafts` (`packages/db/src/queries/news-story-editor.ts`).
+A row that breaks a rule is dropped before the insert. If the database still refuses a batch for a row's fault
+(SQLSTATE class 22 or 23, e.g. a foreign key), each row is tried alone and only the refused one is dropped, with its
+constraint name. Any other error (lost connection, timeout, no Postgres error) throws, so the run stops before the
+cursor moves (as before). The run (`run.ts`) uses them through the store (`db-store.ts`), logs each dropped row as
+`[story] item not saved (<kind>): <rule>` (no text), and gives no welcome or beat for an item that was not stored.
+`insertMemoryEvents` and `insertDrafts` (other callers) are unchanged.
+
+Log (goal 4): `describeError` reads the Postgres error inside Drizzle's wrapper: code, constraint, table, column and the
+server message with every quoted value masked. Never `detail` (it holds the row), never the SQL or its parameters
+(Drizzle's message holds both, and the parameters hold chat text). Live case now logs:
+`[story] run failed: database error 23514 (constraint news_memory_events_subject_check, table news_memory_events): new row for relation "news_memory_events" violates check constraint "news_memory_events_subject_check"`.
+An outage logs e.g. `database query failed (CONNECTION_CLOSED)`. The same text is used for "night spend not stored" and
+"memory read failed".
+
+Fakes: `FakeStore` (run-fakes.ts) and the dry-run store now drop rows that break the rules, as the real store does;
+`FakeStore.insertDrafts` refuses a bad draft, as the database would. So the in-memory tests and the dry run check the
+rules too.
+
+### Tests (written first; each failed before its fix)
+
+- `packages/db/src/news/memory/editor/items.test.ts`: "an item whose only subject is a character is dropped
+  (news_memory_events_subject_check)"; "every draft the gate gives passes the database rules; a NUL in the text drops
+  the item".
+- `packages/db/src/news/memory/editor/db-rules.test.ts` (new, 7 tests): each rule names its constraint; good rows of
+  each subject kind and each draft origin/author pass; "the mirrored rules are the ones in migrations 0091 and 0099";
+  wrapped Postgres error gives code and constraint, never SQL or values; quoted values masked (postgres-js and PGlite
+  error shapes); an outage is not a row rule.
+- `packages/db/src/queries/__tests__/news-story-editor.test.ts`: `insertEditorMemoryEvents` drops a bad row before the
+  insert; a rule the code cannot see fails one row, the others are saved; an outage still throws; `saveEditorDrafts`
+  drops a bad draft, the others are saved in order.
+- `apps/discord/src/memory/editor/run.test.ts`: "the live case: a banter about a character only is dropped, the rest is
+  saved, the cursor moves"; "the fake store keeps the database rules"; "one item the database refuses is dropped and
+  logged; the others are saved and the cursor moves"; "a new member whose event is refused gets no welcome"; "a
+  database outage at the save stops the run, the cursor stays, the log names the cause only"; `"run failed" names
+the database error and its constraint, never SQL or values`; "a draft that breaks a rule is dropped and logged before
+  the insert; the run goes on".
+- `apps/discord/src/memory/editor/dryrun.test.ts`: the dry-run store drops a row with no subject.
+
+### PGlite (goal 3; `@electric-sql/pglite` 0.6.4 + `pglite-socket` 0.3.5 in the scratch folder only, not the repo)
+
+Script: `/tmp/claude-1000/s/058630686788/scratchpad/pglite/story-db-rules.ts` (run: `node story-db-rules.ts <worktree>`).
+All 99 migration files in order (only 0094's `GRANT CONNECT ON DATABASE` block left out: PGlite cannot run it). The
+production driver (postgres-js) over the socket; invented data only; no model, no Discord. Part 1 runs
+`runStoryEditor` with the real DB store (`createDbEditorStore`; roster, levels, nights from the fakes; the run lock is a
+plain call because PGlite has one session) on a batch with a story fact, a "he says", a banter and the live-case banter.
+Part 2 saves one of every kind (story_fact, claim, chat_banter with player, club and reporter subjects, fact_conflict,
+member_joined; drafts auto/tap/cook, reporter and front office, with a fact to save; every state column). Part 3: one
+foreign-key fault in a batch of three. Parts 4 and 5 (after the fix only): the log text of a real refused insert, and an
+outage.
+
+Before the fix (`main` code):
+
+```
+migrations: 99 of 99 applied
+  log: [story] run failed: Failed query: insert into "news_memory_events" ("id", "dedupe_key", "kind", "source", "trust", "occurred_at", "night", "match_id", "game_title_id", "subject_player_ids", "subject_club", "subject_repor
+  result: saved 1, drafts 0, stopped error
+  events by kind: [{"kind":"member_joined","n":1}]
+FAIL run: not stopped by an error (stopped error)
+FAIL run: story_fact, claim, chat_banter and member_joined saved
+PASS run: the character-only banter is not saved
+FAIL run: the cursor moved to the last message (cursor null)
+FAIL run: drafts saved
+FAIL run: the dropped item is logged with its reason
+FAIL run: no log line holds SQL text
+  gate: 6 drafts, dropped []
+  to save: story_fact, claim, chat_banter, chat_banter, chat_banter, chat_banter, fact_conflict, member_joined
+  save threw: 23514 news_memory_events_subject_check new row for relation "news_memory_events" violates check constraint "news_memory_events_subject_check"
+  save: null
+FAIL every kind: one save of the batch does not throw
+FAIL every kind: story_fact, claim, chat_banter, fact_conflict, member_joined saved
+FAIL every kind: club and reporter banter saved
+PASS drafts: every origin and author kind saved ([1,2,3,4])
+PASS state: cursor, members, proposals and spend saved
+  save threw: 23503 news_memory_events_game_title_id_fkey
+  save: null
+FAIL one bad insert: the other two are saved
+FAIL one bad insert: dropped with its constraint name
+
+3 of 14 checks pass
+```
+
+After the fix:
+
+```
+migrations: 99 of 99 applied
+  log: [story] item 3 dropped: no subject: characters only (the database needs a player, the club or a reporter)
+  log: [story] log mode: would post as ray (auto): In the club story Stick Menace sits. Gord has notes.
+  log: [story] log mode: would post as barlow (auto): In the club story Stick Menace sits. Gord has notes.
+  log: [story] log mode: would post as pettibone (auto): In the club story Stick Menace sits. Gord has notes.
+  log: [story] run: 4 item(s) saved, 3 draft(s), $0.0560
+  result: saved 4, drafts 3, stopped null
+  events by kind: [{"kind":"chat_banter","n":1},{"kind":"claim","n":1},{"kind":"member_joined","n":1},{"kind":"story_fact","n":1}]
+PASS run: not stopped by an error (stopped null)
+PASS run: story_fact, claim, chat_banter and member_joined saved
+PASS run: the character-only banter is not saved
+PASS run: the cursor moved to the last message (cursor 1000000000000000002)
+PASS run: drafts saved
+PASS run: the dropped item is logged with its reason
+PASS run: no log line holds SQL text
+  gate: 5 drafts, dropped [{"index":5,"why":"no subject: characters only (the database needs a player, the club or a reporter)"}]
+  to save: story_fact, claim, chat_banter, chat_banter, chat_banter, fact_conflict, member_joined
+  save: {"inserted":7,"existing":0,"dropped":[]}
+PASS every kind: one save of the batch does not throw
+PASS every kind: story_fact, claim, chat_banter, fact_conflict, member_joined saved (chat_banter,claim,fact_conflict,member_joined,story_fact)
+PASS every kind: club and reporter banter saved
+PASS drafts: every origin and author kind saved ([4,5,6,7])
+PASS state: cursor, members, proposals and spend saved
+  save: {"inserted":2,"existing":0,"dropped":[{"dedupeKey":"p3:b","kind":"chat_banter","why":"news_memory_events_game_title_id_fkey"}]}
+PASS one bad insert: the other two are saved
+PASS one bad insert: dropped with its constraint name
+  run-failed text: database error 23514 (constraint news_memory_events_subject_check, table news_memory_events): new row for relation "news_memory_events" violates check constraint "news_memory_events_subject_check"
+PASS log: names the code and the constraint
+PASS log: no SQL and no value of the row
+PASS log: a refused row is a row rule, not an outage
+  outage text: database query failed (CONNECTION_ENDED)
+PASS outage: the save throws (the run stops, the cursor stays)
+
+18 of 18 checks pass
+```
+
+### Checks (at `c8c49d2b`)
+
+- `pnpm --filter @eanhl/db build`: ok. `typecheck`: ok. `test`: 501/501 (its glob does not reach
+  `news/memory/editor/*` or `queries/__tests__/*`), so by name: `dist/news/memory/editor/*.test.js` 56/56,
+  `dist/queries/__tests__/news-story-editor.test.js` + `news-memory*.test.js` 115/115.
+- `@eanhl/discord` typecheck: ok. test: 2526/2526.
+- `web` typecheck: ok. `@eanhl/worker` typecheck: ok.
+- Prettier: every changed file clean. `pnpm format:check` is red repo-wide on files this task does not touch (same as
+  `main`).
+- ESLint on the changed files alone: no new finding except the repo's old `dot-notation` / `no-confusing-void-expression`
+  drift (same pattern as the code around it).
+- No paid model call, no live database access, no Discord call, no push.
+
+### For the Lead
+
+- Deploy: the change is in `@eanhl/db` and the editor code that `news` (30-minute pass), `press` (`/gm cook`) and
+  `frontoffice` (draft buttons) load. Then `STORY_EDITOR=log` again (operator's OK).
+- Branch head: `work/story-editor-db-rules` (fix `c8c49d2b`, this Report on top).
