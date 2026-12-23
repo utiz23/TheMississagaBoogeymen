@@ -1,6 +1,6 @@
 # Task: Overall section, part 2: the section on the player page
 
-- **State:** Verify
+- **State:** Merged 2026-12-23 03:41 (`cc47e296`), not deployed
 - **Lane:** Web (`apps/web/src/lib/overall/`, `apps/web/src/components/roster/overall/`, the player page)
 - **Risk:** medium (a new section on a public page; read-only, no database change)
 - **Slug:** overall-section (branch `work/overall-section`, worktree `.claude/worktrees/overall-section`)
@@ -71,6 +71,7 @@ operator decision is needed; a live write, deploy or anything irreversible comes
 - 2026-12-23 task agent: started. Worktree and branch from main 7d435b75. Resume: plan Task 4 (tests first).
 - 2026-12-23 03:33 task agent: Task 4 and Task 5 Steps 1-3 built and committed. Rebased on `main`. State Verify.
   Resume: the Lead runs plan Task 5 Step 4 (preview), then the checks and the merge.
+- 2026-12-23 03:41 Lead5: 16 paths, all in "May edit" (`arrow.tsx` and `position-meta.tsx` are under `components/roster/overall/*`). Checks re-run: db build, web typecheck, section-model 18/18, web unit 1341/1341, prettier, eslint on the new files: pass. Task 5 Step 4 preview: `next dev` on this branch against live through the read-only tunnel (`default_transaction_read_only=on`), Playwright 1440 and 390 px, every tab with every drop-down open, for silkyjoker85 (162 games), MrHomiecide (36 games: Form box "36 counted games. Recent form starts at 40.") and fafafooey99 (8 games: one box "8 counted games. The Overall starts at 20."). 0 page errors, no NaN/undefined/Infinity text, no sideways scroll. Drop-down sums checked by eye on Silky: Offence 7.9+1.7+3.1+1.5 = +14 → 84; Defence +4 → 74; Possession +18 → 88; Overall 5.1+1.5+5.4 = +12 → 82. "3RD · SHARED" for both Joey (83.03) and Silky (81.99) is the stored rank (recipe v1 splits a rank only when it is sure), as the design wants. Note: the agent ran as Sonnet; its commits carry the Opus line. Merged --ff-only. Resume: the operator looks at the screenshots, then his OK for `web`.
 
 ## Report
 

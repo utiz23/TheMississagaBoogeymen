@@ -1,6 +1,6 @@
 # Task: Phone lineup rows: long names must not run into the numbers
 
-- **State:** Verify
+- **State:** Merged 2026-12-23 03:41 (`33835fe9`), not deployed
 - **Lane:** Web (`apps/web/src/components/matches/lineup/`)
 - **Risk:** low (layout only, one component, public page)
 - **Slug:** phone-lineup-rows (branch `work/phone-lineup-rows`, worktree `.claude/worktrees/phone-lineup-rows`)
@@ -58,6 +58,7 @@ Stop and write "Blocked" in the Log when a path outside "May edit" is needed, or
 - 2026-12-23 03:24 task agent: Running in worktree. Resume: install, take before screenshots, fix lineup-row.tsx.
 - 2026-12-23 03:34 task agent: fix committed, checks pass, State = Verify. Resume: the Lead reviews and merges; the `web` deploy
   is the operator's OK.
+- 2026-12-23 03:41 Lead5: 1 code path, in "May edit". Checks re-run: web typecheck, eslint, prettier: pass. Real render (the agent could not): `next dev` on this branch against live through the read-only tunnel, game 3558 at 360 and 390 px and game 250 at 360 px: names wrap to two lines and stop before the numbers (goalie row too); game 250 rows as before. Fix for the task text: the preview URL comes from Hotel-Echo's `POSTGRES_PASSWORD` (memory note), not the main PC `.env`. Merged --ff-only. Resume: `web` deploy with the Overall section (operator OK).
 
 ## Report
 
