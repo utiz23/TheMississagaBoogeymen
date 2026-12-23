@@ -140,7 +140,8 @@ export async function createDbEditorStore(log: (m: string) => void): Promise<Edi
     updateEditorState: (p) => q.updateEditorState(p),
     addNightSpend: (night, usd) => q.addEditorNightSpend(night, usd),
     monthNewsSpendUsd: (now) => q.monthNewsSpendUsd(now),
-    insertMemoryEvents: (d) => q.insertMemoryEvents(d),
+    // the editor's own save: a row that breaks a rule is dropped and named, never the whole batch
+    insertMemoryEvents: (d) => q.insertEditorMemoryEvents(d),
     listOpenFacts: (now) => q.listMemoryEvents({ kinds: ['story_fact'], now, limit: 500 }),
     closeFact: (id, at) => q.closeStoryFact(id, at),
     addFactSource: (id, data, exp, now) => q.addStoryFactSource(id, data, exp, now),
@@ -148,7 +149,11 @@ export async function createDbEditorStore(log: (m: string) => void): Promise<Edi
     listTitleMembers: () => q.listTitleMembers(),
     linkedDiscordUsers: () => q.listLinkedDiscordUsers(),
     listPostedMessageIds: (days) => q.listPostedMessageIds(days),
-    insertDrafts: (d) => q.insertDrafts(d),
+    insertDrafts: async (d) => {
+      const r = await q.saveEditorDrafts(d)
+      for (const x of r.dropped) log(`[story] draft ${String(x.index)} not saved: ${x.why}`)
+      return r.ids
+    },
     listDrafts: (a) => q.listDrafts(a),
     setDraftStatus: (id, from, to) => q.setDraftStatus(id, from, to),
     countAutoPosted: (night) => q.countAutoPosted(night),

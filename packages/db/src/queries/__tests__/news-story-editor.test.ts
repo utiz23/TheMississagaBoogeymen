@@ -52,9 +52,10 @@ function fakeConn(results: unknown[][]): { conn: StoryEditorDb; calls: Call[] } 
   const chain: unknown = new Proxy(function () {}, {
     get(_t, prop) {
       if (prop === 'then') {
-        const r = results[next++] ?? []
+        const r: unknown = results[next++] ?? []
+        // a scripted Error is a failed statement
         return (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) =>
-          Promise.resolve(r).then(ok, bad)
+          (r instanceof Error ? Promise.reject(r) : Promise.resolve(r)).then(ok, bad)
       }
       if (prop === 'transaction') {
         return async (fn: (tx: unknown) => Promise<unknown>) => {
@@ -637,4 +638,143 @@ void test('linked Discord users: players with a Discord id', async () => {
   assert.deepEqual(await q.listLinkedDiscordUsers(fake.conn), [
     { playerId: 3, discordUserId: '123456789012345678' },
   ])
+})
+
+// ─── The editor's saves: one bad row never fails the batch (2026-12-23) ──────
+
+/** A postgres-js server error inside Drizzle's query error, as the live run had it. */
+function rowError(code: string, constraint: string): Error {
+  const cause = Object.assign(new Error(`violates check constraint "${constraint}"`), {
+    name: 'PostgresError',
+    code,
+    table_name: 'news_memory_events',
+    constraint_name: constraint,
+    detail: 'Failing row contains (secret chat words)',
+  })
+  return Object.assign(new Error('Failed query: insert into ... params: secret chat words'), {
+    query: 'insert into ...',
+    params: ['secret chat words'],
+    cause,
+  })
+}
+
+function memEvent(key: string, over: Record<string, unknown> = {}) {
+  return {
+    dedupeKey: key,
+    kind: 'chat_banter' as const,
+    source: 'chel_chat' as const,
+    trust: 'banter' as const,
+    occurredAt: new Date('2026-12-23T03:00:00Z'),
+    night: '2026-12-22',
+    matchId: null,
+    gameTitleId: null,
+    subjectPlayerIds: [7],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'Invented banter',
+    data: {},
+    importance: 1 as const,
+    expiresAt: null,
+    ...over,
+  }
+}
+
+void test('insertEditorMemoryEvents: a row that breaks a rule is dropped before the insert', async () => {
+  const fake = fakeConn([[{ id: 1 }, { id: 2 }]])
+  const r = await q.insertEditorMemoryEvents(
+    [memEvent('a'), memEvent('bad', { subjectPlayerIds: [] }), memEvent('b')],
+    fake.conn,
+  )
+  assert.equal(r.inserted, 2)
+  assert.equal(r.existing, 0)
+  assert.deepEqual(r.dropped, [
+    {
+      dedupeKey: 'bad',
+      kind: 'chat_banter',
+      why: 'news_memory_events_subject_check: no player, club or reporter subject',
+    },
+  ])
+  const values = fake.calls.filter((c) => c.method === 'values')
+  assert.equal(values.length, 1, 'one insert of the two good rows')
+  assert.deepEqual(
+    (values[0]!.args[0] as { dedupeKey: string }[]).map((v) => v.dedupeKey),
+    ['a', 'b'],
+  )
+  const sql = fake.calls.find((c) => c.method === 'onConflictDoNothing')
+  assert.ok(sql, 'a stored key is left as it is')
+  // nothing good: no database call
+  const none = untouchable()
+  const r2 = await q.insertEditorMemoryEvents([memEvent('bad', { summary: '' })], none.conn)
+  assert.equal(r2.inserted, 0)
+  assert.equal(r2.dropped.length, 1)
+  assert.deepEqual(none.calls, [])
+})
+
+void test('insertEditorMemoryEvents: a rule the code cannot see fails one row; the others are saved', async () => {
+  // the batch fails (a foreign key), then one insert per row: a, then bad (fails), then b
+  const fake = fakeConn([
+    rowError('23503', 'news_memory_events_game_title_id_fkey') as unknown as unknown[],
+    [{ id: 1 }],
+    rowError('23503', 'news_memory_events_game_title_id_fkey') as unknown as unknown[],
+    [], // b was stored before: ON CONFLICT DO NOTHING
+  ])
+  const r = await q.insertEditorMemoryEvents(
+    [memEvent('a'), memEvent('bad', { gameTitleId: 424242 }), memEvent('b')],
+    fake.conn,
+  )
+  assert.equal(r.inserted, 1)
+  assert.equal(r.existing, 1)
+  assert.deepEqual(r.dropped, [
+    { dedupeKey: 'bad', kind: 'chat_banter', why: 'news_memory_events_game_title_id_fkey' },
+  ])
+  assert.equal(fake.calls.filter((c) => c.method === 'values').length, 4)
+})
+
+void test('insertEditorMemoryEvents: an outage still throws (the run stops, the cursor stays)', async () => {
+  const lost = Object.assign(new Error('Failed query: insert ...'), {
+    query: 'insert ...',
+    cause: Object.assign(new Error('write CONNECTION_CLOSED'), { code: 'CONNECTION_CLOSED' }),
+  })
+  await assert.rejects(
+    q.insertEditorMemoryEvents([memEvent('a')], fakeConn([lost as unknown as unknown[]]).conn),
+    /Failed query/,
+  )
+  // an outage during the one-by-one inserts throws too
+  const fake = fakeConn([
+    rowError('23514', 'news_memory_events_subject_check') as unknown as unknown[],
+    lost as unknown as unknown[],
+  ])
+  await assert.rejects(q.insertEditorMemoryEvents([memEvent('a'), memEvent('b')], fake.conn))
+})
+
+void test('saveEditorDrafts: a bad draft is dropped, the others are saved in order', async () => {
+  const base = {
+    night: '2026-12-22',
+    origin: 'auto' as const,
+    status: 'logged' as const,
+    author: { kind: 'reporter' as const, id: 'barlow' as const },
+    body: 'Invented draft.',
+    replyToMessageId: null,
+    groupKey: null,
+    factToSave: null,
+    why: 'test',
+  }
+  const fake = fakeConn([[{ id: 5 }, { id: 6 }]])
+  const r = await q.saveEditorDrafts(
+    [base, { ...base, body: '' }, { ...base, author: { kind: 'fo', id: 'ray' } }],
+    fake.conn,
+  )
+  assert.deepEqual(r.ids, [5, 6])
+  assert.deepEqual(r.dropped, [
+    { index: 1, why: 'news_story_drafts_body_check: 0 characters (1 to 2000)' },
+  ])
+  // a draft the database refuses: one by one, the rest saved
+  const fake2 = fakeConn([
+    rowError('23514', 'news_story_drafts_author_check') as unknown as unknown[],
+    [{ id: 7 }],
+    rowError('23514', 'news_story_drafts_author_check') as unknown as unknown[],
+  ])
+  const r2 = await q.saveEditorDrafts([base, base], fake2.conn)
+  assert.deepEqual(r2.ids, [7])
+  assert.deepEqual(r2.dropped, [{ index: 1, why: 'news_story_drafts_author_check' }])
 })

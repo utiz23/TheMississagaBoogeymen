@@ -12,13 +12,18 @@
 // - Spend: $0.50 a night (the state row, added in SQL) and the monthly cap; checked before every
 //   model call. Every call is recorded. No beat text starts within `STORY_WRITE_RESERVE_USD` of the
 //   night limit: the rest is kept for reading (the story file matters more than a post).
-// - It never throws: a failure is logged as `[story] ...` and the run returns `stopped: 'error'`.
+// - Database rules: an item or draft that breaks a rule of its table (a CHECK, NOT NULL, a foreign
+//   key) is dropped and logged by its kind and the rule's name; the others are saved and the
+//   cursor moves. Only a database outage stops the run (and then the cursor stays).
+// - It never throws: a failure is logged as `[story] ...` (the cause only, never SQL or values)
+//   and the run returns `stopped: 'error'`.
 // - It posts nothing and DMs nothing: it writes drafts (`logged` in log mode).
 import {
   FACT_STATUSES,
   REPORTERS,
   acceptEditorItems,
   applyAddedSource,
+  describeError,
   detectFactConflicts,
   detectNewMembers,
   draftExpired,
@@ -27,6 +32,7 @@ import {
   nightKey,
   planEditorActions,
   proposeDiscordLinks,
+  storyDraftRuleProblem,
   welcomeRef,
   type AcceptContext,
   type ChelMessage,
@@ -213,7 +219,16 @@ export interface EditorStore {
   /** Adds to the night's spend in SQL (a new night starts from 0); returns the night's total. */
   addNightSpend(night: string, usd: number): Promise<number>
   monthNewsSpendUsd(now: Date): Promise<number>
-  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{ inserted: number; existing: number }>
+  /**
+   * Writes the events a stored key does not have yet. A row the database refuses (a broken rule)
+   * is not written: it is in `dropped` with the rule's name, and the others are written. A
+   * database outage throws.
+   */
+  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{
+    inserted: number
+    existing: number
+    dropped?: { dedupeKey: string; kind: string; why: string }[]
+  }>
   /** Story facts not expired at `now`. */
   listOpenFacts(now: Date): Promise<MemoryEvent[]>
   /** Sets `expires_at = endAt` of a story fact (never later than an end it has). */
@@ -230,6 +245,7 @@ export interface EditorStore {
   listTitleMembers(): Promise<TitleMembers | null>
   linkedDiscordUsers(): Promise<{ playerId: number; discordUserId: string }[]>
   listPostedMessageIds(sinceDays: number): Promise<Set<string>>
+  /** Writes the drafts (each passes `storyDraftRuleProblem`), returns the ids of those written. */
   insertDrafts(drafts: NewStoryDraft[]): Promise<number[]>
   listDrafts(args: ListDraftsArgs): Promise<StoryDraft[]>
   setDraftStatus(
@@ -351,7 +367,8 @@ export async function runStoryEditor(
       return { ...result, stopped: 'busy' }
     }
   } catch (err: unknown) {
-    deps.log(`[story] run failed: ${cut(msg(err), 200)}`)
+    // the cause only: a database error's code, constraint and message, never its SQL or values
+    deps.log(`[story] run failed: ${describeError(err)}`)
     result.stopped = 'error'
   }
   return result
@@ -455,7 +472,7 @@ async function runLocked(
     try {
       nightSpend = await store.addNightSpend(night, usd)
     } catch (err: unknown) {
-      log(`[story] night spend not stored (${cut(msg(err), 80)})`)
+      log(`[story] night spend not stored (${describeError(err)})`)
     }
     await deps.record(purpose, model, usage)
   }
@@ -468,7 +485,7 @@ async function runLocked(
     try {
       nightSpend = await store.addNightSpend(night, usd)
     } catch (err: unknown) {
-      log(`[story] night spend not stored (${cut(msg(err), 80)})`)
+      log(`[story] night spend not stored (${describeError(err)})`)
     }
     log(`[story] the timed-out call counts as $${usd.toFixed(4)} (its highest possible cost)`)
   }
@@ -533,6 +550,21 @@ async function runLocked(
   const know = (es: readonly MemoryEventDraft[]): void => {
     for (const e of es) runEvents.set(e.dedupeKey, e)
   }
+  /**
+   * Saves events; returns those not refused. A refused row (a broken database rule) is logged by
+   * its kind and the rule's name, never its text; the run goes on. An outage throws.
+   */
+  const saveEvents = async (list: MemoryEventDraft[]): Promise<MemoryEventDraft[]> => {
+    if (list.length === 0) return []
+    const res = await store.insertMemoryEvents(list)
+    result.saved += res.inserted
+    const refused = new Set<string>()
+    for (const d of res.dropped ?? []) {
+      refused.add(d.dedupeKey)
+      log(`[story] item not saved (${d.kind}): ${d.why}`)
+    }
+    return list.filter((e) => !refused.has(e.dedupeKey))
+  }
 
   // ── Open facts: lifts, conflicts, ends ─────────────────────────────────────
   const firstOpen = await store.listOpenFacts(now)
@@ -568,10 +600,7 @@ async function runLocked(
     const found = detectFactConflicts([...byId.values()], nights, now).filter(
       (c) => !isOut(c.subjectPlayerIds) && !conflicts.some((x) => x.dedupeKey === c.dedupeKey),
     )
-    if (found.length > 0) {
-      result.saved += (await store.insertMemoryEvents(found)).inserted
-      conflicts.push(...found)
-    }
+    conflicts.push(...(await saveEvents(found)))
     const open: MemoryEvent[] = []
     for (const f of byId.values()) {
       if (lifted.has(f.id)) continue
@@ -609,12 +638,9 @@ async function runLocked(
       gameTitleId: title.gameTitleId,
       chelRole,
     }).filter((d) => !isOut(d.subjectPlayerIds))
-    if (found.length > 0) {
-      const res = await store.insertMemoryEvents(found)
-      result.saved += res.inserted
-      joined.push(...found)
-    }
-    know(found)
+    const saved = await saveEvents(found)
+    joined.push(...saved)
+    know(saved)
     const known = [...new Set([...state.knownMemberIds, ...current])]
 
     // proposals: a Chel-role member whose name is the gamertag of an unlinked member
@@ -809,12 +835,11 @@ async function runLocked(
       knownPlayerIds,
       openFacts: open,
     }
-    const accepted = acceptEditorItems(res.items, acceptCtx)
+    const gate = acceptEditorItems(res.items, acceptCtx)
+    for (const d of gate.dropped) log(`[story] item ${String(d.index)} dropped: ${d.why}`)
+    // only stored items anchor a beat
+    const accepted = { ...gate, drafts: await saveEvents(gate.drafts) }
     know(accepted.drafts)
-    for (const d of accepted.dropped) log(`[story] item ${String(d.index)} dropped: ${d.why}`)
-    if (accepted.drafts.length > 0) {
-      result.saved += (await store.insertMemoryEvents(accepted.drafts)).inserted
-    }
     for (const a of accepted.addSources) {
       const fact = open.find((f) => f.id === a.eventId)
       const m = acceptCtx.messages.get(a.source)
@@ -967,7 +992,7 @@ async function runLocked(
           now,
         })
       } catch (err: unknown) {
-        log(`[story] memory read failed; the beat is written without it (${cut(msg(err), 80)})`)
+        log(`[story] memory read failed; the beat is written without it (${describeError(err)})`)
       }
       let failed = ''
       const refusedBefore = refusals
@@ -1028,10 +1053,17 @@ async function runLocked(
     bodies,
   })
   for (const s of plan.skipped) log(`[story] beat skipped: ${s.why}`)
-  if (plan.insert.length > 0) {
-    result.drafts = await store.insertDrafts(plan.insert.map(({ ref: _ref, ...row }) => row))
+  // a draft that breaks a database rule is dropped here, so it never fails the insert
+  const rows = plan.insert.flatMap(({ ref: _ref, ...row }) => {
+    const problem = storyDraftRuleProblem(row)
+    if (problem === null) return [row]
+    log(`[story] draft not saved (${row.author.id}): ${problem}`)
+    return []
+  })
+  if (rows.length > 0) {
+    result.drafts = await store.insertDrafts(rows)
     if (mode === 'log') {
-      for (const d of plan.insert) {
+      for (const d of rows) {
         log(
           `[story] log mode: would post as ${d.author.id} (${d.status === 'logged' ? d.origin : d.status}): ${d.body}`,
         )

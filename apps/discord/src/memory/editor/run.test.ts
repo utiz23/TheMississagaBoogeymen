@@ -1007,3 +1007,172 @@ void test('a run state without the failure fields still works', async () => {
   for (let i = 0; i < 3; i++) await runStoryEditor(x, AUTO)
   assert.equal(store.state.cursorMessageId, sid(2))
 })
+
+// ─── Database rules (2026-12-23: one item with no subject failed the first live run) ──
+
+/** A postgres-js error inside Drizzle's query error; its message holds SQL and parameters. */
+function wrappedDbError(code: string, constraint: string | null, causeCode = code): Error {
+  const cause = Object.assign(
+    new Error(
+      constraint === null
+        ? 'write CONNECTION_CLOSED'
+        : `new row for relation "news_memory_events" violates check constraint "${constraint}"`,
+    ),
+    constraint === null
+      ? { code: causeCode }
+      : {
+          name: 'PostgresError',
+          code,
+          table_name: 'news_memory_events',
+          constraint_name: constraint,
+          detail: 'Failing row contains (secret chat words)',
+        },
+  )
+  return Object.assign(
+    new Error(
+      'Failed query: insert into "news_memory_events" ("id", "dedupe_key") values (default, $1)\nparams: secret chat words',
+    ),
+    { query: 'insert into "news_memory_events"', params: ['secret chat words'], cause },
+  )
+}
+
+const ONLY_RAY_BANTER = item({
+  kind: 'banter',
+  playerIds: [],
+  characters: ['Ray'],
+  club: false,
+  summary: 'Ray jokes about a far-away seat',
+  status: 'none',
+  endType: 'none',
+  source: 'M2',
+  why: 'joke',
+})
+
+void test('the live case: a banter about a character only is dropped, the rest is saved, the cursor moves', async () => {
+  const store = new FakeStore()
+  const answer = { ...ANSWER, items: [...ANSWER.items, ONLY_RAY_BANTER] }
+  const x = deps({ store, call: model([answer]).call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, null)
+  assert.ok(store.events.some((e) => e.kind === 'story_fact'))
+  assert.ok(!store.events.some((e) => e.kind === 'chat_banter'))
+  assert.equal(store.state.cursorMessageId, sid(2))
+  assert.equal(store.drafts.length, 2)
+  assert.ok(x.logs.some((l) => /item 1 dropped: no subject/.test(l)))
+})
+
+void test('the fake store keeps the database rules: a row that breaks one is not stored', async () => {
+  const store = new FakeStore()
+  const res = await store.insertMemoryEvents([
+    {
+      dedupeKey: 'k',
+      kind: 'chat_banter',
+      source: 'chel_chat',
+      trust: 'banter',
+      occurredAt: NOW,
+      night: NIGHT,
+      matchId: null,
+      gameTitleId: null,
+      subjectPlayerIds: [],
+      subjectClub: false,
+      subjectReporter: null,
+      summary: 'x',
+      data: {},
+      importance: 1,
+      expiresAt: null,
+    },
+  ])
+  assert.equal(res.inserted, 0)
+  assert.match(res.dropped?.[0]?.why ?? '', /news_memory_events_subject_check/)
+  assert.equal(store.events.length, 0)
+})
+
+void test('one item the database refuses is dropped and logged; the others are saved and the cursor moves', async () => {
+  const store = new FakeStore()
+  store.refuseKeys.add('story:1000000000000000001:5:suspended') // a rule the code cannot see
+  const banter = item({
+    kind: 'banter',
+    playerIds: [BEEV],
+    characters: [],
+    summary: 'Beev grumbles about the ruling',
+    status: 'none',
+    endType: 'none',
+    source: 'M2',
+    why: 'mood',
+  })
+  const x = deps({ store, call: model([{ ...ANSWER, items: [...ANSWER.items, banter] }]).call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, null)
+  assert.deepEqual(
+    store.events.map((e) => e.kind),
+    ['chat_banter'],
+  )
+  assert.equal(store.state.cursorMessageId, sid(2))
+  assert.ok(
+    x.logs.some((l) =>
+      /item not saved \(story_fact\): news_memory_events_game_title_id_fkey/.test(l),
+    ),
+  )
+  // its beats lost their anchor: no draft about an item that is not stored
+  assert.equal(store.drafts.length, 0)
+})
+
+void test('a new member whose event is refused gets no welcome', async () => {
+  const store = new FakeStore()
+  store.state = { ...store.state, knownMemberIds: [STICK, BEEV], cursorMessageId: sid(9) }
+  store.members = [STICK, BEEV, FAFA]
+  store.refuseKeys.add(`member_joined:nhl26:${String(FAFA)}`)
+  const x = deps({ store, call: model([ANSWER], 'Welcome.').call }, discord([]))
+  const r = await runStoryEditor(x, AUTO)
+  assert.notEqual(r.stopped, 'error')
+  assert.equal(store.events.filter((e) => e.kind === 'member_joined').length, 0)
+  assert.equal(store.drafts.length, 0)
+  assert.deepEqual(
+    store.state.knownMemberIds.sort((a, b) => a - b),
+    [STICK, BEEV, FAFA].sort((a, b) => a - b),
+  )
+  assert.ok(x.logs.some((l) => /item not saved \(member_joined\)/.test(l)))
+})
+
+void test('a database outage at the save stops the run, the cursor stays, the log names the cause only', async () => {
+  const store = new FakeStore()
+  store.insertMemoryEvents = () =>
+    Promise.reject(wrappedDbError('08006', null, 'CONNECTION_CLOSED'))
+  const x = deps({ store, call: model([ANSWER]).call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, 'error')
+  assert.equal(store.state.cursorMessageId, null)
+  assert.equal(store.drafts.length, 0)
+  const line = x.logs.find((l) => l.startsWith('[story] run failed'))
+  assert.equal(line, '[story] run failed: database query failed (CONNECTION_CLOSED)')
+})
+
+void test('"run failed" names the database error and its constraint, never SQL or values', async () => {
+  const store = new FakeStore()
+  store.insertMemoryEvents = () =>
+    Promise.reject(wrappedDbError('23514', 'news_memory_events_subject_check'))
+  const x = deps({ store, call: model([ANSWER]).call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, 'error')
+  const line = x.logs.find((l) => l.startsWith('[story] run failed')) ?? ''
+  assert.match(
+    line,
+    /database error 23514 \(constraint news_memory_events_subject_check, table news_memory_events\)/,
+  )
+  assert.doesNotMatch(line, /secret|insert into|Failed query|params/)
+})
+
+void test('a draft that breaks a rule is dropped and logged before the insert; the run goes on', async () => {
+  const store = new FakeStore()
+  // a NUL in the text: no Postgres text column can hold it (the fake store refuses such a draft)
+  const m = model([ANSWER], 'In the club story Stick Menace sits.\u0000')
+  const x = deps({ store, call: m.call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, null)
+  assert.equal(store.drafts.length, 0)
+  assert.ok(store.events.some((e) => e.kind === 'story_fact'))
+  assert.equal(store.state.cursorMessageId, sid(2))
+  assert.ok(
+    x.logs.some((l) => l === '[story] draft not saved (pettibone): body: not text or a NUL'),
+  )
+})

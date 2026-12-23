@@ -1,13 +1,15 @@
 // Fakes of the story editor's deps (no database, no Discord, no model, no network): the run
 // tests and the /gm cook tests (press/cook.test.ts) share them.
-import type {
-  GameNight,
-  MemoryEvent,
-  MemoryEventDraft,
-  MemoryForWriter,
-  NewStoryDraft,
-  PressLevel,
-  StoryDraft,
+import {
+  memoryEventRuleProblem,
+  storyDraftRuleProblem,
+  type GameNight,
+  type MemoryEvent,
+  type MemoryEventDraft,
+  type MemoryForWriter,
+  type NewStoryDraft,
+  type PressLevel,
+  type StoryDraft,
 } from '@eanhl/db/news'
 import type { EditorState, EditorStatePatch, ListDraftsArgs, TitleMembers } from '@eanhl/db/queries'
 import type { Usage } from '../../news/cost.ts'
@@ -220,15 +222,34 @@ export class FakeStore implements EditorStore {
   monthNewsSpendUsd(): Promise<number> {
     return Promise.resolve(1)
   }
-  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{ inserted: number; existing: number }> {
+  /** Keys the "database" refuses (a foreign key the code cannot see). */
+  refuseKeys = new Set<string>()
+  /** As the real store: a row that breaks a database rule is dropped and named, never stored. */
+  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{
+    inserted: number
+    existing: number
+    dropped: { dedupeKey: string; kind: string; why: string }[]
+  }> {
     this.writes++
     let inserted = 0
+    const dropped: { dedupeKey: string; kind: string; why: string }[] = []
     for (const d of drafts) {
+      const why = this.refuseKeys.has(d.dedupeKey)
+        ? 'news_memory_events_game_title_id_fkey'
+        : memoryEventRuleProblem(d)
+      if (why !== null) {
+        dropped.push({ dedupeKey: d.dedupeKey, kind: d.kind, why })
+        continue
+      }
       if (this.events.some((e) => e.dedupeKey === d.dedupeKey)) continue
       this.events.push({ ...d, id: this.nextId++ })
       inserted++
     }
-    return Promise.resolve({ inserted, existing: drafts.length - inserted })
+    return Promise.resolve({
+      inserted,
+      existing: drafts.length - inserted - dropped.length,
+      dropped,
+    })
   }
   listOpenFacts(now: Date): Promise<MemoryEvent[]> {
     return Promise.resolve(
@@ -278,6 +299,9 @@ export class FakeStore implements EditorStore {
   }
   insertDrafts(drafts: NewStoryDraft[]): Promise<number[]> {
     this.writes++
+    // as the database: a draft that breaks a rule must never reach the insert
+    const bad = drafts.map(storyDraftRuleProblem).find((p) => p !== null)
+    if (bad !== undefined) return Promise.reject(new Error(`fake database refused a draft: ${bad}`))
     return Promise.resolve(
       drafts.map((d) => {
         const id = this.nextId++

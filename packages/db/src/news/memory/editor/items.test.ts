@@ -6,6 +6,7 @@ import {
   type ChelMessage,
   type EditorItem,
 } from './items.js'
+import { memoryEventRuleProblem } from './db-rules.js'
 import type { MemoryEvent } from '../types.js'
 
 // 2026-12-22T04:00Z = 21:00 Edmonton on 12-21, night 2026-12-21.
@@ -350,4 +351,64 @@ void test('an empty or placeholder summary drops the item, for every kind', () =
   for (const d of r.dropped) assert.match(d.why, /summary/)
   assert.equal(r.drafts.length, 1)
   assert.match(r.drafts[0]!.summary, /placeholder goalie/)
+})
+
+// The live failure of 2026-12-23: the model gave a banter whose only subject was a front-office
+// character; news_memory_events_subject_check refused it and the whole run failed.
+void test('an item whose only subject is a character is dropped (news_memory_events_subject_check)', () => {
+  const onlyRay = { playerIds: [], reporter: null, characters: ['Ray'], club: false }
+  const items: unknown[] = [
+    item({ kind: 'banter', status: null, end: null, source: 'm2', subjects: onlyRay }), // 0 the live case
+    item({ subjects: onlyRay, summary: 'Ray names a new assistant coach', status: 'other' }), // 1 a fact
+    item({ kind: 'he_says', status: null, end: null, source: 'm3', subjects: onlyRay }), // 2 he_says by a bot
+    item({
+      kind: 'banter',
+      status: null,
+      end: null,
+      source: 'm2',
+      subjects: { playerIds: [], reporter: null, characters: ['Ray'], club: true },
+    }), // 3 club: kept
+    item({
+      kind: 'banter',
+      status: null,
+      end: null,
+      source: 'm3',
+      subjects: { playerIds: [], reporter: 'pettibone', characters: ['Ray'], club: false },
+    }), // 4 reporter: kept
+    item({
+      kind: 'he_says',
+      status: null,
+      end: null,
+      source: 'm2',
+      subjects: onlyRay,
+    }), // 5 a member's "he says": the speaker is the subject, kept
+  ]
+  const r = acceptEditorItems(items, ctx())
+  assert.deepEqual(
+    r.dropped.map((d) => d.index),
+    [0, 1, 2],
+  )
+  for (const d of r.dropped) assert.match(d.why, /no subject/)
+  assert.equal(r.drafts.length, 3)
+  for (const d of r.drafts) assert.equal(memoryEventRuleProblem(d), null)
+})
+
+void test('every draft the gate gives passes the database rules; a NUL in the text drops the item', () => {
+  const items: unknown[] = [
+    item(),
+    item({ kind: 'he_says', status: null, end: null, source: 'm2' }),
+    item({ kind: 'banter', status: null, end: null, source: 'm3' }),
+    item({ status: 'sent_down', end: { type: 'open' }, source: 'm4' }),
+    item({ end: { type: 'date', date: '2027-01-05' }, source: 'm7', status: 'suspended' }),
+    item({ kind: 'banter', status: null, end: null, source: 'm2', summary: 'Beev\u0000 jokes' }), // 5
+    item({ kind: 'banter', status: null, end: null, source: 'm4', why: 'mood\u0000' }), // 6
+  ]
+  const r = acceptEditorItems(items, ctx())
+  assert.deepEqual(
+    r.dropped.map((d) => d.index),
+    [5, 6],
+  )
+  for (const d of r.dropped) assert.match(d.why, /NUL/)
+  assert.ok(r.drafts.length >= 4)
+  for (const d of r.drafts) assert.equal(memoryEventRuleProblem(d), null, d.dedupeKey)
 })

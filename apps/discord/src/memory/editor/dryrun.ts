@@ -13,6 +13,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import {
   REPORTERS,
+  memoryEventRuleProblem,
   nightKey,
   type GameNight,
   type MemoryEvent,
@@ -334,16 +335,31 @@ export class DryRunStore implements EditorStore {
     return Promise.resolve(this.state.nightSpendUsd)
   }
 
-  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{ inserted: number; existing: number }> {
+  insertMemoryEvents(drafts: MemoryEventDraft[]): Promise<{
+    inserted: number
+    existing: number
+    dropped: { dedupeKey: string; kind: string; why: string }[]
+  }> {
     const inserted: MemoryEvent[] = []
+    // as the real store: a row that breaks a database rule is dropped and named, never stored
+    const dropped: { dedupeKey: string; kind: string; why: string }[] = []
     for (const d of drafts) {
+      const why = memoryEventRuleProblem(d)
+      if (why !== null) {
+        dropped.push({ dedupeKey: d.dedupeKey, kind: d.kind, why })
+        continue
+      }
       if (this.events.some((e) => e.dedupeKey === d.dedupeKey)) continue
       const e: MemoryEvent = { ...d, data: { ...d.data }, id: this.nextEventId++ }
       this.events.push(e)
       inserted.push(copyEvent(e))
     }
     this.note('insertMemoryEvents', inserted)
-    return Promise.resolve({ inserted: inserted.length, existing: drafts.length - inserted.length })
+    return Promise.resolve({
+      inserted: inserted.length,
+      existing: drafts.length - inserted.length - dropped.length,
+      dropped,
+    })
   }
 
   closeFact(eventId: number, endAt: Date): Promise<boolean> {

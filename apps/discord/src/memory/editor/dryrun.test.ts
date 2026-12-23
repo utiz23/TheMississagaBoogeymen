@@ -150,8 +150,28 @@ void test('the dry run store writes nothing', async () => {
   await store.updateEditorState({ cursorMessageId: '9' })
   assert.equal(await store.addNightSpend('2026-12-21', 0.1), 0.1)
   assert.equal(await store.addNightSpend('2026-12-21', 0.05), 0.15000000000000002)
-  assert.deepEqual(await store.insertMemoryEvents([fact()]), { inserted: 1, existing: 0 })
-  assert.deepEqual(await store.insertMemoryEvents([fact()]), { inserted: 0, existing: 1 })
+  assert.deepEqual(await store.insertMemoryEvents([fact()]), {
+    inserted: 1,
+    existing: 0,
+    dropped: [],
+  })
+  assert.deepEqual(await store.insertMemoryEvents([fact()]), {
+    inserted: 0,
+    existing: 1,
+    dropped: [],
+  })
+  // a row that breaks a database rule is dropped, as the real store drops it
+  const bad = await store.insertMemoryEvents([
+    {
+      ...fact(),
+      dedupeKey: 'no-subject',
+      subjectPlayerIds: [],
+      subjectClub: false,
+      subjectReporter: null,
+    },
+  ])
+  assert.equal(bad.inserted, 0)
+  assert.match(bad.dropped[0]?.why ?? '', /news_memory_events_subject_check/)
   const [open] = await store.listOpenFacts(now)
   assert.ok(open !== undefined)
   assert.equal(

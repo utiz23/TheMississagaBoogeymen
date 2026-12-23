@@ -17,6 +17,12 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { db } from '../client.js'
 import { nightKey } from '../news/keys.js'
 import { addNightDays, edmontonWallToUtc } from '../news/memory/dates.js'
+import {
+  dbRuleName,
+  isRowRuleError,
+  memoryEventRuleProblem,
+  storyDraftRuleProblem,
+} from '../news/memory/editor/db-rules.js'
 import type { GameNight } from '../news/memory/editor/facts.js'
 import type {
   DraftAuthor,
@@ -209,14 +215,8 @@ function checkDraft(d: NewStoryDraft): void {
   }
 }
 
-/** Writes the drafts, returns their ids in order. Any bad draft throws before any write. */
-export async function insertDrafts(
-  drafts: NewStoryDraft[],
-  conn: StoryEditorDb = db,
-): Promise<number[]> {
-  if (drafts.length === 0) return []
-  for (const d of drafts) checkDraft(d)
-  const rows = (await conn
+function insertDraftsQuery(conn: StoryEditorDb, drafts: readonly NewStoryDraft[]) {
+  return conn
     .insert(newsStoryDrafts)
     .values(
       drafts.map((d) => ({
@@ -232,8 +232,163 @@ export async function insertDrafts(
         why: d.why,
       })),
     )
-    .returning({ id: newsStoryDrafts.id })) as { id: number | string }[]
+    .returning({ id: newsStoryDrafts.id })
+}
+
+/** Writes the drafts, returns their ids in order. Any bad draft throws before any write. */
+export async function insertDrafts(
+  drafts: NewStoryDraft[],
+  conn: StoryEditorDb = db,
+): Promise<number[]> {
+  if (drafts.length === 0) return []
+  for (const d of drafts) checkDraft(d)
+  const rows = (await insertDraftsQuery(conn, drafts)) as { id: number | string }[]
   return rows.map((r) => num(r.id))
+}
+
+// ── The editor's saves: one bad row never fails the run ──────────────────────
+// (2026-12-23: one banter with no subject failed the insert of its whole batch, so the run failed,
+// nothing was saved and the cursor stayed; the next run paid for the same read again.)
+// Each row is checked against the table's rules first (db-rules.ts): a bad one is dropped with the
+// rule's name and never sent. If the database still refuses the batch for a row's fault (SQLSTATE
+// class 22 or 23: a foreign key the code cannot see), each row is tried on its own and only the
+// refused one is dropped. Any other error (a lost connection, a timeout) throws as before, so the
+// run stops before it moves the cursor. The rows are written outside a transaction: the
+// one-by-one inserts need a connection that a failed statement has not aborted.
+
+/** Rows per insert: 15 columns per event, far below the 65535-parameter cap. */
+const SAVE_CHUNK = 200
+
+export interface DroppedEvent {
+  dedupeKey: string
+  kind: string
+  /** The rule's name and why (never a value of the row). */
+  why: string
+}
+
+export interface EditorEventsSaved {
+  inserted: number
+  /** Keys already stored (left as they are). */
+  existing: number
+  dropped: DroppedEvent[]
+}
+
+export function insertEditorMemoryEventsQuery(
+  conn: StoryEditorDb,
+  drafts: readonly MemoryEventDraft[],
+) {
+  return conn
+    .insert(newsMemoryEvents)
+    .values(
+      drafts.map((d) => ({
+        dedupeKey: d.dedupeKey,
+        kind: d.kind,
+        source: d.source,
+        trust: d.trust,
+        occurredAt: d.occurredAt,
+        night: d.night,
+        matchId: d.matchId,
+        gameTitleId: d.gameTitleId,
+        subjectPlayerIds: d.subjectPlayerIds,
+        subjectClub: d.subjectClub,
+        subjectReporter: d.subjectReporter,
+        summary: d.summary,
+        data: d.data,
+        importance: d.importance,
+        expiresAt: d.expiresAt,
+      })),
+    )
+    .onConflictDoNothing({ target: newsMemoryEvents.dedupeKey })
+    .returning({ id: newsMemoryEvents.id })
+}
+
+/**
+ * Inserts `rows` in one statement per chunk; when the database refuses a chunk for a row's fault,
+ * one statement per row of it, and `onRefused` gets each refused row with the rule's name. Returns
+ * each statement's rows and RETURNING result, in order. Any other error throws.
+ */
+async function insertKeepingGood<T>(
+  rows: readonly T[],
+  insert: (part: readonly T[]) => Promise<unknown[]>,
+  onRefused: (row: T, rule: string) => void,
+): Promise<{ rows: readonly T[]; result: unknown[] }[]> {
+  const out: { rows: readonly T[]; result: unknown[] }[] = []
+  for (let i = 0; i < rows.length; i += SAVE_CHUNK) {
+    const part = rows.slice(i, i + SAVE_CHUNK)
+    try {
+      // one statement: its RETURNING rows, in the order of `part`
+      out.push({ rows: part, result: await insert(part) })
+      continue
+    } catch (err: unknown) {
+      if (!isRowRuleError(err)) throw err
+    }
+    for (const row of part) {
+      try {
+        out.push({ rows: [row], result: await insert([row]) })
+      } catch (err: unknown) {
+        if (!isRowRuleError(err)) throw err
+        onRefused(row, dbRuleName(err))
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * The editor's memory events (its items, conflicts and new members). A stored key is left as it
+ * is. A row that breaks a rule is dropped (`dropped`: its key, kind and the rule), the others are
+ * written. A database outage throws. An empty list does not touch the database.
+ */
+export async function insertEditorMemoryEvents(
+  drafts: MemoryEventDraft[],
+  conn: StoryEditorDb = db,
+): Promise<EditorEventsSaved> {
+  const dropped: DroppedEvent[] = []
+  const good: MemoryEventDraft[] = []
+  for (const d of drafts) {
+    const problem = memoryEventRuleProblem(d)
+    if (problem === null) good.push(d)
+    else dropped.push({ dedupeKey: d.dedupeKey, kind: d.kind, why: problem })
+  }
+  if (good.length === 0) return { inserted: 0, existing: 0, dropped }
+  const written = await insertKeepingGood(
+    good,
+    (part) => insertEditorMemoryEventsQuery(conn, part) as Promise<unknown[]>,
+    (d, rule) => dropped.push({ dedupeKey: d.dedupeKey, kind: d.kind, why: rule }),
+  )
+  const inserted = written.reduce((n, w) => n + w.result.length, 0)
+  const refused = dropped.length - (drafts.length - good.length)
+  return { inserted, existing: good.length - refused - inserted, dropped }
+}
+
+/**
+ * The editor's drafts. A draft that breaks a rule is dropped (`dropped`: its index in `drafts` and
+ * the rule); the others are written, their ids in order. A database outage throws.
+ */
+export async function saveEditorDrafts(
+  drafts: NewStoryDraft[],
+  conn: StoryEditorDb = db,
+): Promise<{ ids: number[]; dropped: { index: number; why: string }[] }> {
+  const dropped: { index: number; why: string }[] = []
+  const good: { index: number; d: NewStoryDraft }[] = []
+  drafts.forEach((d, index) => {
+    const problem = storyDraftRuleProblem(d)
+    if (problem === null) good.push({ index, d })
+    else dropped.push({ index, why: problem })
+  })
+  if (good.length === 0) return { ids: [], dropped }
+  const written = await insertKeepingGood(
+    good,
+    (part) =>
+      insertDraftsQuery(
+        conn,
+        part.map((g) => g.d),
+      ) as Promise<unknown[]>,
+    (g, rule) => dropped.push({ index: g.index, why: rule }),
+  )
+  const ids = written.flatMap((w) => (w.result as { id: number | string }[]).map((r) => num(r.id)))
+  dropped.sort((a, b) => a.index - b.index)
+  return { ids, dropped }
 }
 
 type DraftRow = {

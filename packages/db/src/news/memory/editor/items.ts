@@ -11,6 +11,7 @@ import {
   type MemoryEvent,
   type MemoryEventDraft,
 } from '../types.js'
+import { memoryEventRuleProblem } from './db-rules.js'
 import { dateEndAt, parseFactEnd, STORY_LIMITS, type FactEnd } from './facts.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -271,10 +272,12 @@ function banterExpiry(at: Date): Date {
 
 /**
  * Check the model's items one by one and build the drafts. Drop reasons, in order: bad shape,
- * unknown source message, own post, unknown player id, no subject, date end in the past, a
- * "Leave me out" player (a subject or the author), a critical fact about a "Go easy" player, a
- * duplicate. A fact that repeats an open fact gives `addSources` (no new event, end unchanged).
- * Dedupe key `story:<source>:<subject>:<status|kind>`.
+ * unknown source message, own post, unknown player id, no subject (a player, the club or a
+ * reporter; characters alone are not one), date end in the past, a "Leave me out" player (a
+ * subject or the author), a critical fact about a "Go easy" player, a duplicate, a database rule
+ * (`memoryEventRuleProblem`: every draft given passes the CHECKs of news_memory_events). A fact
+ * that repeats an open fact gives `addSources` (no new event, end unchanged). Dedupe key
+ * `story:<source>:<subject>:<status|kind>`.
  */
 export function acceptEditorItems(items: unknown[], ctx: AcceptContext): AcceptResult {
   const drafts: MemoryEventDraft[] = []
@@ -307,8 +310,15 @@ export function acceptEditorItems(items: unknown[], ctx: AcceptContext): AcceptR
       kind === 'he_says' && m.playerId !== null
         ? [m.playerId, ...s.playerIds.filter((p) => p !== m.playerId)]
         : s.playerIds
-    if (players.length === 0 && s.reporter === null && s.characters.length === 0 && !s.club) {
-      return drop('no subject')
+    // news_memory_events_subject_check: a player, the club or a reporter. A front-office
+    // character is no database subject, and the gate never guesses a player from the text: an
+    // item about characters only is dropped (2026-12-23: one such banter failed the whole run).
+    if (players.length === 0 && s.reporter === null && !s.club) {
+      return drop(
+        s.characters.length > 0
+          ? 'no subject: characters only (the database needs a player, the club or a reporter)'
+          : 'no subject',
+      )
     }
     if (item.end?.type === 'date' && dateEndAt(item.end.date).getTime() <= ctx.now.getTime()) {
       return drop(`date end ${item.end.date} is in the past`)
@@ -363,6 +373,9 @@ export function acceptEditorItems(items: unknown[], ctx: AcceptContext): AcceptR
     }
 
     const draft = buildDraft(item, kind, status, players, m, dedupeKey, ctx)
+    // the last guard: every rule of news_memory_events (db-rules.ts), so no item can fail the insert
+    const problem = memoryEventRuleProblem(draft)
+    if (problem !== null) return drop(`database rule: ${problem}`)
     usedKeys.add(dedupeKey)
     drafts.push(draft)
     if (kind === 'story_fact' && status !== null) {
