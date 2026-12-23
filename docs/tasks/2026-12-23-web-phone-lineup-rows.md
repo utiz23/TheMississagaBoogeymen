@@ -1,6 +1,6 @@
 # Task: Phone lineup rows: long names must not run into the numbers
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Web (`apps/web/src/components/matches/lineup/`)
 - **Risk:** low (layout only, one component, public page)
 - **Slug:** phone-lineup-rows (branch `work/phone-lineup-rows`, worktree `.claude/worktrees/phone-lineup-rows`)
@@ -55,3 +55,4 @@ Stop and write "Blocked" in the Log when a path outside "May edit" is needed, or
 
 - 2026-12-23 Lead5: task written (crunch initiative, see Operator approval). Fault seen on live at 390 px. Resume: a task
   agent takes it.
+- 2026-12-23 03:24 task agent: Running in worktree. Resume: install, take before screenshots, fix lineup-row.tsx.
