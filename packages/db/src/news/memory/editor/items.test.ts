@@ -327,3 +327,27 @@ void test('an open fact ages out 30 days after its source', () => {
   )
   assert.equal(r.drafts[0]!.expiresAt?.getTime(), AT.getTime() + 30 * 24 * 60 * 60 * 1000)
 })
+
+void test('an empty or placeholder summary drops the item, for every kind', () => {
+  const banter = { kind: 'banter' as const, status: null, end: null }
+  const claim = { kind: 'he_says' as const, status: null, end: null, source: 'm2' }
+  const items: unknown[] = [
+    item({ ...banter, summary: 'Placeholder removed' }), // 0 the dry run's banter item
+    item({ ...banter, summary: '   ' }), // 1 blank
+    item({ ...claim, summary: '[placeholder]' }), // 2
+    item({ summary: 'N/A' }), // 3 a fact
+    item({ ...banter, summary: '...' }), // 4 punctuation only
+    item({ ...claim, summary: 'TBD' }), // 5
+    item({ ...banter, summary: '(none)' }), // 6
+    item({ ...banter, summary: 'Removed.' }), // 7
+    item({ ...banter, summary: 'Pettibone says the placeholder goalie stood on his head' }), // 8 good
+  ]
+  const r = acceptEditorItems(items, ctx())
+  assert.deepEqual(
+    r.dropped.map((d) => d.index),
+    [0, 1, 2, 3, 4, 5, 6, 7],
+  )
+  for (const d of r.dropped) assert.match(d.why, /summary/)
+  assert.equal(r.drafts.length, 1)
+  assert.match(r.drafts[0]!.summary, /placeholder goalie/)
+})

@@ -103,6 +103,22 @@ export function reporterReportsChange(status: FactStatus | null, text: string): 
 
 // ── Shape checks ─────────────────────────────────────────────────────────────
 
+/**
+ * A summary that says nothing: punctuation only, or a placeholder word ("Placeholder removed",
+ * "[placeholder]", "N/A", "TBD", "none", "removed"). The whole summary must be the placeholder;
+ * a real summary that uses the word is kept.
+ */
+const PLACEHOLDER_SUMMARY =
+  /^(placeholder( (removed|text|item|summary))?|removed|redacted|none|null|nil|n\/?a|tbd|todo|empty|nothing|no summary|lorem ipsum.*)$/i
+
+function isPlaceholderSummary(summary: string): boolean {
+  const core = summary
+    .trim()
+    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
+    .replace(/\s+/g, ' ')
+  return core === '' || PLACEHOLDER_SUMMARY.test(core)
+}
+
 type Parsed = { ok: true; item: EditorItem } | { ok: false; why: string }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -142,6 +158,7 @@ function parseItem(raw: unknown): Parsed {
   if (typeof summary !== 'string' || summary.trim() === '') {
     return { ok: false, why: 'bad shape: summary' }
   }
+  if (isPlaceholderSummary(summary)) return { ok: false, why: 'empty summary: a placeholder' }
   if (Array.from(summary.trim()).length > STORY_LIMITS.summaryChars) {
     return { ok: false, why: `summary over ${String(STORY_LIMITS.summaryChars)} chars` }
   }
