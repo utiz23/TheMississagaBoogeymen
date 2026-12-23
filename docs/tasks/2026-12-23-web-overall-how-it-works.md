@@ -1,6 +1,6 @@
 # Task: "How the Overall works" page
 
-- **State:** Merged 2026-12-23 14:16, deploys with Q16
+- **State:** Deployed 2026-12-23 14:27 (`web`)
 - **Lane:** Web (a new page; one link in the Overall section)
 - **Risk:** low (a static text page; no database change)
 - **Slug:** overall-how-it-works (branch `work/overall-how-it-works`, worktree `.claude/worktrees/overall-how-it-works`)
@@ -65,6 +65,7 @@ changes the meaning, or anything live or irreversible comes next.
 
 - 2026-12-23 03:55 Lead5: 4 code paths, all in "May edit". Checks re-run: web typecheck, numbers.test 5/5, eslint, prettier: pass. Text read in full: answers every Goal point, no player names, no live numbers. Gate: the operator reads the text (decisions Q17) before the merge; 3 points for him: the hits sentence is new wording (no reason in the designs), "eight mixes" wording, "about 8 games" from a draft. Resume: his answer, then merge.
 - 2026-12-23 14:16 Lead5: operator "yes" to Q16-Q18, then "All 3, editor in log" (keep the 3 wording points as written). Rebased on main, web typecheck OK. Merged --ff-only.
+- 2026-12-23 14:27 Lead5: operator "yes" + "All 3, editor in log". No game in progress (last 12-22 21:05). HE `git pull` to `fdd2f01b`; `web` tagged `:rollback-he-2026-12-23-pre-overall`, built, `up -d --no-deps`; 0 restarts. Live check (Playwright, boogeymen.app): silkyjoker85 1440/390: 6 tabs, no NaN, "How it works" link; fafafooey99: under-20 box; /games/3558 and /overall: 200, no sideways scroll, 0 page errors.
 
 ## Report
 
