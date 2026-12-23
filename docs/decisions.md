@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-22 12:34** (Lead5). All tasks: `docs/board.md`.
+Last update: **2026-12-22 23:06** (Lead5). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -66,6 +66,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-22 23:06 · "All of #chel interaction, relax rules on quoting crude language" → storyline design (an AI story editor): it reads every #chel message, players included; crude language may be quoted. Design in progress. Also "expire joeys event" → done 22:56; his stale absence storyline closed 23:04.
 - 2026-12-22 · "Deploy press now" → the Mercer reply fix runs in `press`, not `discord` (Lead4's task named the wrong service). `press` deployed 00:30 (rollback `:rollback-he-2026-12-22-pre-wire-scope`); `discord` was also rebuilt at 23:37 as approved (harmless). First proof: next game night.
 - 2026-12-21 23:31 · "Deploy now" (instead of 07:13) → backup, 0097, `worker` (rollback `:rollback-he-2026-12-22-pre-skill`), fill-in of NHL 26 and NHL 27; done 23:34.
 - 2026-12-21 · "yes add discord to the morning deploy, go mixed" → the Mercer reply fix (one game is not "tonight") goes live with a `discord` deploy on 12-22 ~07:57, after the Overall deploy. Organic storylines: "mixed" (small replies post by themselves; big beats such as a suspension wait for your tap); design talk continues.
