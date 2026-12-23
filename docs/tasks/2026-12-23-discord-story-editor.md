@@ -1,6 +1,6 @@
 # Task: Story editor: an AI that keeps the bots' story memory current
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord + Queries + Database + Web + Ops (compose line)
 - **Risk:** high (migration 0099, AI that reads all of #chel, automatic posts)
 - **Slug:** story-editor (branch `work/story-editor`, worktree `.claude/worktrees/story-editor`)
@@ -85,15 +85,74 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
 - **Blocked (one path):** `apps/discord/src/press-main.ts` (not in "May edit") needs 2 lines in `main()`, before `createRouter`: `const { pressCookDeps } = await import('./memory/editor/db-store.ts')` and `cook: pressCookDeps(deps, config, process.env)` in the `createRouter` arguments. Reason: a front-office boundary test forbids a lazy import from `press/gateway.ts`, so only the composition root can give the deps. Without these lines `/gm cook` replies "not set up" and runs nothing. I could not reach the Lead from here. I did not edit the file. Plan Tasks 9 and 10 do not need it, so I go on with them.
 - 2026-12-23 06:03 Plan Task 9 done (5e32eb5a, d4a8b89a, ad568024): a "Story editor" section on `/admin/press-box/memory`: last 7 nights of items (kind, summary, why, source link, Undo), posts made, drafts waiting or logged, proposed Discord links with Confirm. Admin check first in both actions. Review fixes: a row that names a "Leave me out" player is hidden, and if a name read fails the whole list is hidden (fail closed); Confirm writes no link when the player or the Discord id already has a link. Without the 0099 tables (live today) the section shows a note and the page still works. Tests: web test:unit 1339/1339. Screenshot: not yet (next step). Review: approved after 2 fix rounds.
 - 2026-12-23 06:27 Plan Task 10 code done (8c509886, 9d5582c8): `STORY_EDITOR: ${STORY_EDITOR:-off}` for news, press, frontoffice; `STORY_FO_BOT_IDS` for news and press; `.env.example`. Dry-run CLI `story-dryrun`: read only (the database URL must set `default_transaction_read_only=on` and `SHOW transaction_read_only` must answer `on`; a fetch guard refuses every Discord request that is not GET; every store write stays in memory; no usage row). It replays the window as passes every 30 min, each pass sees only what happened before its time. Tests: discord 2477/2477. Review: approved, then hardened.
-- Resume: run the dry run (read only) and take the Press Box screenshot. Lead: OK or no for the 2 lines in `press-main.ts`.
+- 2026-12-23 06:40 Press Box screenshot taken (dev server on the live database through the read-only tunnel). Live has no 0099 yet, so the section shows "Story editor tables not found (migration 0099 not applied)" and the page still works. Files are in the task agent's scratchpad (not in git).
+- 2026-12-23 07:05 Plan Task 10 dry run done (read only), after a fix round (0fcff732, cb3a7007, 366c06ca, 73108d7a, 7cb5efac, 5b718e24): short labels in prompts, one retry on a 429, a lighter beat prompt, at most 2 new-member posts, open facts show players, beat texts stop at $0.30 a night (a reserve, so the extract calls keep running). All 8 items found; automatic posts 1 and 2; cost $0.36 and $0.40. See the Report. Sonnet was tried for the model: no gain.
+- 2026-12-23 07:21 Final review of the whole branch: ready with fixes. Fixed in c883ef26: Press Box link proposals and the editor state drop a player who opts out later; a batch with no usable answer 3 times in a row is skipped (the cursor moves past it, so one bad batch cannot stop the editor; an API or database outage does not count); the "Leave me out" check also reads the draft's `why` (Ray prints it in the DM); a `fo:story` click does nothing when `STORY_EDITOR` is not `on`; with `FO_MODE` not `live` front-office drafts are not posted or marked (no fact is saved). Rebased on `main` d57a8a82. State = Verify.
+- Resume: the Lead checks the Report. Lead: OK or no for the 2 lines in `press-main.ts` (Blocked line above).
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
+- **What changed (visible effect):** nothing on live until the deploy: `STORY_EDITOR` defaults to `off`. With `log` the
+  editor reads #chel each memory pass, saves story facts, chat claims ("he says") and banter, ends facts, finds "played
+  while out" conflicts and new club members, and lists the posts it would make, but posts and DMs nothing. With `on` it
+  also posts at most 3 automatic beats a night as a reporter, and sends the GM a DM from Ray (Post / Skip) for each beat
+  that waits. Per plan task:
+  - 1: migration 0099 (2 new tables, wider CHECKs), Drizzle tables, queries.
+  - 2: accept model items with guards; fact ends; played while out; new members; link proposals; retired reporters.
+  - 3: storylines `lore`, `new_member`, `fact_conflict`; memory knows site or Discord; banter only for Discord writers.
+  - 4: wire replies may quote a member's crude #chel line as written (whole line or 4+ words); a slur still fails.
+  - 5: read #chel, one model call per 60 messages, checked beat text.
+  - 6: run in the memory pass (try-lock, spend in SQL, cursor after save, 90 s run budget, 60 s per call), plan posts.
+  - 7: post reporter beats (news) and front-office beats (frontoffice), Ray's DMs and `fo:story` buttons.
+  - 8: `/gm cook` (GM only, private reply, up to 3 drafts). Not wired yet: see Not done.
+  - 9: Press Box "Story editor" section (items with Undo, posts, drafts, link proposals with Confirm; fails closed).
+  - 10: compose and `.env.example` lines; read-only `story-dryrun` CLI.
+- **How it was checked (commands, numbers):** all with `nice -n 10`, rebased on `main` d57a8a82:
+  - `@eanhl/db` build OK, typecheck OK, test 501/501; dist files by name: query tests 33/33
+    (`news-story-editor`, `news-memory-schema`), memory and editor tests 244/244.
+  - `@eanhl/discord` typecheck OK, test 2507/2507.
+  - `web` typecheck OK, `test:unit` 1358/1358 (no `web build`). `@eanhl/worker` typecheck OK.
+  - Prettier on the changed files: pass (`.env.example` and the `.sql` file have no parser). `pnpm format:check` is red
+    repo-wide on old files outside this branch (docs/archive, docs/calibration, a worker test).
+  - PGlite: 99 migration files applied, 0 failures; 0099 run a second time OK; same tables and CHECKs after run 1 and run 2.
+  - Press Box screenshot: section renders the "0099 not applied" note on live data; page works (task agent scratchpad).
+  - Final whole-branch review: ready with fixes; 5 fixes made (c883ef26). Every "Not done if" rule was traced: editor
+    faults are caught (pass, news start, FO start); every send has `allowed_mentions: {parse: []}` (replies also
+    `replied_user: false`); no send or DM path in `log`; "Leave me out" is checked on items, drafts, DMs, Press Box;
+    the slur check runs on every beat text.
+  - Dry run (read only: the DB session answers `transaction_read_only = on`, Discord GET only, writes in memory), #chel
+    2026-12-21 18:00 to 2026-12-23 00:00, model `claude-opus-5-5`, 35 model calls, 0 HTTP 429, 0 items dropped:
+    - The 8 items, all found: (1) Stick suspended: story fact. (2) Erb suspended, then reinstated: 2 story facts.
+      (3) Joey wears the C: story fact. (4) fafafooey99 signed: story fact. (5) Beev sent down to the Oregon
+      Outlaws: story fact. (6) Beev says he is on IR until the new year: claim. (7) Stick played on 12-22 while
+      suspended: `fact_conflict` (the text names the night, not the count of 6 games). (8) fafafooey99 joined the
+      club: `member_joined`.
+    - Night 12-21: 27 items, 1 automatic post (the welcome), $0.3634 (16 calls).
+    - Night 12-22: 12 items, 2 automatic posts, 3 drafts (1 waits for the GM), $0.4019 (19 calls).
+    - Quality notes: many reporter game recaps were saved as banter; one banter item is empty in meaning; one Ray
+      draft wrote an ISO date. On 12-21 no beat was written on the suspensions, because the $0.30 beat reserve was used
+      up by about 20:30. The Lead may want a smaller reserve (for example $0.15).
+    - Model spend for this task: about $5.30 in all (6 dry runs and short one-beat checks; the first run made 0 calls).
+      Not in `news_ai_usage`, because the dry run writes nothing.
+- **Tried, no gain:** Sonnet (`claude-sonnet-5-5`) for the editor: its beat texts failed review and it filed the C as
+  banter ($1.27 run). Opus stays the model; `STORY_EDITOR_MODEL` and `STORY_EDITOR_WRITE_MODEL` can change it.
 - **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+  - Blocked: 2 lines in `apps/discord/src/press-main.ts` (see the Log). Without them `/gm cook` replies "not set up".
+  - Lead follow-ups: audit kind `memory_event_undo` into `PRESS_BOX_AUDIT_KINDS`; usage purpose `story_editor`; the
+    front-office step and the `talks_on` switch (`service.ts`); scrum crude quotes (`press/asker.ts`); compose lines
+    for `STORY_EDITOR_MODEL` / `STORY_EDITOR_WRITE_MODEL` (optional).
+  - Rollout notes: `STORY_FO_BOT_IDS` must be set for `news` and `press`; the press service also needs
+    `NEWS_MEMORY_PASS=1` and `PRESS_MODE=live` for the editor to run there; Barlow has no Server Members Intent (403),
+    so no Chel roles and no link proposals; `replyStorylines` is now 1, so wire replies can carry a storyline even with
+    the switch `off` (in the plan); FO must be `live` before `on`, or front-office drafts stay queued.
+  - Known minor items, not fixed: banter can fill the 12-event card limit (`news-memory-sources.ts`); banter about
+    only a reporter is never loaded; review rule 16 still flags direct-quote claims; `ctx.memory` is not masked in
+    the beat prompt; a timed-out call's cost is not counted; a time stop can drop beats of stored work; the welcome
+    reporter is always Barlow; "Posts made" shows the draft time; Confirm writes no audit line; a past member's
+    gamertag is not masked in the Press Box; the `/gm cook` reply does not name a queued welcome; other desk posts
+    can renew a fact's 30-day age-out; `DM_FAILED` is kept in `dm_message_id`; status lists are repeated in files.
+- **Git state:** branch `work/story-editor`, rebased on `main` d57a8a82, checks pass (format:check only on changed
+  files; see above). Not pushed. Last commit: this Report commit.
 
 ## Verifier result (Verifier fills)
 
