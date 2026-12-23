@@ -708,3 +708,20 @@ void test('a beat text that fails is logged with the reason', async () => {
     x.logs.join('\n'),
   )
 })
+
+void test('a model beat about a new member is dropped: the welcome pair covers it', async () => {
+  const store = new FakeStore()
+  store.state = { ...store.state, knownMemberIds: [STICK, BEEV] }
+  store.members = [STICK, BEEV, FAFA]
+  const m = model(
+    [{ items: [], beats: [beat({ aboutSource: '', aboutKey: 'F1', why: 'welcome him' })] }],
+    'Welcome to the club, fafafooey99.',
+  )
+  const x = deps({ store, call: m.call })
+  await runStoryEditor(x, AUTO)
+  const extract = m.reqs.find((r) => r.user.includes('MESSAGES'))
+  assert.match(extract?.user ?? '', /- key F1: fafafooey99 joined/)
+  assert.equal(store.drafts.length, 2)
+  assert.ok(store.drafts.every((dr) => dr.groupKey === `welcome:${String(FAFA)}`))
+  assert.ok(x.logs.includes('[story] beat dropped: the welcome covers the new member'))
+})

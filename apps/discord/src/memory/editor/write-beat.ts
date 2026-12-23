@@ -111,7 +111,8 @@ const SCHEMA = {
 /**
  * A small fact sheet for one beat: the night's totals, record and people (every name stays), each
  * game's score and team numbers, and only the subjects' player lines (without norms, form, streaks
- * and standouts). No ranked facts, stances, threads, norms, records or goal timelines.
+ * and standouts). No ranked facts, stances, threads, norms, records, goal timelines or AI goalie
+ * lines.
  */
 export function beatSheet(facts: NewsFacts, playerIds: readonly number[]): NewsFacts {
   const ids = new Set(playerIds)
@@ -131,6 +132,7 @@ export function beatSheet(facts: NewsFacts, playerIds: readonly number[]): NewsF
       patterns: [],
       periods: null,
       players: g.players.filter((p) => ids.has(p.playerId)).map(line),
+      aiGoalie: null,
       context: null,
       teamNotes: [],
       headToHead: null,

@@ -233,6 +233,7 @@ void test('beatSheet keeps the night, the scores and only the subjects lines', (
     [[2], [2]],
   )
   assert.deepEqual(slim.unlocks, [])
+  assert.ok(slim.games.every((g) => g.aiGoalie === null))
   assert.deepEqual(
     slim.milestones.map((m) => m.playerId),
     [2],

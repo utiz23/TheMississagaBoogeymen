@@ -673,6 +673,11 @@ async function runLocked(
         log(`[story] beat dropped: ${r.skip}`)
         continue
       }
+      // a new member gets the welcome pair (Ray and a wire); a beat of its own would be a third post
+      if (r.beat.aboutKey !== null && joined.some((j) => j.dedupeKey === r.beat.aboutKey)) {
+        log('[story] beat dropped: the welcome covers the new member')
+        continue
+      }
       const sources = [raw.replyTo, factSourceOf(r.beat.aboutKey, open, accepted.drafts)]
         .filter((id): id is string => id !== null)
         .flatMap((id) => {
