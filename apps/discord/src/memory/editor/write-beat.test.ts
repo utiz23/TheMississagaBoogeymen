@@ -5,7 +5,7 @@ import type { Usage } from '../../news/cost.ts'
 import { oct12Response } from '../../news/test-fixtures.ts'
 import type { ModelCall } from '../../news/writer.ts'
 import type { Beat } from './extract.ts'
-import { BEAT_MAX_CHARS, beatProblems, writeBeatText } from './write-beat.ts'
+import { BEAT_MAX_CHARS, OUT_NAME_PROBLEM, beatProblems, writeBeatText } from './write-beat.ts'
 
 const USAGE: Usage = { input_tokens: 500, output_tokens: 50 }
 
@@ -49,6 +49,7 @@ const BEAT: Beat = {
   author: { kind: 'reporter', id: 'pettibone' },
   size: 'small',
   aboutKey: 'conflict:3:2026-12-22',
+  aboutSource: null,
   replyTo: null,
   factToSave: null,
   why: 'Stick played the night after his one-game suspension',
@@ -92,6 +93,7 @@ function args() {
     maxChars: BEAT_MAX_CHARS.wire,
     facts: oct12Response('night').facts,
     sourceLines: ['Ray: Stick Menace is suspended for one game.'],
+    outNames: ['Quiet Quinn', 'QQ'],
   }
 }
 
@@ -125,4 +127,49 @@ void test('a beat with a ping is rewritten, then given up', async () => {
 void test('a throwing call gives null', async () => {
   const call: ModelCall = () => Promise.reject(new Error('down'))
   assert.equal(await writeBeatText(call, BEAT, args(), () => Promise.resolve()), null)
+})
+
+void test('a left-out name fails', () => {
+  const out = ['Quiet Quinn', 'QQ']
+  assert.deepEqual(beatProblems('Quiet Quinn sat out.', [], 280, out), [OUT_NAME_PROBLEM])
+  assert.deepEqual(beatProblems('and qq is back', [], 280, out), [OUT_NAME_PROBLEM])
+  assert.deepEqual(beatProblems('Quiet\nQuinn sat out.', [], 280, out), [OUT_NAME_PROBLEM])
+  assert.deepEqual(beatProblems('QQuick hands tonight', [], 280, out), [])
+  assert.deepEqual(beatProblems('Quiet Quinn sat out.', [], 280), [])
+})
+
+void test('the writer and the review never see a left-out name', async () => {
+  const { call, reqs } = scripted([{ text: 'Stick sat. Gord saw it.' }, OK_REVIEW])
+  const a = {
+    ...args(),
+    sourceLines: ['Beev: Quiet Quinn should sit too'],
+    chatQuotes: ['qq is a bum and so is stick'],
+  }
+  const out = await writeBeatText(call, { ...BEAT, why: 'QQ and Stick, both out' }, a, () =>
+    Promise.resolve(),
+  )
+  assert.equal(out, 'Stick sat. Gord saw it.')
+  for (const r of reqs) {
+    const all = `${r.system}\n${r.user}`
+    assert.ok(!/quiet quinn|\bqq\b/i.test(all), r.purpose)
+  }
+  assert.match(reqs[0]!.user, /left out/)
+})
+
+void test('a beat that names a left-out player is not returned', async () => {
+  const bad = { text: 'Quiet Quinn sat too.' }
+  const { call } = scripted([bad, bad])
+  assert.equal(await writeBeatText(call, BEAT, args(), () => Promise.resolve()), null)
+})
+
+void test('numbers in the source lines are allowed', async () => {
+  const { call } = scripted([{ text: 'Stick sits 3 games.' }, OK_REVIEW])
+  const a = { ...args(), allowedNumbers: [0, 1], sourceLines: ['Ray: Stick is out 3 games.'] }
+  assert.equal(await writeBeatText(call, BEAT, a, () => Promise.resolve()), 'Stick sits 3 games.')
+})
+
+void test('the why is one line in the prompt', async () => {
+  const { call, reqs } = scripted([{ text: 'Stick sat.' }, OK_REVIEW])
+  await writeBeatText(call, { ...BEAT, why: 'line one\nline two' }, args(), () => Promise.resolve())
+  assert.match(reqs[0]!.user, /What the post is about: line one line two\n/)
 })
