@@ -1,6 +1,6 @@
 # Task: Story editor: an AI that keeps the bots' story memory current
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Discord + Queries + Database + Web + Ops (compose line)
 - **Risk:** high (migration 0099, AI that reads all of #chel, automatic posts)
 - **Slug:** story-editor (branch `work/story-editor`, worktree `.claude/worktrees/story-editor`)
@@ -72,6 +72,9 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
 ## Log
 
 - 2026-12-23 Lead5: task written from the approved plan. Resume: a task agent takes it.
+- 2026-12-23 02:32 task agent: branch `work/story-editor` and worktree made from `main` e29f56c5; install and db, ea-client builds OK. State = Running.
+- Ruling (Task 3): `load.ts` gets the destination from the writer (`game_article`, `night`, `week` = site; the rest = discord). Reason: the loader callers `news/store.ts` and `press/memory-db.ts` are not in "May edit".
+- Resume: plan Task 1 (migration 0099, schema, queries).
 
 ## Report (task agent fills when state = Verify)
 
