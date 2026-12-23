@@ -1,7 +1,7 @@
 // One loader for every writer: reads the switch, the cards and the storylines, then asks the pure
 // `assembleMemory` for what this writer may see. Fail soft: with the switch OFF, or when any read
 // fails, it returns null and the writer works exactly as it does today.
-import { assembleMemory } from '@eanhl/db/news'
+import { assembleMemory, destinationOfWriter } from '@eanhl/db/news'
 import type {
   AlreadyGiven,
   CardInputs,
@@ -221,6 +221,9 @@ export async function loadMemoryForWriter(
 
     const mem = assembleMemory({
       writer,
+      // site (game posts, articles, nights, weeks) or Discord (scrums, interviews, replies):
+      // banter and #chel chat claims reach Discord writers only
+      destination: destinationOfWriter(writer),
       now,
       reporter: args.reporter,
       sheetPlayerIds,
@@ -233,7 +236,9 @@ export async function loadMemoryForWriter(
       already: { ...args.already, returnPlayerIds, contractPlayerIds },
       nameAliases,
     })
-    return mem.cards.length === 0 && mem.storylines.length === 0 ? null : mem
+    return mem.cards.length === 0 && mem.storylines.length === 0 && (mem.banter ?? []).length === 0
+      ? null
+      : mem
   } catch (e) {
     deps.log(`memory: read failed, writer runs without memory: ${errorText(e)}`)
     return null

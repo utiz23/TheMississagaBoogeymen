@@ -530,3 +530,79 @@ void test('master switch OFF: the claim switch is never read', async () => {
   assert.equal(await loadMemoryForWriter(d, base(sheet(['Skater A']))), null)
   assert.equal(read, 0)
 })
+
+// ── Story editor (0099): the destination comes from the writer ───────────────────────────────
+
+/** A card for Skater A with a #chel chat claim and a banter line of tonight. */
+function chatDeps(toWriters: boolean): { d: MemoryLoadDeps; c: Calls } {
+  const chatClaim = claimEv({
+    id: 95,
+    dedupeKey: 'story:m95:1:claim',
+    source: 'chel_chat',
+    night: '2026-11-29',
+    occurredAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+    summary: 'Skater A says he will wreck the damn Leafs',
+    data: {
+      statement: 'he will wreck the damn Leafs',
+      sourceKind: 'chat',
+      check: { kind: 'none' },
+    },
+  })
+  const banter = claimEv({
+    id: 96,
+    dedupeKey: 'story:m96:1:banter',
+    kind: 'chat_banter',
+    source: 'chel_chat',
+    trust: 'banter',
+    night: '2026-11-29',
+    occurredAt: new Date(NOW.getTime() - 30 * 60 * 1000),
+    summary: 'Skater A calls the bus a joke',
+    data: {},
+    importance: 1,
+  })
+  return deps({
+    loadCardInputs: (ids) =>
+      Promise.resolve(
+        [card(1, 'Skater A', { deal: null })]
+          .filter((x) => ids.includes(x.player.playerId))
+          .map((x) => ({ ...x, events: [chatClaim, banter] })),
+      ),
+    getClaimSwitches: () => Promise.resolve({ extract: true, toWriters }),
+  })
+}
+
+void test('the loader gives site writers no chat claim and no banter; a reply gets both', async () => {
+  for (const writer of ['game_post', 'game_article', 'night', 'week'] as const) {
+    const { d } = chatDeps(true)
+    const mem = await loadMemoryForWriter(d, { ...base(sheet(['Skater A'])), writer })
+    const text = mem === null ? '' : [allCardText(mem), ...(mem.banter ?? [])].join('\n')
+    assert.ok(!/damn|bus/.test(text), `${writer}: ${text}`)
+    assert.deepEqual(mem?.chatQuotes ?? [], [], writer)
+  }
+  const { d } = chatDeps(true)
+  const mem = await loadMemoryForWriter(d, {
+    ...base(sheet([])),
+    writer: 'reply',
+    conversationPlayerId: 1,
+  })
+  assert.ok(mem)
+  assert.match(allCardText(mem), /Skater A says he will wreck the damn Leafs/)
+  assert.deepEqual(mem.banter, ['Chat mood (banter, not fact): Skater A calls the bus a joke'])
+  assert.deepEqual(mem.chatQuotes, [
+    'Skater A says he will wreck the damn Leafs',
+    'Skater A calls the bus a joke',
+  ])
+})
+
+void test('claim switch OFF: a chat claim stays out like a scrum claim; banter stays', async () => {
+  const { d } = chatDeps(false)
+  const mem = await loadMemoryForWriter(d, {
+    ...base(sheet([])),
+    writer: 'reply',
+    conversationPlayerId: 1,
+  })
+  // banter alone is enough for a block
+  assert.ok(mem)
+  assert.ok(!allCardText(mem).includes('says'))
+  assert.deepEqual(mem.chatQuotes, ['Skater A calls the bus a joke'])
+})

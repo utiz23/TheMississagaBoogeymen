@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   ABSENT_MEMBER_TRUSTED_KINDS,
   assembleMemory,
+  destinationOfWriter,
+  storylineCap,
   type AlreadyGiven,
   type AssembleArgs,
 } from './assemble.js'
@@ -81,6 +83,7 @@ const NONE: AlreadyGiven = {
 
 function args(over: Partial<AssembleArgs> & { writer: MemoryWriter }): AssembleArgs {
   return {
+    destination: destinationOfWriter(over.writer),
     now: NOW,
     reporter: 'barlow',
     sheetPlayerIds: new Set([1, 2, 3, 4, 5, 6, 7, 8]),
@@ -104,8 +107,11 @@ test('operator rule 2026-11-29: a member not in the game may be named by a trust
     'absence',
     'club_finals',
     'contract_year',
+    'fact_conflict',
     'feud',
     'gm',
+    'lore',
+    'new_member',
     'return',
   ])
   assert.ok(!(ABSENT_MEMBER_TRUSTED_KINDS as readonly string[]).includes('claim_contradicted'))
@@ -402,18 +408,31 @@ test('interview: absence and return come first', () => {
   assert.deepEqual(r.offeredStorylineIds, [2, 3])
 })
 
-test('reply: card only, no storylines, no club card', () => {
+test('reply gets one storyline', () => {
+  assert.equal(storylineCap('reply'), 1)
   const s = story({ id: 1, subjectPlayerIds: [1] })
+  const lore = story({
+    id: 2,
+    dedupeKey: 'lore:story:m1:1:sent_down',
+    kind: 'lore',
+    importance: 4,
+    subjectPlayerIds: [1],
+    title: 'Ray sent Player A down',
+    data: { status: 'sent_down', summary: 'Ray sent Player A down to the farm', critical: true },
+  })
   const r = assembleMemory(
     args({
       writer: 'reply',
       conversationPlayerId: 1,
       focusPlayerIds: [1],
-      playerCards: [cardIn(1, {}, [s])],
+      playerCards: [cardIn(1, {}, [s, lore])],
       club: { seasonLabel: 'Season 3', storylines: [], events: [] },
     }),
   )
-  assert.deepEqual(r.storylines, [])
+  // one slot: the sent-down lore line (importance 4) wins; no club card
+  assert.deepEqual(r.offeredStorylineIds, [2])
+  assert.equal(r.storylines[0]!.text, "In the club's story: Ray sent Player A down to the farm")
+  assert.deepEqual(r.blocked, [{ storylineId: 1, reason: 'cap' }])
   assert.equal(r.cards.length, 1)
   assert.equal(r.cards[0]!.playerId, 1)
 })
@@ -726,6 +745,8 @@ test('numbers equal the numbers of all text; an empty result is empty', () => {
     blocked: [],
     namedPlayers: [],
     claimLineCount: 0,
+    banter: [],
+    chatQuotes: [],
     chars: 0,
   })
 })
@@ -1041,4 +1062,229 @@ test('claimLineCount counts says-lines and printed contradicted storylines only'
 
   const none = assembleMemory(args({ writer: 'game_post' }))
   assert.equal(none.claimLineCount, 0)
+})
+
+// ── story editor (0099): destination, lore, banter, chat quotes ───────────────
+
+test('destinationOfWriter: site articles and game posts are site, the rest Discord', () => {
+  assert.equal(destinationOfWriter('game_article'), 'site')
+  assert.equal(destinationOfWriter('night'), 'site')
+  assert.equal(destinationOfWriter('week'), 'site')
+  // game posts are also shown on the site (/news, The Wire)
+  assert.equal(destinationOfWriter('game_post'), 'site')
+  for (const w of ['scrum', 'interview', 'reply'] as const) {
+    assert.equal(destinationOfWriter(w), 'discord', w)
+  }
+})
+
+function chatEv(over: Partial<MemoryEvent>): MemoryEvent {
+  return {
+    id: 1,
+    dedupeKey: 'story:m:1:banter',
+    kind: 'chat_banter',
+    source: 'chel_chat',
+    trust: 'banter',
+    occurredAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+    night: '2026-11-29',
+    matchId: null,
+    gameTitleId: null,
+    subjectPlayerIds: [1],
+    subjectClub: false,
+    subjectReporter: null,
+    summary: 'banter',
+    data: {},
+    importance: 1,
+    expiresAt: new Date(NOW.getTime() + DAY),
+    ...over,
+  }
+}
+
+test('site writers get no banter and no chat quote', () => {
+  const claim = chatEv({
+    id: 10,
+    dedupeKey: 'story:m10:1:claim',
+    kind: 'claim',
+    trust: 'claim',
+    importance: 2,
+    summary: 'Player A says he will kick the shit out of the Leafs',
+    data: {
+      statement: 'he will kick the shit out of the Leafs',
+      sourceKind: 'chat',
+      check: { kind: 'none' },
+    },
+  })
+  const banter = [
+    chatEv({
+      id: 11,
+      summary: 'Player A calls the bus a damn joke, 40 times',
+      night: '2026-11-29',
+    }),
+    chatEv({
+      id: 12,
+      summary: 'Chat says Player A skates like a fridge',
+      night: '2026-11-28',
+      occurredAt: new Date(NOW.getTime() - DAY),
+    }),
+    chatEv({
+      id: 13,
+      summary: 'Older mood line one',
+      night: '2026-11-28',
+      occurredAt: new Date(NOW.getTime() - DAY - 60 * 60 * 1000),
+    }),
+    chatEv({
+      id: 14,
+      summary: 'Three nights ago mood',
+      night: '2026-11-26',
+      occurredAt: new Date(NOW.getTime() - 3 * DAY),
+    }),
+  ]
+  const card = (): CardInputs => ({ ...cardIn(1), events: [claim, ...banter] })
+
+  // site: neither the banter nor the chat claim, no chat quotes
+  for (const writer of ['game_post', 'game_article', 'night', 'week'] as const) {
+    const r = assembleMemory(args({ writer, playerCards: [card()], focusPlayerIds: [1] }))
+    const text = allText(r)
+    assert.ok(!/shit|damn|fridge|mood/i.test(text), `${writer}: ${text}`)
+    assert.ok(!/says/.test(text), writer)
+    assert.deepEqual(r.banter ?? [], [], writer)
+    assert.deepEqual(r.chatQuotes, [], writer)
+    assert.equal(r.claimLineCount, 0, writer)
+  }
+  // the destination decides, not the writer
+  const forced = assembleMemory(
+    args({
+      writer: 'reply',
+      destination: 'site',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      playerCards: [card()],
+    }),
+  )
+  assert.ok(!/shit|damn|fridge/i.test(allText(forced)))
+  assert.deepEqual(forced.chatQuotes, [])
+
+  // Discord: the claim as "he says", banter as mood: at most 2 lines, last 2 nights only
+  const r = assembleMemory(
+    args({
+      writer: 'reply',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set(),
+      playerCards: [card()],
+    }),
+  )
+  assert.match(r.cards[0]!.text, /Player A says he will kick the shit out of the Leafs/)
+  assert.deepEqual(r.banter, [
+    'Chat mood (banter, not fact): Player A calls the bus a damn joke, 40 times',
+    'Chat mood (banter, not fact): Chat says Player A skates like a fridge',
+  ])
+  assert.ok(!/Older mood|Three nights/.test([allText(r), ...(r.banter ?? [])].join('\n')))
+  assert.deepEqual(r.chatQuotes, [
+    'Player A says he will kick the shit out of the Leafs',
+    'Player A calls the bus a damn joke, 40 times',
+    'Chat says Player A skates like a fridge',
+  ])
+  assert.equal(r.claimLineCount, 1)
+  // banter is mood: its numbers are no fact-check material
+  assert.ok(!r.numbers.includes(40))
+})
+
+test('banter never names an out, easy or absent player', () => {
+  const about = (id: number, ids: number[], summary: string): MemoryEvent =>
+    chatEv({ id, subjectPlayerIds: ids, summary })
+  const cards = [
+    {
+      ...cardIn(1, { name: 'Arnie Stick' }),
+      events: [
+        about(24, [1], 'Arnie says Zed is slow'), // names an absent member in the text
+        about(23, [1], 'Arnie says Yorick is soft'), // names an "out" player in the text
+        about(22, [1, 9], 'Arnie and Zed trade jabs'), // Zed is not in the scene
+        about(21, [1], 'Arnie and the bus again'),
+      ],
+    },
+    cardIn(9, { name: 'Zed Beev' }),
+    cardIn(8, { name: 'Yorick Out', pressLevel: 'out' }),
+  ]
+  const r = assembleMemory(
+    args({
+      writer: 'scrum',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+      playerCards: cards,
+    }),
+  )
+  assert.deepEqual(r.banter, ['Chat mood (banter, not fact): Arnie and the bus again'])
+  const easy = assembleMemory(
+    args({
+      writer: 'scrum',
+      conversationPlayerId: 1,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+      playerCards: [{ ...cardIn(1, { pressLevel: 'easy' }), events: [about(21, [1], 'x')] }],
+    }),
+  )
+  assert.deepEqual(easy.banter ?? [], [])
+})
+
+test('lore, new-member and conflict storylines reach site writers, also about a member not on the sheet', () => {
+  const lore = story({
+    id: 31,
+    dedupeKey: 'lore:story:m1:9:suspended',
+    kind: 'lore',
+    importance: 4,
+    subjectPlayerIds: [9],
+    title: 'Ray suspended Player Z',
+    data: { status: 'suspended', summary: 'Ray suspended Player Z for one game', critical: true },
+  })
+  const joined = story({
+    id: 32,
+    dedupeKey: 'new_member:nhl27:9',
+    kind: 'new_member',
+    importance: 4,
+    subjectPlayerIds: [9],
+    data: { titleSlug: 'nhl27', name: 'Player Z', night: '2026-11-27' },
+  })
+  const cards = [cardIn(1), cardIn(9, {}, [lore, joined])]
+  const r = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: cards,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+    }),
+  )
+  assert.deepEqual(r.offeredStorylineIds.sort(), [31, 32])
+  assert.match(allText(r), /In the club's story: Ray suspended Player Z for one game/)
+  // a "Go easy" subject: the critical lore line stays out, the new-member line stays
+  const easyCards = [cardIn(1), cardIn(9, { pressLevel: 'easy' }, [lore, joined])]
+  const e = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: easyCards,
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+    }),
+  )
+  assert.deepEqual(e.offeredStorylineIds, [32])
+  // a lore text that names an "out" player stays out
+  const named = story({
+    ...lore,
+    id: 33,
+    subjectPlayerIds: [],
+    subjectClub: true,
+    title: 'Ray thanked Yorick',
+    data: { status: 'other', summary: 'Ray thanked Yorick' },
+  })
+  const o = assembleMemory(
+    args({
+      writer: 'night',
+      playerCards: [cardIn(1), cardIn(8, { name: 'Yorick Out', pressLevel: 'out' })],
+      clubStorylines: [named],
+      focusPlayerIds: [1],
+      sheetPlayerIds: new Set([1]),
+    }),
+  )
+  assert.deepEqual(o.offeredStorylineIds, [])
+  assert.deepEqual(o.blocked, [{ storylineId: 33, reason: 'out' }])
 })

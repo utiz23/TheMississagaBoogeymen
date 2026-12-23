@@ -320,3 +320,76 @@ void test('a confirmed claim reads as plain text; trust claim stays attributed',
     )
   }
 })
+
+// ── story editor (0099) ──────────────────────────────────────────────────────
+
+void test("a lore line says it is the club's story", () => {
+  const lore = story({
+    kind: 'lore',
+    dedupeKey: 'lore:story:m1:7:suspended',
+    title: 'Ray suspended Player A for one game',
+    data: { status: 'suspended', summary: 'Ray suspended Player A for one game' },
+  })
+  const line = renderStorylineLine(lore, NAMES, NOW)
+  assert.ok(line.startsWith("In the club's story:"), line)
+  assert.equal(line, "In the club's story: Ray suspended Player A for one game")
+  // no summary in data: the title
+  const bare = renderStorylineLine({ ...lore, data: { status: 'suspended' } }, NAMES, NOW)
+  assert.equal(bare, "In the club's story: Ray suspended Player A for one game")
+
+  const conflict = story({
+    kind: 'fact_conflict',
+    dedupeKey: 'fact_conflict:77:2026-11-22',
+    data: { status: 'suspended', night: '2026-11-22', factEventId: 77, critical: true },
+  })
+  assert.equal(
+    renderStorylineLine(conflict, NAMES, NOW),
+    "In the club's story: Player A was suspended but played on Sunday, November 22",
+  )
+
+  const joined = story({
+    kind: 'new_member',
+    dedupeKey: 'new_member:nhl27:7',
+    openedAt: new Date('2026-11-27T20:00:00-07:00'),
+    data: { titleSlug: 'nhl27', name: 'Player A', night: '2026-11-27' },
+  })
+  assert.equal(
+    renderStorylineLine(joined, NAMES, NOW),
+    'Player A is new to the club: joined on Friday, November 27',
+  )
+})
+
+void test('story editor events: a fact is in-story, banter is never a plain line, a chat claim is attributed', () => {
+  const fact = ev({
+    kind: 'story_fact',
+    source: 'chel_chat',
+    summary: 'Ray suspended Player A for one game',
+    data: { status: 'suspended' },
+  })
+  assert.equal(
+    renderEventLine(fact, NAMES, NOW),
+    "In the club's story: Ray suspended Player A for one game",
+  )
+  const banter = ev({
+    kind: 'chat_banter',
+    source: 'chel_chat',
+    trust: 'banter',
+    summary: 'Player A says the bus is for losers',
+  })
+  assert.equal(renderEventLine(banter, NAMES, NOW), null)
+  const chatClaim = ev({
+    kind: 'claim',
+    source: 'chel_chat',
+    trust: 'claim',
+    summary: 'Player A says he is on IR until the new year',
+    data: {
+      statement: 'he is on IR until the new year',
+      sourceKind: 'chat',
+      check: { kind: 'none' },
+    },
+  })
+  assert.equal(
+    renderEventLine(chatClaim, NAMES, NOW),
+    'Player A says he is on IR until the new year',
+  )
+})

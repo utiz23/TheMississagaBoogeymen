@@ -15,6 +15,19 @@ import type { MemoryCard } from './card.js'
 
 const STORYLINE_FALLBACK_NAME = 'a club member'
 
+/**
+ * Story facts from the #chel chat are the club's made-up story, never real life (spec 5.4).
+ * Every lore and conflict line starts with this.
+ */
+export const IN_STORY_PREFIX = "In the club's story:"
+
+/** "Played while out" words per status. */
+const OUT_STATUS_WORDS: Record<string, string> = {
+  suspended: 'suspended',
+  sent_down: 'sent down',
+  injured: 'on IR',
+}
+
 /** A UTC instant that always falls inside the given Edmonton night (13:00 or 14:00 local). */
 export function dateOfNight(night: string): Date {
   return new Date(`${night}T20:00:00Z`)
@@ -213,6 +226,29 @@ export function renderStorylineLine(
       text = `${name} says ${room >= 10 ? limit(statement, room) : statement}${clause}`
       break
     }
+    case 'lore': {
+      const summary = str(d.summary) ?? s.title.trim()
+      text = `${IN_STORY_PREFIX} ${summary}`
+      break
+    }
+    case 'fact_conflict': {
+      const who = s.subjectPlayerIds
+        .map((id) => names.get(id))
+        .filter((n): n is string => n !== undefined)
+      const subject = who.length > 0 ? who.join(' and ') : STORYLINE_FALLBACK_NAME
+      const status = str(d.status)
+      const word = (status === null ? undefined : OUT_STATUS_WORDS[status]) ?? 'out'
+      const night = str(d.night)
+      const when = night === null ? '' : ` on ${nightLabel(night)}`
+      text = `${IN_STORY_PREFIX} ${subject} ${who.length > 1 ? 'were' : 'was'} ${word} but played${when}`
+      break
+    }
+    case 'new_member': {
+      const night = str(d.night) ?? nightKey(s.openedAt)
+      const who = names.get(s.subjectPlayerIds[0] ?? -1) ?? str(d.name) ?? STORYLINE_FALLBACK_NAME
+      text = `${who} is new to the club: joined on ${nightLabel(night)}`
+      break
+    }
     case 'gm': {
       const title = s.title.trim()
       const angle = s.angle.trim()
@@ -235,6 +271,8 @@ export function renderEventLine(
   now: Date,
 ): string | null {
   if (e.trust === 'rejected' || e.trust === 'contradicted') return null
+  // banter is chat mood, never a fact line: the assembler prints it as mood, Discord writers only
+  if (e.trust === 'banter' || e.kind === 'chat_banter') return null
   if (e.data.offLimits === true) return null
   const name = nameOf(e.subjectPlayerIds, names)
 
@@ -295,6 +333,10 @@ export function renderEventLine(
     case 'gm_note': {
       const text = e.summary.trim()
       return text.length > 0 ? text : null
+    }
+    case 'story_fact': {
+      const text = e.summary.trim()
+      return text.length > 0 ? `${IN_STORY_PREFIX} ${text}` : null
     }
     default: {
       // Reserved kinds (steps 2 and 3): the stored one-sentence summary, fact and confirmed only.

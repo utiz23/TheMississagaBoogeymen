@@ -6,6 +6,7 @@
 // Storylines are listed once, in `storylines`. The card builder prints its own storyline lines;
 // those are stripped here so one storyline never appears twice and the per-writer cap holds.
 import type { PressLevel } from '../../schema/press-levels.js'
+import { nightKey } from '../keys.js'
 import type { ReporterId } from '../reporters.js'
 import {
   bestFinalsFinish,
@@ -15,6 +16,7 @@ import {
   type ClubCardInputs,
   type MemoryCard,
 } from './card.js'
+import { addNightDays } from './dates.js'
 import { rankStorylines } from './rank.js'
 import {
   clubFinalsAttempt,
@@ -47,7 +49,27 @@ export const ABSENT_MEMBER_TRUSTED_KINDS: readonly StorylineKind[] = [
   'feud',
   'club_finals',
   'gm',
+  // story editor (spec 5.4, "facts everywhere"): a front-office story fact and the two data rules
+  'lore',
+  'new_member',
+  'fact_conflict',
 ]
+
+/**
+ * Where a writer's text is shown. Site: the website (game articles, nights, weeks, and the game
+ * posts, which the site's /news page shows on The Wire). Discord: wires, replies, scrums,
+ * interviews. Banter and #chel chat claims (crude risk) reach Discord writers only.
+ */
+export type MemoryDestination = 'site' | 'discord'
+
+const SITE_WRITERS: readonly MemoryWriter[] = ['game_post', 'game_article', 'night', 'week']
+
+export function destinationOfWriter(writer: MemoryWriter): MemoryDestination {
+  return SITE_WRITERS.includes(writer) ? 'site' : 'discord'
+}
+
+/** The prefix of a banter line: chat mood, never a fact. */
+export const BANTER_PREFIX = 'Chat mood (banter, not fact):'
 
 export interface AlreadyGiven {
   pinnedStorylineKey: string | null // 'gm:pin:<id>' when the writer already gets the pinned block
@@ -59,6 +81,8 @@ export interface AlreadyGiven {
 }
 export interface AssembleArgs {
   writer: MemoryWriter
+  /** Where the text is shown: site writers never get banter or a #chel chat claim. */
+  destination: MemoryDestination
   now: Date
   reporter: ReporterId | null // the writing or asking reporter
   sheetPlayerIds: ReadonlySet<number> // people on the fact sheet (never "out")
@@ -88,6 +112,17 @@ export interface MemoryForWriter {
    * Zero means the claim voicing rules need not be added to the prompt.
    */
   claimLineCount: number
+  /**
+   * Chat mood lines ("Chat mood (banter, not fact): ..."), Discord writers only, at most 2, from
+   * tonight and last night. Printed after the storylines; never fact-check material.
+   */
+  banter?: string[]
+  /**
+   * The printed text of every #chel chat line this writer got (a chat claim line, a banter
+   * line without its prefix). The crude check may pass a crude word inside a quote of one.
+   * Always empty for site writers.
+   */
+  chatQuotes?: string[]
   chars: number
 }
 
@@ -111,7 +146,7 @@ function playerCap(writer: MemoryWriter): number {
   }
 }
 
-function storylineCap(writer: MemoryWriter): number {
+export function storylineCap(writer: MemoryWriter): number {
   switch (writer) {
     case 'game_post':
     case 'game_article':
@@ -123,7 +158,7 @@ function storylineCap(writer: MemoryWriter): number {
     case 'interview':
       return MEMORY_LIMITS.askStorylines
     case 'reply':
-      return 0
+      return MEMORY_LIMITS.replyStorylines
   }
 }
 
@@ -142,6 +177,12 @@ function charCap(writer: MemoryWriter): number {
       return MEMORY_LIMITS.blockChars.reply
   }
 }
+
+/** Story-fact statuses that keep a player out or cut him: never for a "Go easy" player. */
+const CRITICAL_FACT_STATUSES: readonly unknown[] = ['suspended', 'sent_down', 'injured', 'released']
+
+/** A claim from the #chel chat (story editor), stored or contradicted. */
+const isChatClaim = (e: MemoryEvent): boolean => e.kind === 'claim' && e.source === 'chel_chat'
 
 function isLive(s: MemoryStoryline, now: Date): boolean {
   if (s.closedByGm) return false
@@ -177,6 +218,7 @@ function nameVariants(name: string, aliases: readonly string[] | undefined): str
 
 export function assembleMemory(args: AssembleArgs): MemoryForWriter {
   const { writer, now, reporter, already } = args
+  const discord = args.destination === 'discord'
   const isAsk = ASK_WRITERS.includes(writer)
   const conv = args.conversationPlayerId
 
@@ -252,6 +294,23 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
         continue
       }
     }
+    if (s.kind === 'lore' || s.kind === 'fact_conflict') {
+      // model-written story text: never an "out" player by name
+      const summary = typeof s.data.summary === 'string' ? s.data.summary : ''
+      if (outMentioned(`${s.title} ${summary}`) !== undefined) {
+        blocked.push({ storylineId: s.id, reason: 'out' })
+        continue
+      }
+    }
+    // a contradicted #chel chat claim (its event key is `story:...`): Discord writers only
+    if (
+      !discord &&
+      s.kind === 'claim_contradicted' &&
+      typeof s.data.claimKey === 'string' &&
+      s.data.claimKey.startsWith('story:')
+    ) {
+      continue
+    }
 
     // duplicates of lines this writer already gets (spec 9.1)
     const finalsKey = s.kind === 'club_finals' ? finalsKeyOf(s) : null
@@ -305,6 +364,8 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
     const card = buildPlayerCard(
       {
         ...input,
+        // a site writer: no #chel chat claim, so it takes no event slot of the card either
+        events: discord ? input.events : input.events.filter((e) => !isChatClaim(e)),
         storylines: selectedFor(id),
         relationships: isAsk
           ? []
@@ -322,6 +383,17 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
         // a claim line about a member who is not in the scene never reaches this writer
         const ev = eventsById.get(Number(line.ref.split(':')[1]))
         if (ev && ev.kind === 'claim' && ev.subjectPlayerIds.some((pid) => !inScene(pid))) {
+          return false
+        }
+        // a #chel chat claim (crude risk) never reaches a site writer
+        if (ev && !discord && isChatClaim(ev)) return false
+        // a "Go easy" player: no story line that keeps him out
+        if (
+          ev &&
+          (ev.kind === 'story_fact' || ev.kind === 'fact_conflict') &&
+          CRITICAL_FACT_STATUSES.includes(ev.data.status) &&
+          ev.subjectPlayerIds.some((pid) => pressOf.get(pid) === 'easy')
+        ) {
           return false
         }
         // admin-added events may name anyone, never an "out" player
@@ -348,14 +420,21 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
     if (text !== null) cards.push({ playerId: null, name: 'The club', text })
   }
 
-  // ---- 4. render storylines, then the char cap ----
+  // ---- 4. banter (Discord writers only): chat mood, never a fact ----
+  const banter = discord ? pickBanter(args, now, inScene, pressOf, nameOf, outMentioned) : []
+
+  // ---- 5. render storylines, then the char cap (banter goes first, then the club card) ----
   const lines = selected.map((s) => ({ id: s.id, text: renderStorylineLine(s, printable, now) }))
   const limit = charCap(writer)
   const total = (): number =>
-    [...cards.map((c) => c.text), ...lines.map((l) => l.text)].join('\n').length
-  while (total() > limit && (cards.length > 0 || lines.length > 0)) {
+    [...cards.map((c) => c.text), ...lines.map((l) => l.text), ...banter.map((b) => b.text)].join(
+      '\n',
+    ).length
+  while (total() > limit && (banter.length > 0 || cards.length > 0 || lines.length > 0)) {
     const clubIdx = cards.findIndex((c) => c.playerId === null)
-    if (clubIdx !== -1) {
+    if (banter.length > 0) {
+      banter.pop()
+    } else if (clubIdx !== -1) {
       cards.splice(clubIdx, 1)
     } else if (lines.length > 0) {
       const gone = lines.pop()!
@@ -384,6 +463,21 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
       if (text !== null) saysLines.add(text)
     }
   }
+  // the #chel chat lines still printed: chat claim lines on the cards, then the banter lines
+  const chatClaimLines = new Set<string>()
+  for (const c of args.playerCards) {
+    for (const e of c.events) {
+      if (!isChatClaim(e)) continue
+      const text = renderEventLine(e, new Map([[c.player.playerId, c.player.name]]), now)
+      if (text !== null) chatClaimLines.add(text)
+    }
+  }
+  const chatQuotes = discord
+    ? [
+        ...cards.flatMap((c) => c.text.split('\n').filter((l) => chatClaimLines.has(l))),
+        ...banter.map((b) => b.quote),
+      ]
+    : []
   const kindOf = new Map(selected.map((s) => [s.id, s.kind]))
   const claimLineCount =
     cards.reduce((n, c) => n + c.text.split('\n').filter((l) => saysLines.has(l)).length, 0) +
@@ -401,8 +495,53 @@ export function assembleMemory(args: AssembleArgs): MemoryForWriter {
     blocked,
     namedPlayers,
     claimLineCount,
-    chars: joined.length,
+    banter: banter.map((b) => b.text),
+    chatQuotes,
+    chars: [joined, ...banter.map((b) => b.text)].filter((t) => t.length > 0).join('\n').length,
   }
+}
+
+/**
+ * Banter for a Discord writer: `chat_banter` events of tonight and last night (nightKey), newest
+ * first, at most 2. Never about, and never naming, a member who is not in the scene, an "out" or
+ * a "Go easy" player (mood can sting; the subject ids and the text are both checked).
+ */
+function pickBanter(
+  args: AssembleArgs,
+  now: Date,
+  inScene: (id: number) => boolean,
+  pressOf: ReadonlyMap<number, PressLevel>,
+  nameOf: ReadonlyMap<number, string>,
+  outMentioned: (text: string) => number | undefined,
+): { text: string; quote: string }[] {
+  const tonight = nightKey(now)
+  const nights = new Set<string>()
+  for (let i = 0; i < MEMORY_LIMITS.banterNights; i++) nights.add(addNightDays(tonight, -i))
+  const byId = new Map<number, MemoryEvent>()
+  for (const e of [...args.playerCards.flatMap((c) => c.events), ...args.club.events]) {
+    if (e.kind === 'chat_banter' && e.trust === 'banter') byId.set(e.id, e)
+  }
+  const ok = (id: number): boolean => nameOf.has(id) && pressOf.get(id) === 'full' && inScene(id)
+  const out: { text: string; quote: string }[] = []
+  const pool = [...byId.values()].sort(
+    (a, b) => b.occurredAt.getTime() - a.occurredAt.getTime() || b.id - a.id,
+  )
+  for (const e of pool) {
+    if (out.length >= MEMORY_LIMITS.banterLines) break
+    if (e.expiresAt !== null && e.expiresAt.getTime() <= now.getTime()) continue
+    if (e.night === null || !nights.has(e.night)) continue
+    if (e.data.offLimits === true) continue
+    if (!e.subjectPlayerIds.every(ok)) continue
+    const quote = e.summary.trim()
+    if (quote.length === 0 || outMentioned(quote) !== undefined) continue
+    const namesOther = [...nameOf].some(
+      ([id, name]) =>
+        !ok(id) && nameVariants(name, args.nameAliases?.get(id)).some((v) => mentions(quote, v)),
+    )
+    if (namesOther) continue
+    out.push({ text: `${BANTER_PREFIX} ${quote}`, quote })
+  }
+  return out
 }
 
 /** The card text after a line filter, or null when only the identity line is left (nothing to add). */

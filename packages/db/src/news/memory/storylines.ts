@@ -3,8 +3,10 @@
 // share this code and a re-run is safe. Drafts carry no "now"-dependent numbers (days away
 // are rendered at read time), so an unchanged storyline never churns `updated_at`.
 import { claimDataOf, claimStorylineKey } from './claim-types.js'
-import { MEMORY_LIMITS } from './types.js'
+import { dateEndAt, parseFactEnd } from './editor/facts.js'
+import { FACT_STATUSES, MEMORY_LIMITS } from './types.js'
 import type {
+  FactStatus,
   MemoryEvent,
   MemoryStoryline,
   StorylineDraft,
@@ -31,6 +33,18 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const PEAKING_ABSENCE_NIGHTS = 21
 const PEAKING_FINALS_ROUND = 3
 const RESOLVED_AGE_OUT_DAYS = 7
+/** Story editor (spec 5.4): a lore storyline's default age-out, and the new-member and conflict one. */
+const LORE_AGE_OUT_DAYS = 14
+const STORY_DATA_AGE_OUT_DAYS = 7
+/** Lore importance 4 for these statuses, else 3. */
+const LORE_HIGH_STATUSES: readonly FactStatus[] = ['suspended', 'sent_down', 'captain', 'signed']
+/** Statuses that keep a player out or cut him: a "Go easy" player never gets these lines. */
+const LORE_CRITICAL_STATUSES: readonly FactStatus[] = [
+  'suspended',
+  'sent_down',
+  'injured',
+  'released',
+]
 
 const cut = (s: string, n: number): string => (s.length <= n ? s : s.slice(0, n))
 const addDays = (d: Date, days: number): Date => new Date(d.getTime() + days * DAY_MS)
@@ -308,6 +322,131 @@ export function deriveClaimContradicted(
   return out
 }
 
+// ---- story editor (0099) ------------------------------------------------------------------
+
+/** A story-editor event still in force: trusted, not ended, not undone. */
+function storyEventLive(e: MemoryEvent, now: Date): boolean {
+  if (e.trust !== 'fact' && e.trust !== 'confirmed') return false
+  return e.expiresAt === null || e.expiresAt.getTime() > now.getTime()
+}
+
+function factStatusOf(e: MemoryEvent): FactStatus | null {
+  const s = e.data['status']
+  return typeof s === 'string' && (FACT_STATUSES as readonly string[]).includes(s)
+    ? (s as FactStatus)
+    : null
+}
+
+/**
+ * One `lore` storyline per story fact still in force (spec 5.4). It lasts until the fact's own
+ * date end, else 14 days after its newest source; an earlier `expiresAt` (ended, lifted, undone)
+ * wins. When the fact ends, the storyline is not derived any more and reconcile resolves it.
+ */
+export function deriveLore(events: MemoryEvent[], ctx: DeriveContext): StorylineDraft[] {
+  const out: StorylineDraft[] = []
+  for (const e of events) {
+    if (e.kind !== 'story_fact' || !storyEventLive(e, ctx.now)) continue
+    const status = factStatusOf(e) ?? 'other'
+    const end = parseFactEnd(e.data['end']) ?? { type: 'open' }
+    const lastSourceAt = dateData(e, 'lastSourceAt')
+    const last =
+      lastSourceAt && lastSourceAt.getTime() > e.occurredAt.getTime() ? lastSourceAt : e.occurredAt
+    let ageOutAt = end.type === 'date' ? dateEndAt(end.date) : addDays(last, LORE_AGE_OUT_DAYS)
+    if (e.expiresAt && e.expiresAt.getTime() < ageOutAt.getTime()) ageOutAt = e.expiresAt
+    if (ageOutAt.getTime() <= ctx.now.getTime()) continue
+    out.push({
+      dedupeKey: `lore:${e.dedupeKey}`,
+      kind: 'lore',
+      status: 'building',
+      title: cut(e.summary, 80),
+      angle: '',
+      subjectPlayerIds: [...e.subjectPlayerIds],
+      subjectClub: e.subjectClub,
+      subjectReporter: e.subjectReporter,
+      openedAt: e.occurredAt,
+      lastEventAt: last,
+      ageOutAt,
+      importance: LORE_HIGH_STATUSES.includes(status) ? 4 : 3,
+      data: {
+        status,
+        end,
+        summary: e.summary,
+        critical: LORE_CRITICAL_STATUSES.includes(status),
+        link: typeof e.data['link'] === 'string' ? e.data['link'] : null,
+      },
+      eventKeys: [e.dedupeKey],
+    })
+  }
+  return out
+}
+
+/** One `new_member` storyline per `member_joined` event, for 7 days. */
+export function deriveNewMembers(events: MemoryEvent[], ctx: DeriveContext): StorylineDraft[] {
+  const out: StorylineDraft[] = []
+  for (const e of events) {
+    if (e.kind !== 'member_joined' || !storyEventLive(e, ctx.now)) continue
+    const playerId = e.subjectPlayerIds[0]
+    if (playerId === undefined) continue
+    const ageOutAt = addDays(e.occurredAt, STORY_DATA_AGE_OUT_DAYS)
+    if (ageOutAt.getTime() <= ctx.now.getTime()) continue
+    const slug = typeof e.data['titleSlug'] === 'string' ? e.data['titleSlug'] : 'title'
+    out.push({
+      dedupeKey: `new_member:${slug}:${String(playerId)}`,
+      kind: 'new_member',
+      status: 'building',
+      title: cut(e.summary, 80),
+      angle: '',
+      subjectPlayerIds: [playerId],
+      subjectClub: false,
+      subjectReporter: null,
+      openedAt: e.occurredAt,
+      lastEventAt: e.occurredAt,
+      ageOutAt,
+      importance: 4,
+      data: {
+        titleSlug: slug,
+        name: typeof e.data['name'] === 'string' ? e.data['name'] : null,
+        night: e.night,
+      },
+      eventKeys: [e.dedupeKey],
+    })
+  }
+  return out
+}
+
+/** One `fact_conflict` storyline per conflict event ("played while out"), for 7 days. */
+export function deriveFactConflicts(events: MemoryEvent[], ctx: DeriveContext): StorylineDraft[] {
+  const out: StorylineDraft[] = []
+  for (const e of events) {
+    if (e.kind !== 'fact_conflict' || !storyEventLive(e, ctx.now)) continue
+    if (e.subjectPlayerIds.length === 0) continue
+    const ageOutAt = addDays(e.occurredAt, STORY_DATA_AGE_OUT_DAYS)
+    if (ageOutAt.getTime() <= ctx.now.getTime()) continue
+    out.push({
+      dedupeKey: e.dedupeKey, // fact_conflict:<factEventId>:<night>
+      kind: 'fact_conflict',
+      status: 'building',
+      title: cut(e.summary, 80),
+      angle: '',
+      subjectPlayerIds: [...e.subjectPlayerIds],
+      subjectClub: false,
+      subjectReporter: null,
+      openedAt: e.occurredAt,
+      lastEventAt: e.occurredAt,
+      ageOutAt,
+      importance: 4,
+      data: {
+        status: factStatusOf(e),
+        night: typeof e.data['night'] === 'string' ? e.data['night'] : e.night,
+        factEventId: numData(e, 'factEventId'),
+        critical: true,
+      },
+      eventKeys: [e.dedupeKey],
+    })
+  }
+  return out
+}
+
 function deriveGm(ctx: DeriveContext): StorylineDraft[] {
   const pin = ctx.gmPin
   if (!pin) return []
@@ -339,6 +478,9 @@ export function deriveStorylines(events: MemoryEvent[], ctx: DeriveContext): Sto
     ...deriveClubFinals(events, ctx),
     ...deriveFeuds(events, ctx),
     ...deriveClaimContradicted(events, ctx),
+    ...deriveLore(events, ctx),
+    ...deriveNewMembers(events, ctx),
+    ...deriveFactConflicts(events, ctx),
     ...deriveGm(ctx),
   ].sort((a, b) => (a.dedupeKey < b.dedupeKey ? -1 : a.dedupeKey > b.dedupeKey ? 1 : 0))
 }
@@ -353,6 +495,9 @@ const RESOLVABLE_KINDS: ReadonlySet<StorylineKind> = new Set<StorylineKind>([
   'feud',
   'claim_contradicted',
   'gm',
+  'lore',
+  'new_member',
+  'fact_conflict',
 ])
 
 function stable(v: unknown): string {

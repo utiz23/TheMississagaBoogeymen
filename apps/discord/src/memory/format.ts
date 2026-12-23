@@ -1,6 +1,6 @@
 // The one MEMORY block every writer prompt gets, plus the number and trust helpers the fact check
 // and the review pass read. Pure: no I/O.
-import { numbersOfText } from '@eanhl/db/news'
+import { IN_STORY_PREFIX, numbersOfText } from '@eanhl/db/news'
 import type { AlreadyGiven, MemoryForWriter, MemoryWriter } from '@eanhl/db/news'
 
 export const MEMORY_START = 'MEMORY (what the desk remembers about the people and the club)'
@@ -27,6 +27,14 @@ export const CLAIM_VOICING =
   'A number inside such a line is his number, not a number from the fact sheet: write it only inside the attributed sentence. ' +
   'When a line says the data contradicts his claim, you may voice it once, as a statement about the games (for example, that his recent games were at forward), set against what he says. ' +
   'Never call him a liar and never say he lied.'
+
+/**
+ * Added after the shared rules (and the claim rules), only when the block holds a line of the
+ * club's story ("In the club's story: ...") or a chat mood line. Digit-free.
+ */
+export const STORY_VOICING =
+  `A line that starts "${IN_STORY_PREFIX}" is part of the club's own story, not real life: tell it as the club's story (for example, in the club's story he is suspended), never as real-life news. ` +
+  'A line that starts "Chat mood (banter, not fact):" is the mood of the team chat: you may use the mood, but it is mood, never a fact.'
 
 /**
  * When to use a line, per writer. These lines carry no digit (the block adds no number of its own).
@@ -72,10 +80,22 @@ export const EMPTY_ALREADY: AlreadyGiven = {
 }
 
 function isEmpty(mem: MemoryForWriter | null): mem is null {
-  return mem === null || (mem.cards.length === 0 && mem.storylines.length === 0)
+  return (
+    mem === null ||
+    (mem.cards.length === 0 && mem.storylines.length === 0 && (mem.banter ?? []).length === 0)
+  )
 }
 
-/** The lines the block prints, in print order: each card, then each storyline. */
+/** A lore or conflict line, or a chat mood line: the writer needs STORY_VOICING. */
+function hasStoryLines(mem: MemoryForWriter): boolean {
+  if ((mem.banter ?? []).length > 0) return true
+  return printedLines(mem).some((t) => t.split('\n').some((l) => l.startsWith(IN_STORY_PREFIX)))
+}
+
+/**
+ * The trusted lines the block prints, in print order: each card, then each storyline. Banter is
+ * printed after them but is never here: it is mood, never a number or a fact to rely on.
+ */
 function printedLines(mem: MemoryForWriter): string[] {
   return [...mem.cards.map((c) => c.text), ...mem.storylines.map((s) => s.text)]
 }
@@ -90,9 +110,11 @@ export function memoryBlock(mem: MemoryForWriter | null, writer?: MemoryWriter):
     MEMORY_START,
     MEMORY_RULES,
     ...(mem.claimLineCount > 0 ? [CLAIM_VOICING] : []),
+    ...(hasStoryLines(mem) ? [STORY_VOICING] : []),
     writer === undefined ? USE_DEFAULT : USE_BY_WRITER[writer],
     ...mem.cards.map((c) => c.text),
     ...mem.storylines.map((s) => `- ${s.text}`),
+    ...(mem.banter ?? []).map((b) => `- ${b}`),
     MEMORY_END,
   ]
   return parts.join('\n')

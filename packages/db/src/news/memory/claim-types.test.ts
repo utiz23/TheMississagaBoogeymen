@@ -59,3 +59,31 @@ void test('claimDataOf returns the object for valid data', () => {
   assert.ok(stat)
   assert.deepEqual(stat.evidence, { kind: 'stat', stat: 'goals', claimed: 30, actual: 12 })
 })
+
+void test('claimDataOf keeps a #chel chat claim (story editor): no answer id, unchecked', () => {
+  // the data the story editor saves for a member's "he says" line (editor/items.ts)
+  const chat = {
+    item: 'he_says',
+    status: null,
+    statement: 'he is on IR until the new year',
+    check: { kind: 'none' },
+    sourceKind: 'chat',
+    speaker: 12,
+    source: '1452',
+    sources: ['1452'],
+  }
+  const out = claimDataOf({ kind: 'claim', data: chat })
+  assert.ok(out)
+  assert.equal(out.sourceKind, 'chat')
+  assert.equal(out.statement, 'he is on IR until the new year')
+  assert.deepEqual(out.check, { kind: 'none' })
+  assert.equal(out.answerId, null)
+  assert.equal(out.index, null)
+  assert.equal(out.result, 'unchecked')
+  assert.equal(out.evidence, null)
+  // a press claim still needs its answer id and index
+  assert.equal(claimDataOf({ kind: 'claim', data: { ...validData(), answerId: null } }), null)
+  assert.equal(claimDataOf({ kind: 'claim', data: { ...validData(), index: undefined } }), null)
+  // a chat claim never carries an answer id
+  assert.equal(claimDataOf({ kind: 'claim', data: { ...chat, answerId: 7 } }), null)
+})

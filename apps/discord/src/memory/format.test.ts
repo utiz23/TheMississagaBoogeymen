@@ -4,6 +4,7 @@ import type { MemoryForWriter } from '@eanhl/db/news'
 import {
   CLAIM_VOICING,
   EMPTY_ALREADY,
+  STORY_VOICING,
   MEMORY_END,
   MEMORY_RULES,
   MEMORY_START,
@@ -231,4 +232,45 @@ void test('memoryNumbers: a number inside a claim line is a line number, so the 
   }
   assert.equal(memoryNumbers(m).has(30), true)
   assert.ok(!/\d/.test(memoryBlock(m, 'night')!.split('\n').slice(1, 4).join(' ')))
+})
+
+// ── Story editor (0099): in-story lines and chat mood ─────────────────────────────
+
+const WITH_STORY: MemoryForWriter = {
+  ...FULL,
+  storylines: [
+    ...FULL.storylines,
+    { id: 9, text: "In the club's story: Ray suspended Player A for one game" },
+  ],
+  banter: ['Chat mood (banter, not fact): Player A calls the bus a joke, 40 times'],
+  chatQuotes: ['Player A calls the bus a joke, 40 times'],
+}
+
+void test('memoryBlock: a lore line or banter adds STORY_VOICING once; banter prints after the storylines', () => {
+  assert.ok(!memoryBlock(FULL)!.includes(STORY_VOICING))
+  const b = memoryBlock(WITH_STORY, 'reply')!
+  const lines = b.split('\n')
+  assert.equal(lines[1], MEMORY_RULES)
+  assert.equal(lines[2], STORY_VOICING)
+  assert.equal(b.split(STORY_VOICING).length - 1, 1)
+  assert.equal(
+    lines.at(-2),
+    '- Chat mood (banter, not fact): Player A calls the bus a joke, 40 times',
+  )
+  assert.ok(STORY_VOICING.includes("in the club's story"))
+  assert.ok(STORY_VOICING.includes('never as real-life news'))
+  assert.ok(STORY_VOICING.includes('mood, never a fact'))
+  assert.equal(/\d/.test(STORY_VOICING), false)
+  // banter only: still a block, with the rule
+  const only: MemoryForWriter = { ...EMPTY, banter: WITH_STORY.banter! }
+  assert.ok(memoryBlock(only)!.includes(STORY_VOICING))
+  // a lore line alone adds the rule too
+  const lore: MemoryForWriter = { ...FULL, storylines: WITH_STORY.storylines }
+  assert.ok(memoryBlock(lore)!.includes(STORY_VOICING))
+})
+
+void test('banter is never fact-check material: not in memoryNumbers, not trusted', () => {
+  assert.equal(memoryNumbers(WITH_STORY).has(40), false)
+  assert.ok(!memoryTrusted(WITH_STORY).some((t) => t.includes('Chat mood')))
+  assert.ok(memoryTrusted(WITH_STORY).some((t) => t.startsWith("In the club's story:")))
 })

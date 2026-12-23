@@ -5,6 +5,11 @@ import { REPORTER_IDS, type ReporterId } from '../reporters.js'
 
 export const CLAIM_SOURCE_KINDS = ['scrum', 'interview', 'reply'] as const
 export type ClaimSourceKind = (typeof CLAIM_SOURCE_KINDS)[number]
+/**
+ * Where a stored claim came from: a press answer, or a member's line in the #chel chat (story
+ * editor, source `chel_chat`). Not a claim-run source: CLAIM_SOURCE_KINDS (a CHECK list) stays.
+ */
+export type ClaimDataSourceKind = ClaimSourceKind | 'chat'
 
 export const CLAIM_RUN_STATUSES = ['done', 'skipped', 'failed'] as const
 export type ClaimRunStatus = (typeof CLAIM_RUN_STATUSES)[number]
@@ -30,9 +35,9 @@ export type ClaimEvidenceSummary =
 export interface ClaimData {
   statement: string
   check: ClaimCheckSpec
-  sourceKind: ClaimSourceKind
-  answerId: number
-  index: number // 0..2
+  sourceKind: ClaimDataSourceKind
+  answerId: number | null // null only for a chat claim (no press answer)
+  index: number | null // 0..2; null only for a chat claim
   reporter: ReporterId | null
   result: ClaimResult
   checkedAt: string | null // ISO
@@ -133,16 +138,29 @@ export function claimDataOf(e: { kind: string; data: Record<string, unknown> }):
   if (typeof d.statement !== 'string') return null
   const check = parseCheck(d.check)
   if (!check) return null
-  if (!oneOf(CLAIM_SOURCE_KINDS, d.sourceKind)) return null
-  if (typeof d.answerId !== 'number' || !Number.isInteger(d.answerId)) return null
-  if (typeof d.index !== 'number' || !Number.isInteger(d.index) || d.index < 0 || d.index > 2) {
-    return null
+  const chat = d.sourceKind === 'chat'
+  let answerId: number | null = null
+  let index: number | null = null
+  if (chat) {
+    // a chat claim has no press answer: no answer id or index
+    if (d.answerId !== undefined && d.answerId !== null) return null
+    if (d.index !== undefined && d.index !== null) return null
+  } else {
+    if (!oneOf(CLAIM_SOURCE_KINDS, d.sourceKind)) return null
+    if (typeof d.answerId !== 'number' || !Number.isInteger(d.answerId)) return null
+    if (typeof d.index !== 'number' || !Number.isInteger(d.index) || d.index < 0 || d.index > 2) {
+      return null
+    }
+    answerId = d.answerId
+    index = d.index
   }
   const reporter: ReporterId | null =
     typeof d.reporter === 'string' && (REPORTER_IDS as readonly string[]).includes(d.reporter)
       ? (d.reporter as ReporterId)
       : null
-  const result = typeof d.result === 'string' && RESULTS.includes(d.result) ? d.result : null
+  // a chat claim is saved before any check: no result yet means unchecked
+  const rawResult = chat && d.result === undefined ? 'unchecked' : d.result
+  const result = typeof rawResult === 'string' && RESULTS.includes(rawResult) ? rawResult : null
   if (result === null) return null
   const checkedAt = isoOrNull(d.checkedAt === undefined ? null : d.checkedAt)
   const contradictedAt = isoOrNull(d.contradictedAt === undefined ? null : d.contradictedAt)
@@ -152,9 +170,9 @@ export function claimDataOf(e: { kind: string; data: Record<string, unknown> }):
   const out: ClaimData = {
     statement: d.statement,
     check,
-    sourceKind: d.sourceKind,
-    answerId: d.answerId,
-    index: d.index,
+    sourceKind: chat ? 'chat' : (d.sourceKind as ClaimSourceKind),
+    answerId,
+    index,
     reporter,
     result: result as ClaimResult,
     checkedAt,

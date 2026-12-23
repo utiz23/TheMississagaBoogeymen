@@ -525,3 +525,159 @@ void test('reconcile resolves the stored claim storyline once the claim is no lo
   assert.equal(plan.resolve[0]!.dedupeKey, 'claim_contradicted:claim:scrum:41:0')
   assert.equal(plan.resolve[0]!.resolvedAt.getTime(), NOW.getTime())
 })
+
+// ── story editor (0099): lore, new members, fact conflicts ─────────────────────
+
+function factEv(over: Partial<MemoryEvent> & { data?: Record<string, unknown> } = {}): MemoryEvent {
+  const { data, ...rest } = over
+  return ev({
+    kind: 'story_fact',
+    dedupeKey: 'story:m1:11:suspended',
+    source: 'chel_chat',
+    trust: 'fact',
+    occurredAt: ago(2),
+    night: '2026-11-18',
+    gameTitleId: null,
+    subjectPlayerIds: [11],
+    summary: 'Ray suspended Stick for one game',
+    importance: 4,
+    expiresAt: new Date(ago(2).getTime() + 30 * DAY),
+    data: {
+      item: 'story_fact',
+      status: 'suspended',
+      start: ago(2).toISOString(),
+      end: { type: 'open' },
+      why: 'Ray posted the suspension',
+      sources: ['m1'],
+      lastSourceAt: ago(2).toISOString(),
+      characters: [],
+      link: 'https://discord.com/channels/1/2/m1',
+      ...data,
+    },
+    ...rest,
+  })
+}
+
+void test('an open fact is a lore storyline until its end', () => {
+  const out = deriveStorylines([factEv()], ctx())
+  assert.equal(out.length, 1)
+  const s = out[0]!
+  assert.equal(s.kind, 'lore')
+  assert.equal(s.dedupeKey, 'lore:story:m1:11:suspended')
+  assert.equal(s.importance, 4)
+  assert.deepEqual(s.subjectPlayerIds, [11])
+  assert.equal(s.openedAt.getTime(), ago(2).getTime())
+  // open end: the default age-out, 14 days
+  assert.equal(s.ageOutAt?.getTime(), ago(2).getTime() + 14 * DAY)
+  assert.deepEqual(s.eventKeys, ['story:m1:11:suspended'])
+  assert.equal(s.data['status'], 'suspended')
+  assert.equal(s.data['critical'], true)
+  assert.ok(s.title.length >= 1 && s.title.length <= 80)
+
+  // a date end: the fact's own end
+  const dated = deriveStorylines(
+    [factEv({ data: { end: { type: 'date', date: '2026-11-25' } } })],
+    ctx(),
+  )[0]!
+  assert.equal(dated.ageOutAt?.toISOString(), '2026-11-25T07:00:00.000Z')
+
+  // importance 4 for suspended, sent_down, captain, signed; else 3; critical only for "out" kinds
+  for (const [status, imp, critical] of [
+    ['sent_down', 4, true],
+    ['captain', 4, false],
+    ['signed', 4, false],
+    ['injured', 3, true],
+    ['released', 3, true],
+    ['reinstated', 3, false],
+    ['other', 3, false],
+  ] as const) {
+    const d = deriveStorylines([factEv({ data: { status } })], ctx())[0]!
+    assert.equal(d.importance, imp, status)
+    assert.equal(d.data['critical'], critical, status)
+  }
+
+  // past its 14 days, or undone/ended (expiresAt reached), or rejected: no storyline
+  const old = factEv({ occurredAt: ago(15), data: { lastSourceAt: ago(15).toISOString() } })
+  assert.deepEqual(deriveStorylines([old], ctx()), [])
+  // a newer source keeps it going: 14 days after the newest source
+  const repeated = factEv({ occurredAt: ago(15), data: { lastSourceAt: ago(3).toISOString() } })
+  const r = deriveStorylines([repeated], ctx())[0]!
+  assert.equal(r.ageOutAt?.getTime(), ago(3).getTime() + 14 * DAY)
+  assert.equal(r.lastEventAt.getTime(), ago(3).getTime())
+  assert.deepEqual(deriveStorylines([factEv({ expiresAt: ago(0.1) })], ctx()), [])
+  assert.deepEqual(deriveStorylines([factEv({ trust: 'rejected' })], ctx()), [])
+  // the same events twice give the same drafts
+  assert.deepEqual(deriveStorylines([factEv()], ctx()), deriveStorylines([factEv()], ctx()))
+})
+
+void test('an ended fact resolves', () => {
+  // the 12-22 Joey path: a fact is a lore storyline, then the editor ends it (expiresAt now)
+  const rows = asRows(deriveStorylines([factEv()], ctx()))
+  assert.equal(rows[0]!.kind, 'lore')
+  const ended = factEv({ expiresAt: new Date(NOW.getTime() - 60 * 1000) })
+  const plan = reconcileStorylines(rows, deriveStorylines([ended], ctx()), NOW)
+  assert.deepEqual(plan.upserts, [])
+  assert.equal(plan.resolve.length, 1)
+  assert.equal(plan.resolve[0]!.dedupeKey, 'lore:story:m1:11:suspended')
+  // a second reconcile of the resolved row changes nothing
+  const resolvedRows = rows.map((r) => ({ ...r, status: 'resolved' as const, resolvedAt: NOW }))
+  assert.deepEqual(reconcileStorylines(resolvedRows, deriveStorylines([ended], ctx()), NOW), {
+    upserts: [],
+    resolve: [],
+  })
+})
+
+void test('member_joined and fact_conflict make 7-day storylines', () => {
+  const joined = ev({
+    kind: 'member_joined',
+    dedupeKey: 'member_joined:nhl27:21',
+    occurredAt: ago(1),
+    night: '2026-11-19',
+    subjectPlayerIds: [21],
+    summary: 'fafafooey99 joined the club (nhl27)',
+    data: { titleSlug: 'nhl27', name: 'fafafooey99', chelRole: null },
+    importance: 4,
+    expiresAt: new Date(ago(1).getTime() + 7 * DAY),
+  })
+  const conflict = ev({
+    kind: 'fact_conflict',
+    dedupeKey: 'fact_conflict:77:2026-11-19',
+    occurredAt: ago(1),
+    night: '2026-11-19',
+    subjectPlayerIds: [11],
+    summary: "Played on 2026-11-19 while suspended in the club's story: Ray suspended Stick",
+    data: {
+      factEventId: 77,
+      factKey: 'story:m1:11:suspended',
+      status: 'suspended',
+      night: '2026-11-19',
+      playerIds: [11],
+    },
+    importance: 4,
+    expiresAt: new Date(ago(1).getTime() + 7 * DAY),
+  })
+  const out = deriveStorylines([joined, conflict], ctx())
+  assert.deepEqual(
+    out.map((s) => [s.dedupeKey, s.kind, s.importance]),
+    [
+      ['fact_conflict:77:2026-11-19', 'fact_conflict', 4],
+      ['new_member:nhl27:21', 'new_member', 4],
+    ],
+  )
+  for (const s of out) assert.equal(s.ageOutAt?.getTime(), ago(1).getTime() + 7 * DAY)
+  assert.equal(out[0]!.data['critical'], true)
+  assert.deepEqual(out[0]!.subjectPlayerIds, [11])
+  assert.deepEqual(out[1]!.subjectPlayerIds, [21])
+
+  // after 7 days: gone, and reconcile resolves the stored rows (the three kinds are resolvable)
+  const later = ctx({ now: new Date(NOW.getTime() + 7 * DAY) })
+  assert.deepEqual(deriveStorylines([joined, conflict], later), [])
+  const lore = asRows(deriveStorylines([factEv()], ctx()))
+  const rows = [...asRows(out), ...lore.map((r) => ({ ...r, id: 9 }))]
+  const plan = reconcileStorylines(rows, [], NOW)
+  assert.deepEqual(plan.resolve.map((r) => r.dedupeKey).sort(), [
+    'fact_conflict:77:2026-11-19',
+    'lore:story:m1:11:suspended',
+    'new_member:nhl27:21',
+  ])
+})

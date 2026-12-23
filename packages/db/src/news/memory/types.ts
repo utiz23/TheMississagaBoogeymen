@@ -193,6 +193,9 @@ export const MEMORY_LIMITS = {
   gameStorylines: 2,
   nightStorylines: 5,
   askStorylines: 2,
+  replyStorylines: 1, // story editor (spec 5.4): was 0
+  banterLines: 2, // story editor: chat mood lines per Discord writer
+  banterNights: 2, // story editor: banter of tonight and last night only
   // step 2 (claims)
   claimDays: 30,
   claimContradictedDays: 14,
