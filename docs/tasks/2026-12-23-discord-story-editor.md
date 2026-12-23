@@ -1,0 +1,89 @@
+# Task: Story editor: an AI that keeps the bots' story memory current
+
+- **State:** Ready
+- **Lane:** Discord + Queries + Database + Web + Ops (compose line)
+- **Risk:** high (migration 0099, AI that reads all of #chel, automatic posts)
+- **Slug:** story-editor (branch `work/story-editor`, worktree `.claude/worktrees/story-editor`)
+- **Operator approval:** 2026-12-23 (design "approved, write the plan"; plan "approved, start the task agent")
+- **Operator gate before merge:** no. The dry run (plan Task 10) is in the Report before the merge; every live step
+  after the merge is a separate operator OK (plan "Rollout")
+- **Needs a deploy:** yes, later, by the Lead: backup, 0099, then `news`, `press`, `frontoffice`, `web` with
+  `STORY_EDITOR=log`; one game night; then `on` (the operator's OK for each)
+- **Model:** Opus (migration, AI prompts, posting rules)
+
+## Goal and visible result
+
+Build the [plan](../superpowers/plans/2026-12-23-story-editor.md) (Tasks 1-10) for the
+[design](../superpowers/specs/2026-12-22-story-editor-design.md). When done, nothing changes on live: the switch
+`STORY_EDITOR` defaults to `off`. The visible proof is the Task 10 dry run on the real 12-21 and 12-22 #chel history.
+
+Use superpowers:subagent-driven-development inside this task: a fresh helper per plan task and a fresh reviewer before the
+next one. Commit after each plan task.
+
+## Paths
+
+- **May edit:** every file the plan's "File map" and each task's **Files** list name, these in particular:
+  `packages/db/migrations/0099_story_editor.sql` (new), `packages/db/src/schema/news-memory.ts`,
+  `packages/db/src/schema/news-story-editor.ts` (new), `packages/db/src/news/memory/**`, `packages/db/src/news/reporters.ts`
+  (the retired list only), `packages/db/src/queries/news-story-editor.ts` (new), `packages/db/src/queries/news-memory-sources.ts`
+  (the feud input only), `packages/db/src/queries/__tests__/news-story-editor.test.ts` (new), `apps/discord/src/memory/**`,
+  `apps/discord/src/news-main.ts`, `apps/discord/src/news/crude.ts`, `apps/discord/src/news/writer.ts`,
+  `apps/discord/src/news/prompts.ts` (the crude rules only), `apps/discord/src/press/wire-replies.ts`,
+  `apps/discord/src/press/cook.ts` (new), `apps/discord/src/press/gateway.ts` (the `cook` subcommand and its buttons),
+  `apps/discord/src/front-office/story-drafts.ts` (new), `apps/discord/src/front-office/gateway.ts` (the `fo:story` buttons),
+  `apps/discord/src/front-office-main.ts`, `apps/discord/src/front-office/media-run.ts` (the retired list, one line, if
+  used), their test files, `apps/discord/package.json` (the `story-dryrun` script only),
+  `apps/web/src/app/admin/press-box/memory/**`, `apps/web/src/app/admin/press-box/story-editor-actions.ts` (+ test),
+  `docker-compose.yml` (the `STORY_EDITOR` lines only), `.env.example`, this task file
+- **Shared paths needed (Lead OK required):** `packages/db/src/schema/index.ts`, `packages/db/src/queries/index.ts` (one
+  export line each): Lead OK 2026-12-23
+- **Must not touch:** everything else. Not the migration journal, not the skill/Overall files, not `ingest.ts`
+- **Note:** the parked branches `work/press-card-a` and `work/press-game-day` also change `press/wire-replies.ts` (and
+  game-day `press/gateway.ts`). Keep those edits small; the Lead handles the conflict when one of them merges.
+
+## Checks
+
+- **Checks (guide section 6):** `@eanhl/db` build, typecheck, test, and the new `dist/**` test files by name;
+  `@eanhl/discord` typecheck and test; `web` typecheck and `test:unit` (no `web build`); worker typecheck (a db change);
+  prettier on changed files; 0099 twice in PGlite
+- **Evidence:** the test names per plan task; the PGlite table list; one Press Box screenshot (read-only tunnel); the Task
+  10 dry run output and its cost
+
+## Done when (written before the work starts)
+
+- **Done when:** every test named in plan Tasks 1-10 exists and passes (the five Review Focus cases included); all checks
+  pass; 0099 runs twice in PGlite; the dry run over #chel 12-21 18:00 to 12-23 00:00 (read-only) finds the 8 expected items
+  of design section 7 (Stick suspended; Erb suspended then reinstated; Joey given the C; fafafooey99 signed; Beev sent
+  down; Beev says he is on IR until the new year; Stick played 6 games on 12-22 while suspended; fafafooey99 joined the
+  club), proposes no more than 3 automatic posts per night, and costs $0.50 or less per night. Reason: that night is the
+  real case the operator named.
+- **Not done if:** a fault in the editor can stop the memory pass, the news cycle, a game post or a press reply; any post
+  can ping someone other than the member it replies to; `log` mode can post or DM; a "Leave me out" player can appear in an
+  item or a draft; a slur can be posted.
+- **Tolerance for the Verifier:** the 8 items: all present (wording free); automatic posts per night ≤ 3 exactly; cost
+  ±50%.
+
+## Stop conditions
+
+Stop and write "Blocked" in the Log when: a path outside "May edit" is needed; the "done when" rule is unclear; an operator
+decision is needed; a live write, deploy or anything irreversible comes next. The dry run reads live Discord history
+(read-only) and the live database read-only: that is allowed.
+
+## Log
+
+- 2026-12-23 Lead5: task written from the approved plan. Resume: a task agent takes it.
+
+## Report (task agent fills when state = Verify)
+
+- **What changed (visible effect):**
+- **How it was checked (commands, numbers):**
+- **Tried, no gain:**
+- **Not done:**
+- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+
+## Verifier result (Verifier fills)
+
+- **Ran:**
+- **Got:**
+- **Compared with claim:**
+- **Verdict:** pass | fail | pass with notes
