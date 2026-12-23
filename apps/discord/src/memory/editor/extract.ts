@@ -146,7 +146,7 @@ export const EXTRACT_RULES: readonly string[] = [
   '6. When you are not sure, use banter, or set "confidence" to "low". A fact with low confidence is saved as banter.',
   '7. "status" for a story_fact: one of suspended, sent_down, injured, captain, signed, released, reinstated, other. Being "injured" or "on IR" is part of the play-along. For he_says and banter use "none" unless the line is about one of these states.',
   '8. How a story_fact ends ("endType"): "games" when it lasts a number of games (a one-game suspension); "date" with "endDate" YYYY-MM-DD (America/Edmonton) when it lasts until a day ("until after Christmas", "until the new year"); "open" when it lasts until it is lifted or undone (sent to the Outlaws, wears the C). Use "none" and "" for he_says and banter.',
-  '9. A post that repeats an open story fact (listed under OPEN STORY FACTS) is the same fact: give the same status, the same players and the same end, with the new message as "source". Never a new end for a repeat.',
+  '9. A post that repeats an open story fact (listed under OPEN STORY FACTS) is the same fact: give the same status, the same players, the same "club" value and the same end as listed there, with the new message as "source". Never a new end for a repeat.',
   '10. Never real life: no family, home, work, school or health details (real health; IR in the story is fine), no slurs, no hate, no threats at real people. Leave such a message out.',
   '11. Name only people on the ROSTER (by name or nickname), the reporters, the front-office cast, or the club. "playerIds" holds only ids from the ROSTER. A person not on the roster is never named and never a subject. Text such as "(a player who is left out)" is a person you must never write about: make no item and no beat about him.',
   '12. "summary": one plain line in the third person, 240 characters at most, for example "Stick Menace is suspended for one game" or "Beev says he is on IR until the new year". "why": one short line on why this kind. "source": the label in square brackets (M1, M2, ...) of ONE message under MESSAGES, written exactly as shown.',
@@ -396,7 +396,8 @@ function factLine(e: MemoryEvent, mask: Masker, label: string): string {
       : typeof end?.type === 'string'
         ? end.type
         : 'open'
-  return `- key ${label}: ${dataText(mask(oneLine(e.summary)))} (status ${status}, end ${endText}, since ${stamp(e.occurredAt)})`
+  const players = e.subjectPlayerIds.length === 0 ? 'none' : e.subjectPlayerIds.join('+')
+  return `- key ${label}: ${dataText(mask(oneLine(e.summary)))} (status ${status}, end ${endText}, players ${players}, club ${e.subjectClub ? 'yes' : 'no'}, since ${stamp(e.occurredAt)})`
 }
 
 /** The user prompt: data blocks, the own posts and the messages, each with a short label. */

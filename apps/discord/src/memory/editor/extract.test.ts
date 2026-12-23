@@ -466,3 +466,16 @@ void test('a beat that replies to an unknown label is dropped', async () => {
   const out = await extractStory(call, ctx(), recorder().record)
   assert.deepEqual(out?.beats, [])
 })
+
+void test('an open fact shows its players and club flag, so a repeat can match it', async () => {
+  const { call, reqs } = fake({ items: [], beats: [] })
+  await extractStory(
+    call,
+    ctx({ openFacts: [OPEN_FACT, { ...OPEN_FACT, id: 12, dedupeKey: 'k2', subjectClub: true }] }),
+    recorder().record,
+  )
+  const { system, user } = reqs[0]!
+  assert.match(user, /- key F1: Stick Menace is suspended[^\n]*players 3, club no/)
+  assert.match(user, /- key F2: [^\n]*players 3, club yes/)
+  assert.match(system, /the same players, the same "club" value and the same end/)
+})
