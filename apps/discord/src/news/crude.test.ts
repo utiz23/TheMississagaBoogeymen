@@ -7,8 +7,9 @@ import {
   crudeOutsideChatQuotes,
   normalizeForFilter,
   slurHit,
+  usableChatQuotes,
 } from './crude.ts'
-import { CHAT_QUOTE_RULE } from './prompts.ts'
+import { CHAT_QUOTE_RULE, buildReviewPrompt } from './prompts.ts'
 import { oct12Facts } from './test-fixtures.ts'
 import { writeChecked, type ModelCall } from './writer.ts'
 
@@ -72,7 +73,7 @@ void test('a quoted chat line may be crude', () => {
     crudeOutsideChatQuotes('He called it “this   REF is a FUCKING joke” and moved on.', CHAT),
     false,
   )
-  assert.equal(crudeOutsideChatQuotes('"a fucking joke", Skater A says.', CHAT), false)
+  assert.equal(crudeOutsideChatQuotes('"is a fucking joke", Skater A says.', CHAT), false)
 })
 
 void test("the reporter's own crude words still fail", () => {
@@ -162,4 +163,53 @@ void test('a Discord writer with chatQuotes: the crude quote passes the gate, th
   const r3 = await writeChecked({ ...writeArgs(slur.call), chatQuotes: ['that ref is a faggot'] })
   assert.equal(r3.ok, false)
   assert.ok(slur.reqs.every((q) => q.purpose === 'write'))
+})
+
+// ── Task 4 fix round 1: a chat quote is the whole line or at least 4 words of it ──────────────────
+
+void test('a chat quote needs the whole stored line or at least 4 words of it', () => {
+  const lines = ['Skater A says this ref is a fucking joke', 'fucking shitshow']
+  // one word of a longer line: not a chat quote, so the crude word counts
+  assert.equal(crudeOutsideChatQuotes('Skater B played "fucking" awful', lines), true)
+  // 3 words of a longer line: not a chat quote
+  assert.equal(crudeOutsideChatQuotes('He said "a fucking joke"', lines), true)
+  // 4 words of a longer line: a chat quote
+  assert.equal(crudeOutsideChatQuotes('He said "is a fucking joke"', lines), false)
+  // a whole short line (2 words): a chat quote
+  assert.equal(crudeOutsideChatQuotes('His verdict: "Fucking shitshow."', lines), false)
+  // one word of the 2-word line is not the whole line
+  assert.equal(crudeOutsideChatQuotes('His verdict: "shitshow"', lines), true)
+})
+
+void test('usableChatQuotes drops empty and punctuation-only lines', () => {
+  assert.deepEqual(usableChatQuotes(['', '  ', '!!! ...', 'gg boys']), ['gg boys'])
+  assert.deepEqual(usableChatQuotes([]), [])
+})
+
+void test('a writer with only empty chat lines keeps the old gate and the old review', async () => {
+  const m = writesAlways('By Mara Quill. Skater A said "this ref is a fucking joke".')
+  const r = await writeChecked({ ...writeArgs(m.call), chatQuotes: ['', ' ... '] })
+  assert.equal(r.ok, false)
+  assert.ok(!r.ok && r.reason.includes(CRUDE_PROBLEM))
+  assert.ok(m.reqs.every((q) => q.purpose === 'write'))
+})
+
+void test('review rule 12 with chat lines keeps the ban on swearing aimed at a person', () => {
+  const review = buildReviewPrompt({
+    facts: oct12Facts('game'),
+    text: 'Skater B played "fucking" awful',
+    criticized: [],
+    chatQuotes: ['Skater A says this ref is a fucking joke'],
+  })
+  const rule12 = review.split('\n').find((l) => l.startsWith('12. '))!
+  assert.ok(rule12.includes(CHAT_QUOTE_RULE))
+  assert.ok(rule12.includes('any swearing aimed at a person'))
+  assert.ok(
+    rule12.includes(
+      'Swearing aimed at a person is still a problem, except as the member wrote it in the quoted line',
+    ),
+  )
+  assert.ok(
+    rule12.includes('a quote of fewer than 4 words that is not a whole line is not a chat quote'),
+  )
 })

@@ -1032,7 +1032,7 @@ export function buildReviewPrompt(args: {
   const chatQuote12 =
     chatQuotes.length === 0
       ? ''
-      : ` Exception for the #chel chat lines above: ${CHAT_QUOTE_RULE} So a crude word inside a word-for-word quote of one of them is not a problem; a slur, hate or a threat at a real person always is.`
+      : ` Exception for the #chel chat lines above: ${CHAT_QUOTE_RULE} So a crude word inside a word-for-word quote of one of them is not a problem; a slur, hate or a threat at a real person always is. Swearing aimed at a person is still a problem, except as the member wrote it in the quoted line: a crude word lifted out of a line and aimed at someone else is a problem. A chat quote is the whole line or at least 4 words of it in a row; a quote of fewer than 4 words that is not a whole line is not a chat quote.`
   const listed = args.criticized.length === 0 ? 'nobody' : args.criticized.join(', ')
   const takes = args.takes ?? []
   const feuds = feudsOfNotes(trusted?.gmNotes ?? [])

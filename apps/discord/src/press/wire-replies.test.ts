@@ -37,6 +37,7 @@ import {
   wireReplyPrompt,
   wireReplyChosen,
   wireReplyProblems,
+  wireReplyRules,
   writeWireReply,
   type WireReplyContext,
 } from './wire-replies.ts'
@@ -749,7 +750,23 @@ void test('the Discord prompt has the chat-quote exception and the site prompt d
   await writeWireReply(m.call, chatCtx({ memory: CHAT_MEM }), () => Promise.resolve())
   const system = m.reqs[0]!.system
   assert.ok(system.includes(CHAT_QUOTE_RULE))
-  assert.ok(WIRE_REPLY_RULES.find((r) => r.startsWith('10. '))!.includes(CHAT_QUOTE_RULE))
+  assert.ok(
+    wireReplyRules(true)
+      .find((r) => r.startsWith('10. '))!
+      .includes(CHAT_QUOTE_RULE),
+  )
+  // A reply with no chat lines (or only empty ones) gets the old rules 8 and 10
+  for (const memory of [undefined, { ...CHAT_MEM, chatQuotes: [' ... '] }]) {
+    const n = wireModel()
+    await writeWireReply(n.call, chatCtx(memory === undefined ? {} : { memory }), () =>
+      Promise.resolve(),
+    )
+    assert.ok(!n.reqs[0]!.system.includes(CHAT_QUOTE_RULE))
+    assert.ok(!n.reqs[0]!.system.includes('#chel'))
+  }
+  assert.deepEqual(WIRE_REPLY_RULES, wireReplyRules(false))
+  assert.ok(!WIRE_REPLY_RULES.join('\n').includes('#chel'))
+  assert.equal(wireReplyRules(true).length, 14)
   // Site: the news desk's system prompt (game posts, game articles, night, week) keeps the old rules
   const site = buildSystemPrompt(Object.values(REPORTERS))
   assert.ok(!site.includes(CHAT_QUOTE_RULE))

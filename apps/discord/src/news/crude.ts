@@ -101,18 +101,33 @@ function wordRun(text: string): string {
   return words.length === 0 ? '' : ` ${words.join(' ')} `
 }
 
+/** A quote shorter than this many words counts only when it is a whole stored line. */
+export const MIN_CHAT_QUOTE_WORDS = 4
+
+/** The chat lines that have at least one word (empty and punctuation-only lines dropped). */
+export function usableChatQuotes(chatQuotes: readonly string[]): string[] {
+  return chatQuotes.filter((q) => wordRun(q) !== '')
+}
+
+/** True when `quote` (a word run) is a whole line, or at least 4 whole words of one line. */
+function isChatQuote(quote: string, lines: readonly string[]): boolean {
+  if (quote === '') return false
+  const words = quote.trim().split(' ').length
+  return lines.some((l) => l === quote || (words >= MIN_CHAT_QUOTE_WORDS && l.includes(quote)))
+}
+
 /**
- * The text with every quote of a stored chat line cut out. A quote counts when its words are a run
- * of whole words of one line (case, spacing and punctuation ignored), so "ass" is not a quote of
- * "class". A quote of no stored line stays in the text.
+ * The text with every quote of a stored chat line cut out. A quote counts when its words are the
+ * whole line, or a run of at least 4 whole words of one line (case, spacing and punctuation
+ * ignored). So one crude word lifted from a line ("fucking") is not a chat quote, and "ass" is never
+ * a quote of "class". A quote of no stored line stays in the text.
  */
 export function withoutChatQuotes(text: string, chatQuotes: readonly string[]): string {
   const lines = chatQuotes.map(wordRun).filter((l) => l !== '')
   if (lines.length === 0) return text
-  return text.replace(QUOTE_SPAN, (span, straight?: string, curly?: string) => {
-    const quote = wordRun(straight ?? curly ?? '')
-    return quote !== '' && lines.some((l) => l.includes(quote)) ? ' X ' : span
-  })
+  return text.replace(QUOTE_SPAN, (span, straight?: string, curly?: string) =>
+    isChatQuote(wordRun(straight ?? curly ?? ''), lines) ? ' X ' : span,
+  )
 }
 
 /**
@@ -137,4 +152,4 @@ export function crudeOutsideNamesAndChatQuotes(
 
 /** The crude problem when the writer got chat lines: the word is outside a quote of one. */
 export const CRUDE_CHAT_PROBLEM =
-  'The text has crude language, a swear word or a slur outside a word-for-word quote of a #chel chat line. Rewrite it clean; quote a #chel chat line only word for word, and never a slur.'
+  'The text has crude language, a swear word or a slur outside a word-for-word quote of a #chel chat line (the whole line, or at least 4 words of it). Rewrite it clean; quote a #chel chat line only word for word, and never a slur.'

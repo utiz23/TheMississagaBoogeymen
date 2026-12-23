@@ -5,6 +5,7 @@ import {
   CRUDE_PROBLEM,
   crudeHitOutsideNames,
   crudeOutsideNamesAndChatQuotes,
+  usableChatQuotes,
 } from './crude.ts'
 import type { Usage } from './cost.ts'
 import {
@@ -163,7 +164,8 @@ export async function writeChecked<T>(args: {
 }): Promise<{ ok: true; out: T } | { ok: false; reason: string }> {
   let problems: string[] = []
   const maxWrites = args.maxWrites ?? MAX_WRITES
-  const chatQuotes = args.chatQuotes ?? []
+  // empty and punctuation-only lines are dropped first: they can be no quote
+  const chatQuotes = usableChatQuotes(args.chatQuotes ?? [])
 
   for (let attempt = 0; attempt < maxWrites; attempt++) {
     const user = attempt === 0 ? args.user : buildRewritePrompt(args.user, problems)
