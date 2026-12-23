@@ -1,22 +1,21 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-23 14:27** (Lead5). All tasks: `docs/board.md`.
+Last update: **2026-12-23 15:49** (Lead5). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
 
 Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-12-23-morning-rollout.md) (Q16/Q17 done).
 
-| ID  | Question                                                                                                                                                                                                                                                                                                                                              | My advice                    | Without an answer    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------- |
-| Q19 | The story editor's first `log` run failed on a database rule (one bad item stopped the run; $0.10; nothing posted, nothing saved). It is `off` now. The fix is built, checked (Verifier: pass, its own real-database test 24/24) and merged. Now: redeploy `news` (and `press`/`frontoffice` if their code changed) and set `STORY_EDITOR=log` again? | Yes, when the fix is checked | the editor stays off |
+| ID  | Question | My advice | Without an answer |
+| --- | -------- | --------- | ----------------- |
 
 ## 2. Right now
 
 | What                                          | State                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Story editor                                  | Merged 12-23 (checked, not live; see Q18). Was: being built (task agent, 10 plan tasks). Then a dry run on the 12-21/12-22 chat for you to read, then your OK for each live step                                                                                                                                                                                                                                                                                |
+| Story editor                                  | LIVE in `log` since 12-23 15:50 (reads #chel, saves story facts, posts nothing). After one game night: read its list in the Press Box, then decide `on`. Server Members Intent still off (no Chel roles). (task agent, 10 plan tasks). Then a dry run on the 12-21/12-22 chat for you to read, then your OK for each live step                                                                                                                                  |
 | Hotel-Echo check-up (12-14)                   | Done: pin permanent, 151 images removed (disk 16%), updates + restart, env backups archived, SSD healthy (94% life), Docker log limit. H1 being built. H5 waits for your B2 read-only key. Monthly check-up: first Monday, early morning                                                                                                                                                                                                                        |
 | Club insights                                 | LIVE at the top of /games since 12-14. Moving to a LEFT RAIL (like the player page; wide screens only, a folded bar below 1680 px): built, screenshots taken, one small label fix, then your OK for a `web` deploy                                                                                                                                                                                                                                              |
 | Player Overall + new game score               | LIVE in the database (nothing visible yet): Overalls since 12-21 23:34; the player-page profiles (0098, `worker`) since 12-23 03:19. NHL 27 now: Stick 86.9, Erb 86.8, Joey 83.0, Silky 81.9, cam 79.9, MrH 71.4, Samich 69.5. Player-page section: [design](superpowers/specs/2026-12-21-overall-player-section-design.md), [plan](superpowers/plans/2026-12-21-overall-player-section.md); Part 2 (the page) LIVE 12-23 with the "How the Overall works" page |
@@ -68,6 +67,7 @@ Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-1
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-23 15:49 · "yes, redeploy and switch to log" → Q19 done: the fixed story editor runs in `log` on live. First run saved 5 items and logged 1 draft (nothing posted), $0.18. After one game night you read its list on `/admin/press-box/memory` and decide `on`.
 - 2026-12-23 14:27 · "yes" + "All 3, editor in log" → Q16 `web` LIVE (Overall section, phone lineup fix, "How the Overall works" page; rollback `:rollback-he-2026-12-23-pre-overall`); Q17 text kept as written; Q18: backup, 0099, `.env`, `news`/`press`/`frontoffice` deployed; the first `log` run failed on a database rule, so the editor is `off` (Q19).
 - 2026-12-23 03:24 · (via the engine Lead, 03:21) "when in crunch you can take inititive and add features you think are best, worst case scenario is I say no" → the Lead started the [phone lineup rows fix](tasks/2026-12-23-web-phone-lineup-rows.md) on its own branch (long names ran into the numbers at 390 px on live). A "no" costs nothing; any deploy still waits for you.
 - 2026-12-23 03:20 · "deploy overall part 1 now" → Q15: backup, 0098, `worker`, profiles filled in for NHL 26 and NHL 27 (done 03:19). "do what you feel is best for all questions" → the Lead's calls: Q14 Joey's "on notice" note 17409 expired (03:20); Q11 cast v2: finish it, after the story editor merges (both change the reporter files); 4 old rollback images removed on Hotel-Echo (newest 2 kept per service).
