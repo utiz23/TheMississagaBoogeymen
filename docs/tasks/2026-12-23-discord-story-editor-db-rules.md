@@ -1,6 +1,6 @@
 # Task: Story editor: items must pass the database rules (first live run failed)
 
-- **State:** Verify
+- **State:** Merged 2026-12-23 14:58, not deployed (Q19)
 - **Lane:** Discord + Database (`apps/discord/src/memory/editor/`, `packages/db/src/news/memory/`)
 - **Risk:** medium (code that runs on live; no migration)
 - **Slug:** story-editor-db-rules (branch `work/story-editor-db-rules`, worktree `.claude/worktrees/story-editor-db-rules`)
@@ -68,6 +68,7 @@ database rule was checked. The log line cut the error at 200 characters, so the 
   event.
 - 2026-12-23 14:49 task agent: fix commit `c8c49d2b` (rebased on `main` `8b1f3140`). All checks pass (Report). PGlite
   18 of 18. State Verify. Resume: Lead check, then the redeploy and `STORY_EDITOR=log` with the operator's OK.
+- 2026-12-23 14:58 Lead5: 14 paths, all in "May edit". Checks re-run at a285eafe: db build, test 501/501, editor dist tests 56/56, query 26/26; discord typecheck, test 2526/2526; web typecheck; prettier: pass. Verifier (own PGlite check, all 99 migrations, the app's postgres-js/drizzle client, no paid calls): **pass with notes**. 24/24 pass on the branch (the same script on main: 4/12, reproduces the live fault). 7 good + 14 bad memory rows in one batch: good saved, bad dropped with the rule name, no throw; drafts 4 good / 13 bad likewise; full `runStoryEditor` in log mode with the real store: saves, drops and logs the character-only item, cursor moves; outage stops the run, no cursor move. Every CHECK and NOT NULL covered by `db-rules.ts`; FKs, bad jsonb and duplicates by the one-row retry / ON CONFLICT. Log line shows code, constraint, table; no SQL, no values. Notes: (a) a lone surrogate in jsonb is caught only by the retry (works); (b) log mode lists a draft the database refused (cosmetic); (c) state writes and `addFactSource` are not row-checked (not model output; as before); (d) saves run outside the run-lock transaction (as before). Merged --ff-only. Resume: operator OK for Q19.
 
 ## Report
 
