@@ -1,0 +1,398 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import type { GameNight, MemoryEventDraft, NewStoryDraft } from '@eanhl/db/news'
+import {
+  EDITOR_STORE_METHODS,
+  boundedFetchJson,
+  createDryRunStore,
+  formatReplay,
+  getOnlyFetch,
+  membersAtStart,
+  parseBound,
+  readOnlyDatabaseUrl,
+  refuseDiscordWrites,
+  replayStoryEditor,
+  snowflakeAt,
+  timeOfSnowflake,
+} from './dryrun.ts'
+import { EXTRACT_SCHEMA } from './extract.ts'
+import type { EditorStore } from './run.ts'
+import {
+  BEEV,
+  CHANNEL,
+  FakeStore,
+  RAY_BOT,
+  STICK,
+  beat,
+  deps as fakeDeps,
+  discord,
+  item,
+  model,
+} from './run-fakes.ts'
+
+// ─── Fakes ───────────────────────────────────────────────────────────────────
+
+const WRITE_METHODS = Object.entries(EDITOR_STORE_METHODS)
+  .filter(([, k]) => k === 'write')
+  .map(([m]) => m as keyof EditorStore)
+
+/** A store whose every write method throws and counts: a dry run must never reach one. */
+class WriteTrapStore extends FakeStore {
+  trapped: string[] = []
+  constructor() {
+    super()
+    for (const m of WRITE_METHODS) {
+      ;(this as unknown as Record<string, unknown>)[m] = () => {
+        this.trapped.push(m)
+        throw new Error(`database write ${m}`)
+      }
+    }
+  }
+}
+
+const T0 = new Date('2026-12-22T01:00:00Z') // 18:00 Edmonton, 12-21
+
+function chel(at: Date, author: { id: string; bot?: boolean }, content: string) {
+  return {
+    id: snowflakeAt(at),
+    channel_id: CHANNEL,
+    type: 0,
+    author,
+    content,
+    timestamp: at.toISOString(),
+  }
+}
+
+const fact = (over: Partial<MemoryEventDraft> = {}): MemoryEventDraft => ({
+  dedupeKey: 'story_fact:test:1',
+  kind: 'story_fact',
+  source: 'chel_chat',
+  trust: 'fact',
+  occurredAt: T0,
+  night: '2026-12-21',
+  matchId: null,
+  gameTitleId: null,
+  subjectPlayerIds: [STICK],
+  subjectClub: false,
+  subjectReporter: null,
+  summary: 'Ray suspended Stick Menace',
+  data: { status: 'suspended', source: '1' },
+  importance: 4,
+  expiresAt: null,
+  ...over,
+})
+
+const draft = (over: Partial<NewStoryDraft> = {}): NewStoryDraft => ({
+  night: '2026-12-21',
+  origin: 'auto',
+  status: 'logged',
+  author: { kind: 'reporter', id: 'barlow' },
+  body: 'Stick sits tonight.',
+  replyToMessageId: null,
+  groupKey: null,
+  factToSave: null,
+  why: 'the suspension',
+  ...over,
+})
+
+// ─── The store ───────────────────────────────────────────────────────────────
+
+void test('the dry run store writes nothing', async () => {
+  const base = new WriteTrapStore()
+  let now = T0
+  const store = createDryRunStore(base, {
+    state: {
+      cursorMessageId: '5',
+      knownMemberIds: [STICK],
+      nightKey: null,
+      nightSpendUsd: 0,
+      linkProposals: [],
+    },
+    clock: () => now,
+  })
+
+  // every EditorStore method is named read or write, and the store has each one
+  const keys = Object.keys(EDITOR_STORE_METHODS).sort()
+  assert.deepEqual(keys, [
+    'addFactSource',
+    'addNightSpend',
+    'closeFact',
+    'countAutoPosted',
+    'getEditorState',
+    'insertDrafts',
+    'insertMemoryEvents',
+    'linkedDiscordUsers',
+    'listDrafts',
+    'listNights',
+    'listOpenFacts',
+    'listPostedMessageIds',
+    'listTitleMembers',
+    'loadPressLevels',
+    'memoryFor',
+    'monthNewsSpendUsd',
+    'roster',
+    'setDraftStatus',
+    'updateEditorState',
+    'withRunLock',
+  ])
+  for (const k of keys)
+    assert.equal(typeof (store as unknown as Record<string, unknown>)[k], 'function')
+
+  // every write method: recorded, answered as a real write would answer
+  const lock = await store.withRunLock(() => Promise.resolve(7))
+  assert.deepEqual(lock, { ran: true, value: 7 })
+  await store.updateEditorState({ cursorMessageId: '9' })
+  assert.equal(await store.addNightSpend('2026-12-21', 0.1), 0.1)
+  assert.equal(await store.addNightSpend('2026-12-21', 0.05), 0.15000000000000002)
+  assert.deepEqual(await store.insertMemoryEvents([fact()]), { inserted: 1, existing: 0 })
+  assert.deepEqual(await store.insertMemoryEvents([fact()]), { inserted: 0, existing: 1 })
+  const [open] = await store.listOpenFacts(now)
+  assert.ok(open !== undefined)
+  assert.equal(
+    await store.addFactSource(open.id, { ...open.data, sources: ['1', '2'] }, null, now),
+    true,
+  )
+  const ids = await store.insertDrafts([draft(), draft({ status: 'waiting', origin: 'tap' })])
+  assert.equal(ids.length, 2)
+  assert.equal(await store.setDraftStatus(ids[1]!, ['waiting'], 'expired'), true)
+  assert.equal(await store.setDraftStatus(ids[1]!, ['waiting'], 'expired'), false)
+  now = new Date(T0.getTime() + 60_000)
+  assert.equal(await store.closeFact(open.id, now), true)
+
+  // later reads see the earlier writes
+  assert.equal((await store.getEditorState()).cursorMessageId, '9')
+  assert.equal((await store.getEditorState()).nightSpendUsd, 0.15000000000000002)
+  assert.deepEqual(await store.listOpenFacts(new Date(now.getTime() + 1)), [])
+  assert.equal((await store.listDrafts({ statuses: ['logged'] })).length, 1)
+  assert.equal((await store.listDrafts({ statuses: ['expired'], night: '2026-12-21' })).length, 1)
+  // a bad draft throws as the real insert does
+  await assert.rejects(store.insertDrafts([draft({ body: '' })]))
+
+  // nothing reached the database; every write is in the record
+  assert.deepEqual(base.trapped, [])
+  assert.equal(base.writes, 0)
+  assert.deepEqual(
+    [...new Set(store.writes.map((w) => w.method))].sort(),
+    [...WRITE_METHODS].sort(),
+  )
+})
+
+void test('the dry run store: reads go to the database, a member who joins later is hidden', async () => {
+  const base = new WriteTrapStore()
+  base.members = [STICK, BEEV]
+  let now = T0
+  const store = createDryRunStore(base, {
+    state: {
+      cursorMessageId: null,
+      knownMemberIds: [STICK],
+      nightKey: null,
+      nightSpendUsd: 0,
+      linkProposals: [],
+    },
+    clock: () => now,
+    joinedInWindow: new Map([[BEEV, new Date(T0.getTime() + 3_600_000)]]),
+    dbFactsBefore: T0,
+  })
+  assert.deepEqual(
+    (await store.listTitleMembers())?.members.map((m) => m.playerId),
+    [STICK],
+  )
+  // the database's open facts: only those from before the window (the replay saves the rest)
+  base.events.push(
+    { ...fact({ dedupeKey: 'old', occurredAt: new Date(T0.getTime() - 3_600_000) }), id: 1 },
+    { ...fact({ dedupeKey: 'in-window', occurredAt: new Date(T0.getTime() + 60_000) }), id: 2 },
+  )
+  assert.deepEqual(
+    (await store.listOpenFacts(new Date(T0.getTime() + 3_600_000))).map((f) => f.dedupeKey),
+    ['old'],
+  )
+  now = new Date(T0.getTime() + 3_600_000)
+  assert.deepEqual(
+    (await store.listTitleMembers())?.members.map((m) => m.playerId),
+    [STICK, BEEV],
+  )
+  assert.equal((await store.roster()).length, (await base.roster()).length)
+  // the month spend: the database's plus the dry run's own
+  await store.addNightSpend('2026-12-21', 0.25)
+  assert.equal(await store.monthNewsSpendUsd(now), 1.25)
+})
+
+// ─── Discord: GET only, bounded reads ────────────────────────────────────────
+
+void test('the GET-only fetch refuses POST', async () => {
+  const seen: string[] = []
+  const inner = ((input: string | URL | Request, init?: RequestInit) => {
+    seen.push(`${init?.method ?? 'GET'} ${String(input)}`)
+    return Promise.resolve(new Response('[]'))
+  }) as typeof fetch
+  const f = getOnlyFetch(inner)
+  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE', 'post']) {
+    await assert.rejects(
+      f('https://discord.com/api/v10/channels/1/messages', { method }),
+      /GET only/,
+    )
+  }
+  await assert.rejects(
+    f(new Request('https://discord.com/api/v10/channels/1/messages', { method: 'POST' })),
+    /GET only/,
+  )
+  assert.deepEqual(seen, [])
+  await f('https://discord.com/api/v10/users/@me', { method: 'GET' })
+  await f('https://discord.com/api/v10/users/@me')
+  assert.equal(seen.length, 2)
+
+  // the process-wide guard: no write to Discord; other hosts (the model API) pass
+  const g = refuseDiscordWrites(inner)
+  await assert.rejects(g('https://discord.com/api/v10/channels/1/messages', { method: 'POST' }))
+  await assert.rejects(g('https://discordapp.com/api/webhooks/1/x', { method: 'POST' }))
+  await g('https://api.anthropic.com/v1/messages', { method: 'POST' })
+  assert.equal(seen.length, 3)
+})
+
+void test('the time-to-snowflake helper', () => {
+  assert.equal(snowflakeAt(new Date(1_420_070_400_000)), '0')
+  // Discord's documented example: 175928847299117063 = 2016-04-30T11:18:25.796Z
+  assert.equal(snowflakeAt(new Date(1_462_015_105_796)), String(41_944_705_796n << 22n))
+  assert.equal(timeOfSnowflake('175928847299117063').getTime(), 1_462_015_105_796)
+  assert.equal(timeOfSnowflake(snowflakeAt(T0)).getTime(), T0.getTime())
+
+  assert.deepEqual(parseBound('2026-12-21T18:00:00-07:00'), {
+    at: new Date('2026-12-22T01:00:00Z'),
+    id: null,
+  })
+  assert.deepEqual(parseBound('175928847299117063'), {
+    at: new Date(1_462_015_105_796),
+    id: '175928847299117063',
+  })
+  // a time with no zone would be read in the machine's zone: refused
+  assert.equal(parseBound('2026-12-21T18:00:00'), null)
+  assert.equal(parseBound('soon'), null)
+
+  assert.equal(
+    readOnlyDatabaseUrl('postgres://u:p@h:5433/eanhl?default_transaction_read_only=on'),
+    true,
+  )
+  assert.equal(readOnlyDatabaseUrl('postgres://u:p@h:5433/eanhl'), false)
+  assert.equal(readOnlyDatabaseUrl(undefined), false)
+})
+
+void test('the bounded read hides messages after the bound', async () => {
+  const a = chel(new Date(T0.getTime() + 60_000), { id: RAY_BOT, bot: true }, 'first')
+  const b = chel(new Date(T0.getTime() + 3_600_000), { id: RAY_BOT, bot: true }, 'second')
+  const d = discord([a, b])
+  let bound = snowflakeAt(new Date(T0.getTime() + 1_800_000))
+  const f = boundedFetchJson(d.fetchJson, CHANNEL, () => bound)
+  const page = (await f(`/channels/${CHANNEL}/messages?after=${snowflakeAt(T0)}&limit=100`)) as {
+    content: string
+  }[]
+  assert.deepEqual(
+    page.map((m) => m.content),
+    ['first'],
+  )
+  // no cursor: a `before` bound is added
+  await f(`/channels/${CHANNEL}/messages?limit=100`)
+  assert.match(d.paths.at(-1)!, /before=\d+/)
+  bound = snowflakeAt(new Date(T0.getTime() + 7_200_000))
+  const all = (await f(`/channels/${CHANNEL}/messages?after=${snowflakeAt(T0)}&limit=100`)) as {
+    content: string
+  }[]
+  assert.equal(all.length, 2)
+  // other paths pass as they are
+  d.members = []
+  assert.deepEqual(await f('/guilds/100000000000000000/members?limit=1000'), [])
+})
+
+// ─── Known members ───────────────────────────────────────────────────────────
+
+void test('membersAtStart: a member whose first club game is in the window is new', () => {
+  const night = (endedAt: Date, lineup: number[]): GameNight => ({
+    night: '2026-12-21',
+    endedAt,
+    lineup: new Set(lineup),
+    games: [{ endedAt, lineup: new Set(lineup) }],
+  })
+  const later = new Date(T0.getTime() + 7_200_000)
+  const r = membersAtStart(
+    [1, 2, 3, 4],
+    [night(new Date(T0.getTime() - 86_400_000), [1, 2])],
+    [night(new Date(T0.getTime() + 3_600_000), [1, 3]), night(later, [3, 9])],
+  )
+  // 4 has no club game: known (not new); 3 first played in the window
+  assert.deepEqual(r.known, [1, 2, 4])
+  assert.deepEqual([...r.joined.entries()], [[3, new Date(T0.getTime() + 3_600_000)]])
+})
+
+// ─── The replay ──────────────────────────────────────────────────────────────
+
+void test('the replay hides messages after now and writes nothing', async () => {
+  const first = chel(
+    new Date(T0.getTime() + 10 * 60_000),
+    { id: RAY_BOT, bot: true },
+    'Stick Menace is suspended for one game.',
+  )
+  const second = chel(
+    new Date(T0.getTime() + 50 * 60_000),
+    { id: RAY_BOT, bot: true },
+    'LATER POST about the lineup.',
+  )
+  const d = discord([first, second])
+  const m = model([
+    {
+      items: [item({ source: first.id })],
+      beats: [beat({ aboutSource: first.id })],
+    },
+    { items: [], beats: [] },
+  ])
+  const base = new WriteTrapStore()
+  const template = fakeDeps({ store: base, call: m.call }, d)
+  const result = await replayStoryEditor({
+    after: T0,
+    before: new Date(T0.getTime() + 60 * 60_000),
+    stepMin: 30,
+    cursor: snowflakeAt(T0),
+    beforeId: null,
+    reads: base,
+    knownMemberIds: [STICK, BEEV],
+    joinedInWindow: new Map(),
+    deps: template,
+  })
+
+  // pass 1 (18:30) saw only the first message; pass 2 (19:00) the second
+  const extracts = m.reqs.filter((r) => r.schema === EXTRACT_SCHEMA)
+  assert.ok(extracts.length >= 2)
+  assert.match(extracts[0]!.user, /suspended for one game/)
+  assert.doesNotMatch(extracts[0]!.user, /LATER POST/)
+  assert.match(extracts[1]!.user, /LATER POST/)
+  // 18:30, 19:00, then one more at 19:00 because the cursor moved in the last pass
+  assert.deepEqual(
+    result.passes.map((p) => (p.at.getTime() - T0.getTime()) / 60_000),
+    [30, 60, 60],
+  )
+
+  // saved and drafted in memory only; mode log; cost by night
+  assert.deepEqual(base.trapped, [])
+  assert.equal(base.writes, 0)
+  assert.ok(result.store.events.some((e) => e.kind === 'story_fact'))
+  assert.ok(result.store.drafts.every((x) => x.status === 'logged'))
+  assert.ok((result.costByNight.get('2026-12-21')?.usd ?? 0) > 0)
+
+  const text = formatReplay(result, new Map([[STICK, 'Stick Menace']]))
+  assert.match(text, /Night 2026-12-21/)
+  assert.match(text, /Stick Menace/)
+  assert.match(text, /Automatic posts it would make: \d/)
+  assert.match(text, /Model cost: \$\d/)
+  assert.match(text, /Totals/)
+})
+
+void test('the CLI uses the dry run replay and the GET-only fetch', () => {
+  const src = readFileSync(new URL('./dryrun-cli.ts', import.meta.url), 'utf8')
+  assert.match(src, /replayStoryEditor\(/)
+  assert.match(src, /getOnlyFetch\(/)
+  assert.match(src, /refuseDiscordWrites\(/)
+  assert.match(src, /readOnlyDatabaseUrl\(/)
+  // never the real editor run, the writing deps builder or a send
+  assert.doesNotMatch(src, /runStoryEditor\(/)
+  assert.doesNotMatch(src, /createStoryEditorDeps\(/)
+  assert.doesNotMatch(src, /sendBotMessage|sendWebhook|insertDrafts\(|recordNewsUsage/)
+})

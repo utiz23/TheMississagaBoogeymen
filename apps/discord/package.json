@@ -11,6 +11,7 @@
     "preview": "node dist/preview-cli.js",
     "memory": "node dist/memory/cli.js",
     "memory:dryrun": "node dist/memory/dryrun-cli.js",
+    "story-dryrun": "node dist/memory/editor/dryrun-cli.js",
     "claims": "node dist/memory/claims-cli.js",
     "avatars": "node dist/press/avatars-cli.js",
     "fo:sim": "node dist/front-office/sim/cli.js",

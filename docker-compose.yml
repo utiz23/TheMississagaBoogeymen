@@ -163,6 +163,8 @@ services:
       NEWS_OUT_DIR: /tmp/news-out
       # Bot memory: the journal/storyline pass in the news loop (task memory-step1). 0 = off.
       NEWS_MEMORY_PASS: ${NEWS_MEMORY_PASS:-0}
+      STORY_EDITOR: ${STORY_EDITOR:-off}
+      STORY_FO_BOT_IDS: ${STORY_FO_BOT_IDS:-}
       # The call check (migration 0096): only `on` changes the recap article's timing. Same variable as discord.
       NIGHT_CALL_CHECK: ${NIGHT_CALL_CHECK:-}
       # Press bots. Anything but PRESS_MODE=live is trial; the news desk reads
@@ -239,6 +241,8 @@ services:
       PRESS_TEST_CHANNEL_ID: ${PRESS_TEST_CHANNEL_ID:-}
       PRESS_LIVE_CHANNEL_ID: ${PRESS_LIVE_CHANNEL_ID:-}
       PRESS_GM_USER_ID: ${PRESS_GM_USER_ID:-}
+      STORY_EDITOR: ${STORY_EDITOR:-off}
+      STORY_FO_BOT_IDS: ${STORY_FO_BOT_IDS:-}
     depends_on:
       db:
         condition: service_healthy
@@ -299,6 +303,7 @@ services:
       # Media scenes (runbook docs/operations/runbooks/front-office-media.md): off | trial | live.
       # Unset = off. The reporters post their questions over REST with the press bots' tokens.
       FO_MEDIA_MODE: ${FO_MEDIA_MODE:-}
+      STORY_EDITOR: ${STORY_EDITOR:-off}
       PRESS_TOKEN_BARLOW: ${PRESS_TOKEN_BARLOW:-}
       PRESS_TOKEN_VOSS: ${PRESS_TOKEN_VOSS:-}
       PRESS_TOKEN_MERCER: ${PRESS_TOKEN_MERCER:-}
