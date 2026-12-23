@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nightDaysBetween } from './dates.js'
+import { addNightDays, edmontonWallToUtc, nightDaysBetween } from './dates.js'
 
 void test('counts whole Edmonton nights', () => {
   const game = new Date('2026-11-08T23:00:00-07:00')
@@ -28,4 +28,15 @@ void test('a daylight-saving change does not shift the count', () => {
     nightDaysBetween(new Date('2026-10-30T20:00:00-06:00'), new Date('2026-11-02T20:00:00-07:00')),
     3,
   )
+})
+
+void test('Edmonton wall clock to UTC, winter and summer', () => {
+  assert.equal(edmontonWallToUtc('2027-01-01', 0).toISOString(), '2027-01-01T07:00:00.000Z')
+  assert.equal(edmontonWallToUtc('2026-07-01', 6).toISOString(), '2026-07-01T12:00:00.000Z')
+  // the day the clocks go back (2026-11-01): 06:00 is already MST
+  assert.equal(edmontonWallToUtc('2026-11-01', 6).toISOString(), '2026-11-01T13:00:00.000Z')
+})
+
+void test('addNightDays crosses a month end', () => {
+  assert.equal(addNightDays('2026-12-30', 3), '2027-01-02')
 })

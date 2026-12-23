@@ -91,3 +91,27 @@ void test('the key changes with the night; other reporters do not collide', () =
   })
   assert.equal(new Set(both.map((e) => e.dedupeKey)).size, 2)
 })
+
+void test('no feud for a retired reporter', () => {
+  const ev = detectFeuds({
+    rows: [row({ reporter: 'halberd', level: 'war' }), row({ playerId: 12, level: 'feud' })],
+    openFeuds: [],
+    now: NOW,
+  })
+  assert.deepEqual(
+    ev.map((e) => e.dedupeKey),
+    ['feud_started:12:barlow:2026-11-20'],
+  )
+})
+
+void test('an open feud of a retired reporter heals', () => {
+  const ev = detectFeuds({
+    rows: [row({ reporter: 'halberd', level: 'war' })],
+    openFeuds: [{ playerId: 11, reporter: 'halberd' }],
+    now: NOW,
+  })
+  assert.deepEqual(
+    ev.map((e) => e.kind),
+    ['feud_healed'],
+  )
+})

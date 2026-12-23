@@ -1,7 +1,8 @@
 // Feud detector (detectFeuds): opens a feud when a reporter-player relationship
-// reaches "feud" or "war", heals it when the level cools. Pure.
+// reaches "feud" or "war", heals it when the level cools. Pure. A retired reporter's
+// rows are ignored: no new feud, and an open one heals (its row counts as missing).
 import type { MemoryEventDraft } from './types.js'
-import type { ReporterId } from '../reporters.js'
+import { RETIRED_REPORTER_IDS, type ReporterId } from '../reporters.js'
 import type { RelLevel } from '../relationships.js'
 import { nightKey } from '../keys.js'
 
@@ -29,7 +30,8 @@ export function detectFeuds(args: {
   openFeuds: OpenFeud[]
   now: Date
 }): MemoryEventDraft[] {
-  const { rows, openFeuds, now } = args
+  const { openFeuds, now } = args
+  const rows = args.rows.filter((r) => !RETIRED_REPORTER_IDS.includes(r.reporter))
   const night = nightKey(now)
   const open = new Set(openFeuds.map((f) => pairKey(f.playerId, f.reporter)))
   const rowByPair = new Map(rows.map((r) => [pairKey(r.playerId, r.reporter), r]))

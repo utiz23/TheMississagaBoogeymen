@@ -21,6 +21,9 @@ export const REPORTER_IDS = [
 ] as const
 export type ReporterId = (typeof REPORTER_IDS)[number]
 
+/** Reporters who no longer write. They keep their rows, but get no new feud. */
+export const RETIRED_REPORTER_IDS: readonly ReporterId[] = ['halberd']
+
 export interface Reporter {
   id: ReporterId
   name: string
