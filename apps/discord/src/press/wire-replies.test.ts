@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ANSWER_FENCE, ANSWERS_ARE_DATA } from '../news/prompts.ts'
+import { REPORTERS, type MemoryForWriter } from '@eanhl/db/news'
+import {
+  ANSWER_FENCE,
+  ANSWERS_ARE_DATA,
+  CHAT_QUOTE_RULE,
+  SYSTEM_RULES,
+  buildReviewPrompt,
+  buildSystemPrompt,
+} from '../news/prompts.ts'
 import { oct12Response } from '../news/test-fixtures.ts'
 import type { ModelCall } from '../news/writer.ts'
 import { withReplyStore } from './replies-fakes.ts'
@@ -29,6 +37,8 @@ import {
   wireReplyPrompt,
   wireReplyChosen,
   wireReplyProblems,
+  writeWireReply,
+  type WireReplyContext,
 } from './wire-replies.ts'
 
 const STRANGER = '200000000000000009'
@@ -671,4 +681,84 @@ void test('wire reply: the replying reporter shows typing in the channel before 
   const skipped = postFor(USER_A, false)
   await reply(quiet, post(quiet.t, skipped))
   assert.equal(quiet.t.typings.length, 0)
+})
+
+// ── Task 4 (story editor): crude quotes from #chel, Discord writers only ───────────────────────────
+
+/** The memory a wire reply gets: one banter line from #chel, crude, printed for this writer. */
+const CHEL_LINE = 'Skater A calls this ref a fucking joke'
+const CHAT_MEM: MemoryForWriter = {
+  cards: [],
+  storylines: [],
+  numbers: [],
+  offeredStorylineIds: [],
+  blocked: [],
+  claimLineCount: 0,
+  banter: [`Chat mood (banter, not fact): ${CHEL_LINE}`],
+  chatQuotes: [CHEL_LINE],
+  chars: 70,
+}
+
+function chatCtx(over: Partial<WireReplyContext> = {}): WireReplyContext {
+  const r = oct12Response('game')
+  return {
+    facts: r.facts,
+    forbiddenNames: r.forbiddenNames,
+    reporter: 'mercer',
+    post: 'My post.',
+    member: { name: 'Skater A', pressLevel: 'full' },
+    reply: 'Nice post.',
+    ...over,
+  }
+}
+
+const CRUDE_QUOTE = 'Skater A, "this ref a fucking joke" is not a game plan.'
+
+void test('a wire reply may quote a crude #chel line it got; without the line it may not', async () => {
+  const m = wireModel([{ answer: true, text: CRUDE_QUOTE }])
+  const out = await writeWireReply(m.call, chatCtx({ memory: CHAT_MEM }), () => Promise.resolve())
+  assert.equal(out, CRUDE_QUOTE)
+  const review = m.reqs.find((q) => q.purpose === 'review')!
+  assert.ok(review.user.includes(CHEL_LINE))
+  assert.ok(review.user.includes(CHAT_QUOTE_RULE))
+  // No chat lines (memory off, or none printed): the old gate, no answer, no review.
+  for (const memory of [undefined, { ...CHAT_MEM, chatQuotes: [] }]) {
+    const n = wireModel([{ answer: true, text: CRUDE_QUOTE }])
+    const why: string[] = []
+    const none = await writeWireReply(
+      n.call,
+      chatCtx(memory === undefined ? {} : { memory }),
+      () => Promise.resolve(),
+      (w) => why.push(w),
+    )
+    assert.equal(none, null)
+    assert.ok(n.reqs.every((q) => q.purpose === 'write'))
+    assert.ok(why.some((w) => w.includes('crude language')))
+  }
+  // The reporter's own crude word fails even beside the quote.
+  const own = wireModel([{ answer: true, text: `${CRUDE_QUOTE} Shit call.` }])
+  assert.equal(
+    await writeWireReply(own.call, chatCtx({ memory: CHAT_MEM }), () => Promise.resolve()),
+    null,
+  )
+})
+
+void test('the Discord prompt has the chat-quote exception and the site prompt does not', async () => {
+  // Discord: the wire reply's system prompt, as the model gets it
+  const m = wireModel()
+  await writeWireReply(m.call, chatCtx({ memory: CHAT_MEM }), () => Promise.resolve())
+  const system = m.reqs[0]!.system
+  assert.ok(system.includes(CHAT_QUOTE_RULE))
+  assert.ok(WIRE_REPLY_RULES.find((r) => r.startsWith('10. '))!.includes(CHAT_QUOTE_RULE))
+  // Site: the news desk's system prompt (game posts, game articles, night, week) keeps the old rules
+  const site = buildSystemPrompt(Object.values(REPORTERS))
+  assert.ok(!site.includes(CHAT_QUOTE_RULE))
+  assert.ok(!site.includes('crude words included'))
+  assert.ok(
+    SYSTEM_RULES.some((r) => r.startsWith('38. Never quote, paraphrase or hint at profanity')),
+  )
+  // The review without chat lines (every site writer) has no exception either
+  const review = buildReviewPrompt({ facts: chatCtx().facts, text: 'x', criticized: [] })
+  assert.ok(!review.includes(CHAT_QUOTE_RULE))
+  assert.ok(!review.includes('#chel'))
 })

@@ -1,6 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { NewsFacts, NewsTake } from '@eanhl/db/news'
-import { CRUDE_PROBLEM, crudeHitOutsideNames } from './crude.ts'
+import {
+  CRUDE_CHAT_PROBLEM,
+  CRUDE_PROBLEM,
+  crudeHitOutsideNames,
+  crudeOutsideNamesAndChatQuotes,
+} from './crude.ts'
 import type { Usage } from './cost.ts'
 import {
   REVIEW_SYSTEM_PROMPT,
@@ -147,11 +152,18 @@ export async function writeChecked<T>(args: {
   reviewRules?: readonly string[]
   /** Writes in all (the first write plus rewrites); `MAX_WRITES` when absent. */
   maxWrites?: number
+  /**
+   * The #chel chat lines a Discord writer got (`MemoryForWriter.chatQuotes`; wire replies). Set and
+   * not empty: a crude word inside a quote of one passes rule C (a slur never does), and the
+   * review is told so. Absent or empty (every site writer): rule C as before.
+   */
+  chatQuotes?: readonly string[]
   facts: NewsFacts
   record: (purpose: 'write' | 'review', model: string, usage: Usage) => Promise<void>
 }): Promise<{ ok: true; out: T } | { ok: false; reason: string }> {
   let problems: string[] = []
   const maxWrites = args.maxWrites ?? MAX_WRITES
+  const chatQuotes = args.chatQuotes ?? []
 
   for (let attempt = 0; attempt < maxWrites; attempt++) {
     const user = attempt === 0 ? args.user : buildRewritePrompt(args.user, problems)
@@ -185,8 +197,14 @@ export async function writeChecked<T>(args: {
     }
     // Rule C (T5): no desk text ever carries a swear word, a slur or a crude line, so a quoted
     // player word never does either. The problem text never repeats the word.
-    if (crudeHitOutsideNames(args.textForReview(out), args.facts)) {
-      problems = [CRUDE_PROBLEM]
+    // Task 4 (story editor): with chat lines, a quote of one may be crude; a slur never.
+    if (chatQuotes.length === 0) {
+      if (crudeHitOutsideNames(args.textForReview(out), args.facts)) {
+        problems = [CRUDE_PROBLEM]
+        continue
+      }
+    } else if (crudeOutsideNamesAndChatQuotes(args.textForReview(out), args.facts, chatQuotes)) {
+      problems = [CRUDE_CHAT_PROBLEM]
       continue
     }
 
@@ -204,6 +222,7 @@ export async function writeChecked<T>(args: {
               trusted: typeof args.trusted === 'function' ? args.trusted(out) : args.trusted,
             }),
         ...(args.reviewRules === undefined ? {} : { rules: args.reviewRules }),
+        ...(chatQuotes.length === 0 ? {} : { chatQuotes }),
       }),
       schema: REVIEW_SCHEMA,
       effort: 'low',

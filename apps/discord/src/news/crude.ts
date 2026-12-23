@@ -82,3 +82,59 @@ export function crudeHitOutsideNames(text: string, facts: NewsFacts): boolean {
 
 export const CRUDE_PROBLEM =
   'The text has crude language, a swear word or a slur. Rewrite it clean; never quote or hint at such words.'
+
+// ── Crude quotes from #chel (story editor, Task 4) ──────────────────────────────────────────────
+// A Discord writer (a wire reply) may quote a member's own #chel chat line as written, crude words
+// included. Only a quote counts, only of a line the writer got, and only for crude words: a slur
+// fails everywhere, also inside such a quote. Site writers never pass chat lines.
+
+/** Text inside straight ("...") or curly (“...”) double quotes, on one line. */
+const QUOTE_SPAN = /"([^"\n]*)"|\u201c([^\u201d\n]*)\u201d/g
+
+/** The words of a text, lower case, with single spaces and a space at each end ("" when none). */
+function wordRun(text: string): string {
+  const words =
+    text
+      .replace(/\u2019/g, "'")
+      .toLowerCase()
+      .match(/[\p{L}\p{N}']+/gu) ?? []
+  return words.length === 0 ? '' : ` ${words.join(' ')} `
+}
+
+/**
+ * The text with every quote of a stored chat line cut out. A quote counts when its words are a run
+ * of whole words of one line (case, spacing and punctuation ignored), so "ass" is not a quote of
+ * "class". A quote of no stored line stays in the text.
+ */
+export function withoutChatQuotes(text: string, chatQuotes: readonly string[]): string {
+  const lines = chatQuotes.map(wordRun).filter((l) => l !== '')
+  if (lines.length === 0) return text
+  return text.replace(QUOTE_SPAN, (span, straight?: string, curly?: string) => {
+    const quote = wordRun(straight ?? curly ?? '')
+    return quote !== '' && lines.some((l) => l.includes(quote)) ? ' X ' : span
+  })
+}
+
+/**
+ * True when the text has a crude word outside every quote of a stored #chel chat line, or a slur
+ * anywhere (a slur fails even inside such a quote). With no chat lines it is `crudeHit`.
+ */
+export function crudeOutsideChatQuotes(text: string, chatQuotes: readonly string[]): boolean {
+  return slurHit(text) || crudeHit(withoutChatQuotes(text, chatQuotes))
+}
+
+/** `crudeOutsideChatQuotes` for a text that may print sheet names (as `crudeHitOutsideNames`). */
+export function crudeOutsideNamesAndChatQuotes(
+  text: string,
+  facts: NewsFacts,
+  chatQuotes: readonly string[],
+): boolean {
+  return (
+    slurHit(withoutSheetNames(text, facts)) ||
+    crudeHit(withoutSheetNames(withoutChatQuotes(text, chatQuotes), facts))
+  )
+}
+
+/** The crude problem when the writer got chat lines: the word is outside a quote of one. */
+export const CRUDE_CHAT_PROBLEM =
+  'The text has crude language, a swear word or a slur outside a word-for-word quote of a #chel chat line. Rewrite it clean; quote a #chel chat line only word for word, and never a slur.'
