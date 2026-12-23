@@ -19,6 +19,7 @@ import {
   getPlayerPositionSeasons,
   getClubSeasonLines,
   getPlayerPartners,
+  getTitleProfiles,
 } from '@eanhl/db/queries'
 import { MemberLinks } from '@/components/ui/member-links'
 import { getMemberGamertags } from '@/lib/member-gamertags'
@@ -28,6 +29,7 @@ import { GAME_MODE } from '@eanhl/db'
 import { PlayerGameLogSection } from '@/components/roster/player-game-log-section'
 import { ClubStatsTabs } from '@/components/roster/club-stats-tabs'
 import { ContributionSection } from '@/components/roster/contribution-section'
+import { OverallSection } from '@/components/roster/overall/overall-section'
 import { PartnersSheet } from '@/components/roster/partners-sheet'
 import { shouldShowPartners } from '@/components/roster/partners-model'
 import { ProfileHero } from '@/components/roster/profile-hero'
@@ -286,6 +288,18 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   }
   const showPartners = shouldShowPartners(partners)
 
+  // Overall (spec 2026-12-21): the profiles the worker stored for the newest EA title, skater view
+  // only. A failure only hides the sheet.
+  let profiles: Awaited<ReturnType<typeof getTitleProfiles>> = []
+  try {
+    if (selectedRole === 'skater' && focalEaRow !== undefined) {
+      profiles = await getTitleProfiles(focalEaRow.gameTitleId)
+    }
+  } catch {
+    profiles = []
+  }
+  const showOverall = profiles.some((p) => p.playerId === id)
+
   // Pretend contract (task contracts-a): only an approved deal of a member (not an AI goalie).
   // A failed read hides the band, the tag and the panel; it never takes the page down.
   const contract = await loadPlayerContract(id)
@@ -325,6 +339,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const railSheets: RailSheet[] = [
     { id: 'sheet-hero', code: 'PRO', title: 'Roster Card' },
     { id: 'sheet-record', code: 'REC', title: 'Service Record' },
+    ...(showOverall ? [{ id: 'sheet-overall', code: 'OVR', title: 'Overall' }] : []),
     ...(eaStats[0] !== undefined
       ? [{ id: 'sheet-club-stats', code: 'CST', title: 'Club Stats' }]
       : []),
@@ -425,6 +440,16 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             }
           />
         </div>
+
+        {showOverall && focalEaRow !== undefined && (
+          <div id="sheet-overall" className="scroll-mt-24">
+            <OverallSection
+              playerId={id}
+              titleName={focalEaRow.gameTitleName}
+              profiles={profiles}
+            />
+          </div>
+        )}
 
         {eaStats[0] !== undefined && (
           <div id="sheet-club-stats" className="scroll-mt-24">
