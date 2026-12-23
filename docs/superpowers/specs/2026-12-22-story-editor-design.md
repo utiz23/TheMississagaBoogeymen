@@ -1,6 +1,6 @@
 # Story editor: an AI that keeps the bots' story memory current (design)
 
-Status: **draft for the operator's approval** (2026-12-22). Approach 1 picked by the operator. Decisions are in
+Status: **approved by the operator** (2026-12-23 01:43, "approved, write the plan"). Builder check done; answers in the text. Approach 1 picked by the operator. Decisions are in
 `docs/decisions.md` (12-22, "story editor"). Parent design: `2026-11-29-bot-memory-design.md` (memory step 1).
 
 Written for: the builder (a task agent) and the operator.

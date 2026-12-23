@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-23 00:28** (Lead5). All tasks: `docs/board.md`.
+Last update: **2026-12-23 01:43** (Lead5). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -66,6 +66,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-23 01:43 · "approved, write the plan" → [story editor design](superpowers/specs/2026-12-22-story-editor-design.md) approved with the Lead's 12 calls; build plan next. Building starts only after your yes to the plan.
 - 2026-12-23 00:28 · "facts everywhere, crude in discord only; yes for chat and scrum" → story facts reach site articles and Discord; banter and crude quotes Discord only. "He says" claims from chat and scrum reach the writers; the claim switches stay ON (live ON since 12-04; the board said OFF, now corrected).
 - 2026-12-22 23:46 · "lets go with your recommandaiton" + "having a command to trigger this would tie in nicely" (like "keep cooking" on 12-21) → story editor built into the existing memory pass (option 1), with a GM command that runs it on demand. Full design next, with a reviewer check.
 - 2026-12-22 23:45 · "yes, cap it at 3 a night" → story editor actions: reporter wires/replies and a new-member welcome (Ray + one wire) post by themselves; anything with story consequences (fine, longer suspension, send-down, captaincy) is drafted and waits for your tap; banter goes to memory only. At most 3 editor-started posts a night.
