@@ -662,9 +662,9 @@ void test('the editor models go with each request: extract one, beat texts the o
 })
 
 void test('near the night limit the reading goes on, but no beat text is written', async () => {
-  assert.equal(STORY_WRITE_RESERVE_USD, 0.15)
+  assert.equal(STORY_WRITE_RESERVE_USD, 0.2)
   const store = new FakeStore()
-  store.state = { ...store.state, nightKey: NIGHT, nightSpendUsd: 0.36 }
+  store.state = { ...store.state, nightKey: NIGHT, nightSpendUsd: 0.3 }
   const m = model([ANSWER])
   const x = deps({ store, call: m.call })
   const r = await runStoryEditor(x, AUTO)

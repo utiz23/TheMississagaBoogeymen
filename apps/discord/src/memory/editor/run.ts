@@ -74,8 +74,11 @@ export function storyEditorMode(env: Record<string, string | undefined>): Editor
 
 /** The editor's model spend in one night (spec 5.8). */
 export const STORY_NIGHT_LIMIT_USD = 0.5
-/** No beat text starts once the night's spend is this close to the limit (kept for reading). */
-export const STORY_WRITE_RESERVE_USD = 0.15
+/**
+ * No beat text starts once the night's spend is this close to the limit: beat texts stop at $0.30
+ * (the spec's target), the rest is kept for reading.
+ */
+export const STORY_WRITE_RESERVE_USD = 0.2
 
 /**
  * The editor's models: `STORY_EDITOR_MODEL` for the story request (default: the call's own, the
