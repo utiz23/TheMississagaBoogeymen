@@ -127,7 +127,7 @@ export const item = (over: Record<string, unknown> = {}) => ({
   status: 'suspended',
   endType: 'games',
   endDate: '',
-  source: sid(1),
+  source: 'M1', // the prompt's label of sid(1) in the default batch
   why: 'Ray posted it',
   confidence: 'high',
   ...over,
@@ -138,7 +138,7 @@ export const beat = (over: Record<string, unknown> = {}) => ({
   authorId: 'pettibone',
   size: 'small',
   aboutKey: '',
-  aboutSource: sid(1),
+  aboutSource: 'M1',
   replyTo: '',
   factToSave: [],
   why: 'Gord on the suspension',
@@ -147,7 +147,7 @@ export const beat = (over: Record<string, unknown> = {}) => ({
 
 export const ANSWER = {
   items: [item()],
-  beats: [beat(), beat({ authorId: 'barlow', replyTo: sid(2), why: 'answer Beev' })],
+  beats: [beat(), beat({ authorId: 'barlow', replyTo: 'M2', why: 'answer Beev' })],
 }
 
 // ─── Store fake ──────────────────────────────────────────────────────────────

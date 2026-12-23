@@ -417,8 +417,8 @@ void test('the replay hides messages after now and writes nothing', async () => 
   const d = discord([first, second])
   const m = model([
     {
-      items: [item({ source: first.id })],
-      beats: [beat({ aboutSource: first.id })],
+      items: [item({ source: 'M1' })], // the prompt's label of the first message
+      beats: [beat({ aboutSource: 'M1' })],
     },
     { items: [], beats: [] },
   ])

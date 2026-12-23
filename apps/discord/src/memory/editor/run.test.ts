@@ -349,7 +349,8 @@ void test('a repeat adds a source and never moves the end', async () => {
   store.state = { ...store.state, knownMemberIds: [STICK, BEEV] }
   const m = model([
     { items: [item()], beats: [] },
-    { items: [item({ source: sid(3), why: 'Gord repeats it' })], beats: [] },
+    // the second run reads sid(3) only: it is M1 of that batch
+    { items: [item({ source: 'M1', why: 'Gord repeats it' })], beats: [] },
   ])
   await runStoryEditor(deps({ store, call: m.call }), AUTO)
   const before = store.events.find((e) => e.kind === 'story_fact')!
@@ -427,7 +428,7 @@ void test('a big beat saves its fact only through the gate; a dropped fact drops
     status: 'suspended',
     endType: 'date',
     endDate: '2026-12-30',
-    source: sid(2),
+    source: 'M2',
     why: 'he played while out',
   })
   const m = model([

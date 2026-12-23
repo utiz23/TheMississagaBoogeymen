@@ -28,7 +28,7 @@ const THREE = {
   items: [item()],
   beats: [
     beat({ aboutSource: '', why: 'Gord on the suspension' }),
-    beat({ authorId: 'barlow', aboutSource: '', replyTo: sid(2), why: 'answer Beev' }),
+    beat({ authorId: 'barlow', aboutSource: '', replyTo: 'M2', why: 'answer Beev' }),
     beat({ authorId: 'voss', aboutSource: '', why: 'Voss on the room' }),
   ],
 }
