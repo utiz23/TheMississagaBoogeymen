@@ -11,12 +11,16 @@ import { costUsd } from '../../news/cost.ts'
 import type { ModelCall } from '../../news/writer.ts'
 import { botUserIdOfToken } from '../../press/addressed.ts'
 import type { Recorder } from '../../press/asker.ts'
+import { CHEL_ROLE_ID, type PressConfig } from '../../press/config.ts'
+import type { CookDeps } from '../../press/cook.ts'
+import type { PressDeps } from '../../press/pass.ts'
 import { DiscordHttpError } from '../../press/thread-join.ts'
 import type { ReadDeps } from './read.ts'
 import {
   createEditorRunState,
   parseFoBotIds,
   runStoryEditor,
+  storyEditorMode,
   type EditorDeps,
   type EditorMode,
   type EditorResult,
@@ -185,4 +189,46 @@ export function storyEditorHook(
   opts: EditorRunOptions = { origin: 'auto', direction: null, maxBeats: 3 },
 ): () => Promise<EditorResult> {
   return () => runStoryEditor(deps, opts)
+}
+
+/**
+ * `/gm cook`'s deps in the press service (press/cook.ts): the mode from `STORY_EDITOR`, the editor
+ * built by `createStoryEditorDeps` on the first cook (Barlow's token reads #chel; the press model
+ * call, fact sheet and monthly limit) and kept for the process; a failed build is tried again on
+ * the next cook. The drafts are read and moved with the story editor queries. Nothing opens a pool
+ * before the first cook.
+ */
+export function pressCookDeps(
+  deps: Pick<PressDeps, 'call' | 'fetchFacts' | 'log' | 'now'>,
+  config: PressConfig,
+  env: Record<string, string | undefined>,
+): CookDeps {
+  const mode = storyEditorMode(env)
+  let editor: Promise<EditorDeps | null> | null = null
+  return {
+    mode,
+    editor: () => {
+      editor ??= createStoryEditorDeps({
+        mode,
+        tokens: config.tokens,
+        guildId: config.guildId,
+        channelId: config.channelId,
+        chelRoleId: CHEL_ROLE_ID,
+        env,
+        call: deps.call,
+        monthlyLimitUsd: config.monthlyLimitUsd,
+        fetchFacts: (night) => deps.fetchFacts('night', night),
+        log: deps.log,
+      }).catch((err: unknown) => {
+        editor = null
+        throw err
+      })
+      return editor
+    },
+    getDraft: async (id) => (await import('@eanhl/db/queries')).getDraft(id),
+    setDraftStatus: async (id, from, to) =>
+      (await import('@eanhl/db/queries')).setDraftStatus(id, from, to),
+    now: () => deps.now(),
+    log: (m) => deps.log(m),
+  }
 }

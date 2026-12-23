@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DiscordHttpError } from '../../press/thread-join.ts'
-import { discordGetJson, storyBotIds } from './db-store.ts'
+import { config } from '../../press/test-fakes.ts'
+import { discordGetJson, pressCookDeps, storyBotIds } from './db-store.ts'
 
 const b64 = (id: string): string => Buffer.from(id).toString('base64')
 const token = (id: string): string => `${b64(id)}.xxxxxx.secretpart`
@@ -53,4 +54,21 @@ void test('a GET error names the status only, never the token', async () => {
   const ok = (() =>
     Promise.resolve(new Response('[1,2]', { status: 200 }))) as unknown as typeof fetch
   assert.deepEqual(await discordGetJson(secret, ok)('/y'), [1, 2])
+})
+
+void test('pressCookDeps: the mode comes from STORY_EDITOR; without a Barlow token no editor is built', async () => {
+  const live = config('live')
+  const press = {
+    call: () => Promise.reject(new Error('no model call')),
+    fetchFacts: () => Promise.reject(new Error('no fact sheet')),
+    log: () => undefined,
+    now: () => new Date('2026-12-22T04:00:00Z'),
+  }
+  assert.equal(pressCookDeps(press, live, {}).mode, 'off')
+  assert.equal(pressCookDeps(press, live, { STORY_EDITOR: 'log' }).mode, 'log')
+  const on = pressCookDeps(press, live, { STORY_EDITOR: 'on' })
+  assert.equal(on.mode, 'on')
+  // config('live') has no tokens: nothing can read #chel, and no db module is touched
+  assert.equal(await on.editor(), null)
+  assert.equal(on.now().toISOString(), '2026-12-22T04:00:00.000Z')
 })

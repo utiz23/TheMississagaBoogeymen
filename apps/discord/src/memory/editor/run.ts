@@ -113,7 +113,8 @@ const CAST: readonly string[] = [
   "Sully Price (sully), players' agent",
 ]
 
-const FO_FULL_NAMES: Readonly<Record<FoAuthorId, string>> = {
+/** The front-office characters' full names. */
+export const FO_FULL_NAMES: Readonly<Record<FoAuthorId, string>> = {
   ray: 'Ray Dufresne',
   bunk: 'Bunk McAllister',
   hal: 'Hal Brennan',

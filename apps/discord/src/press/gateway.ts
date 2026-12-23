@@ -23,6 +23,13 @@ import { attachVoice, fetchGuildMember } from './bench-gateway.ts'
 import { VoiceTracker, createBenchPort, memberDirectory, setProcessBench } from './bench.ts'
 import type { PressConfig } from './config.ts'
 import {
+  COOK_DIRECTION_MAX,
+  cookButtonHandler,
+  gmCookHandler,
+  routeCookId,
+  type CookDeps,
+} from './cook.ts'
+import {
   ASK_MAX_CHARS,
   ASK_REPORTER_IDS,
   gmNoteComponents,
@@ -84,6 +91,7 @@ export const ANSWER_INPUT_ID = 'answer'
 export type Route =
   | { kind: 'talk' | 'accept' | 'answer' | 'gmfix' | 'gmcancel'; id: number }
   | { kind: 'modal'; id: number; questionsAsked: number; followupsAsked: number }
+  | { kind: 'cook'; action: 'post' | 'skip'; id: number }
 
 const ID_RE = /^[1-9][0-9]{0,14}$/
 const COUNT_RE = /^[0-9]{1,6}$/
@@ -93,6 +101,10 @@ const SIMPLE_KINDS = new Set(['talk', 'accept', 'answer', 'gmfix', 'gmcancel'])
 export function routeCustomId(customId: string): Route | null {
   const [prefix, kind, ...rest] = customId.split(':')
   if (prefix !== 'press' || kind === undefined) return null
+  if (kind === 'cook') {
+    const c = routeCookId(customId)
+    return c === null ? null : { kind, ...c }
+  }
   if (kind === 'modal') {
     const [id, q, f] = rest
     if (rest.length !== 3 || !ID_RE.test(id!) || !COUNT_RE.test(q!) || !COUNT_RE.test(f!)) {
@@ -101,7 +113,7 @@ export function routeCustomId(customId: string): Route | null {
     return { kind, id: Number(id), questionsAsked: Number(q), followupsAsked: Number(f) }
   }
   if (!SIMPLE_KINDS.has(kind) || rest.length !== 1 || !ID_RE.test(rest[0]!)) return null
-  return { kind: kind as Exclude<Route['kind'], 'modal'>, id: Number(rest[0]) }
+  return { kind: kind as Exclude<Route['kind'], 'modal' | 'cook'>, id: Number(rest[0]) }
 }
 
 const HEATS: readonly Heat[] = ['cool', 'normal', 'hot']
@@ -245,6 +257,19 @@ export function commandDefinitions(): RESTPostAPIChatInputApplicationCommandsJSO
             },
           ],
         },
+        {
+          type: ApplicationCommandOptionType.Subcommand,
+          name: 'cook',
+          description: 'Run the story editor now: up to 3 drafts to post or skip (private)',
+          options: [
+            {
+              type: ApplicationCommandOptionType.String,
+              name: 'direction',
+              description: 'Steer the beats, e.g. "make Gord go after Stick"',
+              max_length: COOK_DIRECTION_MAX,
+            },
+          ],
+        },
       ],
     },
   ]
@@ -314,6 +339,8 @@ export interface PressHandlers {
   onGmNoteCancel: typeof onGmNoteCancel
   onGmHeat: typeof onGmHeat
   onGmTestScrum: typeof onGmTestScrum
+  onGmCook: typeof gmCookHandler
+  onCookButton: typeof cookButtonHandler
 }
 
 const HANDLERS: PressHandlers = {
@@ -328,6 +355,8 @@ const HANDLERS: PressHandlers = {
   onGmNoteCancel,
   onGmHeat,
   onGmTestScrum,
+  onGmCook: gmCookHandler,
+  onCookButton: cookButtonHandler,
 }
 
 /** How the first response is made: a private defer, an update defer, or none (Answer). */
@@ -338,7 +367,14 @@ interface Plan {
   open: Open
   /** Remove the note message's controls (Cancel). */
   clearComponents?: boolean
-  run: () => Promise<Reply & { noteId?: number; choices?: { playerId: number; name: string }[] }>
+  run: () => Promise<
+    Reply & {
+      noteId?: number
+      choices?: { playerId: number; name: string }[]
+      /** `/gm cook`: the drafts' Post and Skip buttons. */
+      components?: unknown[]
+    }
+  >
 }
 
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -372,8 +408,10 @@ export function createRouter(args: {
   handlers?: PressHandlers
   /** `/recap` (the night card): only used while `config.nightCard` is on. */
   recap?: RecapPort
+  /** `/gm cook` (the story editor, `pressCookDeps`). Absent: the command says it is not set up. */
+  cook?: CookDeps
 }): (input: InteractionInput, port: InteractionPort) => Promise<void> {
-  const { deps, config, log, debug, handlers: h = HANDLERS, recap } = args
+  const { deps, config, log, debug, handlers: h = HANDLERS, recap, cook } = args
   const ignored = new Set<string>()
 
   function plan(input: InteractionInput): Plan | null {
@@ -454,6 +492,13 @@ export function createRouter(args: {
             }),
         }
       }
+      if (input.name === 'gm' && input.subcommand === 'cook') {
+        return {
+          kind: 'gm cook',
+          open: 'reply',
+          run: () => h.onGmCook(cook, config, u, option<string>(o, 'direction', 'string')),
+        }
+      }
       return null
     }
 
@@ -487,6 +532,12 @@ export function createRouter(args: {
           kind: 'answer',
           open: 'none',
           run: () => h.onAnswerButton(deps, config, r.id, u),
+        }
+      case 'cook':
+        return {
+          kind: 'cook button',
+          open: 'reply',
+          run: () => h.onCookButton(cook, config, r.action, r.id, u),
         }
       case 'gmcancel':
         return {
@@ -536,7 +587,7 @@ export function createRouter(args: {
         if (p.clearComponents === true) body.components = []
         else if (reply.noteId !== undefined) {
           body.components = gmNoteComponents(reply.noteId, reply.choices ?? [])
-        }
+        } else if (reply.components !== undefined) body.components = reply.components
         await port.editReply(body)
       }
       done = true

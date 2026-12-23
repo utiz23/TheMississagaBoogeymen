@@ -196,6 +196,8 @@ function harness(overrides: Partial<PressHandlers> = {}) {
     onGmNoteCancel: record('gmcancel', say('cancelled')),
     onGmHeat: record('gmheat', say('heat set')),
     onGmTestScrum: record('gmtestscrum', say('test scrum made')),
+    onGmCook: record('gmcook', say('cooked')),
+    onCookButton: record('cookbutton', say('approved')),
     ...overrides,
   }
   const route = createRouter({
@@ -700,4 +702,77 @@ test('router: /gm testscrum passes the options and whether it ran in the guild (
   // The private defer comes first, then the reply is edited in.
   assert.equal(h.calls[0]![0], 'deferReply')
   assert.equal(h.calls[1]![0], 'editReply')
+})
+
+// ── /gm cook (story editor, spec 5.6) ────────────────────────────────────────
+
+test('commandDefinitions: /gm cook has one optional direction (at most 300 characters)', () => {
+  const gm = commandDefinitions().find((d) => d.name === 'gm')!
+  const sub = gm.options?.find((o) => o.name === 'cook') as unknown as {
+    type: number
+    description: string
+    options: { name: string; type: number; required?: boolean; max_length?: number }[]
+  }
+  assert.equal(sub.type, 1)
+  assert.ok(sub.description.length >= 1 && sub.description.length <= 100)
+  assert.deepEqual(
+    sub.options.map((o) => [o.name, o.type, o.required ?? false, o.max_length]),
+    [['direction', 3, false, 300]],
+  )
+})
+
+test('routeCustomId: the cook Post and Skip buttons', () => {
+  assert.deepEqual(routeCustomId('press:cook:post:12'), { kind: 'cook', action: 'post', id: 12 })
+  assert.deepEqual(routeCustomId('press:cook:skip:3'), { kind: 'cook', action: 'skip', id: 3 })
+  for (const id of ['press:cook:12', 'press:cook:post', 'press:cook:send:1', 'press:cook:post:0']) {
+    assert.equal(routeCustomId(id), null, id)
+  }
+})
+
+test('router: /gm cook defers privately, then edits in the drafts and their buttons', async () => {
+  const rows = [{ type: 1, components: [{ type: 2, custom_id: 'press:cook:post:5' }] }]
+  const seen: unknown[] = []
+  const h = harness({
+    onGmCook: async (_d, _c, userId, direction) => {
+      seen.push([userId, direction])
+      return { kind: 'ephemeral', text: 'three drafts', components: rows }
+    },
+  })
+  await h.run({
+    type: 'command',
+    name: 'gm',
+    subcommand: 'cook',
+    userId: USER,
+    options: { direction: 'make Gord go after Stick' },
+  })
+  await h.run({ type: 'command', name: 'gm', subcommand: 'cook', userId: USER, options: {} })
+  assert.deepEqual(seen, [
+    [USER, 'make Gord go after Stick'],
+    [USER, null],
+  ])
+  assert.deepEqual(h.calls.slice(0, 2), [
+    ['deferReply'],
+    ['editReply', { content: 'three drafts', components: rows }],
+  ])
+})
+
+test('router: a cook button defers privately and answers', async () => {
+  const h = harness()
+  await h.run({ type: 'button', customId: 'press:cook:skip:9', userId: USER })
+  assert.deepEqual(h.calls, [
+    ['deferReply'],
+    ['handler:cookbutton', 'skip', 9, USER],
+    ['editReply', { content: 'approved' }],
+  ])
+})
+
+test('router: a failing /gm cook is a short error reply, never a throw', async () => {
+  const h = harness({
+    onGmCook: async () => {
+      throw new Error('boom')
+    },
+  })
+  await h.run({ type: 'command', name: 'gm', subcommand: 'cook', userId: USER, options: {} })
+  assert.deepEqual(h.calls, [['deferReply'], ['editReply', { content: FAILED_TEXT }]])
+  assert.ok(h.logs.some((l) => l.includes('gm cook') && l.includes('boom')))
 })
