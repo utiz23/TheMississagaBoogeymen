@@ -9,6 +9,8 @@
 // - The replay: a pass every `stepMin` minutes from `after` to `before`, mode `log`, each with
 //   `now` = the pass time and reading only the messages up to that time. Games and lineups after
 //   `now` are not seen (the run reads the nights up to `now`).
+import { existsSync, realpathSync } from 'node:fs'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import {
   REPORTERS,
   nightKey,
@@ -48,7 +50,11 @@ const SNOWFLAKE_RE = /^\d{17,20}$/
 /** An ISO time must name its zone (Z or an offset): a bare time would be read in the machine's zone. */
 const ISO_WITH_ZONE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/
 
-/** `--after` / `--before`: an ISO time with a zone, or a message id. Null = not usable. */
+/**
+ * `--after` / `--before`: an ISO time with a zone, or a message id. Null = not usable. A `--before`
+ * message id is included (the last pass reads up to and with that message); an `--after` message
+ * id is not (the first pass reads after it).
+ */
 export function parseBound(s: string | undefined): { at: Date; id: string | null } | null {
   const v = s?.trim() ?? ''
   if (SNOWFLAKE_RE.test(v)) return { at: timeOfSnowflake(v), id: v }
@@ -57,9 +63,73 @@ export function parseBound(s: string | undefined): { at: Date; id: string | null
   return Number.isFinite(ms) ? { at: new Date(ms), id: null } : null
 }
 
-/** The CLI starts only on a read-only database URL. */
+const READ_ONLY_PARAM = 'default_transaction_read_only'
+
+/**
+ * The CLI starts only on a read-only database URL: the URL parses, and its query has the
+ * `default_transaction_read_only` parameter at least once, every time with the value `on`.
+ */
 export function readOnlyDatabaseUrl(url: string | undefined): boolean {
-  return (url ?? '').includes('default_transaction_read_only=on')
+  let parsed: URL
+  try {
+    parsed = new URL(url ?? '')
+  } catch {
+    return false
+  }
+  const values = parsed.searchParams.getAll(READ_ONLY_PARAM)
+  return values.length > 0 && values.every((v) => v === 'on')
+}
+
+/** After the pool opens: `SHOW transaction_read_only` must answer `on`. A failed read is a no. */
+export async function readOnlySession(show: () => Promise<string>): Promise<boolean> {
+  try {
+    return (await show()).trim() === 'on'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Why `--out` may not be used, or null. The path is resolved (relative to `baseCwd`, `..` taken
+ * out); its folder must be there. Refused when the path, its folder's real path or the file's real
+ * path is inside a checkout of this repo: a folder with `pnpm-workspace.yaml` above `codeDir` (its
+ * real path too). The report holds summaries of the members' chat, so it never goes into git.
+ */
+export function outPathProblem(outArg: string, baseCwd: string, codeDir: string): string | null {
+  const out = resolve(baseCwd, outArg)
+  const roots: string[] = []
+  for (let dir = resolve(codeDir); ; ) {
+    if (existsSync(join(dir, 'pnpm-workspace.yaml'))) {
+      roots.push(dir)
+      try {
+        roots.push(realpathSync(dir))
+      } catch {
+        // the lexical path is still checked
+      }
+    }
+    const up = dirname(dir)
+    if (up === dir) break
+    dir = up
+  }
+  let realParent: string
+  try {
+    realParent = realpathSync(dirname(out))
+  } catch {
+    return `the folder of --out is not there: ${dirname(out)}`
+  }
+  const paths = [out, realParent, join(realParent, basename(out))]
+  if (existsSync(out)) {
+    try {
+      paths.push(realpathSync(out))
+    } catch {
+      // a broken link: the other paths are checked
+    }
+  }
+  const inside = (p: string, root: string): boolean => p === root || p.startsWith(`${root}${sep}`)
+  if (paths.some((p) => roots.some((r) => inside(p, r)))) {
+    return "--out must be outside the repo (the report holds summaries of the members' chat)"
+  }
+  return null
 }
 
 // ─── Discord: GET only ───────────────────────────────────────────────────────
@@ -178,6 +248,8 @@ export interface DryRunSeed {
   joinedInWindow?: ReadonlyMap<number, Date>
   /** Only database facts from before this time are kept (the replay saves the window's own). */
   dbFactsBefore?: Date
+  /** A read that falls back (no 0099 table yet) is logged here. */
+  log?: (m: string) => void
 }
 
 /** The story_drafts CHECKs (as `STORY_DRAFT_LIMITS` and `checkDraft` in the db queries). */
@@ -186,19 +258,23 @@ const DRAFT_WHY_MAX = 300
 const NIGHT_RE = /^\d{4}-\d{2}-\d{2}$/
 
 const copyEvent = (e: MemoryEvent): MemoryEvent => ({ ...e, data: { ...e.data } })
+/** An error's message only (a database error names no secret), cut short. */
+const errText = (err: unknown): string =>
+  Array.from(err instanceof Error ? err.message : String(err))
+    .slice(0, 160)
+    .join('')
 
 export class DryRunStore implements EditorStore {
   readonly writes: DryRunWrite[] = []
   /** The dry run's events (saved here) and the database's open facts (read once). */
   readonly events: MemoryEvent[] = []
   readonly drafts: StoryDraft[] = []
-  /** Ids of the events read from the database. */
-  readonly fromDb = new Set<number>()
   state: EditorState
   private readonly reads: DryRunReads
   private readonly clock: () => Date
   private readonly joined: ReadonlyMap<number, Date>
   private readonly dbFactsBefore: number
+  private readonly log: (m: string) => void
   private dbFactsRead = false
   private titleMembers: Promise<TitleMembers | null> | null = null
   private spentUsd = 0
@@ -225,6 +301,7 @@ export class DryRunStore implements EditorStore {
     this.clock = seed.clock
     this.joined = seed.joinedInWindow ?? new Map()
     this.dbFactsBefore = seed.dbFactsBefore?.getTime() ?? Number.POSITIVE_INFINITY
+    this.log = seed.log ?? (() => undefined)
   }
 
   private note(method: keyof EditorStore, detail: unknown): void {
@@ -351,7 +428,6 @@ export class DryRunStore implements EditorStore {
         if (f.occurredAt.getTime() >= this.dbFactsBefore) continue
         if (this.events.some((e) => e.id === f.id || e.dedupeKey === f.dedupeKey)) continue
         this.events.push(copyEvent(f))
-        this.fromDb.add(f.id)
       }
     }
     const t = now.getTime()
@@ -392,7 +468,8 @@ export class DryRunStore implements EditorStore {
   async listPostedMessageIds(sinceDays: number): Promise<Set<string>> {
     try {
       return await this.reads.listPostedMessageIds(sinceDays)
-    } catch {
+    } catch (err: unknown) {
+      this.log(`[story-dryrun] posted ids not read; none used (${errText(err)})`)
       return new Set()
     }
   }
@@ -416,7 +493,8 @@ export class DryRunStore implements EditorStore {
   async countAutoPosted(night: string): Promise<number> {
     try {
       return await this.reads.countAutoPosted(night)
-    } catch {
+    } catch (err: unknown) {
+      this.log(`[story-dryrun] posts of ${night} not counted; 0 used (${errText(err)})`)
       return 0
     }
   }
@@ -478,7 +556,7 @@ export interface ReplayArgs {
   stepMin: number
   /** The first pass reads after this message id. */
   cursor: string
-  /** `--before` as a message id: the last pass reads up to it (else up to `before`'s time). */
+  /** `--before` as a message id: the last pass reads up to it, that message included (else up to `before`'s time). */
   beforeId: string | null
   reads: DryRunReads
   knownMemberIds: number[]
@@ -526,6 +604,7 @@ export async function replayStoryEditor(a: ReplayArgs): Promise<ReplayResult> {
     clock: () => now,
     joinedInWindow: a.joinedInWindow,
     dbFactsBefore: a.after,
+    log: a.deps.log,
   })
   const costByNight = new Map<string, { usd: number; calls: number }>()
   const bound = (): string =>

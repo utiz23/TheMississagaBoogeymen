@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { GameNight, MemoryEventDraft, NewStoryDraft } from '@eanhl/db/news'
 import {
   EDITOR_STORE_METHODS,
@@ -9,8 +11,10 @@ import {
   formatReplay,
   getOnlyFetch,
   membersAtStart,
+  outPathProblem,
   parseBound,
   readOnlyDatabaseUrl,
+  readOnlySession,
   refuseDiscordWrites,
   replayStoryEditor,
   snowflakeAt,
@@ -181,6 +185,7 @@ void test('the dry run store writes nothing', async () => {
 void test('the dry run store: reads go to the database, a member who joins later is hidden', async () => {
   const base = new WriteTrapStore()
   base.members = [STICK, BEEV]
+  const logs: string[] = []
   let now = T0
   const store = createDryRunStore(base, {
     state: {
@@ -193,6 +198,7 @@ void test('the dry run store: reads go to the database, a member who joins later
     clock: () => now,
     joinedInWindow: new Map([[BEEV, new Date(T0.getTime() + 3_600_000)]]),
     dbFactsBefore: T0,
+    log: (m) => logs.push(m),
   })
   assert.deepEqual(
     (await store.listTitleMembers())?.members.map((m) => m.playerId),
@@ -213,6 +219,18 @@ void test('the dry run store: reads go to the database, a member who joins later
     [STICK, BEEV],
   )
   assert.equal((await store.roster()).length, (await base.roster()).length)
+  // a failed read of the posts table (no 0099 yet): logged, then the empty answer
+  const noTable = new WriteTrapStore()
+  noTable.countAutoPosted = () => Promise.reject(new Error('relation does not exist'))
+  noTable.listPostedMessageIds = () => Promise.reject(new Error('relation does not exist'))
+  const fallback = createDryRunStore(noTable, {
+    state: { ...(await store.getEditorState()) },
+    clock: () => now,
+    log: (m) => logs.push(m),
+  })
+  assert.equal(await fallback.countAutoPosted('2026-12-21'), 0)
+  assert.deepEqual(await fallback.listPostedMessageIds(14), new Set())
+  assert.equal(logs.filter((l) => /relation does not exist/.test(l)).length, 2)
   // the month spend: the database's plus the dry run's own
   await store.addNightSpend('2026-12-21', 0.25)
   assert.equal(await store.monthNewsSpendUsd(now), 1.25)
@@ -277,6 +295,33 @@ void test('the time-to-snowflake helper', () => {
   assert.equal(readOnlyDatabaseUrl(undefined), false)
 })
 
+void test('the read-only URL rule parses the query', async () => {
+  const ok = 'postgres://u:p@h:5433/eanhl?default_transaction_read_only=on'
+  assert.equal(readOnlyDatabaseUrl(ok), true)
+  assert.equal(readOnlyDatabaseUrl(`${ok}&sslmode=disable`), true)
+  // the text in the password, the path or another value is no read-only setting
+  assert.equal(
+    readOnlyDatabaseUrl('postgres://u:default_transaction_read_only=on@h:5433/eanhl'),
+    false,
+  )
+  assert.equal(
+    readOnlyDatabaseUrl('postgres://u:p@h/eanhl?x=default_transaction_read_only=on'),
+    false,
+  )
+  // a second value that is not `on` wins in some clients: refused
+  assert.equal(readOnlyDatabaseUrl(`${ok}&default_transaction_read_only=off`), false)
+  assert.equal(
+    readOnlyDatabaseUrl('postgres://u:p@h/eanhl?default_transaction_read_only=ON'),
+    false,
+  )
+  assert.equal(readOnlyDatabaseUrl('not a url default_transaction_read_only=on'), false)
+
+  // the session check after the pool opens: only `on` passes; a failed read is a refusal
+  assert.equal(await readOnlySession(() => Promise.resolve('on')), true)
+  assert.equal(await readOnlySession(() => Promise.resolve('off')), false)
+  assert.equal(await readOnlySession(() => Promise.reject(new Error('no db'))), false)
+})
+
 void test('the bounded read hides messages after the bound', async () => {
   const a = chel(new Date(T0.getTime() + 60_000), { id: RAY_BOT, bot: true }, 'first')
   const b = chel(new Date(T0.getTime() + 3_600_000), { id: RAY_BOT, bot: true }, 'second')
@@ -301,6 +346,39 @@ void test('the bounded read hides messages after the bound', async () => {
   // other paths pass as they are
   d.members = []
   assert.deepEqual(await f('/guilds/100000000000000000/members?limit=1000'), [])
+})
+
+// ─── The report file ─────────────────────────────────────────────────────────
+
+void test('the report file must be outside the repo', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'story-dryrun-'))
+  try {
+    const repo = join(tmp, 'repo')
+    const code = join(repo, 'apps', 'discord', 'src')
+    const outside = join(tmp, 'outside')
+    mkdirSync(code, { recursive: true })
+    mkdirSync(outside)
+    writeFileSync(join(repo, 'pnpm-workspace.yaml'), '')
+    symlinkSync(repo, join(outside, 'link'))
+
+    assert.equal(outPathProblem(join(outside, 'r.txt'), code, code), null)
+    assert.equal(outPathProblem('../outside/r.txt', repo, code), null)
+    // inside the repo: relative, absolute, absolute with `..`, through a symlink
+    assert.match(outPathProblem('r.txt', code, code) ?? '', /outside the repo/)
+    assert.match(outPathProblem(join(repo, 'r.txt'), outside, code) ?? '', /outside the repo/)
+    assert.match(
+      outPathProblem(`${outside}/../repo/apps/r.txt`, outside, code) ?? '',
+      /outside the repo/,
+    )
+    assert.match(
+      outPathProblem(join(outside, 'link', 'r.txt'), outside, code) ?? '',
+      /outside the repo/,
+    )
+    // a folder that is not there
+    assert.match(outPathProblem(join(outside, 'nope', 'r.txt'), outside, code) ?? '', /folder/)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
 })
 
 // ─── Known members ───────────────────────────────────────────────────────────
@@ -391,6 +469,9 @@ void test('the CLI uses the dry run replay and the GET-only fetch', () => {
   assert.match(src, /getOnlyFetch\(/)
   assert.match(src, /refuseDiscordWrites\(/)
   assert.match(src, /readOnlyDatabaseUrl\(/)
+  assert.match(src, /readOnlySession\(/)
+  assert.match(src, /SHOW transaction_read_only/)
+  assert.match(src, /outPathProblem\(/)
   // never the real editor run, the writing deps builder or a send
   assert.doesNotMatch(src, /runStoryEditor\(/)
   assert.doesNotMatch(src, /createStoryEditorDeps\(/)

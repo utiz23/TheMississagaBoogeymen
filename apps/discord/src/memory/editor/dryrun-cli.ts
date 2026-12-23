@@ -7,11 +7,13 @@
  *     --before 2026-12-23T00:00:00-07:00 --out /abs/path/outside/the/repo.txt [--step-min 30]
  *
  * `--after` / `--before`: an ISO time with its zone (Z or an offset; Edmonton is -07:00 in winter)
- * or a Discord message id. It replays the window: a pass every `--step-min` minutes (default 30),
+ * or a Discord message id. A `--before` message id is included (read up to and with it); an
+ * `--after` message id is not (read after it). It replays the window: a pass every `--step-min` minutes (default 30),
  * mode log, each pass with `now` = its time and reading only the messages up to it.
  *
  * Env (never read from .env here):
- * - DATABASE_URL: must contain `default_transaction_read_only=on`, else it does not start.
+ * - DATABASE_URL: its query must set `default_transaction_read_only=on` (every value `on`), and
+ *   after the pool opens `SHOW transaction_read_only` must answer `on`; else it does not start.
  * - PRESS_TOKEN_BARLOW: reads #chel, /users/@me and the guild members (GET only). The other
  *   PRESS_TOKEN_* only name the reporter bots (no request is made with them).
  * - STORY_FO_BOT_IDS (`ray=<id>,...`) or FO_TOKEN_*: the front-office bots (at least one).
@@ -23,8 +25,8 @@
  * The report goes to stdout and to `--out` (a file outside the repo: it holds summaries of the
  * members' chat). The editor's `[story]` log lines go to stderr.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import { botUserIdOfToken } from '../../press/addressed.ts'
@@ -34,8 +36,10 @@ import {
   formatReplay,
   getOnlyFetch,
   membersAtStart,
+  outPathProblem,
   parseBound,
   readOnlyDatabaseUrl,
+  readOnlySession,
   refuseDiscordWrites,
   replayStoryEditor,
   snowflakeAt,
@@ -72,20 +76,13 @@ if (before!.at.getTime() <= after!.at.getTime()) fail('--before must be after --
 let outPath: string | null = null
 if (outArg !== undefined) {
   const base = env['INIT_CWD'] ?? process.cwd()
-  outPath = isAbsolute(outArg) ? outArg : resolve(base, outArg)
-  let dir = dirname(fileURLToPath(import.meta.url))
-  for (;;) {
-    if (existsSync(join(dir, 'pnpm-workspace.yaml')) && `${outPath}`.startsWith(`${dir}${sep}`)) {
-      fail("--out must be outside the repo (the report holds summaries of the members' chat)")
-    }
-    const up = dirname(dir)
-    if (up === dir) break
-    dir = up
-  }
+  const problem = outPathProblem(outArg, base, dirname(fileURLToPath(import.meta.url)))
+  if (problem !== null) fail(problem)
+  outPath = resolve(base, outArg)
 }
 
 if (!readOnlyDatabaseUrl(env['DATABASE_URL'])) {
-  fail('DATABASE_URL must be set and contain default_transaction_read_only=on (read only)')
+  fail('DATABASE_URL must set default_transaction_read_only=on in its query (every value on)')
 }
 const barlow = must('PRESS_TOKEN_BARLOW')
 const guildId = must('PRESS_GUILD_ID')
@@ -134,6 +131,13 @@ const { default: Anthropic } = await import('@anthropic-ai/sdk')
 const { anthropicModelCall } = await import('../../news/writer.ts')
 const { fetchNewsFacts } = await import('../../news/web-client.ts')
 const q = await import('@eanhl/db/queries')
+// The URL rule is not enough: the session itself must be read only, or nothing runs.
+const { sql } = await import('@eanhl/db')
+const readOnly = await readOnlySession(async () => {
+  const rows = await sql`SHOW transaction_read_only`
+  return String((rows[0] as Record<string, unknown> | undefined)?.['transaction_read_only'] ?? '')
+})
+if (!readOnly) fail('the database session is not read only (SHOW transaction_read_only is not on)')
 const { createDbEditorStore } = await import('./db-store.ts')
 
 // The database reads (the dry run store keeps only the read methods of this store).
