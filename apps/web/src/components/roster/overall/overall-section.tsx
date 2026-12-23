@@ -3,10 +3,12 @@
 // The Overall section of the player page (spec 2026-12-21). It draws the stored profiles; it works
 // out no skill number.
 import { useState } from 'react'
+import Link from 'next/link'
 import {
   Activity,
   ArrowLeftRight,
   ChartNoAxesColumn,
+  CircleHelp,
   Gauge,
   MapPinned,
   Users,
@@ -101,6 +103,17 @@ export function OverallSection({
           </div>
         </>
       )}
+
+      <footer className="flex justify-end border-t border-border-subtle px-6 py-3">
+        <Link
+          href="/overall"
+          prefetch
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-fg-4 transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <CircleHelp size={15} aria-hidden />
+          How it works
+        </Link>
+      </footer>
     </section>
   )
 }
