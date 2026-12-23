@@ -90,17 +90,23 @@ void test('SQL is idempotent and destroys nothing', () => {
   )
 })
 
+// 0099 (story editor) widened four of these CHECKs: the latest list of each is in 0099.
+const sql0099 = readFileSync(
+  new URL('../../../migrations/0099_story_editor.sql', import.meta.url),
+  'utf8',
+)
+
 void test('SQL kind lists equal the vocabulary constants', () => {
-  for (const [col, values] of [
-    ['kind', MEMORY_EVENT_KINDS],
-    ['source', MEMORY_SOURCES],
-    ['trust', MEMORY_TRUST],
-    ['kind', STORYLINE_KINDS],
-    ['status', STORYLINE_STATUSES],
-    ['writer', MEMORY_WRITERS],
+  for (const [col, values, text] of [
+    ['kind', MEMORY_EVENT_KINDS, sql0099],
+    ['source', MEMORY_SOURCES, sql0099],
+    ['trust', MEMORY_TRUST, sql0099],
+    ['kind', STORYLINE_KINDS, sql0099],
+    ['status', STORYLINE_STATUSES, sqlText],
+    ['writer', MEMORY_WRITERS, sqlText],
   ] as const) {
     assert.ok(
-      sqlText.includes(`"${col}" IN (${list(values)})`),
+      text.includes(`"${col}" IN (${list(values)})`),
       `SQL lacks "${col}" IN (${list(values)})`,
     )
   }
