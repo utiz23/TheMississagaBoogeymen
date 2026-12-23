@@ -75,7 +75,8 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
 - 2026-12-23 02:32 task agent: branch `work/story-editor` and worktree made from `main` e29f56c5; install and db, ea-client builds OK. State = Running.
 - Ruling (Task 3): `load.ts` gets the destination from the writer (`game_article`, `night`, `week` = site; the rest = discord). Reason: the loader callers `news/store.ts` and `press/memory-db.ts` are not in "May edit".
 - 2026-12-23 02:52 Plan Task 1 done (278f187d, c09a77a4): 0099 (CHECKs of event kind, source, trust and storyline kind widened; tables `news_story_editor_state`, `news_story_drafts`), Drizzle tables, types, queries. Tests: news-story-editor 12/12, news-memory-schema 11/11, db test 501/501. PGlite: 99 files applied, 0 failures; 0099 run 2 OK; same shape after run 1 and run 2. Ruling: `news-memory-schema.test.ts` is the test file of `schema/news-memory.ts`, so it is in "May edit". Follow-up for the Lead: the Undo audit kind `memory_event_undo` is not in `PRESS_BOX_AUDIT_KINDS` (`schema/news-press-box.ts`, not in "May edit"); no CHECK, so it works. Review: approved.
-- Resume: plan Task 2 (pure rules).
+- 2026-12-23 03:14 Plan Task 2 done (f7b2c185, b913aa90): `editor/items.ts` (accept model items, the guards), `editor/facts.ts` (fact ends, played while out, new members, link proposals), `RETIRED_REPORTER_IDS` and no feud for a retired reporter. Tests: 31/31 editor, 188/188 memory. Review fix: a `games` fact now ends on the first night with a club game that ended after the post (the fact's own night can count; games before the post do not count); a junk item is dropped alone, never a throw. `detectNewMembers` has a 5th argument (title slug, title id, Chel role). Review: approved after 1 fix round.
+- Resume: plan Task 3 (storylines and writer assembly).
 
 ## Report (task agent fills when state = Verify)
 
