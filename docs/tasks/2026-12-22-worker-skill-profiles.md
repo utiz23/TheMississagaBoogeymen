@@ -1,6 +1,6 @@
 # Task: Overall section, part 1: the profiles (rules, table 0098, worker)
 
-- **State:** Merged 2026-12-22 12:34 (`81da8cbc`), not deployed
+- **State:** Deployed 2026-12-23 03:19 (0098, `worker`, profiles filled in)
 - **Lane:** Queries + Database + Worker
 - **Risk:** high (new migration, and code inside the ingestion pass)
 - **Slug:** skill-profiles (branch `work/skill-profiles`, worktree `.claude/worktrees/skill-profiles`)
@@ -79,6 +79,7 @@ decision is needed; a live write, deploy or anything irreversible comes next.
 - 2026-12-22 12:24 task agent: dry-run evidence from PGlite (invented title, below). Rebased on main `db2e9012`, all
   checks run again (Report; repo-wide `format:check` is red on old files only). State = Verify.
 - 2026-12-22 12:34 Lead5: 11 paths all in "May edit". Checks re-run green (db 501/501, profile 12/12, queries 13/13, worker skill 23/23, test:safety 73/73, typecheck db/worker/web/discord, prettier; prettier has no SQL parser for 0098). Verifier: pass with notes (four Review Focus cases belong to Part 1, not five; case 4 is plan Task 4). Step 6 on live, read-only tunnel (`default_transaction_read_only=on`): `skill-recompute --title nhl27 --dry-run` ranking = stored Overalls; every drop-down adds up (0 faults). Against `bd.json`: 10 parts had a row more than 1.0 off, because the mock-up rows did not add up (leftover up to -6.7) and 4 players have 5 more games; with the leftover spread in proportion, every row is within 0.60. Form against `form.json`: same games only for cam and Samich (the mock-up used UTC dates); their season and last-20 stats equal to 2 decimals; "before" differs by up to 0.17 from the mock-up, but equals the stored live `skill_overalls` row 20 games earlier for all 6 Form players (2 decimals), and the arrow equals the stored row 10 games earlier for all 7. Lead call: pass (the live tables are the stronger reference). Merged --ff-only. Resume: operator OK for the live steps: backup, 0098 (practice run, then real), `worker` (tag first), `skill-recompute --title nhl26` and `nhl27` (no new version; this writes the profiles).
+- 2026-12-23 03:20 Lead5: operator "deploy overall part 1 now" (12-23 03:15). No game in progress (last game 3558 ended 12-22 21:05). Backup `~/eanhl-backups/manual/eanhl-pre-0098-2026-12-23.dump` (31.2 MB, 116 table-data entries). HE `git pull` to `e29f56c5`. 0098 practice run in BEGIN … ROLLBACK: table inside, none after. Applied; `eanhl_app` has SELECT/INSERT/UPDATE/DELETE on `skill_profiles` (default privileges, as the file says). `worker` tagged `:rollback-he-2026-12-23-pre-profiles`, built, `up -d --no-deps`; first pass normal (EA 500 on opponent 7641, the known H1 case), restarts 0. `skill-recompute` (no new version): nhl26 version 1, 9 profiles, after game 2696; nhl27 version 2, 204 games, 1808 score rows, 195 Overall games, 8 profiles (fafafooey99: 8 games, no Overall yet), after game 3558 (the latest). 0 NaN/Infinity in `detail`. Rollback: retag `:rollback-he-2026-12-23-pre-profiles` as `:latest`, `up -d --no-deps worker`, then `DROP TABLE IF EXISTS "skill_profiles"`. Next: Part 2 (the page).
 
 ## Report (task agent fills when state = Verify)
 
