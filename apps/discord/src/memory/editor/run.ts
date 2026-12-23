@@ -61,7 +61,7 @@ import {
   type Beat,
   type ExtractContext,
 } from './extract.ts'
-import { readChelSince, type ReadDeps } from './read.ts'
+import { ownTextKey, readChelSince, type ReadDeps } from './read.ts'
 import { BEAT_MAX_CHARS, beatSheet, writeBeatText } from './write-beat.ts'
 
 export type EditorMode = 'off' | 'log' | 'on'
@@ -560,11 +560,20 @@ async function runLocked(
     return
   }
   const ownMessageIds = await store.listPostedMessageIds(STORY_OWN_POST_DAYS)
+  // the texts of posted drafts (and failed ones: a send with an unknown outcome may have posted),
+  // so an own post whose message id was not saved is still own
+  const ownSince = now.getTime() - STORY_OWN_POST_DAYS * DAY_MS
+  const ownTexts = new Set(
+    (await store.listDrafts({ statuses: ['posted', 'failed'] }))
+      .filter((d) => d.createdAt.getTime() >= ownSince)
+      .map((d) => ownTextKey(d.body)),
+  )
   const readDeps: ReadDeps = {
     fetchJson: deps.read.fetchJson,
     botIds: deps.read.botIds,
     memberByDiscordId: new Map(linked.map((l) => [l.discordUserId, l.playerId] as const)),
     ownMessageIds,
+    ownTexts,
   }
   let read: { messages: ChelMessage[]; lastId: string | null }
   try {

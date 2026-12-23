@@ -22,6 +22,7 @@ import {
   CHEL_ROLE,
   FAFA,
   FakeStore,
+  GORD_BOT,
   NIGHT,
   NOW,
   QUIET,
@@ -618,6 +619,28 @@ void test('a batch of own posts only makes no model call', async () => {
   assert.equal(m.reqs.length, 0)
   assert.equal(r.stopped, null)
   assert.equal(store.state.cursorMessageId, sid(2))
+})
+
+void test('an own post whose message id was not saved is still read as own (its text)', async () => {
+  const store = new FakeStore()
+  const d = discord()
+  const first = model([ANSWER])
+  await runStoryEditor(deps({ store, call: first.call }, d), AUTO)
+  assert.ok(store.drafts.length > 0)
+  // the post went out, but the save of its message id failed (posted, postedMessageId null)
+  const posted = store.drafts[0]!
+  posted.status = 'posted'
+  assert.equal(posted.postedMessageId, null)
+  // a failed send may have posted too
+  const failed = store.drafts[1]
+  if (failed !== undefined) failed.status = 'failed'
+  d.messages.push(raw(3, { id: GORD_BOT, bot: true }, `  ${posted.body}\n`))
+  if (failed !== undefined) d.messages.push(raw(4, { id: RAY_BOT, bot: true }, failed.body))
+  const second = model([ANSWER])
+  const r = await runStoryEditor(deps({ store, call: second.call }, d), AUTO)
+  assert.equal(second.extractCalls(), 0)
+  assert.equal(r.stopped, null)
+  assert.equal(store.state.cursorMessageId, sid(failed === undefined ? 3 : 4))
 })
 
 // ─── Cost (dry run 12-21/12-22) ──────────────────────────────────────────────

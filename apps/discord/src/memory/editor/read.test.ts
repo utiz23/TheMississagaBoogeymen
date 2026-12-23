@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { ReporterId } from '@eanhl/db/news'
-import { readChelSince, type ReadDeps } from './read.ts'
+import { ownTextKey, readChelSince, type ReadDeps } from './read.ts'
 
 const CHANNEL = '900'
 
@@ -192,4 +192,20 @@ void test('system and empty messages are skipped but move the cursor', async () 
     [sid(1)],
   )
   assert.equal(out.lastId, sid(3))
+})
+
+void test('a bot message with the text of a stored draft is own, even without its message id', async () => {
+  const body = 'Gord has notes on the suspension.'
+  const page = [
+    raw(1, GORD, `${body}\n`), // a reporter bot: own
+    raw(2, RAY, body), // a front-office bot: own
+    raw(3, MEMBER, body), // a member who quotes it: not own
+    raw(4, GORD, 'Another Gord line.'), // other text: not own
+  ]
+  const d = { ...deps(() => [...page].reverse()), ownTexts: new Set([ownTextKey(body)]) }
+  const r = await readChelSince(d, CHANNEL, null, 100)
+  assert.deepEqual(
+    r.messages.map((m) => m.own),
+    [true, true, false, false],
+  )
 })

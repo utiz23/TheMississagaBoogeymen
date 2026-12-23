@@ -17,6 +17,16 @@ export interface ReadDeps {
   }
   /** Discord message ids of the editor's own posts (`news_story_drafts.posted_message_id`). */
   ownMessageIds: ReadonlySet<string>
+  /**
+   * The texts of the editor's posted drafts (`ownTextKey`). A reporter or front-office bot message
+   * with one of these texts is own too: the save of its message id may have failed.
+   */
+  ownTexts?: ReadonlySet<string>
+}
+
+/** A post's text as the own-post check compares it: trimmed, runs of spaces as one. */
+export function ownTextKey(text: string): string {
+  return text.trim().replace(/\s+/g, ' ')
 }
 
 /** Discord gives at most 100 messages a request. */
@@ -142,7 +152,10 @@ function toChel(data: unknown, deps: ReadDeps): ChelMessage | null {
     fo,
     text,
     replyToId: type === 19 || type === 20 || type === 23 ? replyToId : null,
-    own: deps.ownMessageIds.has(id),
+    own:
+      deps.ownMessageIds.has(id) ||
+      ((authorKind === 'reporter' || authorKind === 'fo') &&
+        (deps.ownTexts?.has(ownTextKey(input.text)) ?? false)),
   }
 }
 
