@@ -36,6 +36,11 @@ export interface ModelCall {
      * `STORY_EDITOR_MODEL`). Absent or blank: the model the call was built with.
      */
     model?: string
+    /**
+     * This request's `max_tokens`, when it is not the default (`MAX_TOKENS`, 16000). Only a whole
+     * number above 0 counts; anything else is the default. A cut-off answer has `json` null.
+     */
+    maxTokens?: number
   }): Promise<{ json: unknown; refused: boolean; model: string; usage: Usage }>
 }
 
@@ -70,12 +75,15 @@ export const MAX_WRITES = 3
 
 /** `json` is null when the answer has no text block, was cut off, or is not JSON. */
 export function anthropicModelCall(client: Anthropic, model: string): ModelCall {
-  return async ({ system, user, schema, effort, model: own }) => {
+  return async ({ system, user, schema, effort, model: own, maxTokens }) => {
     let res
     try {
       res = await client.beta.messages.create({
         model: own?.trim() || model,
-        max_tokens: MAX_TOKENS,
+        max_tokens:
+          maxTokens !== undefined && Number.isInteger(maxTokens) && maxTokens > 0
+            ? maxTokens
+            : MAX_TOKENS,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],

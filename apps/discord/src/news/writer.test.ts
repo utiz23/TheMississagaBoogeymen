@@ -260,6 +260,26 @@ void test('anthropicModelCall sends the agreed request and reads the first text 
   for (const k of ['temperature', 'top_p', 'top_k', 'thinking']) assert.ok(!(k in b), k)
 })
 
+void test('anthropicModelCall: max_tokens is 16000 unless the request sets its own maxTokens', async () => {
+  const ok = () => ({
+    model: MODEL,
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: '{}' }],
+    usage: USAGE,
+  })
+  const { client, bodies } = fakeClient(ok)
+  const call = anthropicModelCall(client, MODEL)
+  await call(REQ)
+  await call({ ...REQ, maxTokens: 1800 })
+  // a value that is not a whole number above 0 is ignored: the default
+  for (const bad of [0, -5, 1.5, Number.NaN]) await call({ ...REQ, maxTokens: bad })
+  assert.deepEqual(
+    bodies.map((b) => b['max_tokens']),
+    [16000, 1800, 16000, 16000, 16000, 16000],
+  )
+  assert.ok(!('maxTokens' in bodies[1]!))
+})
+
 void test('anthropicModelCall: refusal, max_tokens, empty and non-JSON output', async () => {
   const mk = (stop_reason: string, content: unknown[]) =>
     fakeClient(() => ({ model: MODEL, stop_reason, content, usage: USAGE })).client
