@@ -98,6 +98,32 @@ export function storyEditorModels(env: Record<string, string | undefined>): {
  */
 export const STORY_TIME_BUDGET_MS = 90_000
 export const STORY_CALL_TIMEOUT_MS = 60_000
+/** The `max_tokens` of every model call (`anthropicModelCall`: `MAX_TOKENS` in news/writer.ts). */
+export const STORY_CALL_MAX_OUTPUT_TOKENS = 16_000
+/** A safe high count of a request's input tokens: one for every 2 characters, plus its frame. */
+const INPUT_CHARS_PER_TOKEN = 2
+const INPUT_FRAME_TOKENS = 1_000
+
+/**
+ * The highest possible cost of one model call in USD: `STORY_CALL_MAX_OUTPUT_TOKENS` at the
+ * model's output price, plus a safe high count of its input at the dearer of the input and
+ * cache-write prices. No model (the call's own) or an unknown one: the dearest row (`costUsd`).
+ */
+export function callCeilingUsd(req: Parameters<ModelCall>[0]): number {
+  const chars = req.system.length + req.user.length + JSON.stringify(req.schema).length
+  const input = Math.ceil(chars / INPUT_CHARS_PER_TOKEN) + INPUT_FRAME_TOKENS
+  const model = req.model?.trim() ?? ''
+  const asInput = costUsd(model, { input_tokens: input, output_tokens: 0 })
+  const asCacheWrite = costUsd(model, {
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_creation_input_tokens: input,
+  })
+  return (
+    Math.max(asInput, asCacheWrite) +
+    costUsd(model, { input_tokens: 0, output_tokens: STORY_CALL_MAX_OUTPUT_TOKENS })
+  )
+}
 /** Messages one run reads at most (4 batches); the rest wait for the next run. */
 export const STORY_READ_MAX = 4 * EXTRACT_BATCH_MAX
 /** The editor's own posts of this many days are read as context only. */
@@ -414,19 +440,37 @@ async function runLocked(
     }
     await deps.record(purpose, model, usage)
   }
+  // A timed-out call may still run and be billed: it counts at its highest possible cost, so the
+  // night total is never too low. (No usage row: its real usage is not known.)
+  const chargeTimeout = async (req: Parameters<ModelCall>[0]): Promise<void> => {
+    const usd = callCeilingUsd(req)
+    result.spentUsd += usd
+    nightSpend += usd
+    try {
+      nightSpend = await store.addNightSpend(night, usd)
+    } catch (err: unknown) {
+      log(`[story] night spend not stored (${cut(msg(err), 80)})`)
+    }
+    log(`[story] the timed-out call counts as $${usd.toFixed(4)} (its highest possible cost)`)
+  }
   // Every model call: none after the time budget, and each one raced against a timeout (a call
   // that times out counts as no answer).
   const call: ModelCall = async (req) => {
     if (timeUp()) throw new Error('story editor: time budget reached')
     let timer: ReturnType<typeof setTimeout> | undefined
+    let timedOut = false
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
+        timedOut = true
         log(`[story] a model call timed out after ${String(Math.round(timeoutMs / 1000))} s`)
         reject(new Error('story editor: model call timed out'))
       }, timeoutMs)
     })
     try {
       return await Promise.race([deps.call(req), timeout])
+    } catch (err: unknown) {
+      if (timedOut) await chargeTimeout(req)
+      throw err
     } finally {
       clearTimeout(timer)
     }

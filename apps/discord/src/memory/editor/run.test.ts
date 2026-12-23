@@ -4,8 +4,10 @@ import type { AbsenceInput, DeriveContext, LinkProposal, StoryDraft } from '@ean
 import { NewsRetryableError, type ModelCall } from '../../news/writer.ts'
 import { runMemoryPass, type MemoryStore } from '../pass.ts'
 import {
+  STORY_CALL_MAX_OUTPUT_TOKENS,
   STORY_NIGHT_LIMIT_USD,
   STORY_WRITE_RESERVE_USD,
+  callCeilingUsd,
   createEditorRunState,
   parseFoBotIds,
   runStoryEditor,
@@ -825,10 +827,63 @@ void test('an API or database error never skips a batch', async () => {
   assert.equal(store.state.cursorMessageId, null)
 })
 
-void test('a call that times out every time counts too', async () => {
+void test('a timed-out call adds its highest possible cost to the night spend', async () => {
   const store = new FakeStore()
   const hung: ModelCall = () => new Promise(() => undefined)
   const x = deps({ store, call: hung, callTimeoutMs: 10 })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, 'model')
+  // no model named: the dearest price (Opus 5.5), 16000 output tokens at $20 per 1M = $0.32, plus input
+  assert.equal(store.spendAdds.length, 1)
+  assert.ok(store.spendAdds[0]! > 0.32, String(store.spendAdds[0]))
+  assert.ok(store.spendAdds[0]! < 0.5, String(store.spendAdds[0]))
+  assert.equal(store.state.nightSpendUsd, store.spendAdds[0])
+  assert.equal(r.spentUsd, store.spendAdds[0])
+  assert.ok(x.logs.some((l) => /timed-out call counts as \$0\.3/.test(l)))
+
+  // a second time-out passes the limit on paper: the next run makes no call
+  await runStoryEditor(x, AUTO)
+  assert.ok(store.state.nightSpendUsd >= STORY_NIGHT_LIMIT_USD)
+  let calls = 0
+  const counted: ModelCall = (req) => {
+    calls++
+    return hung(req)
+  }
+  const r3 = await runStoryEditor({ ...x, call: counted }, AUTO)
+  assert.equal(calls, 0)
+  assert.equal(r3.stopped, 'night limit')
+})
+
+void test('the highest possible cost uses the max_tokens of the real model call', async () => {
+  const { readFileSync } = await import('node:fs')
+  const writer = readFileSync(new URL('../../news/writer.ts', import.meta.url), 'utf8')
+  assert.equal(
+    Number(/const MAX_TOKENS = ([\d_]+)/.exec(writer)?.[1]),
+    STORY_CALL_MAX_OUTPUT_TOKENS,
+  )
+  const req = {
+    purpose: 'write' as const,
+    system: 's'.repeat(400),
+    user: 'u'.repeat(600),
+    schema: {},
+    effort: 'low' as const,
+  }
+  // Haiku 5.5: output $0.50 per 1M, input at the cache-write price $0.125 per 1M
+  const haiku = callCeilingUsd({ ...req, model: 'claude-haiku-5-5' })
+  assert.ok(
+    Math.abs(haiku - (16_000 * 0.5 + (Math.ceil(1002 / 2) + 1000) * 0.125) / 1e6) < 1e-9,
+    String(haiku),
+  )
+  // an unknown or absent model: the dearest row (Opus 5.5)
+  assert.equal(callCeilingUsd(req), callCeilingUsd({ ...req, model: 'claude-opus-5-5' }))
+  assert.ok(callCeilingUsd(req) > 0.32)
+})
+
+void test('a call that times out every time counts too', async () => {
+  const store = new FakeStore()
+  const hung: ModelCall = () => new Promise(() => undefined)
+  // a cheap model, so three time-outs stay under the night limit
+  const x = deps({ store, call: hung, callTimeoutMs: 10, models: { extract: 'claude-haiku-5-5' } })
   for (let i = 0; i < 3; i++) await runStoryEditor(x, AUTO)
   assert.equal(store.state.cursorMessageId, sid(2))
 })
