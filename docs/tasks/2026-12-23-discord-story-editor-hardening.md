@@ -1,6 +1,6 @@
 # Task: Story editor hardening before the rollout (Verifier notes)
 
-- **State:** Verify (5 of 6 fixes done; fix 2 Blocked: it needs a Lead decision)
+- **State:** Verify
 - **Lane:** Discord (`apps/discord/src/memory/editor/`, `apps/discord/src/press-main.ts`) + Database (one list entry)
 - **Risk:** medium (code that will post in #chel; no migration, no live step)
 - **Slug:** story-editor-hardening (branch `work/story-editor-hardening`, worktree
@@ -40,7 +40,8 @@ Nothing visible. Six small fixes, so that the story editor fails safe when it go
   `packages/db/src/news/memory/**` (only if fix 5 or 6 lives there, and its tests), `packages/db/src/schema/news-press-box.ts`
   (one list entry), `packages/db/src/queries/news-story-editor.ts` (only if fix 5 needs a read), the tests that list the
   audit kinds (`packages/db/src/queries/__tests__/*press*`, `news-memory-schema.test.ts`), this task file
-- **Shared paths needed (Lead OK required):** none
+- **Shared paths needed (Lead OK required):** `apps/discord/src/news/writer.ts` (an optional per-request
+  `maxTokens`; Lead OK 2026-12-23)
 - **Must not touch:** everything else; no migration; `docker-compose.yml`; `.env*`
 
 ## Checks
@@ -79,51 +80,68 @@ or paid comes next.
   That is `apps/discord/src/news/writer.ts`, outside "May edit". `callCeilingUsd` (fix 3) is ready for the
   guard. Resume: the Lead decides (writer.ts in the paths, or accept the soft limit), then fix 2 is about
   20 lines in `run.ts` plus a test.
+- 2026-12-23 task agent: writer.ts: Lead OK. A request may set its own `maxTokens`; without one the call
+  is as before (16000, pinned by a test). Limits from the dry-run call lines (133 calls, numbers only; no
+  chat text read into git): largest output story read 972, beat text 882, review 401. Limits about 2x,
+  rounded up: 2000, 1800, 900. Fix 2 done with `callCeilingUsd`. Fix 3 now counts a timed-out call at its
+  own ceiling; the skip-count test is back on Opus.
 
 ## Report
 
-**Branch head:** see the last commit on `work/story-editor-hardening` (the Report commit). Fix commits:
-`590858ff` (1), `7579297f` (4), `128b1335` (6), `9df3da71` (5), `7e14db79` (3).
+**Branch head:** the last commit on `work/story-editor-hardening` (this Report). Fix commits: `590858ff`
+(1), `7579297f` (4), `128b1335` (6), `9df3da71` (5), `7e14db79` (3), `e6dc975c` (writer `maxTokens`), and
+the fix 2 commit after it.
 
 **The fixes:**
 
 1. **`press` does not stop if the cook wiring fails.** New `apps/discord/src/memory/editor/press-cook.ts`
    (`loadPressCook`): the lazy import of `db-store.ts` and `pressCookDeps` run in a try. A failure logs one
-   line (`[press] /gm cook is not set up: ...`) and gives no cook. `press-main.ts` calls it and starts the
-   router without `cook` then (`/gm cook` answers "not set up"). Nothing else in `press-main.ts` changed.
+   line (`[press] /gm cook is not set up: ...`) and gives no cook. `press-main.ts` calls it and then starts
+   the router without `cook` (`/gm cook` answers "not set up"). Nothing else in `press-main.ts` changed.
    Tests: `press cook wiring: a failed import or build logs one line and gives no cook`,
    `press cook wiring: the real module gives the cook deps, nothing logged` (`press-cook.test.ts`).
-2. **Night limit with the highest possible cost: Blocked** (see the Log). Not done.
-3. **A timed-out call counts.** `run.ts`: a call that times out adds `callCeilingUsd(req)` to the night
-   spend and the run's spend (16000 output tokens at the model's output price, plus the input at 1 token
-   per 2 characters + 1000, at the dearer of the input and cache-write prices; an unknown model is priced
-   as Opus). No usage row is written for it (its real usage is not known), so the monthly total does not
-   include it. Tests: `a timed-out call adds its highest possible cost to the night spend`,
+2. **The night limit and the write reserve hold.** `writer.ts`: optional `maxTokens` per request (Lead OK).
+   `run.ts`: the editor sets `STORY_MAX_TOKENS` = story read 2000, beat text 1800, review 900 (about 2x
+   the largest output seen in the dry runs: 972, 882, 401). No call starts when the night spend plus
+   `callCeilingUsd(req)` could pass $0.50. A beat text (and its rewrites) must fit under $0.30 (limit minus
+   reserve); its review may use the rest of the limit. A refused read stops the run (`night limit`), the
+   batch waits and it never counts as a bad answer. A refused beat text stops the run (`night reserve` or
+   `night limit`). On Opus a read's ceiling is about $0.13 and a beat text's about $0.11 (estimated from the dry-run input sizes). Tests (in
+   `run.test.ts`): `no call starts when its highest possible cost could pass the night limit`,
+   `no beat text starts when its highest possible cost could pass the write reserve`,
+   `no night passes $0.50, even when every call costs its most` (30 runs; every call costs exactly its
+   ceiling), `the editor sets max_tokens per call kind`, `an answer cut off at max_tokens is a bad answer,
+not a crash` (the real `anthropicModelCall` with a fake client: `stop_reason` max_tokens gives a bad
+   answer, the batch waits). `writer.test.ts`: `anthropicModelCall: max_tokens is 16000 unless the request
+sets its own maxTokens`. Changed test: `night limit stops the model call` (at $0.495 the read no longer
+   starts; before, it started and passed the limit).
+3. **A timed-out call counts.** It adds `callCeilingUsd(req)` (its own `maxTokens`) to the night spend and
+   the run's spend. No usage row is written (its real usage is not known), so the monthly total leaves it
+   out. Tests: `a timed-out call adds its highest possible cost to the night spend`,
    `the highest possible cost uses the max_tokens of the real model call` (it reads `MAX_TOKENS` from
-   writer.ts, so a change there fails the test). Changed test: `a call that times out every time counts
-too` now names Haiku, so its three time-outs stay under the night limit (on Opus, two time-outs end the
-   night).
+   writer.ts). `a call that times out every time counts too` runs on Opus again (3 time-outs fit).
 4. **Undo is a known audit kind.** `memory_event_undo` added to `PRESS_BOX_AUDIT_KINDS`. No test listed the
-   full set (they check single kinds). Test: `story editor: the undo audit kind is a known audit kind`
-   (`news-memory-schema.test.ts`).
+   full set. Test: `story editor: the undo audit kind is a known audit kind` (`news-memory-schema.test.ts`).
 5. **Own post without `posted_message_id`.** `read.ts`: a reporter or front-office bot message whose text
    (trimmed, spaces folded: `ownTextKey`) equals the body of a `posted` or `failed` draft of the last 14
-   days is own (context only, no items). `run.ts` reads those bodies with the existing `listDrafts`; no
-   new query. A member who quotes the text is still read. Tests: `a bot message with the text of a stored
-draft is own, even without its message id` (`read.test.ts`), `an own post whose message id was not
-saved is still read as own (its text)` (`run.test.ts`).
+   days is own (context only, no items). `run.ts` reads those bodies with the existing `listDrafts`. A
+   member who quotes the text is still read. Tests: `a bot message with the text of a stored draft is own,
+even without its message id` (`read.test.ts`), `an own post whose message id was not saved is still
+read as own (its text)` (`run.test.ts`).
 6. **No empty items.** `packages/db/src/news/memory/editor/items.ts`: an item (banter, claim or fact) whose
    summary is punctuation only or only a placeholder ("Placeholder removed", "[placeholder]", "N/A", "TBD",
    "(none)", "Removed.") is dropped (`empty summary: a placeholder`). A real summary that uses the word is
    kept. Test: `an empty or placeholder summary drops the item, for every kind` (`items.test.ts`).
 
-**Checks (all on the branch, no paid call, no dry run):**
+Each new test failed before its fix. For fix 2 and the new fix 3 tests this was checked by running them on
+the old `run.ts`: 9 failed, all passed after.
+
+**Checks (on the branch, no paid call, no dry run):**
 
 - `pnpm --filter @eanhl/db build`: pass. db typecheck: pass. db test: 501/501.
 - Dist tests by name: `news-memory-schema` 12/12, `news-story-editor` 22/22, `news/memory/editor/items`
-  14/14 (the db test script does not run it), `actions` 15/15, `facts` 18/18; every `press-*` file passes
-  (8, 17, 11, 13, 16, 15, 3).
-- `@eanhl/discord` typecheck: pass. test: 2513/2513.
+  14/14 (the db test script does not run it), `actions` 15/15, `facts` 18/18; every `press-*` file passes.
+- `@eanhl/discord` typecheck: pass. test: 2519/2519.
 - web typecheck: pass.
 - Prettier on every changed file: clean.
-- Paths: every changed file is in "May edit". Main had no new commits, so no rebase was needed.
+- Paths: every changed file is in "May edit" or is `writer.ts` (Lead OK). Main had no new commits.
