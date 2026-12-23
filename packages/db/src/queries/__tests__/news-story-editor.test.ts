@@ -452,3 +452,159 @@ void test('0099 form: transaction, lock timeout, apply and rollback; idempotent;
   assert.doesNotMatch(codeOnly, /\bDELETE\b|\bTRUNCATE\b|DROP TABLE|DROP COLUMN|\bUPDATE\b/i)
   assert.doesNotMatch(codeOnly, /\bGRANT\b/, 'the 0094 default privileges cover new tables')
 })
+
+// ─── Task 6: the run's reads and writes ──────────────────────────────────────
+
+void test('the run lock is a transaction try-lock; a second run does not wait', async () => {
+  const { text, params } = render(q.editorRunLockSql())
+  assert.equal(text, 'select pg_try_advisory_xact_lock($1) as ok')
+  assert.deepEqual(params, [q.STORY_EDITOR_LOCK_KEY])
+
+  let ran = 0
+  const free = fakeConn([[{ ok: true }]])
+  assert.deepEqual(
+    await q.withEditorRunLock(async () => {
+      ran++
+      return 7
+    }, free.conn),
+    { ran: true, value: 7 },
+  )
+  assert.equal(free.calls[0]?.method, 'transaction')
+  assert.equal(free.calls[1]?.method, 'execute')
+
+  const busy = fakeConn([[{ ok: false }]])
+  assert.deepEqual(
+    await q.withEditorRunLock(async () => {
+      ran++
+      return 8
+    }, busy.conn),
+    { ran: false },
+  )
+  assert.equal(ran, 1, 'a busy lock never runs the work')
+
+  // PGlite's execute shape ({ rows }) works too
+  const pglite = fakeConn([{ rows: [{ ok: true }] } as unknown as unknown[]])
+  assert.deepEqual(await q.withEditorRunLock(async () => 1, pglite.conn), { ran: true, value: 1 })
+})
+
+void test('night spend is added in SQL and starts again on a new night', async () => {
+  const { text, params } = sqlOf(q.addEditorNightSpendQuery(db, '2026-12-22', 0.0123))
+  assert.ok(text.startsWith('insert into "news_story_editor_state"'), text)
+  assert.ok(text.includes('on conflict ("id") do update set'), text)
+  assert.ok(text.includes('case when "news_story_editor_state"."night_key" = $'), text)
+  assert.ok(text.includes('"news_story_editor_state"."night_spend_usd" + $'), text)
+  assert.ok(text.includes('returning "night_spend_usd"'), text)
+  assert.ok(params.includes('2026-12-22'))
+  assert.ok(params.includes('0.0123'))
+
+  const fake = fakeConn([[{ spend: '0.4100' }]])
+  assert.equal(await q.addEditorNightSpend('2026-12-22', 0.0123, fake.conn), 0.41)
+  const empty = untouchable()
+  await assert.rejects(q.addEditorNightSpend('2026-12-22', -1, empty.conn), /spend/)
+  await assert.rejects(q.addEditorNightSpend('22-12', 1, empty.conn), /night/)
+  assert.deepEqual(empty.calls, [])
+})
+
+void test('updateEditorState writes only the given columns', async () => {
+  const { text } = sqlOf(q.updateEditorStateQuery(db, { cursorMessageId: '99' }))
+  assert.ok(text.startsWith('insert into "news_story_editor_state"'))
+  assert.ok(text.includes('"cursor_message_id" = $'), text)
+  assert.ok(!text.includes('"night_spend_usd" ='), 'the spend is never overwritten')
+  assert.ok(!text.includes('"known_member_ids" ='), text)
+  const both = sqlOf(
+    q.updateEditorStateQuery(db, { knownMemberIds: [3, 4], linkProposals: [] }),
+  ).text
+  assert.ok(both.includes('"known_member_ids" = $') && both.includes('"link_proposals" = $'))
+  assert.ok(!both.includes('"cursor_message_id" = $'))
+  const empty = untouchable()
+  await assert.rejects(q.updateEditorState({ knownMemberIds: [0] }, empty.conn), /known member/)
+  await q.updateEditorState({}, empty.conn)
+  assert.deepEqual(empty.calls, [], 'an empty patch writes nothing')
+})
+
+void test('closeStoryFact ends a story fact and never moves an end later', async () => {
+  const at = new Date('2026-12-23T13:00:00Z')
+  const { text, params } = sqlOf(q.closeStoryFactQuery(db, 4, at))
+  assert.ok(text.startsWith('update "news_memory_events" set "expires_at" = $'), text)
+  assert.ok(text.includes('"news_memory_events"."id" = $'))
+  assert.ok(text.includes('"news_memory_events"."kind" = $'))
+  assert.ok(
+    text.includes(
+      '("news_memory_events"."expires_at" is null or "news_memory_events"."expires_at" > $',
+    ),
+    text,
+  )
+  assert.ok(params.includes('story_fact'))
+  assert.equal(await q.closeStoryFact(4, at, fakeConn([[]]).conn), false)
+  assert.equal(await q.closeStoryFact(4, at, fakeConn([[{ id: 4 }]]).conn), true)
+})
+
+void test('addStoryFactSource writes the data and the expiry of an open story fact', async () => {
+  const exp = new Date('2027-01-21T00:00:00Z')
+  const { text, params } = sqlOf(
+    q.addStoryFactSourceQuery(
+      db,
+      4,
+      { sources: ['a', 'b'] },
+      exp,
+      new Date('2026-12-22T00:00:00Z'),
+    ),
+  )
+  assert.ok(text.startsWith('update "news_memory_events" set "data" = $1, "expires_at" = $2'), text)
+  assert.ok(text.includes('"news_memory_events"."kind" = $'))
+  assert.ok(text.includes('"news_memory_events"."expires_at" is null or'), text)
+  assert.ok(params.includes('story_fact'))
+  const fake = fakeConn([[{ id: 4 }]])
+  assert.equal(await q.addStoryFactSource(4, { sources: ['a'] }, null, new Date(), fake.conn), true)
+})
+
+void test('club games: the active title, counted games, each lineup', () => {
+  const since = new Date('2026-12-20T00:00:00Z')
+  const now = new Date('2026-12-23T00:00:00Z')
+  const { text, params } = sqlOf(q.listClubGamesQuery(db, since, now))
+  assert.ok(text.includes('from "matches" left join "player_match_stats"'), text)
+  assert.ok(
+    text.includes('"matches"."game_title_id" = (select g.id from game_titles g where g.is_active'),
+    text,
+  )
+  assert.ok(text.includes('"matches"."result" <> $'), text)
+  assert.ok(text.includes('"matches"."played_at" >= $'))
+  assert.ok(text.includes('"matches"."played_at" <= $'))
+  assert.ok(params.includes('DNF'))
+})
+
+void test('gameNightsOf groups games by night; a night ends at 06:00 Edmonton', () => {
+  const nights = q.gameNightsOf([
+    // 12-21 19:16 and 20:19 Edmonton, then 12-22 19:00
+    { matchId: 1, playedAt: new Date('2026-12-22T02:16:00Z'), playerId: 5 },
+    { matchId: 1, playedAt: new Date('2026-12-22T02:16:00Z'), playerId: 9 },
+    { matchId: 2, playedAt: new Date('2026-12-22T03:19:00Z'), playerId: 9 },
+    { matchId: 3, playedAt: new Date('2026-12-23T02:00:00Z'), playerId: null },
+  ])
+  assert.deepEqual(
+    nights.map((n) => [n.night, n.endedAt.toISOString(), n.games.length, [...n.lineup].sort()]),
+    [
+      ['2026-12-21', '2026-12-22T13:00:00.000Z', 2, [5, 9]],
+      ['2026-12-22', '2026-12-23T13:00:00.000Z', 1, []],
+    ],
+  )
+  assert.deepEqual([...(nights[0]?.games[0]?.lineup ?? [])].sort(), [5, 9])
+  assert.equal(nights[0]?.games[1]?.endedAt.toISOString(), '2026-12-22T03:19:00.000Z')
+})
+
+void test('title members: the active title, no AI goalie', () => {
+  const { text } = sqlOf(q.listTitleMembersQuery(db))
+  assert.ok(text.includes('from "ea_member_season_stats"'), text)
+  assert.ok(text.includes('inner join "game_titles"'), text)
+  assert.ok(text.includes('"game_titles"."is_active"'), text)
+  assert.ok(text.includes('"players"."ai_goalie_side" is null'), text)
+})
+
+void test('linked Discord users: players with a Discord id', async () => {
+  const { text } = sqlOf(q.listLinkedDiscordUsersQuery(db))
+  assert.ok(text.includes('"players"."discord_user_id" is not null'), text)
+  const fake = fakeConn([[{ playerId: '3', discordUserId: '123456789012345678' }]])
+  assert.deepEqual(await q.listLinkedDiscordUsers(fake.conn), [
+    { playerId: 3, discordUserId: '123456789012345678' },
+  ])
+})

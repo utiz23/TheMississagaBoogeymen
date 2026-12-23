@@ -155,6 +155,25 @@ export interface MemoryEvent extends MemoryEventDraft {
   id: number
 }
 
+/** One editor post (made or wanted) and its post log row (`news_story_drafts`). */
+export interface StoryDraft {
+  id: number
+  night: string
+  origin: DraftOrigin
+  status: DraftStatus
+  author: DraftAuthor
+  body: string
+  replyToMessageId: string | null
+  groupKey: string | null
+  factToSave: MemoryEventDraft | null
+  why: string
+  dmMessageId: string | null
+  postedMessageId: string | null
+  createdAt: Date
+}
+
+export type NewStoryDraft = Omit<StoryDraft, 'id' | 'createdAt' | 'dmMessageId' | 'postedMessageId'>
+
 export interface StorylineDraft {
   dedupeKey: string
   kind: StorylineKind

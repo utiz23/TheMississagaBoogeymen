@@ -1,7 +1,23 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { db } from '../client.js'
 import { nightKey } from '../news/keys.js'
+import { addNightDays, edmontonWallToUtc } from '../news/memory/dates.js'
+import type { GameNight } from '../news/memory/editor/facts.js'
 import type {
   DraftAuthor,
   DraftOrigin,
@@ -11,12 +27,20 @@ import type {
   MemoryEvent,
   MemoryEventDraft,
   MemoryEventKind,
+  NewStoryDraft,
+  StoryDraft,
 } from '../news/memory/types.js'
 import type { ReporterId } from '../news/reporters.js'
 import {
+  eaMemberSeasonStats,
+  gameTitles,
+  matches,
   newsMemoryEvents,
   newsStoryDrafts,
   newsStoryEditorState,
+  playerMatchStats,
+  playerProfiles,
+  players,
   type NewsMemoryEventRow,
 } from '../schema/index.js'
 
@@ -140,23 +164,7 @@ export async function saveEditorState(s: EditorState, conn: StoryEditorDb = db):
 
 // ── Drafts and the post log ──────────────────────────────────────────────────
 
-export interface StoryDraft {
-  id: number
-  night: string
-  origin: DraftOrigin
-  status: DraftStatus
-  author: DraftAuthor
-  body: string
-  replyToMessageId: string | null
-  groupKey: string | null
-  factToSave: MemoryEventDraft | null
-  why: string
-  dmMessageId: string | null
-  postedMessageId: string | null
-  createdAt: Date
-}
-
-export type NewStoryDraft = Omit<StoryDraft, 'id' | 'createdAt' | 'dmMessageId' | 'postedMessageId'>
+export type { StoryDraft, NewStoryDraft }
 
 /** The CHECK limits of `news_story_drafts`. */
 export const STORY_DRAFT_LIMITS = { bodyChars: 2000, whyChars: 300 } as const
@@ -481,4 +489,318 @@ export async function listEditorItems(
     importance: Math.min(5, Math.max(1, Math.round(r.importance))) as 1 | 2 | 3 | 4 | 5,
     expiresAt: r.expiresAt === null ? null : new Date(r.expiresAt),
   }))
+}
+
+// ── The run (plan Task 6) ────────────────────────────────────────────────────
+
+/** The advisory lock key of an editor run (any fixed int8; "story editor" in a number). */
+export const STORY_EDITOR_LOCK_KEY = 7_204_250_099
+
+export function editorRunLockSql() {
+  return sql`select pg_try_advisory_xact_lock(${STORY_EDITOR_LOCK_KEY}) as ok`
+}
+
+/** The rows of an `execute`: postgres-js gives an array, PGlite `{ rows }`. */
+function rowsOf(res: unknown): Record<string, unknown>[] {
+  if (Array.isArray(res)) return res as Record<string, unknown>[]
+  const rows = (res as { rows?: unknown } | null)?.rows
+  return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []
+}
+
+/**
+ * Runs `fn` while this connection holds the editor's run lock: one editor run at a time over every
+ * service (the 30-minute pass, the after-game pass, `/gm cook` in the press service). The lock is
+ * transaction-level and is taken with a try: a second run does not wait, it gets `{ ran: false }`.
+ * The lock ends with the transaction (also on a throw or a lost connection). `fn` does its own
+ * writes on other connections; the transaction only holds the lock and writes nothing.
+ */
+export async function withEditorRunLock<T>(
+  fn: () => Promise<T>,
+  conn: StoryEditorDb = db,
+): Promise<{ ran: true; value: T } | { ran: false }> {
+  return conn.transaction(async (tx) => {
+    const ok = rowsOf(await tx.execute(editorRunLockSql()))[0]?.['ok']
+    if (ok !== true && ok !== 't') return { ran: false as const }
+    return { ran: true as const, value: await fn() }
+  })
+}
+
+export function addEditorNightSpendQuery(conn: StoryEditorDb, night: string, usd: number) {
+  const t = newsStoryEditorState
+  const col = (c: string) => sql`${sql.identifier('news_story_editor_state')}.${sql.identifier(c)}`
+  const add = usd.toFixed(4)
+  return conn
+    .insert(t)
+    .values({ id: 1, nightKey: night, nightSpendUsd: add })
+    .onConflictDoUpdate({
+      target: t.id,
+      set: {
+        nightSpendUsd: sql`case when ${col('night_key')} = ${night} then least(${col('night_spend_usd')} + ${add}::numeric, ${SPEND_MAX}) else ${add}::numeric end`,
+        nightKey: night,
+        updatedAt: sql`now()`,
+      },
+    })
+    .returning({ spend: t.nightSpendUsd })
+}
+
+/**
+ * Adds `usd` to the night's editor spend in one statement and returns the new total. A new night
+ * starts again from 0. Two runs that add at the same time both count (no read-then-write).
+ */
+export async function addEditorNightSpend(
+  night: string,
+  usd: number,
+  conn: StoryEditorDb = db,
+): Promise<number> {
+  if (!NIGHT_RE.test(night)) throw new Error(`story editor: bad night key "${night}"`)
+  if (!Number.isFinite(usd) || usd < 0 || usd > SPEND_MAX) {
+    throw new Error(`story editor: bad spend ${String(usd)}`)
+  }
+  const rows = (await addEditorNightSpendQuery(conn, night, usd)) as { spend: string | number }[]
+  return rows[0] === undefined ? usd : num(rows[0].spend)
+}
+
+export type EditorStatePatch = Partial<
+  Pick<EditorState, 'cursorMessageId' | 'knownMemberIds' | 'linkProposals'>
+>
+
+export function updateEditorStateQuery(conn: StoryEditorDb, patch: EditorStatePatch) {
+  const set = {
+    ...(patch.cursorMessageId === undefined ? {} : { cursorMessageId: patch.cursorMessageId }),
+    ...(patch.knownMemberIds === undefined ? {} : { knownMemberIds: patch.knownMemberIds }),
+    ...(patch.linkProposals === undefined ? {} : { linkProposals: patch.linkProposals }),
+    updatedAt: sql`now()`,
+  }
+  return conn
+    .insert(newsStoryEditorState)
+    .values({ id: 1, ...set })
+    .onConflictDoUpdate({ target: newsStoryEditorState.id, set })
+}
+
+/**
+ * Writes only the given columns of the state row (the night spend is never touched here; it has
+ * its own add). An empty patch writes nothing.
+ */
+export async function updateEditorState(
+  patch: EditorStatePatch,
+  conn: StoryEditorDb = db,
+): Promise<void> {
+  if (
+    patch.cursorMessageId === undefined &&
+    patch.knownMemberIds === undefined &&
+    patch.linkProposals === undefined
+  ) {
+    return
+  }
+  if (patch.knownMemberIds?.some((id) => !Number.isInteger(id) || id <= 0)) {
+    throw new Error('story editor state: known member ids must be positive integers')
+  }
+  await updateEditorStateQuery(conn, patch)
+}
+
+export function closeStoryFactQuery(conn: StoryEditorDb, eventId: number, endAt: Date) {
+  const t = newsMemoryEvents
+  return conn
+    .update(t)
+    .set({ expiresAt: endAt })
+    .where(
+      and(
+        eq(t.id, eventId),
+        eq(t.kind, 'story_fact'),
+        or(isNull(t.expiresAt), gt(t.expiresAt, endAt)),
+      ),
+    )
+    .returning({ id: t.id })
+}
+
+/**
+ * A story fact has ended (its end was reached, or a newer fact lifted it): `expires_at = endAt`,
+ * so its lore storyline resolves on the pass. An end that is already earlier is kept (never later).
+ */
+export async function closeStoryFact(
+  eventId: number,
+  endAt: Date,
+  conn: StoryEditorDb = db,
+): Promise<boolean> {
+  const rows = (await closeStoryFactQuery(conn, eventId, endAt)) as unknown[]
+  return rows.length > 0
+}
+
+export function addStoryFactSourceQuery(
+  conn: StoryEditorDb,
+  eventId: number,
+  data: Record<string, unknown>,
+  expiresAt: Date | null,
+  now: Date,
+) {
+  const t = newsMemoryEvents
+  return conn
+    .update(t)
+    .set({ data, expiresAt })
+    .where(
+      and(
+        eq(t.id, eventId),
+        eq(t.kind, 'story_fact'),
+        or(isNull(t.expiresAt), gt(t.expiresAt, now)),
+      ),
+    )
+    .returning({ id: t.id })
+}
+
+/**
+ * A repeat of an open story fact: the new `data` (sources) and `expiresAt` of `applyAddedSource`.
+ * Only a story fact that is still open at `now` changes.
+ */
+export async function addStoryFactSource(
+  eventId: number,
+  data: Record<string, unknown>,
+  expiresAt: Date | null,
+  now: Date,
+  conn: StoryEditorDb = db,
+): Promise<boolean> {
+  const rows = (await addStoryFactSourceQuery(conn, eventId, data, expiresAt, now)) as unknown[]
+  return rows.length > 0
+}
+
+/** The active title: the newest title flagged `is_active` (as `activeTitleSql`). */
+const ACTIVE_TITLE = sql`(select g.id from game_titles g where g.is_active order by g.release_order desc nulls last, g.id desc limit 1)`
+
+export function listClubGamesQuery(conn: StoryEditorDb, since: Date, now: Date) {
+  return conn
+    .select({
+      matchId: matches.id,
+      playedAt: matches.playedAt,
+      playerId: playerMatchStats.playerId,
+    })
+    .from(matches)
+    .leftJoin(playerMatchStats, eq(playerMatchStats.matchId, matches.id))
+    .where(
+      and(
+        eq(matches.gameTitleId, ACTIVE_TITLE),
+        ne(matches.result, 'DNF'),
+        gte(matches.playedAt, since),
+        lte(matches.playedAt, now),
+      ),
+    )
+    .orderBy(asc(matches.playedAt), asc(matches.id))
+}
+
+/**
+ * Club games as nights (pure). A game's night is `nightKey(played_at)` (played_at = the game's
+ * END). A night ends at 06:00 Edmonton after it. Nights come oldest first; only nights with games.
+ */
+export function gameNightsOf(
+  rows: readonly { matchId: number; playedAt: Date; playerId: number | null }[],
+): GameNight[] {
+  const byNight = new Map<string, Map<number, { endedAt: Date; lineup: Set<number> }>>()
+  for (const r of rows) {
+    const night = nightKey(r.playedAt)
+    const games = byNight.get(night) ?? new Map<number, { endedAt: Date; lineup: Set<number> }>()
+    const g = games.get(r.matchId) ?? { endedAt: r.playedAt, lineup: new Set<number>() }
+    if (r.playerId !== null) g.lineup.add(r.playerId)
+    games.set(r.matchId, g)
+    byNight.set(night, games)
+  }
+  return [...byNight.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([night, games]) => {
+      const list = [...games.values()].sort((a, b) => a.endedAt.getTime() - b.endedAt.getTime())
+      return {
+        night,
+        endedAt: edmontonWallToUtc(addNightDays(night, 1), 6),
+        lineup: new Set(list.flatMap((g) => [...g.lineup])),
+        games: list,
+      }
+    })
+}
+
+/** The active title's counted club games from `since` to `now`, as nights with each game's lineup. */
+export async function listClubNights(
+  since: Date,
+  now: Date,
+  conn: StoryEditorDb = db,
+): Promise<GameNight[]> {
+  const rows = (await listClubGamesQuery(conn, since, now)) as {
+    matchId: number | string
+    playedAt: Date | string
+    playerId: number | string | null
+  }[]
+  return gameNightsOf(
+    rows.map((r) => ({
+      matchId: num(r.matchId),
+      playedAt: new Date(r.playedAt),
+      playerId: r.playerId === null ? null : num(r.playerId),
+    })),
+  )
+}
+
+export function listTitleMembersQuery(conn: StoryEditorDb) {
+  return conn
+    .selectDistinct({
+      gameTitleId: gameTitles.id,
+      titleSlug: gameTitles.slug,
+      playerId: eaMemberSeasonStats.playerId,
+      gamertag: players.gamertag,
+      name: sql<string>`coalesce(nullif(btrim(${playerProfiles.playerName}), ''), ${players.gamertag})`,
+    })
+    .from(eaMemberSeasonStats)
+    .innerJoin(gameTitles, eq(gameTitles.id, eaMemberSeasonStats.gameTitleId))
+    .innerJoin(players, eq(players.id, eaMemberSeasonStats.playerId))
+    .leftJoin(playerProfiles, eq(playerProfiles.playerId, players.id))
+    .where(
+      and(
+        eq(gameTitles.isActive, true),
+        eq(gameTitles.id, ACTIVE_TITLE),
+        isNull(players.aiGoalieSide),
+      ),
+    )
+}
+
+export interface TitleMembers {
+  gameTitleId: number
+  titleSlug: string
+  members: { playerId: number; gamertag: string; name: string }[]
+}
+
+/** The active title's EA member list (`ea_member_season_stats`); null with no active title or no member. */
+export async function listTitleMembers(conn: StoryEditorDb = db): Promise<TitleMembers | null> {
+  const rows = (await listTitleMembersQuery(conn)) as {
+    gameTitleId: number | string
+    titleSlug: string
+    playerId: number | string
+    gamertag: string
+    name: string
+  }[]
+  const first = rows[0]
+  if (first === undefined) return null
+  const seen = new Set<number>()
+  const members: TitleMembers['members'] = []
+  for (const r of rows) {
+    const id = num(r.playerId)
+    if (seen.has(id)) continue
+    seen.add(id)
+    members.push({ playerId: id, gamertag: r.gamertag, name: r.name })
+  }
+  members.sort((a, b) => a.playerId - b.playerId)
+  return { gameTitleId: num(first.gameTitleId), titleSlug: first.titleSlug, members }
+}
+
+export function listLinkedDiscordUsersQuery(conn: StoryEditorDb) {
+  return conn
+    .select({ playerId: players.id, discordUserId: players.discordUserId })
+    .from(players)
+    .where(isNotNull(players.discordUserId))
+}
+
+/** Every player linked to a Discord user (read only; the editor never writes a link). */
+export async function listLinkedDiscordUsers(
+  conn: StoryEditorDb = db,
+): Promise<{ playerId: number; discordUserId: string }[]> {
+  const rows = (await listLinkedDiscordUsersQuery(conn)) as {
+    playerId: number | string
+    discordUserId: string | null
+  }[]
+  return rows.flatMap((r) =>
+    r.discordUserId === null ? [] : [{ playerId: num(r.playerId), discordUserId: r.discordUserId }],
+  )
 }
