@@ -1,6 +1,6 @@
 # Task: "How the Overall works" page
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Web (a new page; one link in the Overall section)
 - **Risk:** low (a static text page; no database change)
 - **Slug:** overall-how-it-works (branch `work/overall-how-it-works`, worktree `.claude/worktrees/overall-how-it-works`)
@@ -67,3 +67,5 @@ changes the meaning, or anything live or irreversible comes next.
 
 - 2026-12-23 Lead5: task written from design point 5 (operator 2026-12-19). The section's footer link is hidden until this
   page exists. Resume: a task agent takes it.
+- 2026-12-23 task agent: State Running. Worktree `.claude/worktrees/overall-how-it-works`, branch
+  `work/overall-how-it-works` from `e372a264`. Resume: read recipe.ts and the two designs, then write the page.
