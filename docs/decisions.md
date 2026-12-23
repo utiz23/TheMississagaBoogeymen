@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-22 23:43** (Lead5). All tasks: `docs/board.md`.
+Last update: **2026-12-22 23:45** (Lead5). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -66,6 +66,7 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-22 23:45 · "yes, cap it at 3 a night" → story editor actions: reporter wires/replies and a new-member welcome (Ray + one wire) post by themselves; anything with story consequences (fine, longer suspension, send-down, captaincy) is drafted and waits for your tap; banter goes to memory only. At most 3 editor-started posts a night.
 - 2026-12-22 23:43 · "yes, save facts at once with the guards" → the story editor saves story facts at once (no tap), each with a "why" line and its source message; unsure lines are saved as banter; a nightly list in the Press Box with one-click undo; facts end on their end date.
 - 2026-12-22 23:06 · "All of #chel interaction, relax rules on quoting crude language" → storyline design (an AI story editor): it reads every #chel message, players included; crude language may be quoted. Design in progress. Also "expire joeys event" → done 22:56; his stale absence storyline closed 23:04.
 - 2026-12-22 · "Deploy press now" → the Mercer reply fix runs in `press`, not `discord` (Lead4's task named the wrong service). `press` deployed 00:30 (rollback `:rollback-he-2026-12-22-pre-wire-scope`); `discord` was also rebuilt at 23:37 as approved (harmless). First proof: next game night.
