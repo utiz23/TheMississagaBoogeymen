@@ -133,7 +133,8 @@ export function namesPlayer(text: string, name: string): boolean {
 /** True when the draft is about, or names, a "Leave me out" player. */
 export function draftLeavesOut(d: StoryDraft, out: LeftOut): boolean {
   if (d.factToSave?.subjectPlayerIds.some((id) => out.ids.has(id)) === true) return true
-  return out.names.some((n) => namesPlayer(d.body, n))
+  // The why is printed in Ray's DM, so it counts too.
+  return out.names.some((n) => namesPlayer(d.body, n) || namesPlayer(d.why, n))
 }
 
 /** The message body of a draft: no pings; a reply adds the reference and `replied_user: false`. */

@@ -248,7 +248,11 @@ export async function loadStoryEditor(
       .map((d) => draftView(d, outIds, namesOut))
       .sort(newestFirst)
 
-    const proposals = state.linkProposals.map((p): ProposalRow => {
+    // A player may opt out after the proposal was made: check again here.
+    const shown = state.linkProposals.filter(
+      (p) => !outIds.has(p.playerId) && !namesOut(p.discordName),
+    )
+    const proposals = shown.map((p): ProposalRow => {
       const at = new Date(p.at)
       return {
         playerId: p.playerId,

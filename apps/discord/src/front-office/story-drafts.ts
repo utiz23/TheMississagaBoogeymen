@@ -30,6 +30,7 @@ import {
   type LeftOut,
   type StoryMessage,
 } from '../memory/editor/post-reporter.ts'
+import type { EditorMode } from '../memory/editor/run.ts'
 import type { FoBotId } from './config.ts'
 import type { FoCtx, FoReply, FoRoute } from './gateway.ts'
 
@@ -38,6 +39,9 @@ export const STORY_EXPIRED_TEXT = 'This draft has expired. Nothing was posted.'
 export const STORY_GONE_TEXT = 'This draft was already handled.'
 export const STORY_APPROVED_TEXT = 'Approved. It posts in the next few minutes.'
 export const STORY_SKIPPED_TEXT = 'Skipped. Nothing was posted.'
+export const STORY_EDITOR_OFF_TEXT =
+  'The story editor is off or in log mode. Nothing changed and nothing posts.'
+export const STORY_TRIAL_TEXT = 'The front office is in trial mode. Nothing changed.'
 
 /** A DM id that marks "a DM was tried and failed": never tried again. */
 export const DM_FAILED = 'failed'
@@ -108,6 +112,8 @@ export function storyDmText(d: StoryDraft): string {
 }
 
 export interface FoStoryPassDeps extends DraftPostDeps {
+  /** False in FO_MODE trial: front-office drafts are not posted or marked (no fact is saved). */
+  foLive: boolean
   /** Post as a front-office bot in the front-office channel; returns the message id. */
   postAs(bot: FoBotId, body: StoryMessage): Promise<string>
   /** One DM to the GM from Ray; returns the message id. */
@@ -125,15 +131,18 @@ export async function foStoryDraftPass(deps: FoStoryPassDeps): Promise<number> {
   // read sends nothing (fail closed).
   let outRead: Promise<LeftOut> | null = null
   const out = (): Promise<LeftOut> => (outRead ??= loadLeftOut(deps))
-  let sent = await postDraftsOf(
-    deps,
-    'fo',
-    (d) => (body) => {
-      if (d.author.kind !== 'fo') return Promise.reject(new Error('not a front-office draft'))
-      return deps.postAs(d.author.id, body)
-    },
-    out,
-  )
+  let sent = 0
+  if (deps.foLive) {
+    sent = await postDraftsOf(
+      deps,
+      'fo',
+      (d) => (body) => {
+        if (d.author.kind !== 'fo') return Promise.reject(new Error('not a front-office draft'))
+        return deps.postAs(d.author.id, body)
+      },
+      out,
+    )
+  }
   let waiting: StoryDraft[]
   try {
     waiting = await deps.listDrafts({ statuses: ['waiting'] })
@@ -190,6 +199,10 @@ export async function foStoryDraftPass(deps: FoStoryPassDeps): Promise<number> {
 }
 
 export interface FoStoryButtonDeps {
+  /** `STORY_EDITOR`: only `on` posts, so a click does nothing in the other modes. */
+  mode: EditorMode
+  /** False in FO_MODE trial: a front-office draft is not posted. */
+  foLive: boolean
   /** One draft by id, whatever its status. */
   getDraft(id: number): Promise<StoryDraft | null>
   setDraftStatus(id: number, from: DraftStatus[], to: DraftStatus): Promise<boolean>
@@ -212,6 +225,10 @@ export async function onFoStoryButton(
     await deps.reply(STORY_GM_ONLY_TEXT)
     return
   }
+  if (deps.mode !== 'on') {
+    await deps.reply(STORY_EDITOR_OFF_TEXT)
+    return
+  }
   const d = await deps.getDraft(draftId)
   if (d === null) {
     await deps.reply(STORY_GONE_TEXT)
@@ -228,6 +245,10 @@ export async function onFoStoryButton(
   if (draftExpired(d, now)) {
     await deps.setDraftStatus(d.id, ['waiting'], 'expired')
     await deps.reply(STORY_EXPIRED_TEXT)
+    return
+  }
+  if (action === 'post' && d.author.kind === 'fo' && !deps.foLive) {
+    await deps.reply(STORY_TRIAL_TEXT)
     return
   }
   const to: DraftStatus = action === 'post' ? 'approved' : 'skipped'

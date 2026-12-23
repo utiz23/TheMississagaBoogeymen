@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { AbsenceInput, DeriveContext, LinkProposal, StoryDraft } from '@eanhl/db/news'
-import type { ModelCall } from '../../news/writer.ts'
+import { NewsRetryableError, type ModelCall } from '../../news/writer.ts'
 import { runMemoryPass, type MemoryStore } from '../pass.ts'
 import {
   STORY_NIGHT_LIMIT_USD,
@@ -724,4 +724,95 @@ void test('a model beat about a new member is dropped: the welcome pair covers i
   assert.equal(store.drafts.length, 2)
   assert.ok(store.drafts.every((dr) => dr.groupKey === `welcome:${String(FAFA)}`))
   assert.ok(x.logs.includes('[story] beat dropped: the welcome covers the new member'))
+})
+
+// ─── Final review ────────────────────────────────────────────────────────────
+
+void test('a kept link proposal is dropped when its player is now left out', async () => {
+  const store = new FakeStore()
+  store.state = {
+    ...store.state,
+    knownMemberIds: [STICK, BEEV],
+    linkProposals: [
+      {
+        playerId: QUIET,
+        discordUserId: '503000000000000009',
+        discordName: 'qq',
+        at: NOW.toISOString(),
+      },
+    ],
+  }
+  await runStoryEditor(deps({ store, call: model([ANSWER]).call }), AUTO)
+  assert.deepEqual(store.state.linkProposals, [])
+})
+
+/** A model that answers, but with nothing usable (refusal, cut at max_tokens). */
+const nullModel: ModelCall = () =>
+  Promise.resolve({
+    json: null,
+    refused: true,
+    model: 'claude-test',
+    usage: { input_tokens: 10, output_tokens: 1 },
+  })
+
+void test('a batch with no usable answer 3 times is skipped', async () => {
+  const store = new FakeStore()
+  const runState = createEditorRunState()
+  const x = deps({ store, call: nullModel, runState })
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await runStoryEditor(x, AUTO)).stopped, 'model')
+    assert.equal(store.state.cursorMessageId, null)
+  }
+  assert.equal((await runStoryEditor(x, AUTO)).stopped, null)
+  assert.equal(store.state.cursorMessageId, sid(2))
+  const skipped = x.logs.filter((l) => l.startsWith('[story] batch skipped'))
+  assert.equal(skipped.length, 1)
+  assert.ok(!skipped[0]!.includes('suspen'), 'no message text in the log')
+  assert.equal(runState.failedCount, 0)
+})
+
+void test('a usable answer resets the failure count', async () => {
+  const store = new FakeStore()
+  const runState = createEditorRunState()
+  const bad = deps({ store, call: nullModel, runState })
+  await runStoryEditor(bad, AUTO)
+  await runStoryEditor(bad, AUTO)
+  await runStoryEditor(deps({ store, call: model([ANSWER]).call, runState }), AUTO)
+  assert.equal(runState.failedCount, 0)
+  store.state.cursorMessageId = null
+  assert.equal((await runStoryEditor(bad, AUTO)).stopped, 'model')
+  assert.equal(store.state.cursorMessageId, null)
+})
+
+void test('an API or database error never skips a batch', async () => {
+  const store = new FakeStore()
+  const runState = createEditorRunState()
+  const down: ModelCall = () => Promise.reject(new NewsRetryableError('HTTP 529'))
+  const x = deps({ store, call: down, runState })
+  const noDb = deps({
+    store,
+    call: model([ANSWER]).call,
+    runState,
+    record: () => Promise.reject(new Error('db down')),
+  })
+  for (let i = 0; i < 4; i++) {
+    assert.equal((await runStoryEditor(x, AUTO)).stopped, 'model')
+    assert.equal((await runStoryEditor(noDb, AUTO)).stopped, 'model')
+  }
+  assert.equal(store.state.cursorMessageId, null)
+})
+
+void test('a call that times out every time counts too', async () => {
+  const store = new FakeStore()
+  const hung: ModelCall = () => new Promise(() => undefined)
+  const x = deps({ store, call: hung, callTimeoutMs: 10 })
+  for (let i = 0; i < 3; i++) await runStoryEditor(x, AUTO)
+  assert.equal(store.state.cursorMessageId, sid(2))
+})
+
+void test('a run state without the failure fields still works', async () => {
+  const store = new FakeStore()
+  const x = deps({ store, call: nullModel, runState: { roleWarnNight: null } })
+  for (let i = 0; i < 3; i++) await runStoryEditor(x, AUTO)
+  assert.equal(store.state.cursorMessageId, sid(2))
 })

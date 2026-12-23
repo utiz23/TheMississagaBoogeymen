@@ -209,16 +209,20 @@ runFoService({
         listDrafts: storyQ.listDrafts,
         setDraftStatus: storyQ.setDraftStatus,
       }
+      const storyMode = storyEditorMode(process.env)
+      const foLive = config.mode === 'live'
       onStory = storyButtonHandler({
+        mode: storyMode,
+        foLive,
         getDraft: (id) => storyQ.getDraft(id),
         setDraftStatus: storyQ.setDraftStatus,
       })
-      const storyMode = storyEditorMode(process.env)
       if (storyMode === 'on') {
         const dmOperator = restDmOperator(config.tokens.ray, config.gmUserId)
         story = () =>
           foStoryDraftPass({
             ...storyDrafts,
+            foLive,
             loadPressLevels: (ids) => storyQ.loadPressLevels(ids),
             roster: async () =>
               (await storyQ.listPressRoster()).map((r) => ({

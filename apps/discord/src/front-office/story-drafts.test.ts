@@ -16,6 +16,8 @@ import {
 import { SETTINGS_ALL_OFF, type FoServiceStore } from './store.ts'
 import {
   STORY_EXPIRED_TEXT,
+  STORY_EDITOR_OFF_TEXT,
+  STORY_TRIAL_TEXT,
   STORY_GM_ONLY_TEXT,
   foStoryDraftPass,
   onFoStoryButton,
@@ -137,6 +139,7 @@ function rig(rows: StoryDraft[], now = NOW) {
   const logs: string[] = []
   const sleeps: number[] = []
   const deps = {
+    foLive: true,
     listDrafts: store.listDrafts,
     setDraftStatus: store.setDraftStatus,
     loadPressLevels: () => Promise.resolve(new Map(LEVELS)),
@@ -172,6 +175,8 @@ function buttonRig(rows: StoryDraft[]) {
   const store = fakeDrafts(rows)
   const replies: string[] = []
   const deps = {
+    mode: 'on' as const,
+    foLive: true,
     getDraft: store.getDraft,
     setDraftStatus: store.setDraftStatus,
     reply: async (text: string): Promise<void> => {
@@ -335,6 +340,8 @@ void test('the story buttons route, also from a DM', async () => {
   }
   const b = buttonRig([draft({ id: 7 })])
   const handler = storyButtonHandler({
+    mode: 'on',
+    foLive: true,
     getDraft: b.store.getDraft,
     setDraftStatus: b.store.setDraftStatus,
   })
@@ -457,4 +464,39 @@ void test('no draft to send, no press-level read', async () => {
   }
   assert.equal(await foStoryDraftPass(counted), 0)
   assert.equal(reads, 0)
+})
+
+void test('a click changes nothing when the story editor is off or in log mode', async () => {
+  for (const mode of ['off', 'log'] as const) {
+    const b = buttonRig([draft({ id: 7 })])
+    await onFoStoryButton({ ...b.deps, mode }, 'post', 7, GM, GM, NOW)
+    await onFoStoryButton({ ...b.deps, mode }, 'skip', 7, GM, GM, NOW)
+    assert.deepEqual(b.replies, [STORY_EDITOR_OFF_TEXT, STORY_EDITOR_OFF_TEXT])
+    assert.equal(b.store.byId.get(7)?.status, 'waiting')
+  }
+})
+
+void test('a trial front office posts no story draft and saves no fact', async () => {
+  const r = rig([
+    draft({ id: 1, status: 'queued', origin: 'auto', factToSave: FACT }),
+    draft({ id: 2, status: 'approved' }),
+    draft({ id: 3 }),
+  ])
+  assert.equal(await foStoryDraftPass({ ...r.deps, foLive: false }), 1)
+  assert.equal(r.posts.length, 0)
+  assert.deepEqual(r.facts, [])
+  assert.equal(r.store.byId.get(1)?.status, 'queued')
+  assert.equal(r.store.byId.get(2)?.status, 'approved')
+})
+
+void test('a trial front office does not approve its own draft; a reporter draft still works', async () => {
+  const b = buttonRig([
+    draft({ id: 7 }),
+    draft({ id: 8, author: { kind: 'reporter', id: 'barlow' } }),
+  ])
+  await onFoStoryButton({ ...b.deps, foLive: false }, 'post', 7, GM, GM, NOW)
+  await onFoStoryButton({ ...b.deps, foLive: false }, 'post', 8, GM, GM, NOW)
+  assert.equal(b.replies[0], STORY_TRIAL_TEXT)
+  assert.equal(b.store.byId.get(7)?.status, 'waiting')
+  assert.equal(b.store.byId.get(8)?.status, 'approved')
 })

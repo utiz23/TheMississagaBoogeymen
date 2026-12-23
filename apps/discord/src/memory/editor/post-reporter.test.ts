@@ -321,3 +321,9 @@ void test('a failed press-level read sends nothing', async () => {
   assert.equal(roster, 0)
   assert.equal(r.sent.length, 0)
 })
+
+void test('a draft whose why names a left-out player is not sent', async () => {
+  const r = rig([draft({ id: 1, why: 'Beev asked for it' })])
+  assert.equal(await postReporterDrafts(r.deps), 0)
+  assert.equal(r.store.byId.get(1)?.status, 'skipped')
+})

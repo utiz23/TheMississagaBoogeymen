@@ -49,7 +49,7 @@ import type { EditorState, EditorStatePatch, ListDraftsArgs, TitleMembers } from
 import { costUsd } from '../../news/cost.ts'
 import { allowedNumbers } from '../../news/fact-check.ts'
 import { reporterVoice } from '../../news/prompts.ts'
-import type { ModelCall } from '../../news/writer.ts'
+import { NewsRetryableError, NewsStopError, type ModelCall } from '../../news/writer.ts'
 import type { Recorder } from '../../press/asker.ts'
 import { extrasBudgetLeft } from '../../press/rules.ts'
 import {
@@ -220,11 +220,17 @@ export interface EditorStore {
 export interface EditorRunState {
   /** The night the "members list refused" line was last logged (once a night). */
   roleWarnNight: string | null
+  /** The batch that gave no usable answer last (its start), and how often in a row. */
+  failedCursor?: string | null
+  failedCount?: number
 }
 
 export function createEditorRunState(): EditorRunState {
-  return { roleWarnNight: null }
+  return { roleWarnNight: null, failedCursor: null, failedCount: 0 }
 }
+
+/** A batch with no usable answer this often in a row is skipped, so it cannot stop the editor. */
+export const STORY_BATCH_TRIES = 3
 
 export interface EditorDeps {
   mode: EditorMode
@@ -524,7 +530,10 @@ async function runLocked(
     const linkedPlayers = new Set(linked.map((l) => l.playerId))
     const linkedIds = new Set(linked.map((l) => l.discordUserId))
     const kept = state.linkProposals.filter(
-      (p) => !linkedPlayers.has(p.playerId) && !linkedIds.has(p.discordUserId),
+      (p) =>
+        !linkedPlayers.has(p.playerId) &&
+        !linkedIds.has(p.discordUserId) &&
+        levels.get(p.playerId) !== 'out',
     )
     let proposals: LinkProposal[] = kept
     if (chel !== null) {
@@ -635,11 +644,50 @@ async function runLocked(
       direction: opts.direction,
       maxBeats: Math.max(0, opts.maxBeats - beats.length),
     }
-    const res = await extractStory(extractCall, ctx, record)
+    // An API or database error is not the batch's fault: it never counts toward a skip.
+    let outage = false
+    const res = await extractStory(
+      async (req) => {
+        try {
+          return await extractCall(req)
+        } catch (err: unknown) {
+          if (err instanceof NewsRetryableError || err instanceof NewsStopError) outage = true
+          throw err
+        }
+      },
+      ctx,
+      async (purpose, model, usage) => {
+        try {
+          await record(purpose, model, usage)
+        } catch (err: unknown) {
+          outage = true
+          throw err
+        }
+      },
+    )
+    const st = deps.runState
     if (res === null) {
+      const start = batch[0]!.id
+      let failed = 0
+      if (st !== undefined && saveCursor && !outage) {
+        failed = st.failedCursor === start ? (st.failedCount ?? 0) + 1 : 1
+        st.failedCursor = start
+        st.failedCount = failed
+      }
+      if (failed >= STORY_BATCH_TRIES) {
+        await store.updateEditorState({ cursorMessageId: cursorAfter })
+        st!.failedCursor = null
+        st!.failedCount = 0
+        log(`[story] batch skipped: no usable answer ${String(failed)} times`)
+        continue
+      }
       log('[story] the model answer was not usable; the cursor stays before this batch')
       result.stopped = 'model'
       break
+    }
+    if (st !== undefined) {
+      st.failedCursor = null
+      st.failedCount = 0
     }
     const acceptCtx: AcceptContext = {
       now,

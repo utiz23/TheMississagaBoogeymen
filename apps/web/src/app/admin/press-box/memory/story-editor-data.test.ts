@@ -336,3 +336,29 @@ void test('story editor reads: a name in _italics_ or *bold* is still masked', a
     ],
   )
 })
+
+void test('story editor reads: no link proposal for a player on Leave me out', async () => {
+  const proposal = (playerId: number, discordName: string): LinkProposal => ({
+    playerId,
+    discordUserId: `12345678901234567${String(playerId)}`,
+    discordName,
+    at: '2026-12-22T04:00:00.000Z',
+  })
+  const s = await loadStoryEditor(
+    NOW,
+    { ids: new Set([9]), names: ['Beev'] },
+    reads({
+      getEditorState: () =>
+        Promise.resolve({
+          // 9 opted out after the proposal; 8's Discord name is an out name.
+          linkProposals: [proposal(9, 'faf'), proposal(8, 'beev'), proposal(7, 'stick')],
+        }),
+    }),
+  )
+  assert.ok(s.ok)
+  if (!s.ok) return
+  assert.deepEqual(
+    s.proposals.map((p) => p.playerId),
+    [7],
+  )
+})
