@@ -58,11 +58,9 @@ it too). Off = remove the variable, recreate `discord` + `press`. **Call check i
 [task](docs/tasks/2026-12-19-discord-night-call-check.md)): copy its log lines to the task before each `discord` deploy.
 Rollback (discord, press, news) `:rollback-he-2026-12-19-pre-call-check`.
 
-**Security pass 12-17 ([review](docs/planning/2026-12-17-security-review.md)):** all 6 services log in as
-`eanhl_app` (not superuser; migration 0094; `APP_DB_PASSWORD` in HE `.env`), Postgres 16.16, Next 15.5.31,
-better-auth 1.7.30, `/internal/*` 404 through the tunnel, unused auth paths closed, backup script keeps tokens off
-argv. On HE, `--profile X` on the CLI
-REPLACES `COMPOSE_PROFILES`: name every profile. **Before that:** web 12-14 (club insights in a LEFT RAIL on /games (folded bar
+**Security pass 12-17 ([review](docs/planning/2026-12-17-security-review.md)):** all services log in as `eanhl_app`
+(migration 0094; `APP_DB_PASSWORD` in HE `.env`). On HE, `--profile X` on the CLI REPLACES `COMPOSE_PROFILES`: name
+every profile. **Before that:** web 12-14 (club insights in a LEFT RAIL on /games (folded bar
 below 1680 px), Partners sheet on player pages, reporter portraits, Game Score page removed). **frontoffice:** send-down warning LIVE (Bunk, #chel, pings; first one
 12-14 to Joey, operator deleted it), media scenes **LIVE** 12-18 (`/media` on Ray; rollback
 `:rollback-he-2026-12-14-pre-media`); who's-ready ping LIVE since 12-11. **worker:** opponent clubs/info backoff (H1).
@@ -144,11 +142,12 @@ AI goalies, positions, Awards (0060–0064); 10-06 NHL 26 club quarantine; 10-05
 
 Lead: **Lead5** since 12-21 23:30; the next Lead updates the `docs/board.md` first line. Open questions: `docs/decisions.md`.
 
-1. **Media scenes LIVE in #chel since 12-18** (operator OK): watch the first automatic scene (3-20 h after a game
-   night). Off = `FO_MEDIA_MODE=off` + recreate `frontoffice`.
-2. **Operator:** delete HE `.env.bak-2026-12-17-pre-db-roles`? Q11 cast v2; Q14 Joey note 17409. Monthly HE
-   check-up: first Monday, early morning (H7).
-3. **LIVE 12-21/22:** Overall part 2 (0097, `worker`, back-fill; nothing visible) and the Mercer reply fix (`press`).
-   Next: Part 1 of the [section plan](docs/superpowers/plans/2026-12-21-overall-player-section.md); watch the next game night.
-   **Storylines** (brainstorm; "mixed" 12-21).
+1. **Media scenes LIVE since 12-18.** Off = `FO_MEDIA_MODE=off` + recreate `frontoffice`.
+2. **Operator (decisions page):** Q16 `web` deploy (Overall section + phone lineup fix, merged and previewed);
+   Q17 read the "How the Overall works" text (branch `work/overall-how-it-works`, merge after his OK); Q18 story
+   editor rollout (merged 12-23; backup, 0099, news/press/frontoffice/web in `log`, one game night, then `on`).
+   Also: Server Members Intent for Barlow; delete HE `.env.bak-2026-12-17-pre-db-roles`? Monthly HE check-up (H7).
+3. **LIVE 12-23 03:19:** Overall Part 1 (0098, `worker`, profiles). Joey note 17409 expired. Cast v2: finish after
+   the story editor is live (same files). Next unbuilt Overall parts: Stats page ranking (E) and card A1/K3 need a
+   short design with the operator. Rule from 12-23: no paid model call without his own OK.
 4. **Lead next:** Card A + game-day questions (real-model run, then deploy OK).
