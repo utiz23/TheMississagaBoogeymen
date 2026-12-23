@@ -215,3 +215,10 @@ void test('0092: the four claim audit kinds exist', () => {
     assert.ok((PRESS_BOX_AUDIT_KINDS as readonly string[]).includes(k), k)
   }
 })
+
+void test('story editor: the undo audit kind is a known audit kind', async () => {
+  process.env.DATABASE_URL ??= 'postgresql://story-editor-test:unused@127.0.0.1:1/unused'
+  const { STORY_EDITOR_UNDO_AUDIT_KIND } = await import('../news-story-editor.js')
+  assert.equal(STORY_EDITOR_UNDO_AUDIT_KIND, 'memory_event_undo')
+  assert.ok((PRESS_BOX_AUDIT_KINDS as readonly string[]).includes(STORY_EDITOR_UNDO_AUDIT_KIND))
+})
