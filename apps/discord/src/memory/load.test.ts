@@ -571,10 +571,14 @@ function chatDeps(toWriters: boolean): { d: MemoryLoadDeps; c: Calls } {
   })
 }
 
-void test('the loader gives site writers no chat claim and no banter; a reply gets both', async () => {
-  for (const writer of ['game_post', 'game_article', 'night', 'week'] as const) {
+void test('the loader gives site writers (interviews too) no chat claim and no banter; a reply and a scrum get both', async () => {
+  for (const writer of ['game_post', 'game_article', 'night', 'week', 'interview'] as const) {
     const { d } = chatDeps(true)
-    const mem = await loadMemoryForWriter(d, { ...base(sheet(['Skater A'])), writer })
+    const mem = await loadMemoryForWriter(d, {
+      ...base(sheet(['Skater A'])),
+      writer,
+      ...(writer === 'interview' ? { conversationPlayerId: 1 } : {}),
+    })
     const text = mem === null ? '' : [allCardText(mem), ...(mem.banter ?? [])].join('\n')
     assert.ok(!/damn|bus/.test(text), `${writer}: ${text}`)
     assert.deepEqual(mem?.chatQuotes ?? [], [], writer)
@@ -592,6 +596,14 @@ void test('the loader gives site writers no chat claim and no banter; a reply ge
     'Skater A says he will wreck the damn Leafs',
     'Skater A calls the bus a joke',
   ])
+  const scrum = await loadMemoryForWriter(chatDeps(true).d, {
+    ...base(sheet([])),
+    writer: 'scrum',
+    conversationPlayerId: 1,
+  })
+  assert.ok(scrum)
+  assert.match(allCardText(scrum), /Skater A says he will wreck the damn Leafs/)
+  assert.deepEqual(scrum.banter, ['Chat mood (banter, not fact): Skater A calls the bus a joke'])
 })
 
 void test('claim switch OFF: a chat claim stays out like a scrum claim; banter stays', async () => {

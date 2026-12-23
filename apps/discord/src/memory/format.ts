@@ -1,6 +1,6 @@
 // The one MEMORY block every writer prompt gets, plus the number and trust helpers the fact check
 // and the review pass read. Pure: no I/O.
-import { IN_STORY_PREFIX, numbersOfText } from '@eanhl/db/news'
+import { BANTER_PREFIX, IN_STORY_PREFIX, numbersOfText } from '@eanhl/db/news'
 import type { AlreadyGiven, MemoryForWriter, MemoryWriter } from '@eanhl/db/news'
 
 export const MEMORY_START = 'MEMORY (what the desk remembers about the people and the club)'
@@ -34,7 +34,7 @@ export const CLAIM_VOICING =
  */
 export const STORY_VOICING =
   `A line that starts "${IN_STORY_PREFIX}" is part of the club's own story, not real life: tell it as the club's story (for example, in the club's story he is suspended), never as real-life news. ` +
-  'A line that starts "Chat mood (banter, not fact):" is the mood of the team chat: you may use the mood, but it is mood, never a fact.'
+  `A line that starts "${BANTER_PREFIX}" is the mood of the team chat: you may use the mood, but it is mood, never a fact.`
 
 /**
  * When to use a line, per writer. These lines carry no digit (the block adds no number of its own).

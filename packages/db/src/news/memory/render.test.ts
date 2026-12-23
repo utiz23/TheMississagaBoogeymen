@@ -392,4 +392,16 @@ void test('story editor events: a fact is in-story, banter is never a plain line
     renderEventLine(chatClaim, NAMES, NOW),
     'Player A says he is on IR until the new year',
   )
+  // a conflict event on a card: in-story too, with the night label, not the summary's ISO date
+  const conflict = ev({
+    kind: 'fact_conflict',
+    summary: "Played on 2026-11-22 while suspended in the club's story: Ray suspended Player A",
+    data: { factEventId: 77, status: 'suspended', night: '2026-11-22', playerIds: [7] },
+  })
+  const line = renderEventLine(conflict, NAMES, NOW)!
+  assert.equal(
+    line,
+    "In the club's story: Player A was suspended but played on Sunday, November 22",
+  )
+  assert.deepEqual(numbersOfText(line), [22])
 })

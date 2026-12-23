@@ -28,6 +28,24 @@ const OUT_STATUS_WORDS: Record<string, string> = {
   injured: 'on IR',
 }
 
+/**
+ * "Played while out", for the storyline and the card event line alike. The night is a label
+ * ("Sunday, November 22"), never the ISO date of the stored summary.
+ */
+function conflictText(
+  ids: number[],
+  names: ReadonlyMap<number, string>,
+  d: Record<string, unknown>,
+): string {
+  const who = ids.map((id) => names.get(id)).filter((n): n is string => n !== undefined)
+  const subject = who.length > 0 ? who.join(' and ') : STORYLINE_FALLBACK_NAME
+  const status = str(d.status)
+  const word = (status === null ? undefined : OUT_STATUS_WORDS[status]) ?? 'out'
+  const night = str(d.night)
+  const when = night === null ? '' : ` on ${nightLabel(night)}`
+  return `${IN_STORY_PREFIX} ${subject} ${who.length > 1 ? 'were' : 'was'} ${word} but played${when}`
+}
+
 /** A UTC instant that always falls inside the given Edmonton night (13:00 or 14:00 local). */
 export function dateOfNight(night: string): Date {
   return new Date(`${night}T20:00:00Z`)
@@ -231,18 +249,9 @@ export function renderStorylineLine(
       text = `${IN_STORY_PREFIX} ${summary}`
       break
     }
-    case 'fact_conflict': {
-      const who = s.subjectPlayerIds
-        .map((id) => names.get(id))
-        .filter((n): n is string => n !== undefined)
-      const subject = who.length > 0 ? who.join(' and ') : STORYLINE_FALLBACK_NAME
-      const status = str(d.status)
-      const word = (status === null ? undefined : OUT_STATUS_WORDS[status]) ?? 'out'
-      const night = str(d.night)
-      const when = night === null ? '' : ` on ${nightLabel(night)}`
-      text = `${IN_STORY_PREFIX} ${subject} ${who.length > 1 ? 'were' : 'was'} ${word} but played${when}`
+    case 'fact_conflict':
+      text = conflictText(s.subjectPlayerIds, names, d)
       break
-    }
     case 'new_member': {
       const night = str(d.night) ?? nightKey(s.openedAt)
       const who = names.get(s.subjectPlayerIds[0] ?? -1) ?? str(d.name) ?? STORYLINE_FALLBACK_NAME
@@ -338,6 +347,8 @@ export function renderEventLine(
       const text = e.summary.trim()
       return text.length > 0 ? `${IN_STORY_PREFIX} ${text}` : null
     }
+    case 'fact_conflict':
+      return conflictText(e.subjectPlayerIds, names, e.data)
     default: {
       // Reserved kinds (steps 2 and 3): the stored one-sentence summary, fact and confirmed only.
       const text = e.summary.trim()

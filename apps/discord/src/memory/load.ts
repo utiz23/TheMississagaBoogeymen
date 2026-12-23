@@ -221,7 +221,7 @@ export async function loadMemoryForWriter(
 
     const mem = assembleMemory({
       writer,
-      // site (game posts, articles, nights, weeks) or Discord (scrums, interviews, replies):
+      // site (game posts, articles, nights, weeks, interviews) or Discord (scrums, replies):
       // banter and #chel chat claims reach Discord writers only
       destination: destinationOfWriter(writer),
       now,

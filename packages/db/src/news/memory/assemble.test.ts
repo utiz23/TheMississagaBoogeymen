@@ -1066,13 +1066,15 @@ test('claimLineCount counts says-lines and printed contradicted storylines only'
 
 // ── story editor (0099): destination, lore, banter, chat quotes ───────────────
 
-test('destinationOfWriter: site articles and game posts are site, the rest Discord', () => {
+test('destinationOfWriter: site articles, game posts and interviews are site; scrums and replies Discord', () => {
   assert.equal(destinationOfWriter('game_article'), 'site')
   assert.equal(destinationOfWriter('night'), 'site')
   assert.equal(destinationOfWriter('week'), 'site')
   // game posts are also shown on the site (/news, The Wire)
   assert.equal(destinationOfWriter('game_post'), 'site')
-  for (const w of ['scrum', 'interview', 'reply'] as const) {
+  // the interview article on the site prints the questions as written
+  assert.equal(destinationOfWriter('interview'), 'site')
+  for (const w of ['scrum', 'reply'] as const) {
     assert.equal(destinationOfWriter(w), 'discord', w)
   }
 })
@@ -1137,13 +1139,31 @@ test('site writers get no banter and no chat quote', () => {
       night: '2026-11-26',
       occurredAt: new Date(NOW.getTime() - 3 * DAY),
     }),
+    // newer than every line in the window, but stored for a night 3 nights ago: the night filter
+    chatEv({
+      id: 15,
+      summary: 'Out of window mood',
+      night: '2026-11-26',
+      occurredAt: new Date(NOW.getTime() - 5 * 60 * 1000),
+    }),
+    // tonight and the newest of all, but expired: the expiry filter
+    chatEv({
+      id: 16,
+      summary: 'Expired mood',
+      night: '2026-11-29',
+      occurredAt: new Date(NOW.getTime() - 60 * 1000),
+      expiresAt: new Date(NOW.getTime() - 1000),
+    }),
   ]
   const card = (): CardInputs => ({ ...cardIn(1), events: [claim, ...banter] })
 
   // site: neither the banter nor the chat claim, no chat quotes
-  for (const writer of ['game_post', 'game_article', 'night', 'week'] as const) {
-    const r = assembleMemory(args({ writer, playerCards: [card()], focusPlayerIds: [1] }))
+  for (const writer of ['game_post', 'game_article', 'night', 'week', 'interview'] as const) {
+    const r = assembleMemory(
+      args({ writer, playerCards: [card()], focusPlayerIds: [1], conversationPlayerId: 1 }),
+    )
     const text = allText(r)
+    assert.ok(text.length > 0, writer) // the card is there, only the chat lines are not
     assert.ok(!/shit|damn|fridge|mood/i.test(text), `${writer}: ${text}`)
     assert.ok(!/says/.test(text), writer)
     assert.deepEqual(r.banter ?? [], [], writer)
@@ -1178,7 +1198,11 @@ test('site writers get no banter and no chat quote', () => {
     'Chat mood (banter, not fact): Player A calls the bus a damn joke, 40 times',
     'Chat mood (banter, not fact): Chat says Player A skates like a fridge',
   ])
-  assert.ok(!/Older mood|Three nights/.test([allText(r), ...(r.banter ?? [])].join('\n')))
+  assert.ok(
+    !/Older mood|Three nights|Out of window|Expired/.test(
+      [allText(r), ...(r.banter ?? [])].join('\n'),
+    ),
+  )
   assert.deepEqual(r.chatQuotes, [
     'Player A says he will kick the shit out of the Leafs',
     'Player A calls the bus a damn joke, 40 times',

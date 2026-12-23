@@ -56,13 +56,20 @@ export const ABSENT_MEMBER_TRUSTED_KINDS: readonly StorylineKind[] = [
 ]
 
 /**
- * Where a writer's text is shown. Site: the website (game articles, nights, weeks, and the game
- * posts, which the site's /news page shows on The Wire). Discord: wires, replies, scrums,
- * interviews. Banter and #chel chat claims (crude risk) reach Discord writers only.
+ * Where a writer's text is shown. Site: the website (game articles, nights, weeks; the game
+ * posts, which the site's /news page shows on The Wire; the interview questions, which the
+ * interview article prints as written). Discord: scrums and replies. Banter and #chel chat
+ * claims (crude risk) reach Discord writers only.
  */
 export type MemoryDestination = 'site' | 'discord'
 
-const SITE_WRITERS: readonly MemoryWriter[] = ['game_post', 'game_article', 'night', 'week']
+const SITE_WRITERS: readonly MemoryWriter[] = [
+  'game_post',
+  'game_article',
+  'night',
+  'week',
+  'interview',
+]
 
 export function destinationOfWriter(writer: MemoryWriter): MemoryDestination {
   return SITE_WRITERS.includes(writer) ? 'site' : 'discord'
