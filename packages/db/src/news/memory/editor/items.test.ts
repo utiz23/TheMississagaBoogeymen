@@ -264,16 +264,40 @@ void test('bad items are dropped one by one', () => {
     { ...item(), source: 'own1' }, // 6 own post: context only
     { ...item(), subjects: { playerIds: [], reporter: null, characters: [], club: false } }, // 7 no subject
     { ...item(), end: { type: 'date', date: '2027-02-30' } }, // 8 not a real date
-    item({ summary: 'x'.repeat(240) }), // 9 good
+    { ...item(), status: { toString: 1 } }, // 9 a status String() cannot print
+    {
+      ...item(),
+      subjects: {
+        playerIds: [STICK],
+        reporter: null,
+        club: false,
+        get characters(): string[] {
+          throw new Error('boom')
+        },
+      },
+    }, // 10 a throw inside the gate
+    item({ summary: 'x'.repeat(240) }), // 11 good
   ]
   const r = acceptEditorItems(items, ctx())
   assert.deepEqual(
     r.dropped.map((d) => d.index),
-    [0, 1, 2, 3, 4, 5, 6, 7, 8],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   )
+  assert.equal(r.dropped[9]!.why, 'unknown status: object')
+  assert.match(r.dropped[10]!.why, /^internal: boom/)
   assert.ok(r.dropped.every((d) => d.why.length > 0))
   assert.equal(r.drafts.length, 1)
   assert.equal(r.drafts[0]!.summary.length, 240)
+})
+
+void test('a missing status or end is the same as null', () => {
+  const raw: Record<string, unknown> = { ...item({ kind: 'banter' }) }
+  delete raw['status']
+  delete raw['end']
+  const r = acceptEditorItems([raw], ctx())
+  assert.deepEqual(r.dropped, [])
+  assert.equal(r.drafts[0]!.kind, 'chat_banter')
+  assert.equal(r.drafts[0]!.dedupeKey, 'story:m1:5:banter')
 })
 
 void test('he says keeps the claim expiry when it has no date end', () => {

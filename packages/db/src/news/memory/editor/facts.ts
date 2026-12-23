@@ -28,11 +28,21 @@ export const STORY_LIMITS = {
 /** How a story fact ends. `games`: after the next club game night after its start. */
 export type FactEnd = { type: 'games' } | { type: 'date'; date: string } | { type: 'open' }
 
-/** A club game night: its key, when its games ended, and who played. Empty lineup = no games. */
+/** One club game: when it ended (matches.played_at is the game END) and who played. */
+export interface NightGame {
+  endedAt: Date
+  lineup: ReadonlySet<number>
+}
+
+/**
+ * A club night: its key, when the night ended, who played (the union of the games' lineups, for
+ * callers) and its games. No games = a night without club games.
+ */
 export interface GameNight {
   night: string
   endedAt: Date
   lineup: ReadonlySet<number>
+  games: NightGame[]
 }
 
 /** Statuses that take a player out of the lineup: a game of his inside the fact is a conflict. */
@@ -88,25 +98,29 @@ function sortedNights(nights: readonly GameNight[]): GameNight[] {
   return [...nights].sort((a, b) => (a.night < b.night ? -1 : a.night > b.night ? 1 : 0))
 }
 
+/** The night's games that ended after the fact was posted: only those count for the fact. */
+function gamesAfter(fact: MemoryEvent, n: GameNight): NightGame[] {
+  return n.games.filter((g) => g.endedAt.getTime() > fact.occurredAt.getTime())
+}
+
 /**
- * The fact's window: the night it starts after, the night that decides a `games` end, and the
- * moment it ends (null = not known yet). An undo (or a close) sets `expiresAt`; an earlier
- * `expiresAt` wins over the end.
+ * The fact's window: the night that decides a `games` end, and the moment the fact ends (null =
+ * not known yet). An undo (or a close) sets `expiresAt`; an earlier `expiresAt` wins over the end.
  *
- * Rule for `games`: the deciding night is the first night AFTER the fact's own night that has a
- * club game (a non-empty lineup). A game later on the night of the fact does not count: most
- * facts come during or after that night's games, and he may have played before the post.
+ * Rule for `games` (spec 5.2, "after the next club game night after its start"): the deciding
+ * night is the first night with a club game that ended after the fact was posted. That can be
+ * the fact's own night: a suspension posted at 18:00 is served by that evening's games. Games that
+ * ended before the post do not count. The fact ends at the deciding night's end.
  */
 function windowOf(
   fact: MemoryEvent,
   nights: readonly GameNight[],
-): { startNight: string; decider: GameNight | null; endAt: Date | null } {
-  const startNight = nightKey(fact.occurredAt)
+): { decider: GameNight | null; endAt: Date | null } {
   const end = endOf(fact)
   let decider: GameNight | null = null
   let endAt: Date | null
   if (end.type === 'games') {
-    decider = sortedNights(nights).find((n) => n.night > startNight && n.lineup.size > 0) ?? null
+    decider = sortedNights(nights).find((n) => gamesAfter(fact, n).length > 0) ?? null
     endAt = decider ? decider.endedAt : null
   } else if (end.type === 'date') {
     endAt = dateEndAt(end.date)
@@ -115,22 +129,32 @@ function windowOf(
   }
   const undo = fact.expiresAt
   if (undo !== null && (endAt === null || undo.getTime() < endAt.getTime())) endAt = undo
-  return { startNight, decider, endAt }
+  return { decider, endAt }
 }
 
-/** The nights he played while the fact kept him out (one entry per night). */
-function conflictNightsOf(fact: MemoryEvent, nights: readonly GameNight[]): GameNight[] {
+/**
+ * The nights he played while the fact kept him out: one entry per night, with the subjects who
+ * played. A game counts when it ended after the post and not after the fact's end. A `games`
+ * fact looks at its deciding night only.
+ */
+function conflictNightsOf(
+  fact: MemoryEvent,
+  nights: readonly GameNight[],
+): { night: GameNight; players: number[] }[] {
   const status = statusOf(fact)
   if (fact.kind !== 'story_fact' || status === null || !OUT_STATUSES.includes(status)) return []
-  const { startNight, decider, endAt } = windowOf(fact, nights)
-  const played = (n: GameNight): boolean => fact.subjectPlayerIds.some((p) => n.lineup.has(p))
-  // a night is inside the fact when it starts (06:00 Edmonton) before the fact's end
-  const inside = (n: GameNight): boolean =>
-    n.night > startNight &&
-    (endAt === null || edmontonWallToUtc(n.night, 6).getTime() < endAt.getTime())
+  const { decider, endAt } = windowOf(fact, nights)
   const candidates =
     endOf(fact).type === 'games' ? (decider ? [decider] : []) : sortedNights(nights)
-  return candidates.filter((n) => inside(n) && played(n))
+  const out: { night: GameNight; players: number[] }[] = []
+  for (const n of candidates) {
+    const counted = gamesAfter(fact, n).filter(
+      (g) => endAt === null || g.endedAt.getTime() <= endAt.getTime(),
+    )
+    const players = fact.subjectPlayerIds.filter((p) => counted.some((g) => g.lineup.has(p)))
+    if (players.length > 0) out.push({ night: n, players })
+  }
+  return out
 }
 
 /**
@@ -139,13 +163,17 @@ function conflictNightsOf(fact: MemoryEvent, nights: readonly GameNight[]): Game
  */
 export function factEndsAt(
   fact: MemoryEvent,
-  nights: { night: string; endedAt: Date; lineup: ReadonlySet<number> }[],
+  nights: GameNight[],
   now: Date,
 ): { ended: boolean; endedAt: Date | null; conflictNight: string | null } {
   const { endAt } = windowOf(fact, nights)
   const ended = endAt !== null && now.getTime() >= endAt.getTime()
   const conflict = conflictNightsOf(fact, nights)[0]
-  return { ended, endedAt: ended ? endAt : null, conflictNight: conflict ? conflict.night : null }
+  return {
+    ended,
+    endedAt: ended ? endAt : null,
+    conflictNight: conflict ? conflict.night.night : null,
+  }
 }
 
 const OUT_WORDS: Partial<Record<FactStatus, string>> = {
@@ -163,16 +191,15 @@ const cut = (s: string, n: number): string => Array.from(s).slice(0, n).join('')
  */
 export function detectFactConflicts(
   openFacts: MemoryEvent[],
-  nights: { night: string; endedAt: Date; lineup: ReadonlySet<number> }[],
+  nights: GameNight[],
   now: Date,
 ): MemoryEventDraft[] {
   const out: MemoryEventDraft[] = []
   for (const fact of openFacts) {
     const status = statusOf(fact)
     if (status === null) continue
-    for (const n of conflictNightsOf(fact, nights)) {
+    for (const { night: n, players } of conflictNightsOf(fact, nights)) {
       const occurredAt = new Date(Math.min(n.endedAt.getTime(), now.getTime()))
-      const players = fact.subjectPlayerIds.filter((p) => n.lineup.has(p))
       out.push({
         dedupeKey: `fact_conflict:${String(fact.id)}:${n.night}`,
         kind: 'fact_conflict',

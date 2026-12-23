@@ -53,11 +53,31 @@ function fact(
   }
 }
 
+/** A night with one game that ends at the night's end (empty lineup = no games). */
 const night = (n: string, endedAt: string, lineup: number[]): GameNight => ({
   night: n,
   endedAt: new Date(endedAt),
   lineup: new Set(lineup),
+  games: lineup.length === 0 ? [] : [{ endedAt: new Date(endedAt), lineup: new Set(lineup) }],
 })
+
+/** A night with games at the given end times (UTC), each with its lineup. */
+const nightOf = (n: string, endedAt: string, games: [string, number[]][]): GameNight => ({
+  night: n,
+  endedAt: new Date(endedAt),
+  lineup: new Set(games.flatMap(([, l]) => l)),
+  games: games.map(([at, l]) => ({ endedAt: new Date(at), lineup: new Set(l) })),
+})
+
+// The real 12-21 club games ended 19:16, 19:44, 20:19, 20:35 and 21:03 Edmonton (UTC-7).
+const GAMES_1221: [string, number[]][] = [
+  ['2026-12-22T02:16:00Z', [9, 10]],
+  ['2026-12-22T02:44:00Z', [9, 10]],
+  ['2026-12-22T03:19:00Z', [9, 10]],
+  ['2026-12-22T03:35:00Z', [9, 10]],
+  ['2026-12-22T04:03:00Z', [9, 10]],
+]
+const END_1221 = '2026-12-22T05:03:00Z'
 
 void test('games end waits for the next game night', () => {
   const quiet = [
@@ -78,10 +98,41 @@ void test('games end waits for the next game night', () => {
   assert.deepEqual(detectFactConflicts([fact()], withGames, new Date('2026-12-26T06:00:00Z')), [])
 })
 
-void test('a game later on the night of the fact does not end it', () => {
-  const sameNight = [night('2026-12-21', '2026-12-22T06:00:00Z', [STICK])]
-  const r = factEndsAt(fact(), sameNight, new Date('2026-12-22T07:00:00Z'))
-  assert.deepEqual(r, { ended: false, endedAt: null, conflictNight: null })
+void test("a fact posted before that night's games ends that night", () => {
+  // Ray posts at 18:00 on 12-21; Stick sits all five games; he plays on 12-22
+  const posted = fact({ data: {} })
+  const early: MemoryEvent = { ...posted, occurredAt: new Date('2026-12-22T01:00:00Z') }
+  const nights = [
+    nightOf('2026-12-21', END_1221, GAMES_1221),
+    night('2026-12-22', '2026-12-23T05:05:00Z', [STICK, 9]),
+  ]
+  const now = new Date('2026-12-23T06:00:00Z')
+  const r = factEndsAt(early, nights, now)
+  assert.equal(r.ended, true)
+  assert.equal(r.endedAt?.toISOString(), new Date(END_1221).toISOString())
+  assert.equal(r.conflictNight, null)
+  assert.deepEqual(detectFactConflicts([early], nights, now), [])
+})
+
+void test('games before the post do not count', () => {
+  // posted at 20:30 on 12-21: Stick played the first three games (before the post) only
+  const at = new Date('2026-12-22T03:30:00Z')
+  const games: [string, number[]][] = GAMES_1221.map(([t, l], i) => [t, i < 3 ? [STICK, ...l] : l])
+  const nights = [nightOf('2026-12-21', END_1221, games)]
+  const now = new Date('2026-12-22T06:00:00Z')
+  const f: MemoryEvent = { ...fact(), occurredAt: at }
+  const r = factEndsAt(f, nights, now)
+  assert.equal(r.ended, true) // the 20:35 and 21:03 games served it
+  assert.equal(r.conflictNight, null)
+  assert.deepEqual(detectFactConflicts([f], nights, now), [])
+  // he also played the 21:03 game: one conflict on 12-21
+  const late: [string, number[]][] = games.map(([t, l], i) => [t, i === 4 ? [STICK, ...l] : l])
+  const withLate = [nightOf('2026-12-21', END_1221, late)]
+  assert.equal(factEndsAt(f, withLate, now).conflictNight, '2026-12-21')
+  assert.deepEqual(
+    detectFactConflicts([f], withLate, now).map((d) => d.dedupeKey),
+    ['fact_conflict:77:2026-12-21'],
+  )
 })
 
 void test('played while suspended gives one conflict', () => {

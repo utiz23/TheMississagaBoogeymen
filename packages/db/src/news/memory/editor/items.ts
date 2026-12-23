@@ -54,6 +54,7 @@ export interface AcceptContext {
   messages: ReadonlyMap<string, ChelMessage>
   pressLevels: ReadonlyMap<number, 'full' | 'easy' | 'out'>
   knownPlayerIds: ReadonlySet<number>
+  /** Only facts that are still open: Task 6 closes ended facts (sets `expiresAt`) before this. */
   openFacts: MemoryEvent[]
 }
 
@@ -144,11 +145,13 @@ function parseItem(raw: unknown): Parsed {
   if (Array.from(summary.trim()).length > STORY_LIMITS.summaryChars) {
     return { ok: false, why: `summary over ${String(STORY_LIMITS.summaryChars)} chars` }
   }
-  const status = raw['status']
+  // a missing status or end is the same as null
+  const status = raw['status'] === undefined ? null : raw['status']
   if (status !== null && !(FACT_STATUSES as readonly unknown[]).includes(status)) {
-    return { ok: false, why: `unknown status: ${String(status).slice(0, 40)}` }
+    const shown = typeof status === 'string' ? status.slice(0, 40) : typeof status
+    return { ok: false, why: `unknown status: ${shown}` }
   }
-  const end = parseFactEnd(raw['end'])
+  const end = raw['end'] === undefined ? null : parseFactEnd(raw['end'])
   if (end === undefined) return { ok: false, why: 'bad shape: end' }
   if (typeof raw['source'] !== 'string' || raw['source'] === '') {
     return { ok: false, why: 'bad shape: source' }
@@ -202,7 +205,12 @@ function finalKind(item: EditorItem, m: ChelMessage): FinalKind {
 function subjectKey(s: EditorItem['subjects']): string {
   if (s.playerIds.length > 0) return [...s.playerIds].sort((a, b) => a - b).join('+')
   if (s.reporter !== null) return s.reporter
-  if (s.characters.length > 0) return s.characters.map((c) => c.toLowerCase()).join('+')
+  if (s.characters.length > 0) {
+    return s.characters
+      .map((c) => c.toLowerCase())
+      .sort()
+      .join('+')
+  }
   return 'club'
 }
 
@@ -265,10 +273,8 @@ export function acceptEditorItems(items: unknown[], ctx: AcceptContext): AcceptR
   const usedKeys = new Set<string>()
   const pendingSources = new Set<string>() // `${eventId}:${source}` already in addSources
 
-  items.forEach((raw, index) => {
-    const drop = (why: string): void => {
-      dropped.push({ index, why })
-    }
+  // one item; `drop` records why it is left out
+  const acceptOne = (raw: unknown, drop: (why: string) => void): void => {
     const parsed = parseItem(raw)
     if (!parsed.ok) return drop(parsed.why)
     const item = parsed.item
@@ -344,6 +350,18 @@ export function acceptEditorItems(items: unknown[], ctx: AcceptContext): AcceptR
     drafts.push(draft)
     if (kind === 'story_fact' && status !== null) {
       batchFacts.set(factMatchKey(status, players, s.club, item.end ?? { type: 'open' }), draft)
+    }
+  }
+
+  items.forEach((raw, index) => {
+    const drop = (why: string): void => {
+      dropped.push({ index, why })
+    }
+    // junk must never lose the batch: any throw drops this item only
+    try {
+      acceptOne(raw, drop)
+    } catch (e) {
+      drop(`internal: ${e instanceof Error ? e.message.slice(0, 120) : 'error'}`)
     }
   })
 
