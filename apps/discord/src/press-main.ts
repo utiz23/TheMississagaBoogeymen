@@ -68,9 +68,11 @@ async function main(): Promise<void> {
   // `/recap` (the night card) needs the database port only while its switch is on.
   const recap =
     config.nightCard === true ? (await import('./press/recap-db.ts')).dbRecapPort : undefined
+  const { pressCookDeps } = await import('./memory/editor/db-store.ts')
   const route = createRouter({
     deps,
     config,
+    cook: pressCookDeps(deps, config, process.env),
     log,
     debug,
     ...(recap === undefined ? {} : { recap }),

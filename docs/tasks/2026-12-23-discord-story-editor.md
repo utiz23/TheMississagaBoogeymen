@@ -88,7 +88,9 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
 - 2026-12-23 06:40 Press Box screenshot taken (dev server on the live database through the read-only tunnel). Live has no 0099 yet, so the section shows "Story editor tables not found (migration 0099 not applied)" and the page still works. Files are in the task agent's scratchpad (not in git).
 - 2026-12-23 07:05 Plan Task 10 dry run done (read only), after a fix round (0fcff732, cb3a7007, 366c06ca, 73108d7a, 7cb5efac, 5b718e24): short labels in prompts, one retry on a 429, a lighter beat prompt, at most 2 new-member posts, open facts show players, beat texts stop at $0.30 a night (a reserve, so the extract calls keep running). All 8 items found; automatic posts 1 and 2; cost $0.36 and $0.40. See the Report. Sonnet was tried for the model: no gain.
 - 2026-12-23 07:21 Final review of the whole branch: ready with fixes. Fixed in c883ef26: Press Box link proposals and the editor state drop a player who opts out later; a batch with no usable answer 3 times in a row is skipped (the cursor moves past it, so one bad batch cannot stop the editor; an API or database outage does not count); the "Leave me out" check also reads the draft's `why` (Ray prints it in the DM); a `fo:story` click does nothing when `STORY_EDITOR` is not `on`; with `FO_MODE` not `live` front-office drafts are not posted or marked (no fact is saved). Rebased on `main` d57a8a82. State = Verify.
-- Resume: the Lead checks the Report. Lead: OK or no for the 2 lines in `press-main.ts` (Blocked line above).
+- 2026-12-23 07:28 press-main.ts: Lead OK. Added the 2 lines (lazy import of `pressCookDeps`, `cook:` in the
+  `createRouter` arguments), nothing else. Discord typecheck OK, test 2507/2507. The Blocked line above is closed.
+- Resume: the Lead checks the Report.
 
 ## Report (task agent fills when state = Verify)
 
@@ -104,7 +106,7 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
   - 5: read #chel, one model call per 60 messages, checked beat text.
   - 6: run in the memory pass (try-lock, spend in SQL, cursor after save, 90 s run budget, 60 s per call), plan posts.
   - 7: post reporter beats (news) and front-office beats (frontoffice), Ray's DMs and `fo:story` buttons.
-  - 8: `/gm cook` (GM only, private reply, up to 3 drafts). Not wired yet: see Not done.
+  - 8: `/gm cook` (GM only, private reply, up to 3 drafts); wired in `press-main.ts` (Lead OK).
   - 9: Press Box "Story editor" section (items with Undo, posts, drafts, link proposals with Confirm; fails closed).
   - 10: compose and `.env.example` lines; read-only `story-dryrun` CLI.
 - **How it was checked (commands, numbers):** all with `nice -n 10`, rebased on `main` d57a8a82:
@@ -132,12 +134,12 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
     - Quality notes: many reporter game recaps were saved as banter; one banter item is empty in meaning; one Ray
       draft wrote an ISO date. On 12-21 no beat was written on the suspensions, because the $0.30 beat reserve was used
       up by about 20:30. The Lead may want a smaller reserve (for example $0.15).
-    - Model spend for this task: about $5.30 in all (6 dry runs and short one-beat checks; the first run made 0 calls).
-      Not in `news_ai_usage`, because the dry run writes nothing.
+    - Model spend for this task: $5.1368 over 5 paid dry runs (198 calls; a 6th run made 0 calls), from the run logs,
+      plus about $0.19 of short one-beat checks (estimate, no log total). Key: `ANTHROPIC_API_KEY_FILE` =
+      `~/.config/eanhl/anthropic-news.key` (the news desk key). Not in `news_ai_usage`: the dry run writes nothing.
 - **Tried, no gain:** Sonnet (`claude-sonnet-5-5`) for the editor: its beat texts failed review and it filed the C as
   banter ($1.27 run). Opus stays the model; `STORY_EDITOR_MODEL` and `STORY_EDITOR_WRITE_MODEL` can change it.
 - **Not done:**
-  - Blocked: 2 lines in `apps/discord/src/press-main.ts` (see the Log). Without them `/gm cook` replies "not set up".
   - Lead follow-ups: audit kind `memory_event_undo` into `PRESS_BOX_AUDIT_KINDS`; usage purpose `story_editor`; the
     front-office step and the `talks_on` switch (`service.ts`); scrum crude quotes (`press/asker.ts`); compose lines
     for `STORY_EDITOR_MODEL` / `STORY_EDITOR_WRITE_MODEL` (optional).
