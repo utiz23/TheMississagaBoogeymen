@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-23 03:22** (Lead5). All tasks: `docs/board.md`.
+Last update: **2026-12-23 03:24** (Lead5). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -35,11 +35,10 @@ Nothing right now.
 
 ## 4. Can start when you say so
 
-| Item                                 | Size  | Note                                                                                        |
-| ------------------------------------ | ----- | ------------------------------------------------------------------------------------------- |
-| Contribution Wheel hydration warning | small | Old warning in the browser console; no visible fault.                                       |
-| Prettier red on 8 old files          | tiny  | `pnpm format:check` fails on old docs and 2 code files; no effect on the site.              |
-| Phone lineup rows                    | small | On a phone, long names overlap the numbers in the game sheet lineup (on live before 12-06). |
+| Item                                 | Size  | Note                                                                           |
+| ------------------------------------ | ----- | ------------------------------------------------------------------------------ |
+| Contribution Wheel hydration warning | small | Old warning in the browser console; no visible fault.                          |
+| Prettier red on 8 old files          | tiny  | `pnpm format:check` fails on old docs and 2 code files; no effect on the site. |
 
 ## 5. Watch (no action now)
 
@@ -64,6 +63,7 @@ Nothing right now.
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-23 03:24 · (via the engine Lead, 03:21) "when in crunch you can take inititive and add features you think are best, worst case scenario is I say no" → the Lead started the [phone lineup rows fix](tasks/2026-12-23-web-phone-lineup-rows.md) on its own branch (long names ran into the numbers at 390 px on live). A "no" costs nothing; any deploy still waits for you.
 - 2026-12-23 03:20 · "deploy overall part 1 now" → Q15: backup, 0098, `worker`, profiles filled in for NHL 26 and NHL 27 (done 03:19). "do what you feel is best for all questions" → the Lead's calls: Q14 Joey's "on notice" note 17409 expired (03:20); Q11 cast v2: finish it, after the story editor merges (both change the reporter files); 4 old rollback images removed on Hotel-Echo (newest 2 kept per service).
 - 2026-12-23 02:30 · "approved, start the task agent" → [story editor plan](superpowers/plans/2026-12-23-story-editor.md) approved; [task](tasks/2026-12-23-discord-story-editor.md) Ready, a task agent (Opus) builds it with a review after each plan task. Nothing goes live without your OK.
 - 2026-12-23 01:43 · "approved, write the plan" → [story editor design](superpowers/specs/2026-12-22-story-editor-design.md) approved with the Lead's 12 calls; build plan next. Building starts only after your yes to the plan.
