@@ -1,6 +1,6 @@
 # Task: Story editor hardening before the rollout (Verifier notes)
 
-- **State:** Verify
+- **State:** Merged 2026-12-23 08:14, not deployed (goes live with Q18)
 - **Lane:** Discord (`apps/discord/src/memory/editor/`, `apps/discord/src/press-main.ts`) + Database (one list entry)
 - **Risk:** medium (code that will post in #chel; no migration, no live step)
 - **Slug:** story-editor-hardening (branch `work/story-editor-hardening`, worktree
@@ -85,6 +85,7 @@ or paid comes next.
   chat text read into git): largest output story read 972, beat text 882, review 401. Limits about 2x,
   rounded up: 2000, 1800, 900. Fix 2 done with `callCeilingUsd`. Fix 3 now counts a timed-out call at its
   own ceiling; the skip-count test is back on Opus.
+- 2026-12-23 08:14 Lead5: 14 paths, all in "May edit" plus `writer.ts` (Lead OK) and its test. Checks re-run at ac840a9f: db build, test 501/501, dist query tests 12/12 + 22/22, discord typecheck and test 2519/2519, web typecheck, prettier: pass. Verifier (fresh, no paid calls): **pass with notes**. Each fix reverted in scratch: fix 2 → 4 tests fail, fix 3 → 1, fix 5 → 2; restored, all pass. Every editor call path goes through the guard; `writer.ts` request bodies byte-identical to main without `maxTokens`; a cut-off answer is a bad answer, not a crash; limits 2000/1800/900 = 2.06x/2.04x/2.24x the largest dry-run output (972/882/401); press starts without `cook` when the loader throws; a member who quotes a draft is not "own". Notes: (A) the ceiling prices the requested model; if `STORY_EDITOR_MODEL` names a cheaper model and the server falls back to a dearer one, the $0.50 bound can break (defaults = Opus 5.5, the dearest row: holds); (B) the price table dates from 2026-10-06 (unknown models priced as Opus 5.5; as before). Merged --ff-only. Resume: live with Q18.
 
 ## Report
 
