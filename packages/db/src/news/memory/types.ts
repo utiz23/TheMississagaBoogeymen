@@ -24,6 +24,11 @@ export const MEMORY_EVENT_KINDS = [
   'contract_signed',
   'contract_expired',
   'gm_admin_event',
+  // story editor (migration 0099): items read from the #chel chat, and two data rules
+  'story_fact',
+  'chat_banter',
+  'member_joined',
+  'fact_conflict',
 ] as const
 export type MemoryEventKind = (typeof MEMORY_EVENT_KINDS)[number]
 
@@ -36,10 +41,19 @@ export const MEMORY_SOURCES = [
   'gm_note',
   'gm_admin',
   'news_item',
+  'chel_chat', // story editor (0099)
 ] as const
 export type MemorySource = (typeof MEMORY_SOURCES)[number]
 
-export const MEMORY_TRUST = ['fact', 'claim', 'contradicted', 'confirmed', 'rejected'] as const
+// `banter` (0099): chat mood, never a fact. Discord writers only.
+export const MEMORY_TRUST = [
+  'fact',
+  'claim',
+  'contradicted',
+  'confirmed',
+  'rejected',
+  'banter',
+] as const
 export type MemoryTrust = (typeof MEMORY_TRUST)[number]
 
 export const STORYLINE_KINDS = [
@@ -54,6 +68,10 @@ export const STORYLINE_KINDS = [
   'slump',
   'claim_contradicted',
   'gm',
+  // story editor (0099)
+  'lore',
+  'new_member',
+  'fact_conflict',
 ] as const
 export type StorylineKind = (typeof STORYLINE_KINDS)[number]
 
@@ -70,6 +88,51 @@ export const MEMORY_WRITERS = [
   'reply',
 ] as const
 export type MemoryWriter = (typeof MEMORY_WRITERS)[number]
+
+// ── Story editor (migration 0099) ────────────────────────────────────────────
+
+/** A story fact's state change. `other` = a fact that changes no availability or role. */
+export const FACT_STATUSES = [
+  'suspended',
+  'sent_down',
+  'injured',
+  'captain',
+  'signed',
+  'released',
+  'reinstated',
+  'other',
+] as const
+export type FactStatus = (typeof FACT_STATUSES)[number]
+
+/** Where a draft came from: the editor by itself, a tap draft (waits for Post), `/gm cook`. */
+export const DRAFT_ORIGINS = ['auto', 'tap', 'cook'] as const
+export type DraftOrigin = (typeof DRAFT_ORIGINS)[number]
+
+export const DRAFT_STATUSES = [
+  'queued',
+  'waiting',
+  'approved',
+  'posted',
+  'skipped',
+  'expired',
+  'logged',
+  'failed',
+] as const
+export type DraftStatus = (typeof DRAFT_STATUSES)[number]
+
+/** The front-office characters that can post a draft. */
+export const FO_AUTHOR_IDS = ['ray', 'bunk', 'hal', 'dot', 'sully'] as const
+export type FoAuthorId = (typeof FO_AUTHOR_IDS)[number]
+
+export type DraftAuthor = { kind: 'reporter'; id: ReporterId } | { kind: 'fo'; id: FoAuthorId }
+
+/** A proposed Discord link for a new EA member; the GM confirms it on the Press Box. */
+export interface LinkProposal {
+  playerId: number
+  discordUserId: string
+  discordName: string
+  at: string // ISO time the proposal was made
+}
 
 export interface MemoryEventDraft {
   dedupeKey: string // idempotency key, unique

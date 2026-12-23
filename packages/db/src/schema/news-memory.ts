@@ -46,6 +46,11 @@ import {
  * Step 2 (migration 0092, hand-applied): two more switches on the settings row (`claims_extract`,
  * `claims_to_writers`, both OFF by default) and `news_memory_claim_runs`, one marker per mined
  * answer so an answer is mined once.
+ *
+ * Story editor (migration 0099, hand-applied): the kind, source and trust CHECKs of the events and
+ * the kind CHECK of the storylines take the new values of `types.ts` (story_fact, chat_banter,
+ * member_joined, fact_conflict; chel_chat; banter; lore, new_member, fact_conflict). The checks
+ * below are built from those lists, so they keep the names of 0091 and equal the SQL of 0099.
  */
 
 const REPORTER_LIST = `'barlow', 'voss', 'mercer', 'halberd', 'vale', 'quill', 'rink', 'pettibone', 'bergstrom'`

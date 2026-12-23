@@ -39,7 +39,10 @@ void test('MEMORY_LIMITS holds the spec values', () => {
 })
 
 void test('MEMORY_TRUST order is fixed', () => {
-  assert.deepEqual([...MEMORY_TRUST], ['fact', 'claim', 'contradicted', 'confirmed', 'rejected'])
+  assert.deepEqual(
+    [...MEMORY_TRUST],
+    ['fact', 'claim', 'contradicted', 'confirmed', 'rejected', 'banter'],
+  )
 })
 
 void test('MEMORY_LIMITS holds the step 2 claim values', () => {
