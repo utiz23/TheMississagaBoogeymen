@@ -1,6 +1,6 @@
 # Task: Story editor hardening before the rollout (Verifier notes)
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Discord (`apps/discord/src/memory/editor/`, `apps/discord/src/press-main.ts`) + Database (one list entry)
 - **Risk:** medium (code that will post in #chel; no migration, no live step)
 - **Slug:** story-editor-hardening (branch `work/story-editor-hardening`, worktree
@@ -68,3 +68,4 @@ or paid comes next.
 
 - 2026-12-23 Lead5: task written from the story editor Verifier notes (b, c, d, g) and the agent's follow-up
   (`memory_event_undo`). Resume: a task agent takes it.
+- 2026-12-23 task agent: Running. Worktree `.claude/worktrees/story-editor-hardening`, branch `work/story-editor-hardening`.
