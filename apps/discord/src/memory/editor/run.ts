@@ -98,18 +98,28 @@ export function storyEditorModels(env: Record<string, string | undefined>): {
  */
 export const STORY_TIME_BUDGET_MS = 90_000
 export const STORY_CALL_TIMEOUT_MS = 60_000
-/** The `max_tokens` of every model call (`anthropicModelCall`: `MAX_TOKENS` in news/writer.ts). */
+/** The default `max_tokens` of a model call (`anthropicModelCall`: `MAX_TOKENS` in news/writer.ts). */
 export const STORY_CALL_MAX_OUTPUT_TOKENS = 16_000
+/**
+ * The editor's own `max_tokens` per call kind: about 2x the largest output of the dry runs of
+ * 2026-12-22/23 (133 calls: story read 972, beat text 882, review 401), rounded up. An answer cut
+ * off here is a bad answer (`json` null), never a crash.
+ */
+export const STORY_MAX_TOKENS = { extract: 2000, write: 1800, review: 900 } as const
 /** A safe high count of a request's input tokens: one for every 2 characters, plus its frame. */
 const INPUT_CHARS_PER_TOKEN = 2
 const INPUT_FRAME_TOKENS = 1_000
 
 /**
- * The highest possible cost of one model call in USD: `STORY_CALL_MAX_OUTPUT_TOKENS` at the
- * model's output price, plus a safe high count of its input at the dearer of the input and
- * cache-write prices. No model (the call's own) or an unknown one: the dearest row (`costUsd`).
+ * The highest possible cost of one model call in USD: its `maxTokens` (else
+ * `STORY_CALL_MAX_OUTPUT_TOKENS`, as the call does) at the model's output price, plus a safe high
+ * count of its input at the dearer of the input and cache-write prices. No model (the call's own)
+ * or an unknown one: the dearest row (`costUsd`).
  */
 export function callCeilingUsd(req: Parameters<ModelCall>[0]): number {
+  const max = req.maxTokens
+  const output =
+    max !== undefined && Number.isInteger(max) && max > 0 ? max : STORY_CALL_MAX_OUTPUT_TOKENS
   const chars = req.system.length + req.user.length + JSON.stringify(req.schema).length
   const input = Math.ceil(chars / INPUT_CHARS_PER_TOKEN) + INPUT_FRAME_TOKENS
   const model = req.model?.trim() ?? ''
@@ -120,8 +130,7 @@ export function callCeilingUsd(req: Parameters<ModelCall>[0]): number {
     cache_creation_input_tokens: input,
   })
   return (
-    Math.max(asInput, asCacheWrite) +
-    costUsd(model, { input_tokens: 0, output_tokens: STORY_CALL_MAX_OUTPUT_TOKENS })
+    Math.max(asInput, asCacheWrite) + costUsd(model, { input_tokens: 0, output_tokens: output })
   )
 }
 /** Messages one run reads at most (4 batches); the rest wait for the next run. */
@@ -306,6 +315,16 @@ export interface EditorResult {
 }
 
 const msg = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+/** The spend guard refused a model call (`why`: night limit or night reserve). */
+class SpendStop extends Error {
+  readonly why: string
+  constructor(why: string) {
+    super(`story editor: ${why}: no model call`)
+    this.why = why
+    this.name = 'SpendStop'
+  }
+}
 const cut = (s: string, n: number): string => Array.from(s).slice(0, n).join('')
 
 const EMPTY_MEMORY: MemoryForWriter = {
@@ -453,10 +472,25 @@ async function runLocked(
     }
     log(`[story] the timed-out call counts as $${usd.toFixed(4)} (its highest possible cost)`)
   }
-  // Every model call: none after the time budget, and each one raced against a timeout (a call
-  // that times out counts as no answer).
-  const call: ModelCall = async (req) => {
+  // The spend guard: no call starts when the night spend plus its highest possible cost could
+  // pass `cap` (the night limit; for a beat text, the limit less the write reserve). A refused
+  // call throws `SpendStop`; `refusals` tells the caller the run must stop.
+  let refusals = 0
+  let refusedWhy: string | null = null
+  const call = async (req: Parameters<ModelCall>[0], cap: number) => {
     if (timeUp()) throw new Error('story editor: time budget reached')
+    const worst = callCeilingUsd(req)
+    if (nightSpend + worst > cap + 1e-9) {
+      const why = cap < STORY_NIGHT_LIMIT_USD ? 'night reserve' : 'night limit'
+      if (refusals === 0) {
+        log(
+          `[story] ${why}: the next call could cost up to $${worst.toFixed(4)} and the night spend is $${nightSpend.toFixed(4)}; no call`,
+        )
+      }
+      refusals++
+      refusedWhy = why
+      throw new SpendStop(why)
+    }
     let timer: ReturnType<typeof setTimeout> | undefined
     let timedOut = false
     const timeout = new Promise<never>((_, reject) => {
@@ -476,11 +510,24 @@ async function runLocked(
     }
   }
   const withModel =
-    (model: string | undefined): ModelCall =>
-    (req) =>
-      call(model === undefined ? req : { ...req, model })
-  const extractCall = withModel(deps.models?.extract)
-  const writeCall = withModel(deps.models?.write)
+    (model: string | undefined, kind: 'extract' | 'text'): ModelCall =>
+    (req) => {
+      const review = kind === 'text' && req.purpose === 'review'
+      const maxTokens =
+        kind === 'extract'
+          ? STORY_MAX_TOKENS.extract
+          : review
+            ? STORY_MAX_TOKENS.review
+            : STORY_MAX_TOKENS.write
+      // a beat text starts only inside the write reserve; its review may use the rest
+      const cap =
+        kind === 'text' && !review
+          ? STORY_NIGHT_LIMIT_USD - STORY_WRITE_RESERVE_USD
+          : STORY_NIGHT_LIMIT_USD
+      return call({ ...req, ...(model === undefined ? {} : { model }), maxTokens }, cap)
+    }
+  const extractCall = withModel(deps.models?.extract, 'extract')
+  const writeCall = withModel(deps.models?.write, 'text')
   /** Every event this run knows by key (open facts, new items, conflicts, new members). */
   const runEvents = new Map<string, MemoryEventDraft>()
   const know = (es: readonly MemoryEventDraft[]): void => {
@@ -704,7 +751,13 @@ async function runLocked(
         try {
           return await extractCall(req)
         } catch (err: unknown) {
-          if (err instanceof NewsRetryableError || err instanceof NewsStopError) outage = true
+          if (
+            err instanceof NewsRetryableError ||
+            err instanceof NewsStopError ||
+            err instanceof SpendStop
+          ) {
+            outage = true
+          }
           throw err
         }
       },
@@ -719,6 +772,11 @@ async function runLocked(
       },
     )
     const st = deps.runState
+    // the spend guard refused the read: the batch waits, never counted as a bad answer
+    if (res === null && refusedWhy !== null) {
+      result.stopped = refusedWhy
+      break
+    }
     if (res === null) {
       const start = batch[0]!.id
       let failed = 0
@@ -912,6 +970,7 @@ async function runLocked(
         log(`[story] memory read failed; the beat is written without it (${cut(msg(err), 80)})`)
       }
       let failed = ''
+      const refusedBefore = refusals
       const text = await writeBeatText(
         writeCall,
         beat,
@@ -944,6 +1003,10 @@ async function runLocked(
         },
         record,
       )
+      if (text === null && refusals > refusedBefore) {
+        result.stopped = refusedWhy
+        break
+      }
       if (text === null) {
         log(
           `[story] no usable text for a ${d.author.id} draft; no draft${failed === '' ? '' : ` (${cut(oneLine(failed), 240)})`}`,

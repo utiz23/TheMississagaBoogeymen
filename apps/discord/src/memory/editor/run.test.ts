@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { AbsenceInput, DeriveContext, LinkProposal, StoryDraft } from '@eanhl/db/news'
-import { NewsRetryableError, type ModelCall } from '../../news/writer.ts'
+import type Anthropic from '@anthropic-ai/sdk'
+import { NewsRetryableError, anthropicModelCall, type ModelCall } from '../../news/writer.ts'
 import { runMemoryPass, type MemoryStore } from '../pass.ts'
 import {
   STORY_CALL_MAX_OUTPUT_TOKENS,
+  STORY_MAX_TOKENS,
   STORY_NIGHT_LIMIT_USD,
   STORY_WRITE_RESERVE_USD,
   callCeilingUsd,
@@ -38,6 +40,7 @@ import {
   model,
   raw,
   sid,
+  type Req,
 } from './run-fakes.ts'
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -166,17 +169,17 @@ void test('night limit stops the model call', async () => {
   assert.equal(store.state.cursorMessageId, null, 'unread messages wait for the next night')
   assert.equal(STORY_NIGHT_LIMIT_USD, 0.5)
 
-  // the limit is reached by the read itself: no beat is written
+  // the read could pass the limit: it does not start, the messages wait
   const near = new FakeStore()
   near.state = { ...near.state, nightKey: NIGHT, nightSpendUsd: 0.495 }
   const m2 = model([ANSWER])
   const y = deps({ store: near, call: m2.call })
   const r2 = await runStoryEditor(y, AUTO)
-  assert.equal(m2.extractCalls(), 1)
-  assert.equal(m2.reqs.length, 1)
+  assert.equal(m2.reqs.length, 0)
   assert.equal(r2.stopped, 'night limit')
   assert.equal(near.drafts.length, 0)
-  assert.equal(near.state.cursorMessageId, sid(2), 'the items were stored, so the cursor moves')
+  assert.equal(near.state.cursorMessageId, null, 'the batch is read again next night')
+  assert.deepEqual(y.runState, createEditorRunState(), 'a spend stop never counts as a bad answer')
 
   // a new night starts again from 0
   const fresh = new FakeStore()
@@ -645,6 +648,114 @@ void test('an own post whose message id was not saved is still read as own (its 
   assert.equal(store.state.cursorMessageId, sid(failed === undefined ? 3 : 4))
 })
 
+void test('no call starts when its highest possible cost could pass the night limit', async () => {
+  const store = new FakeStore()
+  // the read's ceiling is about $0.07: $0.46 + $0.07 would pass $0.50
+  store.state = { ...store.state, nightKey: NIGHT, nightSpendUsd: 0.46 }
+  const m = model([ANSWER])
+  const x = deps({ store, call: m.call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(m.reqs.length, 0)
+  assert.equal(r.stopped, 'night limit')
+  assert.equal(store.spendAdds.length, 0)
+  assert.equal(store.state.cursorMessageId, null)
+  assert.ok(x.logs.some((l) => /night limit: the next call could cost up to \$0\.\d{4}/.test(l)))
+})
+
+void test('no beat text starts when its highest possible cost could pass the write reserve', async () => {
+  const store = new FakeStore()
+  // under the reserve line ($0.30) before the read; the read ($0.008) leaves too little for a text
+  store.state = { ...store.state, nightKey: NIGHT, nightSpendUsd: 0.25 }
+  const m = model([ANSWER])
+  const x = deps({ store, call: m.call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(m.extractCalls(), 1, 'the story is still read')
+  assert.equal(m.reqs.length, 1, 'no write, no review')
+  assert.ok(store.events.some((e) => e.kind === 'story_fact'))
+  assert.equal(store.drafts.length, 0)
+  assert.equal(r.stopped, 'night reserve')
+  assert.ok(store.state.nightSpendUsd <= STORY_NIGHT_LIMIT_USD - STORY_WRITE_RESERVE_USD)
+})
+
+void test('no night passes $0.50, even when every call costs its most', async () => {
+  const store = new FakeStore()
+  const d = discord()
+  const inner = model([ANSWER])
+  // every call costs exactly its ceiling
+  const dear: ModelCall = async (req) => {
+    const res = await inner.call(req)
+    const chars = req.system.length + req.user.length + JSON.stringify(req.schema).length
+    return {
+      ...res,
+      model: 'claude-opus-5-5',
+      usage: {
+        input_tokens: 0,
+        output_tokens: req.maxTokens ?? 16_000,
+        cache_creation_input_tokens: Math.ceil(chars / 2) + 1000,
+      },
+    }
+  }
+  const x = deps({ store, call: dear }, d)
+  let stops = 0
+  for (let i = 0; i < 30; i++) {
+    d.messages.push(
+      raw(10 + 2 * i, { id: BEEV_USER }, `the suspension talk goes on, part ${String(i)}`),
+    )
+    d.messages.push(raw(11 + 2 * i, { id: RAY_BOT, bot: true }, `Ray notes it, part ${String(i)}`))
+    const r = await runStoryEditor(x, AUTO)
+    assert.ok(
+      store.state.nightSpendUsd <= STORY_NIGHT_LIMIT_USD + 1e-9,
+      String(store.state.nightSpendUsd),
+    )
+    if (r.stopped === 'night limit') stops++
+  }
+  assert.ok(inner.reqs.length >= 4, String(inner.reqs.length))
+  assert.ok(store.drafts.length > 0, 'beat texts are still written early in the night')
+  assert.ok(stops > 0, 'the night limit is reached')
+})
+
+void test('the editor sets max_tokens per call kind', async () => {
+  const store = new FakeStore()
+  const m = model([ANSWER])
+  await runStoryEditor(deps({ store, call: m.call }), AUTO)
+  const extract = m.reqs.filter((r) => r.user.includes('MESSAGES'))
+  const texts = m.reqs.filter((r) => !r.user.includes('MESSAGES') && r.purpose === 'write')
+  const reviews = m.reqs.filter((r) => r.purpose === 'review')
+  assert.ok(extract.length === 1 && texts.length > 0 && reviews.length > 0)
+  assert.ok(extract.every((r) => r.maxTokens === STORY_MAX_TOKENS.extract))
+  assert.ok(texts.every((r) => r.maxTokens === STORY_MAX_TOKENS.write))
+  assert.ok(reviews.every((r) => r.maxTokens === STORY_MAX_TOKENS.review))
+  assert.deepEqual(STORY_MAX_TOKENS, { extract: 2000, write: 1800, review: 900 })
+})
+
+void test('an answer cut off at max_tokens is a bad answer, not a crash', async () => {
+  const bodies: Record<string, unknown>[] = []
+  const client = {
+    beta: {
+      messages: {
+        create: (body: Record<string, unknown>) => {
+          bodies.push(body)
+          return Promise.resolve({
+            model: 'claude-opus-5-5',
+            stop_reason: 'max_tokens',
+            content: [{ type: 'text', text: '{"items": [{"kind": "story_fa' }],
+            usage: { input_tokens: 1000, output_tokens: Number(body['max_tokens']) },
+          })
+        },
+      },
+    },
+  } as unknown as Anthropic
+  const store = new FakeStore()
+  const x = deps({ store, call: anthropicModelCall(client, 'claude-opus-5-5') })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(r.stopped, 'model')
+  assert.equal(bodies.length, 1)
+  assert.equal(bodies[0]!['max_tokens'], STORY_MAX_TOKENS.extract)
+  assert.equal(store.state.cursorMessageId, null, 'the batch is read again')
+  assert.equal(x.runState?.failedCount, 1, 'it counts as a bad answer')
+  assert.ok(r.spentUsd > 0, 'its usage counts')
+})
+
 // ─── Cost (dry run 12-21/12-22) ──────────────────────────────────────────────
 
 void test('storyEditorModels: STORY_EDITOR_MODEL, then STORY_EDITOR_WRITE_MODEL for beat texts', () => {
@@ -829,29 +940,23 @@ void test('an API or database error never skips a batch', async () => {
 
 void test('a timed-out call adds its highest possible cost to the night spend', async () => {
   const store = new FakeStore()
-  const hung: ModelCall = () => new Promise(() => undefined)
+  const seen: Req[] = []
+  const hung: ModelCall = (req) => {
+    seen.push(req)
+    return new Promise(() => undefined)
+  }
   const x = deps({ store, call: hung, callTimeoutMs: 10 })
   const r = await runStoryEditor(x, AUTO)
   assert.equal(r.stopped, 'model')
-  // no model named: the dearest price (Opus 5.5), 16000 output tokens at $20 per 1M = $0.32, plus input
-  assert.equal(store.spendAdds.length, 1)
-  assert.ok(store.spendAdds[0]! > 0.32, String(store.spendAdds[0]))
-  assert.ok(store.spendAdds[0]! < 0.5, String(store.spendAdds[0]))
-  assert.equal(store.state.nightSpendUsd, store.spendAdds[0])
-  assert.equal(r.spentUsd, store.spendAdds[0])
-  assert.ok(x.logs.some((l) => /timed-out call counts as \$0\.3/.test(l)))
-
-  // a second time-out passes the limit on paper: the next run makes no call
-  await runStoryEditor(x, AUTO)
-  assert.ok(store.state.nightSpendUsd >= STORY_NIGHT_LIMIT_USD)
-  let calls = 0
-  const counted: ModelCall = (req) => {
-    calls++
-    return hung(req)
-  }
-  const r3 = await runStoryEditor({ ...x, call: counted }, AUTO)
-  assert.equal(calls, 0)
-  assert.equal(r3.stopped, 'night limit')
+  // the read's own ceiling: max_tokens 2000 at the dearest price (no model named: Opus 5.5)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0]!.maxTokens, STORY_MAX_TOKENS.extract)
+  const ceiling = callCeilingUsd(seen[0]!)
+  assert.ok(ceiling > 0.04 && ceiling < 0.2, String(ceiling))
+  assert.deepEqual(store.spendAdds, [ceiling])
+  assert.equal(store.state.nightSpendUsd, ceiling)
+  assert.equal(r.spentUsd, ceiling)
+  assert.ok(x.logs.some((l) => /timed-out call counts as \$0\.\d{4}/.test(l)))
 })
 
 void test('the highest possible cost uses the max_tokens of the real model call', async () => {
@@ -877,13 +982,21 @@ void test('the highest possible cost uses the max_tokens of the real model call'
   // an unknown or absent model: the dearest row (Opus 5.5)
   assert.equal(callCeilingUsd(req), callCeilingUsd({ ...req, model: 'claude-opus-5-5' }))
   assert.ok(callCeilingUsd(req) > 0.32)
+  // the request's own maxTokens: 2000 at $20 per 1M = $0.04 of output
+  const own = callCeilingUsd({ ...req, model: 'claude-opus-5-5', maxTokens: 2000 })
+  assert.ok(
+    Math.abs(own - (2000 * 20 + (Math.ceil(1002 / 2) + 1000) * 5) / 1e6) < 1e-9,
+    String(own),
+  )
+  // a maxTokens the call ignores (not a whole number above 0) is priced as the default
+  assert.equal(callCeilingUsd({ ...req, maxTokens: 0 }), callCeilingUsd(req))
 })
 
 void test('a call that times out every time counts too', async () => {
   const store = new FakeStore()
   const hung: ModelCall = () => new Promise(() => undefined)
-  // a cheap model, so three time-outs stay under the night limit
-  const x = deps({ store, call: hung, callTimeoutMs: 10, models: { extract: 'claude-haiku-5-5' } })
+  // three time-outs at the read's ceiling stay under the night limit (Opus)
+  const x = deps({ store, call: hung, callTimeoutMs: 10 })
   for (let i = 0; i < 3; i++) await runStoryEditor(x, AUTO)
   assert.equal(store.state.cursorMessageId, sid(2))
 })
