@@ -35,10 +35,9 @@ import {
 } from '../memory-data'
 import {
   STORY_EDITOR_MISSING_TEXT,
-  leftOutNames,
-  loadStoryEditor,
+  loadStoryEditorSection,
   withStoryEditor,
-  type StoryEditorReads,
+  type StoryEditorSectionReads,
   type StoryEditorView,
 } from './story-editor-data'
 
@@ -101,14 +100,6 @@ export interface MemoryPageData {
   storyEditor: StoryEditorView
 }
 
-/** The real reads of the Story editor section (they fail soft in `loadStoryEditor`). */
-const storyReads: StoryEditorReads = {
-  listEditorItems: (sinceNights, now) => listEditorItems(sinceNights, now),
-  listDrafts: (args) => listDrafts(args),
-  getEditorState: () => getEditorState(),
-  loadDisplayNames: (ids) => loadDisplayNames(ids),
-}
-
 const soft = async <T>(p: Promise<T>): Promise<T | null> => {
   try {
     return await p
@@ -118,11 +109,13 @@ const soft = async <T>(p: Promise<T>): Promise<T | null> => {
 }
 
 export async function loadMemoryPage(now: Date, filters: JournalFilters): Promise<MemoryPageData> {
+  // One roster read, shared: the page reads it soft, the Story editor fails closed on it.
+  const rosterRead = listPressRoster()
   const [probe, switchOn, audit, roster, claimSwitches] = await Promise.all([
     soft(listMemoryEvents({ now, limit: 1 })),
     getMemoryToWriters(),
     soft(listPressBoxAudit(200)),
-    soft(listPressRoster()),
+    soft(rosterRead),
     // Never throws: both false when migration 0092 is not applied.
     getClaimSwitches(),
   ])
@@ -148,32 +141,28 @@ export async function loadMemoryPage(now: Date, filters: JournalFilters): Promis
 
   // Every profile's level (past members too), so a row about anyone on "Leave me out" is masked.
   // Without a level read, the roster's own level (the same column) still hides current members.
-  const levels = (await soft(loadPressLevels(null))) ?? new Map<number, PressLevel>()
+  const levelsRead = loadPressLevels(null)
+  const levels = (await soft(levelsRead)) ?? new Map<number, PressLevel>()
   const slots: CardSlot[] = visibleCards(roster ?? [], levels)
   const outIds = new Set<number>([
     ...slots.filter((s) => s.kind === 'hidden').map((s) => s.playerId),
     ...[...levels].filter(([, level]) => level === 'out').map(([id]) => id),
   ])
 
-  // The Story editor masks rows that name a player on "Leave me out" (drafts often have no
-  // subjects), so it needs every name they go by: roster name, gamertag, nicknames, and the
-  // display name of a past member. Started now, read in parallel with the rest; never throws.
-  const storyEditor = (async () => {
-    const [aliasRows, outDisplay] = await Promise.all([
-      soft(listAliases()),
-      soft(loadDisplayNames([...outIds])),
-    ])
-    const out = {
-      ids: outIds,
-      names: leftOutNames({
-        outIds,
-        roster: roster ?? [],
-        aliases: aliasRows ?? [],
-        displayNames: outDisplay ?? new Map<number, string>(),
-      }),
-    }
-    return loadStoryEditor(now, out, storyReads)
-  })()
+  // The Story editor section. It masks rows that name a player on "Leave me out" (drafts often
+  // have no subjects), so it reads who is out and every name they go by, and it fails closed:
+  // when one of those reads fails it shows only a note. Started now, read in parallel with the
+  // rest; it never throws.
+  const storyReads: StoryEditorSectionReads = {
+    listEditorItems: (sinceNights, at) => listEditorItems(sinceNights, at),
+    listDrafts: (args) => listDrafts(args),
+    getEditorState: () => getEditorState(),
+    loadDisplayNames: (ids) => loadDisplayNames(ids),
+    pressLevels: () => levelsRead,
+    pressRoster: () => rosterRead,
+    listAliases: () => listAliases(),
+  }
+  const storyEditor = loadStoryEditorSection(now, storyReads)
 
   const [events, storylines, coverage, cardInputs, clubInputs, claimEvents] = await Promise.all([
     soft(

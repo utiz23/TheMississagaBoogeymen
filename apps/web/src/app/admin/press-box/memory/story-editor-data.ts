@@ -8,6 +8,7 @@ import {
   type ReporterId,
   type StoryDraft,
 } from '@eanhl/db/news'
+import type { PressLevel } from '@eanhl/db/schema'
 import { maskedRow } from '../memory-data.ts'
 
 /**
@@ -24,6 +25,8 @@ export const STORY_EDITOR_NIGHTS = 7
 export const STORY_EDITOR_MISSING_TEXT =
   'Story editor tables not found (migration 0099 not applied).'
 export const STORY_EDITOR_READ_FAILED_TEXT = 'The story editor could not be read.'
+export const STORY_EDITOR_NAMES_FAILED_TEXT =
+  'The story editor list is hidden: the "Leave me out" players and their names could not be read.'
 
 /**
  * The players on "Leave me out": their ids, and every name they go by (display name, gamertag,
@@ -66,14 +69,18 @@ export function leftOutNames(args: {
 
 const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** A test for "this text names one of these players": whole word, any case. */
+/**
+ * A test for "this text names one of these players": whole word, any case. A word ends at any
+ * character that is not a letter or a digit, so `_Beev_` and `*Beev*` (Discord italics, bold)
+ * match too.
+ */
 function namesMatcher(names: readonly string[]): (text: string | null) => boolean {
   if (names.length === 0) return () => false
   const alt = [...names]
     .sort((a, b) => b.length - a.length)
     .map(escapeRe)
     .join('|')
-  const re = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alt})(?![\\p{L}\\p{N}_])`, 'iu')
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alt})(?![\\p{L}\\p{N}])`, 'iu')
   return (text) => text !== null && re.test(text)
 }
 
@@ -259,6 +266,62 @@ export async function loadStoryEditor(
       note: isMissingTable(err) ? STORY_EDITOR_MISSING_TEXT : STORY_EDITOR_READ_FAILED_TEXT,
     }
   }
+}
+
+/** One roster row, as `listPressRoster` gives it. */
+export interface LeftOutRosterRow {
+  playerId: number
+  name: string
+  gamertag: string
+  pressLevel: PressLevel
+  aliases: readonly string[]
+}
+
+/** The reads that say who is on "Leave me out" and what they are called. */
+export interface LeftOutReads {
+  /** Every profile's press level (past members too). */
+  pressLevels(): Promise<ReadonlyMap<number, PressLevel>>
+  pressRoster(): Promise<readonly LeftOutRosterRow[]>
+  listAliases(): Promise<readonly { alias: string; playerId: number }[]>
+  loadDisplayNames(playerIds: readonly number[]): Promise<Map<number, string>>
+}
+
+export type StoryEditorSectionReads = StoryEditorReads & LeftOutReads
+
+/** The players on "Leave me out" and their names. Throws when any of its reads fails. */
+async function loadLeftOut(reads: LeftOutReads): Promise<LeftOut> {
+  const [levels, roster, aliases] = await Promise.all([
+    reads.pressLevels(),
+    reads.pressRoster(),
+    reads.listAliases(),
+  ])
+  const ids = new Set<number>([
+    ...[...levels].filter(([, level]) => level === 'out').map(([id]) => id),
+    ...roster
+      .filter((r) => (levels.get(r.playerId) ?? r.pressLevel) === 'out')
+      .map((r) => r.playerId),
+  ])
+  const displayNames =
+    ids.size === 0 ? new Map<number, string>() : await reads.loadDisplayNames([...ids])
+  return { ids, names: leftOutNames({ outIds: ids, roster, aliases, displayNames }) }
+}
+
+/**
+ * The whole section. Fails closed: when any read needed to know who is on "Leave me out", or
+ * what they are called, fails, the section shows only a note and no rows (a draft without
+ * subjects could otherwise show a left-out name). Never throws.
+ */
+export async function loadStoryEditorSection(
+  now: Date,
+  reads: StoryEditorSectionReads,
+): Promise<StoryEditorView> {
+  let out: LeftOut
+  try {
+    out = await loadLeftOut(reads)
+  } catch {
+    return { ok: false, note: STORY_EDITOR_NAMES_FAILED_TEXT }
+  }
+  return loadStoryEditor(now, out, reads)
 }
 
 /** Adds the section to the page data; the rest of the page stays as it is, whatever happens. */

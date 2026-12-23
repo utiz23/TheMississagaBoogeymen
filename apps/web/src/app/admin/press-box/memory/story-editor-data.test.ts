@@ -5,8 +5,11 @@ import {
   STORY_EDITOR_MISSING_TEXT,
   STORY_EDITOR_READ_FAILED_TEXT,
   STORY_EDITOR_NIGHTS,
+  STORY_EDITOR_NAMES_FAILED_TEXT,
   leftOutNames,
   loadStoryEditor,
+  loadStoryEditorSection,
+  type StoryEditorSectionReads,
   withStoryEditor,
   type StoryEditorReads,
 } from './story-editor-data.ts'
@@ -255,5 +258,81 @@ void test('story editor reads: a draft or item that names a player on Leave me o
   assert.deepEqual(
     s.drafts.map((d) => [d.id, d.masked, d.body, d.why]),
     [[11, true, null, null]],
+  )
+})
+
+// ── Fix round 2: the Leave me out reads fail closed ─────────────────────────
+
+const ROSTER = [
+  { playerId: 9, name: 'Beev', gamertag: 'beevster_77', pressLevel: 'out' as const, aliases: [] },
+  { playerId: 4, name: 'Stick', gamertag: 'stick44', pressLevel: 'full' as const, aliases: [] },
+]
+
+function sectionReads(over: Partial<StoryEditorSectionReads> = {}): StoryEditorSectionReads {
+  return {
+    ...reads({
+      listDrafts: () =>
+        Promise.resolve([draft(10, { factToSave: null, body: 'Word is Beev is on IR.' })]),
+    }),
+    pressLevels: () => Promise.resolve(new Map()),
+    pressRoster: () => Promise.resolve(ROSTER),
+    listAliases: () => Promise.resolve([{ alias: 'the wall', playerId: 9 }]),
+    ...over,
+  }
+}
+
+void test('story editor section: names read OK -> rows built and the left-out name masked', async () => {
+  const s = await loadStoryEditorSection(NOW, sectionReads())
+  assert.ok(s.ok)
+  if (!s.ok) return
+  assert.deepEqual(
+    s.posts.map((p) => [p.id, p.masked, p.body]),
+    [[10, true, null]],
+  )
+})
+
+void test('story editor section: any Leave me out read that fails hides the list; the page is kept', async () => {
+  const boom = () => Promise.reject(new Error('read failed'))
+  const cases: [string, Partial<StoryEditorSectionReads>][] = [
+    ['press levels', { pressLevels: boom }],
+    ['roster', { pressRoster: boom }],
+    ['aliases', { listAliases: boom }],
+    ['display names', { loadDisplayNames: boom }],
+  ]
+  for (const [name, over] of cases) {
+    const page = { tablesReady: true, journal: [{ id: 1 }], claims: null }
+    const out = await withStoryEditor(page, () => loadStoryEditorSection(NOW, sectionReads(over)))
+    assert.deepEqual(out.storyEditor, { ok: false, note: STORY_EDITOR_NAMES_FAILED_TEXT }, name)
+    const { storyEditor: _s, ...rest } = out
+    assert.deepEqual(rest, page, name)
+  }
+  assert.match(STORY_EDITOR_NAMES_FAILED_TEXT, /Leave me out/)
+})
+
+void test('story editor reads: a name in _italics_ or *bold* is still masked', async () => {
+  const out = { ids: new Set([9]), names: ['Beev', 'beevster_77'] }
+  const s = await loadStoryEditor(
+    NOW,
+    out,
+    reads({
+      listDrafts: () =>
+        Promise.resolve([
+          draft(10, { factToSave: null, body: '_Beev_ is back.' }),
+          draft(11, { factToSave: null, body: 'Ask *beev* about it.' }),
+          draft(12, { factToSave: null, body: '**beevster_77** said no.' }),
+          draft(13, { factToSave: null, body: 'Beevers is someone else.' }),
+        ]),
+    }),
+  )
+  assert.ok(s.ok)
+  if (!s.ok) return
+  assert.deepEqual(
+    s.posts.map((p) => [p.id, p.masked]).sort((a, b) => Number(a[0]) - Number(b[0])),
+    [
+      [10, true],
+      [11, true],
+      [12, true],
+      [13, false],
+    ],
   )
 })
