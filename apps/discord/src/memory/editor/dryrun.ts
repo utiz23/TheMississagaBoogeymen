@@ -21,7 +21,9 @@ import {
   type StoryDraft,
 } from '@eanhl/db/news'
 import type { EditorState, EditorStatePatch, ListDraftsArgs, TitleMembers } from '@eanhl/db/queries'
-import { costUsd } from '../../news/cost.ts'
+import { costUsd, type Usage } from '../../news/cost.ts'
+import type { ModelCall } from '../../news/writer.ts'
+import { EXTRACT_SCHEMA } from './extract.ts'
 import {
   createEditorRunState,
   runStoryEditor,
@@ -571,6 +573,18 @@ export interface ReplayPass {
   result: EditorResult
 }
 
+/** One model call of the replay (the report's "Calls" lines). */
+export interface ReplayCall {
+  /** The pass time. */
+  at: Date
+  night: string
+  /** `extract` = the story request; `write` and `review` = a beat text. */
+  purpose: 'extract' | 'write' | 'review'
+  model: string
+  usage: Usage
+  usd: number
+}
+
 export interface ReplayResult {
   after: Date
   before: Date
@@ -578,6 +592,8 @@ export interface ReplayResult {
   passes: ReplayPass[]
   store: DryRunStore
   costByNight: Map<string, { usd: number; calls: number }>
+  /** Every model call that returned, in order. */
+  calls: ReplayCall[]
   knownAtStart: number[]
   joinedInWindow: ReadonlyMap<number, Date>
 }
@@ -586,6 +602,23 @@ export interface ReplayResult {
 const AUTO_RUN = { origin: 'auto' as const, direction: null, maxBeats: 3 }
 /** Extra passes at `before` while the cursor still moves (a run reads at most 240 messages). */
 const CATCH_UP_PASSES = 3
+
+/**
+ * The guild members are read once for the whole replay (they are today's list anyway), not once a
+ * pass: a pass every 30 minutes hit Discord's rate limit. The answer, or the error, is kept.
+ */
+export function cacheGuildMembers(
+  fetchJson: (path: string) => Promise<unknown>,
+  guildId: string,
+): (path: string) => Promise<unknown> {
+  const prefix = `/guilds/${guildId}/members`
+  let members: Promise<unknown> | null = null
+  return (path) => {
+    if (path !== prefix && !path.startsWith(`${prefix}?`)) return fetchJson(path)
+    members ??= fetchJson(path)
+    return members
+  }
+}
 
 export async function replayStoryEditor(a: ReplayArgs): Promise<ReplayResult> {
   if (!(a.stepMin > 0)) throw new Error('story dry run: --step-min must be above 0')
@@ -607,16 +640,36 @@ export async function replayStoryEditor(a: ReplayArgs): Promise<ReplayResult> {
     log: a.deps.log,
   })
   const costByNight = new Map<string, { usd: number; calls: number }>()
+  const calls: ReplayCall[] = []
   const bound = (): string =>
     a.beforeId !== null && now.getTime() >= a.before.getTime() ? a.beforeId : snowflakeAt(now)
+  // every model call that returns is listed (the report's "Calls")
+  const call: ModelCall = async (req) => {
+    const at = now
+    const res = await a.deps.call(req)
+    calls.push({
+      at,
+      night: nightKey(at),
+      purpose: req.schema === EXTRACT_SCHEMA ? 'extract' : req.purpose,
+      model: res.model,
+      usage: res.usage,
+      usd: costUsd(res.model, res.usage),
+    })
+    return res
+  }
   const deps: EditorDeps = {
     ...a.deps,
     mode: 'log',
     now: () => now,
     store,
+    call,
     read: {
       botIds: a.deps.read.botIds,
-      fetchJson: boundedFetchJson(a.deps.read.fetchJson, a.deps.channelId, bound),
+      fetchJson: boundedFetchJson(
+        cacheGuildMembers(a.deps.read.fetchJson, a.deps.guildId),
+        a.deps.channelId,
+        bound,
+      ),
     },
     record: (_purpose, model, usage) => {
       const night = nightKey(now)
@@ -652,6 +705,7 @@ export async function replayStoryEditor(a: ReplayArgs): Promise<ReplayResult> {
     passes,
     store,
     costByNight,
+    calls,
     knownAtStart: [...a.knownMemberIds],
     joinedInWindow: a.joinedInWindow,
   }
@@ -677,6 +731,19 @@ function when(d: Date): string {
 }
 
 const usd = (n: number): string => `$${n.toFixed(4)}`
+
+/** "2026-12-21 18:30 Edmonton" (the report's call lines). */
+function shortWhen(d: Date): string {
+  const parts = Object.fromEntries(EDMONTON.formatToParts(d).map((p) => [p.type, p.value]))
+  const hour = parts['hour'] === '24' ? '00' : parts['hour']
+  return `${parts['year']}-${parts['month']}-${parts['day']} ${hour}:${parts['minute']} Edmonton`
+}
+
+/** One call line: pass time, purpose, model, tokens, cost. */
+export function callLine(c: ReplayCall): string {
+  const u = c.usage
+  return `- ${shortWhen(c.at)} ${c.purpose} ${c.model}: in ${String(u.input_tokens)}, cache read ${String(u.cache_read_input_tokens ?? 0)}, cache write ${String(u.cache_creation_input_tokens ?? 0)}, out ${String(u.output_tokens)}, ${usd(c.usd)}`
+}
 
 function subjectsOf(e: MemoryEventDraft, names: ReadonlyMap<number, string>): string {
   const out = e.subjectPlayerIds.map((id) => names.get(id) ?? `player ${String(id)}`)
@@ -803,6 +870,13 @@ export function formatReplay(r: ReplayResult, names: ReadonlyMap<number, string>
     }
     out.push(`Automatic posts it would make: ${String(auto)} (cap 3 a night)`)
     out.push(`Model cost: ${usd(cost.usd)} (${String(cost.calls)} calls; limit $0.50 a night)`)
+    const nc = r.calls.filter((c) => c.night === night)
+    const by = (p: ReplayCall['purpose']): string => {
+      const xs = nc.filter((c) => c.purpose === p)
+      return `${p} ${String(xs.length)} (${usd(xs.reduce((n, c) => n + c.usd, 0))})`
+    }
+    out.push(`Calls (${String(nc.length)}): ${by('extract')}, ${by('write')}, ${by('review')}`)
+    for (const c of nc) out.push(callLine(c))
     out.push('')
   }
 

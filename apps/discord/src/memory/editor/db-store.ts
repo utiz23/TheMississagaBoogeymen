@@ -31,24 +31,56 @@ import {
 const API = 'https://discord.com/api/v10'
 const FO_IDS: readonly FoAuthorId[] = ['ray', 'bunk', 'hal', 'dot', 'sully']
 
+/** A 429 is tried once more after Discord's wait, when that wait is at most this long. */
+export const RETRY_AFTER_MAX_MS = 10_000
+/** The wait when a 429 names none. */
+const RETRY_AFTER_DEFAULT_MS = 1_000
+
+/** Discord's wait on a 429 in ms: the JSON `retry_after` (seconds), else the `Retry-After` header. */
+async function retryAfterMs(res: Response): Promise<number | undefined> {
+  const body = (await res.json().catch(() => null)) as { retry_after?: unknown } | null
+  const header = res.headers.get('retry-after')
+  const secs =
+    typeof body?.retry_after === 'number'
+      ? body.retry_after
+      : header === null
+        ? Number.NaN
+        : Number(header)
+  return Number.isFinite(secs) && secs >= 0 ? Math.ceil(secs * 1000) : undefined
+}
+
+const realSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
 /**
- * One GET with a bot token. An HTTP error throws `DiscordHttpError` (its status only); a network
- * error names its kind only. The token never reaches an error or a log line.
+ * One GET with a bot token. A 429 waits Discord's `retry_after` (or `Retry-After`) and tries once
+ * more, when the wait is at most `RETRY_AFTER_MAX_MS`; else, or on a second 429, it throws. An HTTP
+ * error throws `DiscordHttpError` (its status, and the wait of a 429); a network error names its
+ * kind only. The token never reaches an error or a log line.
  */
 export function discordGetJson(
   token: string,
   fetchImpl: typeof fetch = fetch,
+  sleep: (ms: number) => Promise<void> = realSleep,
 ): (path: string) => Promise<unknown> {
-  return async (path) => {
-    let res: Response
+  const once = async (path: string): Promise<Response> => {
     try {
-      res = await fetchImpl(`${API}${path}`, {
+      return await fetchImpl(`${API}${path}`, {
         method: 'GET',
         headers: { Authorization: `Bot ${token}` },
         signal: AbortSignal.timeout(15_000),
       })
     } catch (err: unknown) {
       throw new Error(`Discord bot request failed (${err instanceof Error ? err.name : 'Error'})`)
+    }
+  }
+  return async (path) => {
+    let res = await once(path)
+    if (res.status === 429) {
+      const wait = await retryAfterMs(res)
+      if (wait !== undefined && wait > RETRY_AFTER_MAX_MS) throw new DiscordHttpError(429, wait)
+      await sleep(wait ?? RETRY_AFTER_DEFAULT_MS)
+      res = await once(path)
+      if (res.status === 429) throw new DiscordHttpError(429, await retryAfterMs(res))
     }
     if (!res.ok) throw new DiscordHttpError(res.status)
     return res.json()

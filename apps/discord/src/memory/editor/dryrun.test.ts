@@ -25,6 +25,7 @@ import type { EditorStore } from './run.ts'
 import {
   BEEV,
   CHANNEL,
+  GUILD,
   FakeStore,
   RAY_BOT,
   STICK,
@@ -476,4 +477,73 @@ void test('the CLI uses the dry run replay and the GET-only fetch', () => {
   assert.doesNotMatch(src, /runStoryEditor\(/)
   assert.doesNotMatch(src, /createStoryEditorDeps\(/)
   assert.doesNotMatch(src, /sendBotMessage|sendWebhook|insertDrafts\(|recordNewsUsage/)
+})
+
+void test('the replay reads the guild members once, not once a pass', async () => {
+  for (const members of [[], 'forbidden'] as const) {
+    const d = discord([])
+    d.members = members === 'forbidden' ? 'forbidden' : []
+    const base = new WriteTrapStore()
+    const logs: string[] = []
+    const template = {
+      ...fakeDeps({ store: base, call: model([]).call }, d),
+      log: (m: string) => void logs.push(m),
+    }
+    const result = await replayStoryEditor({
+      after: T0,
+      before: new Date(T0.getTime() + 120 * 60_000),
+      stepMin: 30,
+      cursor: snowflakeAt(T0),
+      beforeId: null,
+      reads: base,
+      knownMemberIds: [STICK, BEEV],
+      joinedInWindow: new Map(),
+      deps: template,
+    })
+    assert.ok(result.passes.length >= 4)
+    assert.equal(
+      d.paths.filter((p) => p.startsWith(`/guilds/${GUILD}/members`)).length,
+      1,
+      String(members),
+    )
+  }
+})
+
+void test('the report lists every model call per night: time, purpose, model, tokens, cost', async () => {
+  const first = chel(
+    new Date(T0.getTime() + 10 * 60_000),
+    { id: RAY_BOT, bot: true },
+    'Stick Menace is suspended for one game.',
+  )
+  const d = discord([first])
+  const m = model([{ items: [item({ source: 'M1' })], beats: [beat({ aboutSource: 'M1' })] }])
+  const base = new WriteTrapStore()
+  const result = await replayStoryEditor({
+    after: T0,
+    before: new Date(T0.getTime() + 60 * 60_000),
+    stepMin: 30,
+    cursor: snowflakeAt(T0),
+    beforeId: null,
+    reads: base,
+    knownMemberIds: [STICK, BEEV],
+    joinedInWindow: new Map(),
+    deps: fakeDeps({ store: base, call: m.call }, d),
+  })
+  assert.equal(result.calls.length, m.reqs.length)
+  assert.deepEqual([...new Set(result.calls.map((c) => c.purpose))].sort(), [
+    'extract',
+    'review',
+    'write',
+  ])
+  assert.ok(result.calls.every((c) => c.night === '2026-12-21' && c.usd > 0))
+  const total = result.calls.reduce((n, c) => n + c.usd, 0)
+  assert.ok(Math.abs(total - (result.costByNight.get('2026-12-21')?.usd ?? 0)) < 1e-9)
+  const text = formatReplay(result, new Map([[STICK, 'Stick Menace']]))
+  assert.match(text, new RegExp(`Calls \\(${String(m.reqs.length)}\\):`))
+  assert.match(
+    text,
+    /- 2026-12-21 \d\d:\d\d Edmonton extract claude-test: in 1000, cache read 0, cache write 0, out 200, \$0\.0080/,
+  )
+  assert.match(text, /- 2026-12-21 \d\d:\d\d Edmonton write claude-test/)
+  assert.match(text, /- 2026-12-21 \d\d:\d\d Edmonton review claude-test/)
 })
