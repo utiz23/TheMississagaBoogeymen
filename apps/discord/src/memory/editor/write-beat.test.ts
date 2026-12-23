@@ -2,10 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MemoryForWriter } from '@eanhl/db/news'
 import type { Usage } from '../../news/cost.ts'
+import { sheet } from '../../news/prompts.ts'
 import { oct12Response } from '../../news/test-fixtures.ts'
 import type { ModelCall } from '../../news/writer.ts'
 import type { Beat } from './extract.ts'
-import { BEAT_MAX_CHARS, OUT_NAME_PROBLEM, beatProblems, writeBeatText } from './write-beat.ts'
+import {
+  BEAT_MAX_CHARS,
+  OUT_NAME_PROBLEM,
+  beatProblems,
+  beatSheet,
+  writeBeatText,
+} from './write-beat.ts'
 
 const USAGE: Usage = { input_tokens: 500, output_tokens: 50 }
 
@@ -200,4 +207,112 @@ void test('a source line with a gamertag gives no allowed number', async () => {
     () => Promise.resolve(),
   )
   assert.equal(out, null)
+})
+
+// ─── The slim beat context (dry run 12-21: the full night sheet was ~30k chars a call) ─────────
+
+void test('beatSheet keeps the night, the scores and only the subjects lines', () => {
+  const full = oct12Response('night').facts
+  const rich = {
+    ...full,
+    topFacts: [{ kind: 'x', text: 'a long ranked fact 77' }] as unknown as typeof full.topFacts,
+    stances: [
+      { threadKey: 'k', reporter: 'barlow', text: 'stance 88' },
+    ] as unknown as typeof full.stances,
+  }
+  const slim = beatSheet(rich, [2])
+  assert.equal(slim.key, full.key)
+  assert.deepEqual(slim.nightTotals, full.nightTotals)
+  assert.deepEqual(slim.people, full.people, 'every name stays on the sheet')
+  assert.deepEqual(
+    slim.games.map((g) => [g.opponentName, g.scoreFor, g.scoreAgainst]),
+    full.games.map((g) => [g.opponentName, g.scoreFor, g.scoreAgainst]),
+  )
+  assert.deepEqual(
+    slim.games.map((g) => g.players.map((p) => p.playerId)),
+    [[2], [2]],
+  )
+  assert.deepEqual(slim.unlocks, [])
+  assert.deepEqual(
+    slim.milestones.map((m) => m.playerId),
+    [2],
+  )
+  assert.deepEqual(slim.topFacts, [])
+  assert.deepEqual(slim.stances, [])
+  assert.deepEqual(slim.threads, [])
+  assert.deepEqual(slim.records, [])
+  assert.ok(!sheet(slim).includes('77') && !sheet(slim).includes('88'))
+  assert.ok(sheet(slim).length < sheet(rich).length)
+  // no subject: the scores only
+  assert.deepEqual(
+    beatSheet(full, []).games.map((g) => g.players.length),
+    [0, 0],
+  )
+})
+
+void test('story lines: the writer gets them, the review reads them as desk notes, their numbers pass', async () => {
+  const { call, reqs } = scripted([{ text: 'Stick sits 2 games, says the club.' }, OK_REVIEW])
+  const out = await writeBeatText(
+    call,
+    BEAT,
+    {
+      ...args(),
+      allowedNumbers: [0, 1],
+      sourceLines: [],
+      storyLines: ['Stick Menace is suspended for 2 games'],
+    },
+    () => Promise.resolve(),
+  )
+  assert.equal(out, 'Stick sits 2 games, says the club.')
+  assert.match(reqs[0]!.user, /Story facts[^\n]*\n- Stick Menace is suspended for 2 games/)
+  assert.match(reqs[1]!.user, /Notes of the desk[^\n]*\n- Stick Menace is suspended for 2 games/)
+})
+
+void test('the review knows the author, the front-office cast and the members it may name', async () => {
+  const { call, reqs } = scripted([{ text: 'Welcome aboard. Ray Dufresne' }, OK_REVIEW])
+  await writeBeatText(
+    call,
+    { ...BEAT, author: { kind: 'fo', id: 'ray' }, aboutKey: null },
+    {
+      ...args(),
+      authorFullName: 'Ray Dufresne',
+      castNames: ['Ray Dufresne', 'Bunk McAllister'],
+      rosterNames: ['Beev', 'fafafooey99'],
+    },
+    () => Promise.resolve(),
+  )
+  assert.match(reqs[0]!.user, /^Write as Ray Dufresne:/)
+  assert.match(reqs[0]!.user, /Club members you may name: Beev, fafafooey99/)
+  const review = reqs[1]!.user
+  assert.match(review, /The author is Ray Dufresne/)
+  assert.match(review, /Ray Dufresne, Bunk McAllister/)
+  assert.match(review, /Beev, fafafooey99/)
+})
+
+void test('a failed beat tells why (onFail)', async () => {
+  const bad = { text: 'Hey <@123>, sit down.' }
+  const { call } = scripted([bad, bad])
+  const why: string[] = []
+  const out = await writeBeatText(
+    call,
+    BEAT,
+    { ...args(), onFail: (r: string) => void why.push(r) },
+    () => Promise.resolve(),
+  )
+  assert.equal(out, null)
+  assert.equal(why.length, 1)
+  assert.match(why[0]!, /mention/)
+})
+
+void test('at most one rewrite: two writes in all', async () => {
+  const bad = { text: 'Hey <@123>, sit down.' }
+  const { call, reqs } = scripted([bad, bad, bad, bad])
+  await writeBeatText(call, BEAT, args(), () => Promise.resolve())
+  assert.equal(reqs.length, 2)
+})
+
+void test('the memory is optional', async () => {
+  const { call } = scripted([{ text: 'Stick sat.' }, OK_REVIEW])
+  const { memory: _m, ...rest } = args()
+  assert.equal(await writeBeatText(call, BEAT, rest, () => Promise.resolve()), 'Stick sat.')
 })

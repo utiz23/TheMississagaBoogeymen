@@ -21,6 +21,7 @@ import {
   parseFoBotIds,
   runStoryEditor,
   storyEditorMode,
+  storyEditorModels,
   type EditorDeps,
   type EditorMode,
   type EditorResult,
@@ -207,6 +208,8 @@ export async function createStoryEditorDeps(w: StoryEditorWiring): Promise<Edito
     channelId: w.channelId,
     chelRoleId: w.chelRoleId,
     call: w.call,
+    // STORY_EDITOR_MODEL / STORY_EDITOR_WRITE_MODEL; unset = the news model of `call`
+    models: storyEditorModels(w.env),
     record: await dbRecorder(),
     monthlyLimitUsd: w.monthlyLimitUsd,
     fetchFacts: w.fetchFacts,

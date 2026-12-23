@@ -393,3 +393,20 @@ void test('rule C (T5): a mild word is not crude', async () => {
   assert.equal(r.ok, true)
   assert.deepEqual(h.recorded, ['write', 'review'])
 })
+
+void test('anthropicModelCall: a request may name its own model (the story editor)', async () => {
+  const { client, bodies } = fakeClient((body) => ({
+    model: body['model'],
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: '{}' }],
+    usage: USAGE,
+  }))
+  const call = anthropicModelCall(client, MODEL)
+  await call(REQ)
+  await call({ ...REQ, model: 'claude-sonnet-5-5' })
+  await call({ ...REQ, model: '  ' })
+  assert.deepEqual(
+    bodies.map((b) => b['model']),
+    [MODEL, 'claude-sonnet-5-5', MODEL],
+  )
+})

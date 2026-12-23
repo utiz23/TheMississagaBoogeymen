@@ -21,6 +21,8 @@
  * - WEB_INTERNAL_URL, DISCORD_INTERNAL_TOKEN: the night fact sheet (the web internal route).
  * - ANTHROPIC_API_KEY, or ANTHROPIC_API_KEY_FILE (a file that holds the key). Never printed.
  * - NEWS_MODEL (default claude-opus-5-5), NEWS_MONTHLY_LIMIT_USD (default 20).
+ * - STORY_EDITOR_MODEL (the story request; default NEWS_MODEL), STORY_EDITOR_WRITE_MODEL (the beat
+ *   texts and their review; default STORY_EDITOR_MODEL), as in the live editor.
  *
  * The report goes to stdout and to `--out` (a file outside the repo: it holds summaries of the
  * members' chat). The editor's `[story]` log lines go to stderr.
@@ -32,6 +34,7 @@ import { REPORTER_IDS, type ReporterId } from '@eanhl/db/news'
 import { botUserIdOfToken } from '../../press/addressed.ts'
 import { CHEL_ROLE_ID } from '../../press/config.ts'
 import { discordGetJson, storyBotIds } from './db-store.ts'
+import { storyEditorModels } from './run.ts'
 import {
   formatReplay,
   getOnlyFetch,
@@ -100,6 +103,7 @@ if (apiKey === '' && keyFile !== '') {
 }
 if (apiKey === '') fail('set ANTHROPIC_API_KEY or ANTHROPIC_API_KEY_FILE')
 const model = env['NEWS_MODEL']?.trim() || 'claude-opus-5-5'
+const models = storyEditorModels(env)
 const monthlyLimitUsd = Number(env['NEWS_MONTHLY_LIMIT_USD']?.trim() || '20')
 if (!Number.isFinite(monthlyLimitUsd) || monthlyLimitUsd <= 0) {
   fail('NEWS_MONTHLY_LIMIT_USD must be a number above 0')
@@ -168,13 +172,14 @@ const result = await replayStoryEditor({
     channelId,
     chelRoleId: CHEL_ROLE_ID,
     call: anthropicModelCall(new Anthropic({ apiKey }), model),
+    models,
     monthlyLimitUsd,
     fetchFacts: (night) =>
       fetchNewsFacts({ webBaseUrl, token: internalToken, kind: 'night', key: night }),
   },
 })
 
-const report = `${formatReplay(result, names)}\nModel: ${model}\n`
+const report = `${formatReplay(result, names)}\nModel: ${model}; story request: ${models.extract ?? model}; beat texts and review: ${models.write ?? model}\n`
 console.log(report)
 if (outPath !== null) {
   writeFileSync(outPath, report, { encoding: 'utf8', mode: 0o600 })

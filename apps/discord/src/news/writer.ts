@@ -31,6 +31,11 @@ export interface ModelCall {
     user: string
     schema: object
     effort: 'low' | 'medium'
+    /**
+     * This request's model, when it is not the call's own (the story editor's
+     * `STORY_EDITOR_MODEL`). Absent or blank: the model the call was built with.
+     */
+    model?: string
   }): Promise<{ json: unknown; refused: boolean; model: string; usage: Usage }>
 }
 
@@ -65,11 +70,11 @@ export const MAX_WRITES = 3
 
 /** `json` is null when the answer has no text block, was cut off, or is not JSON. */
 export function anthropicModelCall(client: Anthropic, model: string): ModelCall {
-  return async ({ system, user, schema, effort }) => {
+  return async ({ system, user, schema, effort, model: own }) => {
     let res
     try {
       res = await client.beta.messages.create({
-        model,
+        model: own?.trim() || model,
         max_tokens: MAX_TOKENS,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',

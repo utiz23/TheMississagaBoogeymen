@@ -473,6 +473,7 @@ void test('the CLI uses the dry run replay and the GET-only fetch', () => {
   assert.match(src, /readOnlySession\(/)
   assert.match(src, /SHOW transaction_read_only/)
   assert.match(src, /outPathProblem\(/)
+  assert.match(src, /storyEditorModels\(env\)/)
   // never the real editor run, the writing deps builder or a send
   assert.doesNotMatch(src, /runStoryEditor\(/)
   assert.doesNotMatch(src, /createStoryEditorDeps\(/)

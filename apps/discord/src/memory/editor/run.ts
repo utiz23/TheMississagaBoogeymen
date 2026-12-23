@@ -10,7 +10,8 @@
 //   run before any draft, so the next run reads the same messages again: the items dedupe by key
 //   and the beats are drafted once.
 // - Spend: $0.50 a night (the state row, added in SQL) and the monthly cap; checked before every
-//   model call. Every call is recorded.
+//   model call. Every call is recorded. No beat text starts within `STORY_WRITE_RESERVE_USD` of the
+//   night limit: the rest is kept for reading (the story file matters more than a post).
 // - It never throws: a failure is logged as `[story] ...` and the run returns `stopped: 'error'`.
 // - It posts nothing and DMs nothing: it writes drafts (`logged` in log mode).
 import {
@@ -55,12 +56,13 @@ import {
   EXTRACT_BATCH_MAX,
   chelBatches,
   extractStory,
+  oneLine,
   outNamesOf,
   type Beat,
   type ExtractContext,
 } from './extract.ts'
 import { readChelSince, type ReadDeps } from './read.ts'
-import { BEAT_MAX_CHARS, writeBeatText } from './write-beat.ts'
+import { BEAT_MAX_CHARS, beatSheet, writeBeatText } from './write-beat.ts'
 
 export type EditorMode = 'off' | 'log' | 'on'
 
@@ -72,6 +74,21 @@ export function storyEditorMode(env: Record<string, string | undefined>): Editor
 
 /** The editor's model spend in one night (spec 5.8). */
 export const STORY_NIGHT_LIMIT_USD = 0.5
+/** No beat text starts once the night's spend is this close to the limit (kept for reading). */
+export const STORY_WRITE_RESERVE_USD = 0.15
+
+/**
+ * The editor's models: `STORY_EDITOR_MODEL` for the story request (default: the call's own, the
+ * news model), `STORY_EDITOR_WRITE_MODEL` for the beat texts and their review (default:
+ * `STORY_EDITOR_MODEL`). Blank = not set.
+ */
+export function storyEditorModels(env: Record<string, string | undefined>): {
+  extract: string | undefined
+  write: string | undefined
+} {
+  const extract = env['STORY_EDITOR_MODEL']?.trim() || undefined
+  return { extract, write: env['STORY_EDITOR_WRITE_MODEL']?.trim() || extract }
+}
 /**
  * The run sits on the news loop's path (the memory pass): no new model call starts after this long,
  * and one call may take at most `STORY_CALL_TIMEOUT_MS`.
@@ -217,6 +234,8 @@ export interface EditorDeps {
   /** The Chel role (link proposals and `member_joined.data.chelRole`). */
   chelRoleId: string
   call: ModelCall
+  /** `storyEditorModels`: each request names its model; absent = the call's own. */
+  models?: { extract?: string | undefined; write?: string | undefined }
   record: Recorder
   monthlyLimitUsd: number
   /** The night fact sheet (`/internal/news/night/<night>`). */
@@ -403,6 +422,17 @@ async function runLocked(
       clearTimeout(timer)
     }
   }
+  const withModel =
+    (model: string | undefined): ModelCall =>
+    (req) =>
+      call(model === undefined ? req : { ...req, model })
+  const extractCall = withModel(deps.models?.extract)
+  const writeCall = withModel(deps.models?.write)
+  /** Every event this run knows by key (open facts, new items, conflicts, new members). */
+  const runEvents = new Map<string, MemoryEventDraft>()
+  const know = (es: readonly MemoryEventDraft[]): void => {
+    for (const e of es) runEvents.set(e.dedupeKey, e)
+  }
 
   // ── Open facts: lifts, conflicts, ends ─────────────────────────────────────
   const firstOpen = await store.listOpenFacts(now)
@@ -455,6 +485,7 @@ async function runLocked(
     return open
   }
   let open = await maintain(firstOpen)
+  know(open)
 
   // ── New members and link proposals ─────────────────────────────────────────
   const joined: MemoryEventDraft[] = []
@@ -483,6 +514,7 @@ async function runLocked(
       result.saved += res.inserted
       joined.push(...found)
     }
+    know(found)
     const known = [...new Set([...state.knownMemberIds, ...current])]
 
     // proposals: a Chel-role member whose name is the gamertag of an unlinked member
@@ -600,7 +632,7 @@ async function runLocked(
       direction: opts.direction,
       maxBeats: Math.max(0, opts.maxBeats - beats.length),
     }
-    const res = await extractStory(call, ctx, record)
+    const res = await extractStory(extractCall, ctx, record)
     if (res === null) {
       log('[story] the model answer was not usable; the cursor stays before this batch')
       result.stopped = 'model'
@@ -616,6 +648,7 @@ async function runLocked(
       openFacts: open,
     }
     const accepted = acceptEditorItems(res.items, acceptCtx)
+    know(accepted.drafts)
     for (const d of accepted.dropped) log(`[story] item ${String(d.index)} dropped: ${d.why}`)
     if (accepted.drafts.length > 0) {
       result.saved += (await store.insertMemoryEvents(accepted.drafts)).inserted
@@ -632,6 +665,8 @@ async function runLocked(
     if (saveCursor) await store.updateEditorState({ cursorMessageId: cursorAfter })
 
     open = await maintain(await store.listOpenFacts(now))
+    know(open)
+    know(conflicts)
     for (const [i, raw] of res.beats.entries()) {
       const r = resolveBeat(raw, `beat:${String(b)}:${String(i)}`, accepted, open, acceptCtx)
       if ('skip' in r) {
@@ -695,11 +730,32 @@ async function runLocked(
       ...extractRoster.flatMap((r) => [r.name, ...r.nicknames]),
       ...(title?.members.flatMap((m) => [m.name, m.gamertag]) ?? []),
     ]
-    const allowed = [...allowedNumbers(facts.facts)]
+    const outIds = new Set(
+      extractRoster.filter((r) => r.pressLevel === 'out').map((r) => r.playerId),
+    )
+    for (const [id, level] of levels) if (level === 'out') outIds.add(id)
+    // the members a post may name: the press roster and the EA members, never a left-out one
+    const rosterNames = [
+      ...new Set([
+        ...extractRoster.filter((r) => !outIds.has(r.playerId)).map((r) => r.name),
+        ...(title?.members.filter((m) => !outIds.has(m.playerId)).map((m) => m.name) ?? []),
+      ]),
+    ]
+    let reserveLogged = false
     for (const d of first.insert) {
       const why = moneyStop()
       if (why !== null) {
         result.stopped = why
+        break
+      }
+      if (nightSpend >= STORY_NIGHT_LIMIT_USD - STORY_WRITE_RESERVE_USD) {
+        if (!reserveLogged) {
+          log(
+            '[story] the night spend is within the write reserve of the limit; no beat text (the rest is kept for reading)',
+          )
+        }
+        reserveLogged = true
+        result.stopped = 'night reserve'
         break
       }
       const planned = beats.find((x) => x.beat.ref === d.ref)
@@ -714,6 +770,26 @@ async function runLocked(
       }
       const sources = planned?.sources ?? []
       const replyMsg = d.replyToMessageId === null ? undefined : allMessages.get(d.replyToMessageId)
+      // the slim context: the story facts the beat is about and the sheet of its subjects only
+      const welcomed = planned === undefined ? welcomePlayer(d.ref) : null
+      const about =
+        planned?.beat.aboutKey == null
+          ? joined.find((j) => welcomed !== null && j.subjectPlayerIds[0] === welcomed)
+          : runEvents.get(planned.beat.aboutKey)
+      const toSave = planned?.beat.factToSave ?? null
+      const storyLines = [
+        ...(about === undefined ? [] : [about.summary]),
+        ...(toSave === null
+          ? []
+          : [`This post announces it (the front office decides it now): ${toSave.summary}`]),
+      ]
+      const subjects = [
+        ...(about?.subjectPlayerIds ?? []),
+        ...(toSave?.subjectPlayerIds ?? []),
+        ...(welcomed === null ? [] : [welcomed]),
+        ...(replyMsg?.playerId == null ? [] : [replyMsg.playerId]),
+      ].filter((id) => !outIds.has(id))
+      const slim = beatSheet(facts.facts, subjects)
       let memory: MemoryForWriter | null = null
       try {
         memory = await store.memoryFor({
@@ -726,8 +802,9 @@ async function runLocked(
       } catch (err: unknown) {
         log(`[story] memory read failed; the beat is written without it (${cut(msg(err), 80)})`)
       }
+      let failed = ''
       const text = await writeBeatText(
-        call,
+        writeCall,
         beat,
         {
           voice:
@@ -736,22 +813,33 @@ async function runLocked(
               : (deps.foVoices?.[d.author.id] ?? FO_VOICE_LINES[d.author.id]),
           memory: memory ?? EMPTY_MEMORY,
           chatQuotes: sources.filter((m) => m.authorKind === 'member').map((m) => m.text),
-          allowedNumbers: allowed,
+          allowedNumbers: [...allowedNumbers(slim)],
           maxChars:
             d.replyToMessageId !== null
               ? BEAT_MAX_CHARS.reply
               : d.author.kind === 'fo'
                 ? BEAT_MAX_CHARS.ray
                 : BEAT_MAX_CHARS.wire,
-          facts: facts.facts,
+          facts: slim,
           sourceLines: sources.map((m) => `${authorLabel(m, names)}: ${m.text}`),
+          storyLines,
+          authorFullName:
+            d.author.kind === 'reporter' ? REPORTERS[d.author.id].name : FO_FULL_NAMES[d.author.id],
+          castNames: FO_AUTHORS.map((id) => FO_FULL_NAMES[id]),
+          rosterNames,
           outNames,
           memberNames,
+          onFail: (reason) => {
+            failed = reason
+          },
         },
         record,
       )
-      if (text === null) log(`[story] no usable text for a ${d.author.id} draft; no draft`)
-      else bodies.set(d.ref, text)
+      if (text === null) {
+        log(
+          `[story] no usable text for a ${d.author.id} draft; no draft${failed === '' ? '' : ` (${cut(oneLine(failed), 240)})`}`,
+        )
+      } else bodies.set(d.ref, text)
     }
   }
 
@@ -835,16 +923,22 @@ function factSourceOf(
   return typeof s === 'string' ? s : null
 }
 
+/** The player of a welcome draft's ref (`welcome:<id>:...`), else null. */
+function welcomePlayer(ref: string): number | null {
+  const id = Number(/^welcome:(\d+):/.exec(ref)?.[1])
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
 function welcomeWhy(
   d: { ref: string; author: NewStoryDraft['author'] },
   joined: readonly MemoryEventDraft[],
 ): string {
-  const playerId = Number(/^welcome:(\d+):/.exec(d.ref)?.[1])
+  const playerId = welcomePlayer(d.ref)
   const m = joined.find((j) => j.subjectPlayerIds[0] === playerId)
   const raw = m?.data['name']
   const name = typeof raw === 'string' ? raw : 'a new player'
   return d.author.kind === 'fo'
-    ? `Welcome ${name}: new on the club's EA roster. One short signing line in the club's story.`
+    ? `Welcome ${name}: new on the club's EA roster. One short welcome line in the club's story; no contract terms.`
     : `${name} joined the club. A short wire welcome.`
 }
 

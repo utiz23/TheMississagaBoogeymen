@@ -5,10 +5,12 @@ import type { ModelCall } from '../../news/writer.ts'
 import { runMemoryPass, type MemoryStore } from '../pass.ts'
 import {
   STORY_NIGHT_LIMIT_USD,
+  STORY_WRITE_RESERVE_USD,
   createEditorRunState,
   parseFoBotIds,
   runStoryEditor,
   storyEditorMode,
+  storyEditorModels,
   type EditorStore,
 } from './run.ts'
 import {
@@ -616,4 +618,93 @@ void test('a batch of own posts only makes no model call', async () => {
   assert.equal(m.reqs.length, 0)
   assert.equal(r.stopped, null)
   assert.equal(store.state.cursorMessageId, sid(2))
+})
+
+// ─── Cost (dry run 12-21/12-22) ──────────────────────────────────────────────
+
+void test('storyEditorModels: STORY_EDITOR_MODEL, then STORY_EDITOR_WRITE_MODEL for beat texts', () => {
+  assert.deepEqual(storyEditorModels({}), { extract: undefined, write: undefined })
+  assert.deepEqual(storyEditorModels({ STORY_EDITOR_MODEL: ' claude-sonnet-5-5 ' }), {
+    extract: 'claude-sonnet-5-5',
+    write: 'claude-sonnet-5-5',
+  })
+  assert.deepEqual(storyEditorModels({ STORY_EDITOR_MODEL: 'a', STORY_EDITOR_WRITE_MODEL: 'b' }), {
+    extract: 'a',
+    write: 'b',
+  })
+  assert.deepEqual(storyEditorModels({ STORY_EDITOR_WRITE_MODEL: 'b' }), {
+    extract: undefined,
+    write: 'b',
+  })
+  assert.deepEqual(storyEditorModels({ STORY_EDITOR_MODEL: ' ', STORY_EDITOR_WRITE_MODEL: '' }), {
+    extract: undefined,
+    write: undefined,
+  })
+})
+
+void test('the editor models go with each request: extract one, beat texts the other', async () => {
+  const store = new FakeStore()
+  const m = model([ANSWER])
+  await runStoryEditor(
+    deps({ store, call: m.call, models: { extract: 'model-x', write: 'model-w' } }),
+    AUTO,
+  )
+  const extract = m.reqs.filter((r) => r.purpose === 'write' && r.user.includes('MESSAGES'))
+  assert.equal(extract.length, 1)
+  assert.equal(extract[0]!.model, 'model-x')
+  const texts = m.reqs.filter((r) => !r.user.includes('MESSAGES'))
+  assert.ok(texts.length >= 2)
+  assert.ok(texts.every((r) => r.model === 'model-w'))
+  // none set: no model in the request (the call's own)
+  const plain = model([ANSWER])
+  await runStoryEditor(deps({ store: new FakeStore(), call: plain.call }), AUTO)
+  assert.ok(plain.reqs.every((r) => r.model === undefined))
+})
+
+void test('near the night limit the reading goes on, but no beat text is written', async () => {
+  assert.equal(STORY_WRITE_RESERVE_USD, 0.15)
+  const store = new FakeStore()
+  store.state = { ...store.state, nightKey: NIGHT, nightSpendUsd: 0.36 }
+  const m = model([ANSWER])
+  const x = deps({ store, call: m.call })
+  const r = await runStoryEditor(x, AUTO)
+  assert.equal(m.extractCalls(), 1, 'the story is still read')
+  assert.equal(m.reqs.length, 1, 'no write, no review')
+  assert.ok(
+    store.events.some((e) => e.kind === 'story_fact'),
+    'the items are saved',
+  )
+  assert.equal(store.drafts.length, 0)
+  assert.equal(r.stopped, 'night reserve')
+  assert.ok(x.logs.some((l) => /reserve/.test(l)))
+})
+
+void test('a beat text gets a slim context: its story fact, the subjects lines only', async () => {
+  const store = new FakeStore()
+  const m = model([{ items: [item()], beats: [beat()] }])
+  await runStoryEditor(deps({ store, call: m.call }), AUTO)
+  const write = m.reqs.find((r) => r.purpose === 'write' && !r.user.includes('MESSAGES'))
+  assert.ok(write)
+  assert.match(write.user, /Story facts[^\n]*\n- Ray suspended Stick Menace for one game/)
+  assert.match(write.user, /Club members you may name: [^\n]*Stick Menace/)
+  assert.doesNotMatch(write.user, /Club members you may name: [^\n]*Quiet Quinn/)
+  // the fixture sheet's players are not the beat's subject: no player line
+  assert.match(write.user, /"players":\[\]/)
+  const review = m.reqs.find((r) => r.purpose === 'review')
+  assert.ok(review)
+  assert.match(review.user, /Gord Pettibone/)
+  assert.match(review.user, /Ray Dufresne, Bunk McAllister, Hal Brennan, Dot Vasquez, Sully Price/)
+  assert.match(review.user, /Notes of the desk[^\n]*\n- Ray suspended Stick Menace for one game/)
+})
+
+void test('a beat text that fails is logged with the reason', async () => {
+  const store = new FakeStore()
+  const m = model([{ items: [item()], beats: [beat()] }], 'Hey <@123>, sit down.')
+  const x = deps({ store, call: m.call })
+  await runStoryEditor(x, AUTO)
+  assert.equal(store.drafts.length, 0)
+  assert.ok(
+    x.logs.some((l) => /no usable text for a pettibone draft; no draft \(.*mention/.test(l)),
+    x.logs.join('\n'),
+  )
 })
