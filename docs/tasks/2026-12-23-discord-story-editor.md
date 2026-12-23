@@ -1,6 +1,6 @@
 # Task: Story editor: an AI that keeps the bots' story memory current
 
-- **State:** Verify
+- **State:** Merged 2026-12-23 07:38, not deployed
 - **Lane:** Discord + Queries + Database + Web + Ops (compose line)
 - **Risk:** high (migration 0099, AI that reads all of #chel, automatic posts)
 - **Slug:** story-editor (branch `work/story-editor`, worktree `.claude/worktrees/story-editor`)
@@ -91,6 +91,7 @@ decision is needed; a live write, deploy or anything irreversible comes next. Th
 - 2026-12-23 07:28 press-main.ts: Lead OK. Added the 2 lines (lazy import of `pressCookDeps`, `cook:` in the
   `createRouter` arguments), nothing else. Discord typecheck OK, test 2507/2507. The Blocked line above is closed.
 - Resume: the Lead checks the Report.
+- 2026-12-23 07:38 Lead5: 80 paths, all in "May edit" or Lead-approved (`news-memory-schema.test.ts` = the schema file's test; `press-main.ts` 2 lines, Lead OK). Checks re-run at db8aa130: db build, test 501/501, dist query tests 22/22 + 11/11; typecheck db/discord/web/worker; discord test 2507/2507; web unit 1358/1358; prettier clean (`.env.example` has no parser). Verifier (fresh, no paid calls): **pass with notes**. Dry run 6 ($0.3634 / $0.4019; runs 2-6 = 198 calls): all 8 items present; auto posts 1 and 2; 0 crude/slur hits in 207 output lines. 0099 on PGlite: 99 files, 0 failures, twice, same schema; widened CHECKs keep every old value. Switches, cap, spend stop, try-lock, cursor-after-save and own-post rules each pinned by a passing test; the 5 Review Focus tests pass. Notes (follow-ups, none blocks): (a) `MEMORY_LIMITS.replyStorylines` is 1 even with `STORY_EDITOR=off`, so the next `press` deploy changes live wire replies a little (up to 1 storyline); (b) `press-main.ts` imports `db-store.ts` outside a try: an import fault would stop `press` (low risk, typecheck/tests pass); (c) the $0.50 night stop is checked before each call, so one call can pass it (about $0.04); a timed-out call's cost is not counted; (d) the own-post rule needs `posted_message_id` saved; (e) "Leave me out" untestable on live data today (no such player); (f) `/gm cook` shows in the command list with off and answers "off"; (g) quality: one empty banter item, one Ray draft invents "suspension ruled served" (waits for the GM). Dry-run spend: $5.14 over 5 paid runs + about $0.19 checks, news-desk key (`~/.config/eanhl/anthropic-news.key`), not approved beforehand; reported to the operator. Merged --ff-only. Resume: operator OK for the rollout (decisions Q18).
 
 ## Report (task agent fills when state = Verify)
 
