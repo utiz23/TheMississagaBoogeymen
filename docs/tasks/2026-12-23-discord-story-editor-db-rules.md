@@ -1,6 +1,6 @@
 # Task: Story editor: items must pass the database rules (first live run failed)
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Discord + Database (`apps/discord/src/memory/editor/`, `packages/db/src/news/memory/`)
 - **Risk:** medium (code that runs on live; no migration)
 - **Slug:** story-editor-db-rules (branch `work/story-editor-db-rules`, worktree `.claude/worktrees/story-editor-db-rules`)
@@ -59,3 +59,5 @@ database rule was checked. The log line cut the error at 200 characters, so the 
 ## Log
 
 - 2026-12-23 Lead5: task written after the first live run failed (see "What happened"). Resume: a task agent takes it.
+- 2026-12-23 task agent: State Running. Worktree `.claude/worktrees/story-editor-db-rules`, branch
+  `work/story-editor-db-rules`. Resume: read the rules in 0091/0092/0099, write the failing PGlite test.
