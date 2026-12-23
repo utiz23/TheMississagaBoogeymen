@@ -6,10 +6,11 @@ Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves
 
 ## 1. Waiting for your answer (max 3)
 
-Morning list with plain-word summaries, exact steps, checks and the way back: [2026-12-23 morning rollout](planning/2026-12-23-morning-rollout.md).
+Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-12-23-morning-rollout.md) (Q16/Q17 done).
 
-| ID  | Question | My advice | Without an answer |
-| --- | -------- | --------- | ----------------- |
+| ID  | Question                                                                                                                                                                                                                                                                                                                  | My advice                    | Without an answer    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------- |
+| Q19 | The story editor's first `log` run failed on a database rule (one bad item stopped the run; $0.10; nothing posted, nothing saved). It is `off` now. A fix is being built and checked (no paid calls). When it passes: redeploy `news` (and `press`/`frontoffice` if their code changed) and set `STORY_EDITOR=log` again? | Yes, when the fix is checked | the editor stays off |
 
 ## 2. Right now
 
