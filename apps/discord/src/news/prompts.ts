@@ -560,6 +560,15 @@ export function buildGameUserPrompt(args: {
     })
     return texts.length === 0 ? null : `Only this post may also use: ${texts.join('; ')}.`
   }
+  // The people and clubs the posts' facts are about: a post without a fact leaves them alone.
+  const taken = [
+    ...new Set(
+      posts.flatMap((p) => {
+        const f = facts.topFacts.find((x) => x.id === p.factId)
+        return f === undefined || f.subject === null ? [] : [f.subject]
+      }),
+    ),
+  ]
   const story = [
     ...posts.flatMap((p) => {
       const f = facts.topFacts.find((x) => x.id === p.factId)
@@ -599,6 +608,9 @@ export function buildGameUserPrompt(args: {
       if (also !== null) parts.push(also)
       if (fact === null && p.takeId === null && p.pushesBack === undefined) {
         parts.push('It finds its own point on the sheet, one that no other post here makes.')
+        if (taken.length > 0) {
+          parts.push(`Not about ${taken.join(', ')}: other posts have them.`)
+        }
       }
       if (p.replyTo !== null) {
         const to = posts[p.replyTo]!

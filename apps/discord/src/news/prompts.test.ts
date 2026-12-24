@@ -711,7 +711,11 @@ void test("angle rule: the facts on a post's point are listed with it only; a re
       "It answers that post's point with its own fact; it does not restate that post's point or number.",
     ),
   )
-  assert.ok(lines.find((l) => l.startsWith('5. '))!.includes('It finds its own point on the sheet'))
+  const own = lines.find((l) => l.startsWith('5. '))!
+  assert.ok(own.includes('It finds its own point on the sheet'))
+  // A post without a fact is told whose stories the other posts have (game 3550: a second post on
+  // the defenceman another post had).
+  assert.ok(own.includes('Not about Skater B, Opponent X, Skater A: other posts have them.'))
   assert.ok(!lines.find((l) => l.startsWith('2. '))!.includes('It finds its own point'))
   assert.ok(p.includes("a post's fact and the facts listed with it are that post's alone"))
 })
