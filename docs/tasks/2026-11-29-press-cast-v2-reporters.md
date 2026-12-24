@@ -141,17 +141,23 @@ only the latest Resume line).
 - 2026-12-01 Lead3: scope widened from the ChatGPT pack review (`docs/planning/2026-12-01-chatgpt-pack-review.md`):
   goals 7 to 12 (flaw line R3, canon line R30, pair lines R32/R33/R35, Gord R8, press levels, Rink),
   the warning on overrides, and three evidence items (R109, R110, R111).
-  Resume: the Lead puts it on the board and assigns a task agent.
 - 2026-12-24 00:10 Lead5: operator "finish cast v2" and "Full, about $12" (dry run, hard stop $15). State now: goal 5 is DONE on main by the [retire-June task](2026-12-11-discord-retire-june.md) (12-11: switched off everywhere, history kept) and the story editor (`RETIRED_REPORTER_IDS`): only check it, do not redo it. The old draft is on local branch `work/cast-v2` (worktree `.claude/worktrees/cast-v2`): `1674d660` (voices, bios, 56 pair lines in `reporters.ts`) and `5e259dcd` (the 13 uncommitted files of 12-04, saved by the Lead; most were Halberd removal, now on main). That branch is about 350 commits behind main: start a fresh branch from main and carry over only what is still needed (mostly `reporters.ts`, `relationships.ts`, tests); never merge the old branch. Raise `NEWS_RULES_VERSION` is the Lead's at merge.
-- 2026-12-24 00:12 task agent: started on `work/press-cast-v2` from main `72f818e4`. Resume: port voices, bios, pair lines with tests; then the dry run.
+- 2026-12-24 00:12 task agent: started on `work/press-cast-v2` from main `72f818e4`.
+- 2026-12-24 00:25 task agent: step 1 done (`e606a5cc`): voices, bios, 56 pair lines, `likely` reply pairs, tests. Carried by hand from `1674d660`, not merged. Goal 5 checked on main: already done, not changed.
+- 2026-12-24 00:30 task agent: dry-run CLI `apps/discord/src/news/cast-dryrun-cli.ts` (+ `cast-dryrun` script) built and run with `--fake` only (0 paid calls, $0.00). **Blocked: need the read-only URL.** Auto mode refused reading Hotel-Echo's `POSTGRES_PASSWORD` for the tunnel; per the Lead's rule I did not work around it. Without it there are no real fact sheets (the web `/internal/news/*` routes need the database). No tunnel is open; no URL file was written.
+  Resume: the operator approves the read-only URL (or the Lead gives the agent a mode-600 file with it); then make 3 real game sheets + run the dry run (steps in the Report), swap test, Verifier inputs.
 
 ## Report (task agent fills when state = Verify)
 
-- **What changed (visible effect):**
-- **How it was checked (commands, numbers):**
-- **Tried, no gain:**
-- **Not done:**
-- **Git state:** branch, last commit, rebased on `main` at <hash>, checks pass/fail
+(Partial: the paid dry run is blocked, see the Log.)
+
+- **What changed (visible effect):** new bio and voice brief for the 8 live reporters (`packages/db/src/news/reporters.ts`): what each one notices, one flaw line, one warm line, how a wrong fact and a missed prediction are admitted, one canon line per bio (age, years), the press-level line in every brief with favourites (Gord, Mercer, Rico, Talia, Mara, Lyle). Gord: "never apologises for an opinion, always concedes a number or fact the sheet proves wrong". Rink: never feuds, lowest note a warning. Quill's bio names no shot quality or possession value. Halberd's bio now says she is retired (her page shows it: a `web` deploy shows the new text). Mercer uses the bible's word list. 56 pair lines (one per direction among the 8), seeded from the canon history; each jab word has a neutral `reply`. Reply weight 3x now goes only to 14 pairs marked `likely` (`likelyReplyPair`; `assign.ts` `pairWeight`), because with every direction written the old "has a line" rule would weigh every pair the same. Voice length against the old: barlow 1.71x, voss 1.90x, mercer 2.00x, vale 1.98x, quill 1.99x, rink 1.99x, pettibone 1.96x, bergstrom 1.74x (test: at most 2x).
+- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build`; db `dist/news/**` tests 384/384 (370 before, +14 in new `reporters.test.ts`); discord typecheck pass; discord tests 2526/2526; web typecheck pass; prettier on changed files pass. June check: `addressed.test.ts` June tests pass (a message to "June" gets no answer from anyone); the fake dry run's historic plan picks the 8 live reporters, no Halberd.
+- **Test outside the literal paths (Lead decision):** `apps/discord/src/press/memory-wiring.test.ts`: two golden system-prompt hashes (scrum, interview) changed only because the prompt carries Mercer's and Pettibone's text; with the old text put back the old hashes came out exactly.
+- **Tried, no gain:** none yet.
+- **Not done:** the paid dry run (3 nights before/after, 7-0 night, R111 replays), the swap test (R109) and the Verifier checklist inputs (R110): blocked on the read-only database URL. Spend so far: $0.00 (0 calls).
+- **Dry-run steps when unblocked:** (1) read-only tunnel + URL file; (2) local `next dev` in this worktree with that `DATABASE_URL` and a throw-away `DISCORD_INTERNAL_TOKEN`, GET `/internal/news/game/<id>` for 3 recent games into the scratch folder; (3) "before": a detached `main` worktree with this CLI file copied in (untracked), `node dist/news/cast-dryrun-cli.js --out <scratch>/before.txt game:... scrum:...:<playerId> seven-oh:... reply:...`; (4) "after": the same from this worktree with `CAST_DRYRUN_SPENT_USD` = the before total. The CLI stops before any call that could pass $15 and writes the cost of each call.
+- **Git state:** `work/press-cast-v2`, step 1 `e606a5cc`, CLI commit next; based on `main` `72f818e4`; checks pass.
 
 ## Verifier result (Verifier fills)
 
