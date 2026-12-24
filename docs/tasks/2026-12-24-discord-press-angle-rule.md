@@ -1,6 +1,6 @@
 # Task: Two reporters must not make the same point about one game
 
-- **State:** Ready
+- **State:** Running
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes what the 8 game posts say; paid samples needed to judge)
 - **Slug:** press-angle-rule (branch `work/press-angle-rule`, worktree `.claude/worktrees/press-angle-rule`)
@@ -43,5 +43,7 @@ possible (group facts by player and subject before handing out angles), and in t
 ## Log
 
 - 2026-12-24 02:35 Lead5: operator "start the angle rule task, budget $5". Reuse the cast v2 dry-run fact sheets (scratch folder, outside git); no live database needed. The 3550 sheet still says overtime (made before the 12-24 fix): ignore that fact.
+- 2026-12-24 02:36 task agent: started on `work/press-angle-rule` from main `98120600`. State Running.
+  Resume: find the cause in `assign.ts` / `prompts.ts`, then failing tests with the 3555 and 3547 fact shapes.
 
 ## Report (task agent fills when state = Verify)
