@@ -1,13 +1,13 @@
 # Task: Two reporters must not make the same point about one game
 
-- **State:** Ready (not started)
+- **State:** Ready
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes what the 8 game posts say; paid samples needed to judge)
 - **Slug:** press-angle-rule (branch `work/press-angle-rule`, worktree `.claude/worktrees/press-angle-rule`)
 - **Operator approval:** 2026-12-24, "Same-point fix" (follow-up of the cast v2 dry run)
 - **Operator gate before merge:** yes: the operator reads before/after samples
 - **Needs a deploy:** yes: `news` and `press`; raise `NEWS_RULES_VERSION` (the Lead, at merge). Always the operator's OK
-- **Paid model spend:** none until the operator gives a number. Ask the Lead before any paid call
+- **Paid model spend:** operator 2026-12-24 02:35 "budget $5": hard stop at $5.00 for the whole task, counted per call from usage; report the exact total. No other paid calls
 - **Model:** Opus
 
 ## Goal and visible result
@@ -41,5 +41,7 @@ possible (group facts by player and subject before handing out angles), and in t
 - The tests above pass, and a sample of 3 game nights shows no two posts on one point.
 
 ## Log
+
+- 2026-12-24 02:35 Lead5: operator "start the angle rule task, budget $5". Reuse the cast v2 dry-run fact sheets (scratch folder, outside git); no live database needed. The 3550 sheet still says overtime (made before the 12-24 fix): ignore that fact.
 
 ## Report (task agent fills when state = Verify)

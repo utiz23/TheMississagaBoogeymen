@@ -69,6 +69,7 @@ Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-1
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-24 02:35 · "start the angle rule task, budget $5" → [angle rule](tasks/2026-12-24-discord-press-angle-rule.md) task agent started; hard stop $5; you read the samples before the merge.
 - 2026-12-24 02:34 · "fix the latest result card too" + "yes deploy it" → the home card uses the shared overtime rule; LIVE on `web`.
 - 2026-12-24 02:16 · "yes deploy it" → overtime fix LIVE on `web`; checked on the live game pages.
 - 2026-12-24 01:54 · "yes deploy it, and start the overtime task" → cast v2 LIVE (`press` + `news`); the [overtime flag](tasks/2026-12-24-web-overtime-flag-11-0.md) task agent started (read-only live queries, no password).
