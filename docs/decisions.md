@@ -69,6 +69,7 @@ Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-1
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-24 03:32 · "free fixes + re-run", then "Hold + rewrite-one task" → [angle rule](tasks/2026-12-24-discord-press-angle-rule.md) HELD on its branch (no repeated points, but only 5 of 12 runs passed review; live today: 90 of 90). New task [rewrite only the failing post](tasks/2026-12-24-discord-press-rewrite-one-post.md) Ready; it needs a budget from you. Spend $4.89 of $5.
 - 2026-12-24 02:35 · "start the angle rule task, budget $5" → [angle rule](tasks/2026-12-24-discord-press-angle-rule.md) task agent started; hard stop $5; you read the samples before the merge.
 - 2026-12-24 02:34 · "fix the latest result card too" + "yes deploy it" → the home card uses the shared overtime rule; LIVE on `web`.
 - 2026-12-24 02:16 · "yes deploy it" → overtime fix LIVE on `web`; checked on the live game pages.
