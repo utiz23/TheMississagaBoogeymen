@@ -280,7 +280,7 @@ const PATTERN_POINT: readonly [RegExp, string][] = [
  * The points a top fact makes (task 2026-12-24 angle rule). Two facts that share a key make one
  * point, so no two posts of a game get them: one player (or opponent, or AI goalie) per post, one
  * pay-vs-play story, one pair record, one team stat (a label and a pattern on the same stat), one
- * result line (blowout, shutout, surprise). The keys come from the fact's `subject` and the stable
+ * result line (blowout, shutout, surprise, a season-best score), one team streak. The keys come from the fact's `subject` and the stable
  * id shapes of the web's fact ranker (`apps/web/src/lib/news/rank-facts.ts`); an id they do not know
  * is its own point.
  */
@@ -296,7 +296,12 @@ export function pointKeys(f: NewsTopFact): string[] {
   else if (pattern !== null) {
     const hit = PATTERN_POINT.find(([re]) => re.test(pattern[1]!))
     keys.push(hit === undefined ? `pattern:${pattern[1]!}` : `stat:${hit[1]}`)
-  } else if (/^(blowout|shutout|surprise|result:\w+|ended-early)$/.test(part)) keys.push('result')
+  } else if (
+    /^(blowout|shutout|surprise|result:\w+|ended-early)$/.test(part) ||
+    /^team:(most goals in|biggest|worst) /.test(part)
+  ) {
+    keys.push('result')
+  } else if (/^team:longest |^thread:(winning|losing)-streak@/.test(part)) keys.push('streak')
   else if (part.startsWith('night:')) keys.push('night')
   if (keys.length === 0) keys.push(`fact:${f.id}`)
   return keys

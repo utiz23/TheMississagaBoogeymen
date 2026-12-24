@@ -44,6 +44,7 @@ possible (group facts by player and subject before handing out angles), and in t
 
 - 2026-12-24 02:35 Lead5: operator "start the angle rule task, budget $5". Reuse the cast v2 dry-run fact sheets (scratch folder, outside git); no live database needed. The 3550 sheet still says overtime (made before the 12-24 fix): ignore that fact.
 - 2026-12-24 02:36 task agent: started on `work/press-angle-rule` from main `98120600`. State Running.
-  Resume: find the cause in `assign.ts` / `prompts.ts`, then failing tests with the 3555 and 3547 fact shapes.
+- 2026-12-24 02:54 task agent: cause found and fixed in code (`b6673f7b`): `pointKeys` groups top facts by subject and topic; failing tests first (3555 and 3547 shapes), now green; discord 2530/2530. Dry-run CLI prints each post's facts; `--verbose` shows drafts. Paid samples running (spend so far $0.8422).
+  Resume: finish the after-samples (3555, 3550 without overtime, 7-0 night), then Report.
 
 ## Report (task agent fills when state = Verify)

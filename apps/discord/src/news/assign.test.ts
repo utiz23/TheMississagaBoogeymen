@@ -887,6 +887,11 @@ void test('pointKeys: one player, one pay story, one pair record, one team stat,
   assert.deepEqual(k('g1:pattern:the Boogeymen out-shot the opponent as usual'), ['stat:shots'])
   assert.deepEqual(k('g1:blowout'), ['result'])
   assert.deepEqual(k('g1:shutout'), ['result'])
+  assert.deepEqual(k('g1:team:biggest 6s win of the season: 11-0'), ['result'])
+  assert.deepEqual(k('g1:team:most goals in a 6s game this season: 11'), ['result'])
+  assert.deepEqual(k('g1:team:longest win streak of the season: 5'), ['streak'])
+  assert.deepEqual(k('thread:winning-streak@2026-12-18'), ['streak'])
+  assert.deepEqual(k('g1:team:100th win of the title'), ['fact:g1:team:100th win of the title'])
   // A fact the rules do not know is its own point.
   assert.deepEqual(k('f3'), ['fact:f3'])
 })

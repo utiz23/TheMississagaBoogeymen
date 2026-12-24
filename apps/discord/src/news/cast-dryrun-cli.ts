@@ -43,7 +43,7 @@ import {
 import { outPathProblem } from '../memory/editor/dryrun.ts'
 import { askQuestion } from '../press/asker.ts'
 import { writeWireReply } from '../press/wire-replies.ts'
-import { assignGamePosts } from './assign.ts'
+import { assignGamePosts, samePointFacts } from './assign.ts'
 import { costUsd } from './cost.ts'
 import { checkGamePosts } from './fact-check.ts'
 import { GAME_POSTS_SCHEMA, parseGamePosts } from './outputs.ts'
@@ -65,6 +65,7 @@ const flag = (name: string): string | undefined => {
   return i === -1 ? undefined : argv[i + 1]
 }
 const fake = argv.includes('--fake')
+const verbose = argv.includes('--verbose')
 const outArg = flag('--out') ?? fail('--out <file outside the repo> is required')
 const outProblem = outPathProblem(outArg, process.cwd(), dirname(fileURLToPath(import.meta.url)))
 if (outProblem !== null) fail(outProblem)
@@ -120,6 +121,19 @@ const call: ModelCall = async (req) => {
   say(
     `cost: call ${String(calls)} ${req.purpose} ${r.model}: in ${String(r.usage.input_tokens)} out ${String(r.usage.output_tokens)} cache-read ${String(r.usage.cache_read_input_tokens ?? 0)} cache-write ${String(r.usage.cache_creation_input_tokens ?? 0)} $${c.toFixed(4)} (total $${spent.toFixed(4)})`,
   )
+  // --verbose: each write's posts and each review's verdict (a rejected draft still shows its points).
+  if (verbose && r.json !== null) {
+    const j = r.json as {
+      posts?: { reporter?: string; text?: string }[]
+      ok?: boolean
+      problems?: string[]
+    }
+    if (req.purpose === 'write' && Array.isArray(j.posts)) {
+      for (const p of j.posts) say(`    draft [${String(p.reporter)}] ${String(p.text)}`)
+    } else if (req.purpose === 'review') {
+      say(`    review ok=${String(j.ok)} ${(j.problems ?? []).join(' | ')}`)
+    }
+  }
   return r
 }
 const record = (): Promise<void> => Promise.resolve()
@@ -231,6 +245,15 @@ async function gamePosts(res: NewsFactsResponse, label: string): Promise<void> {
   say(
     `plan: ${posts.map((p) => `${p.reporter}/${p.angle}${p.replyTo === null ? '' : `>${String(p.replyTo + 1)}`}`).join(', ')}`,
   )
+  // Angle rule task (12-24): each post's fact and the facts listed with it only.
+  const owned = samePointFacts(facts, posts)
+  const text = (id: string) => facts.topFacts.find((f) => f.id === id)?.text ?? id
+  posts.forEach((p, i) => {
+    const also = owned[i]!.map(text)
+    say(
+      `  fact ${String(i + 1)} ${p.reporter}: ${p.factId === null ? '(none: own point)' : text(p.factId)}${also.length === 0 ? '' : ` | also: ${also.join(' / ')}`}`,
+    )
+  })
   if (r.ok) for (const p of r.out.posts) say(`[${p.reporter}] ${p.text}`)
   else say(`NOT ACCEPTED: ${r.reason}`)
 }
