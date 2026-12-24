@@ -47,7 +47,8 @@ possible (group facts by player and subject before handing out angles), and in t
 - 2026-12-24 02:54 task agent: cause found and fixed in code (`b6673f7b`): `pointKeys` groups top facts by subject and topic; failing tests first (3555 and 3547 shapes), now green; discord 2530/2530. Dry-run CLI prints each post's facts; `--verbose` shows drafts. Paid samples running (spend so far $0.8422).
 - 2026-12-24 03:15 task agent: samples done ($3.5196 in 40 calls), checks pass, Report written. State Verify. No rebase needed (main still `98120600`).
 - 2026-12-24 03:21 task agent: Verifier PASS WITH NOTES; operator "free fixes + re-run". Lead OK 12-24 for `apps/discord/src/news/fact-check.ts` (reporter ids in `allowedNames` only; its test in `fact-check.test.ts`). Fixes test-first: reporter ids pass in `mentions`; the mode angle draws no rule about the mode; the game prompt asks for full names in `mentions`; an early-ended game keeps the recap's facts in the story; the "Not about" line names players only. Discord 2533/2533.
-  Resume: paid re-run of the 4 sheets on the final code (left: $1.4804), then update the Report.
+- 2026-12-24 03:30 task agent: re-run on the final code (`a955c81f`): 3555 accepted; 3547 and 3550 not accepted (review and fact-check reasons, none a repeated point); 3554 not judged (budget stop). Task total $4.8899 in 55 calls. Report updated; State Verify.
+  Resume: the Lead reads the re-run; budget spent, no more paid calls in this task.
 
 ## Report (task agent fills when state = Verify)
 
@@ -98,7 +99,25 @@ possible (group facts by player and subject before handing out angles), and in t
   lane); one draft put two posts in the wrong order. The "mode" angle now often gets a fact that does not fit
   it (the rematch, a scoring record); that may add to the review rejects. Possible follow-ups (not done):
   give the "mode" angle a team number or no fact; accept a reporter id in `mentions` or ask for full names.
-- **Spend:** $3.5196 measured in 40 calls (5 runs: $0.8422, $0.7946, $0.6759, $0.3925, $0.8144). No "before"
+- **Free fixes after the Verifier (`a955c81f`, operator "free fixes + re-run", Lead OK 12-24 for
+  `fact-check.ts`):** tests first, all green. (1) A reporter id in `mentions` passes the fact check
+  (`REPORTER_IDS` added to `allowedNames`; nothing else in that file). `mentionsOf` (cycle.ts) keeps only
+  people of the sheet, so an id is never stored (read in the code). (2) `ANGLE_TEXT.mode`: the post stays
+  about this game only and draws no rule or lesson about the mode. (3) The game prompt with 2+ posts asks for
+  full names in `mentions`, never an id (only there, so the memory-OFF golden hashes stay as they are). (4) An
+  early-ended game: the recap's same-point facts stay in the shared story (they were hidden but never
+  shown). (5) The "Not about" line names players only, never the opponent of a rematch or surprise fact.
+  Discord tests 2533/2533 (3 new), typecheck pass, prettier pass.
+- **Re-run on the final code (run 6):** pass rate **1 of 3 judged** (3554 not judged: the $5 stop came after
+  its first write). 3555 accepted (3 writes; 0 same-point pairs). 3547 not accepted: the review twice (an
+  unattributed "damn", "silverware", "scored the rest" read as an invented sequence), then the fact check
+  ("174" not on the sheet). 3550 not accepted: the review twice ("a 4-goal hat trick" called a wrong stat,
+  Vale attributing a claim to Mercer; a Mercer mode post still drew a mode-wide rule), then the fact check (a
+  post said "the sheet"). The `"mercer"` mentions failure did not come back. Every draft (7) had 8 different
+  points. Over the whole task: 5 of 12 samples accepted; no reject was for a repeated point. The rejects are
+  the review's style and support rules, mostly on single phrases, so on live a game could get no posts;
+  that needs its own task (for example, rewrite only the failing post).
+- **Spend:** task total **$4.8899 in 55 calls** (re-run $1.3703 in 15). Before the re-run: $3.5196 measured in 40 calls (5 runs: $0.8422, $0.7946, $0.6759, $0.3925, $0.8144). No "before"
   runs. Under the $5.00 stop. No other paid calls.
 - **Samples file (holds member names, not in git):** `/tmp/claude-1000/s/058630686788/scratchpad/angle-after.txt`
   (before and after per game, each post's facts, the rejected drafts, the spend). Raw runs:
@@ -107,4 +126,4 @@ possible (group facts by player and subject before handing out angles), and in t
 - **Deploy note for the Lead:** `news` and `press` images; raise `NEWS_RULES_VERSION` (the user prompt of game
   posts changed). Nothing written to a database, nothing posted, no tunnel, no `.env` read.
 - **Git state:** `work/press-angle-rule` at the commit of this Report, on main `98120600` (main has not
-  moved).
+  moved). Samples file: the re-run is under "RE-RUN after free fixes".
