@@ -13,7 +13,7 @@ import {
 import { OpponentCrest } from '@/components/ui/opponent-crest'
 import { ResultPill } from '@/components/ui/result-pill'
 import { DtwChip } from '@/components/home/dtw-chip'
-import { buildPossessionEdge } from '@/lib/match-recap'
+import { buildPossessionEdge, wentToOvertime } from '@/lib/match-recap'
 
 const OUR_NAME = 'Boogeymen'
 
@@ -58,15 +58,15 @@ export function LatestResult({
   const opponentAbbrev = abbreviateTeamName(match.opponentName)
   const matchTypeLabel = MATCH_TYPE_LABEL[match.matchType]
   const edge = buildPossessionEdge(match)
-  // OT detection — regulation is 60 minutes total ice time. If any player on
-  // either side logged > 3600 seconds, the game went to overtime.
-  const wentToOvertime = faceoffs !== null && faceoffs.maxToiSeconds > 3600
+  // OT detection: the shared rule (an OTL, or TOI past 3600 in a one-goal or
+  // tied game; EA's TOI can pass 3600 in a regulation game, match 3550).
+  const overtime = faceoffs !== null && wentToOvertime(match, [], [faceoffs.maxToiSeconds])
   // A game can end early (match 972 ended after one period): count the periods
   // actually played rather than always claiming three. Unknown → no line.
   const periodsLine =
     faceoffs === null || faceoffs.maxToiSeconds <= 0
       ? null
-      : wentToOvertime
+      : overtime
         ? '3 Periods · OT'
         : faceoffs.maxToiSeconds < 3300
           ? `${String(Math.max(1, Math.ceil(faceoffs.maxToiSeconds / 1200)))} of 3 Periods`
