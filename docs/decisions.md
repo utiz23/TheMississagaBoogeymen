@@ -1,7 +1,7 @@
 # For the operator: what needs you now
 
 Your dashboard. The Lead updates it after every merge, decision, deploy or new task.
-Last update: **2026-12-23 15:49** (Lead5). All tasks: `docs/board.md`.
+Last update: **2026-12-24 00:10** (Lead5). All tasks: `docs/board.md`.
 Tip: open with Markdown preview (Ctrl+Shift+V); it refreshes when the Lead saves.
 
 ## 1. Waiting for your answer (max 3)
@@ -67,6 +67,7 @@ Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-1
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-24 00:10 · "finish cast v2" + "Full, about $12" → [cast v2](tasks/2026-11-29-press-cast-v2-reporters.md) restarted on a fresh branch from the 12-04 draft; dry run 3 nights before/after, hard stop $15. You read the samples before the merge.
 - 2026-12-23 15:49 · "yes, redeploy and switch to log" → Q19 done: the fixed story editor runs in `log` on live. First run saved 5 items and logged 1 draft (nothing posted), $0.18. After one game night you read its list on `/admin/press-box/memory` and decide `on`.
 - 2026-12-23 14:27 · "yes" + "All 3, editor in log" → Q16 `web` LIVE (Overall section, phone lineup fix, "How the Overall works" page; rollback `:rollback-he-2026-12-23-pre-overall`); Q17 text kept as written; Q18: backup, 0099, `.env`, `news`/`press`/`frontoffice` deployed; the first `log` run failed on a database rule, so the editor is `off` (Q19).
 - 2026-12-23 03:24 · (via the engine Lead, 03:21) "when in crunch you can take inititive and add features you think are best, worst case scenario is I say no" → the Lead started the [phone lineup rows fix](tasks/2026-12-23-web-phone-lineup-rows.md) on its own branch (long names ran into the numbers at 390 px on live). A "no" costs nothing; any deploy still waits for you.

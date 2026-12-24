@@ -1,11 +1,12 @@
 # Task: Cast v2 for the live press: new voices for 8 reporters, retire June Halberd
 
-- **State:** Proposed
+- **State:** Ready
 - **Lane:** Discord (`apps/discord/src/press/`, `apps/discord/src/news/`) + Database (`packages/db/src/news/`)
 - **Risk:** medium (public bot text on every game night)
-- **Slug:** press-cast-v2 (branch `work/press-cast-v2`, worktree `.claude/worktrees/press-cast-v2`)
+- **Slug:** press-cast-v2 (branch `work/press-cast-v2`, worktree `.claude/worktrees/press-cast-v2`; the old draft is on `work/cast-v2`, see the Log)
 - **Operator approval:** 2026-11-29 (cast decision: "lets axe halberd, and keep price"; character bible v2)
-- **Helper model:** Sonnet
+- **Model:** Opus (public bot voices; the dry run uses the live model)
+- **Paid model spend:** operator 2026-12-24 "Full, about $12": the dry run in Checks (3 nights, before and after). **Hard stop at $15** for the whole task; count every call; report the exact total. No other paid calls.
 - **Operator gate before merge:** yes (dry-run samples, nothing posted)
 - **Needs a deploy:** yes: `press` and `news` (and `web` if a page changes); raise `NEWS_RULES_VERSION` (the Lead, at merge). Always the operator's OK.
 
@@ -69,7 +70,7 @@ value"; Halberd: "breakout lanes", "weak-side rotations", byline "Film Room").
 
 ## Paths
 
-- **May edit:** `packages/db/src/news/reporters.ts`, `apps/discord/src/news/assign.ts`,
+- **May edit:** `packages/db/src/news/reporters.ts`, `packages/db/src/news/character.ts` (only if a test needs it), `apps/discord/src/news/assign.ts`, a dry-run CLI for the samples (new file under `apps/discord/src/news/` or `apps/discord/src/memory/`, read-only, plus its `package.json` script line),
   `apps/discord/src/press/relationships.ts`, `apps/discord/src/press/fallbacks.ts`, the press code
   that picks a reporter (panel, addressed messages, wire replies) where it ignores the switch, their
   tests, this task file.
@@ -141,6 +142,7 @@ only the latest Resume line).
   goals 7 to 12 (flaw line R3, canon line R30, pair lines R32/R33/R35, Gord R8, press levels, Rink),
   the warning on overrides, and three evidence items (R109, R110, R111).
   Resume: the Lead puts it on the board and assigns a task agent.
+- 2026-12-24 00:10 Lead5: operator "finish cast v2" and "Full, about $12" (dry run, hard stop $15). State now: goal 5 is DONE on main by the [retire-June task](2026-12-11-discord-retire-june.md) (12-11: switched off everywhere, history kept) and the story editor (`RETIRED_REPORTER_IDS`): only check it, do not redo it. The old draft is on local branch `work/cast-v2` (worktree `.claude/worktrees/cast-v2`): `1674d660` (voices, bios, 56 pair lines in `reporters.ts`) and `5e259dcd` (the 13 uncommitted files of 12-04, saved by the Lead; most were Halberd removal, now on main). That branch is about 350 commits behind main: start a fresh branch from main and carry over only what is still needed (mostly `reporters.ts`, `relationships.ts`, tests); never merge the old branch. Raise `NEWS_RULES_VERSION` is the Lead's at merge. Resume: a task agent takes it.
 
 ## Report (task agent fills when state = Verify)
 
