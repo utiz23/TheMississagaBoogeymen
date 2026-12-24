@@ -20,7 +20,7 @@ import type { PinnedStoryline, PressNote, PressQuote } from '@eanhl/db/queries'
 import { memoryBlock } from '../memory/format.ts'
 import { finalsBlock, type ClubFinalsFacts } from '../club-finals.ts'
 import { returnBlock, type ReturnFacts } from '../return-moment.ts'
-import { ANGLE_TEXT, type PostAssignment } from './assign.ts'
+import { ANGLE_TEXT, samePointFacts, type PostAssignment } from './assign.ts'
 import { isBench, quoteSpeaker } from './press-material.ts'
 
 const MAX_UNLOCKS = 12
@@ -440,10 +440,19 @@ export function storyFacts(
   return facts.topFacts.filter((f) => !exclude.has(f.id)).slice(0, n)
 }
 
-/** "The story" (top facts) and the background facts of a request. */
-export function storyBlock(story: readonly NewsTopFact[], facts: NewsFacts): string {
+/**
+ * "The story" (top facts) and the background facts of a request. `hide`: facts left out of the
+ * background (a game's facts that belong to one post: `samePointFacts`).
+ */
+export function storyBlock(
+  story: readonly NewsTopFact[],
+  facts: NewsFacts,
+  hide: ReadonlySet<string> = new Set(),
+): string {
   const inStory = new Set(story.map((f) => f.id))
-  const background = facts.topFacts.filter((f) => !inStory.has(f.id)).slice(0, BACKGROUND_FACTS)
+  const background = facts.topFacts
+    .filter((f) => !inStory.has(f.id) && !hide.has(f.id))
+    .slice(0, BACKGROUND_FACTS)
   const lines = ['The story (the top facts for this piece; build on them):']
   if (story.length === 0) lines.push('- (no ranked facts: use the sheet)')
   for (const f of story) lines.push(`- ${f.text}`)
@@ -540,12 +549,23 @@ export function buildGameUserPrompt(args: {
   const reporters = posts.map((p) => p.reporter)
   const factText = (id: string | null) => facts.topFacts.find((f) => f.id === id)?.text ?? null
   const used = new Set(posts.flatMap((p) => (p.factId === null ? [] : [p.factId])))
+  // One point per post (task 2026-12-24 angle rule): the other facts on a post's point are listed
+  // with that post only, never in the shared story, so no other post picks up its point.
+  const owned = posts.length > 1 ? samePointFacts(facts, posts) : posts.map(() => [])
+  const hidden = new Set(owned.flat())
+  const ownedLine = (i: number): string | null => {
+    const texts = owned[i]!.flatMap((id) => {
+      const t = factText(id)
+      return t === null ? [] : [`"${t}"`]
+    })
+    return texts.length === 0 ? null : `Only this post may also use: ${texts.join('; ')}.`
+  }
   const story = [
     ...posts.flatMap((p) => {
       const f = facts.topFacts.find((x) => x.id === p.factId)
       return f === undefined ? [] : [f]
     }),
-    ...storyFacts(facts, STORY_FACTS, used),
+    ...storyFacts(facts, STORY_FACTS, new Set([...used, ...hidden])),
   ].slice(0, Math.max(STORY_FACTS, used.size))
   const lines: string[] = [
     ...header(facts),
@@ -561,7 +581,13 @@ export function buildGameUserPrompt(args: {
     posts.forEach((p, i) => {
       const r = REPORTERS[p.reporter]
       if (i === 0) {
-        lines.push(`1. The recap, as ${r.name} (id "${r.id}") of ${r.outlet}.`)
+        const parts = [`1. The recap, as ${r.name} (id "${r.id}") of ${r.outlet}.`]
+        const fact = factText(p.factId)
+        const early = facts.games.some((g) => g.endedEarly)
+        if (fact !== null && !early) parts.push(`Its key number comes from: "${fact}".`)
+        const also = early ? null : ownedLine(i)
+        if (also !== null) parts.push(also)
+        lines.push(parts.join(' '))
         return
       }
       const parts = [
@@ -569,10 +595,15 @@ export function buildGameUserPrompt(args: {
       ]
       const fact = factText(p.factId)
       if (fact !== null) parts.push(`Its fact: "${fact}".`)
+      const also = ownedLine(i)
+      if (also !== null) parts.push(also)
+      if (fact === null && p.takeId === null && p.pushesBack === undefined) {
+        parts.push('It finds its own point on the sheet, one that no other post here makes.')
+      }
       if (p.replyTo !== null) {
         const to = posts[p.replyTo]!
         parts.push(
-          `It answers post ${String(p.replyTo + 1)} by ${REPORTERS[to.reporter].name} directly, and the reader sees it right under it. How they feel about each other: ${pairAttitude(p.reporter, to.reporter)}`,
+          `It answers post ${String(p.replyTo + 1)} by ${REPORTERS[to.reporter].name} directly, and the reader sees it right under it. It answers that post's point with its own fact; it does not restate that post's point or number. How they feel about each other: ${pairAttitude(p.reporter, to.reporter)}`,
         )
       }
       if (p.takeId !== null) parts.push(`It may voice take ${String(p.takeId)} (below).`)
@@ -584,10 +615,10 @@ export function buildGameUserPrompt(args: {
       lines.push(parts.join(' '))
     })
     lines.push(
-      'Posts 2 and later do not repeat the score line or the list of scorers; each gives an opinion that follows from its own fact. No two posts make the same point.',
+      "Posts 2 and later do not repeat the score line or the list of scorers; each gives an opinion that follows from its own fact. No two posts make the same point: a post's fact and the facts listed with it are that post's alone, the recap's key number included.",
     )
   }
-  lines.push('', storyBlock(story, facts))
+  lines.push('', storyBlock(story, facts, hidden))
   const threads = threadsBlock(facts)
   if (threads !== null) lines.push('', threads)
   const finals = finalsBlock(ctx.clubFinals ?? [])

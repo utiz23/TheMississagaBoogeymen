@@ -641,6 +641,81 @@ void test("C3a.3 game posts: each extra post names its own fact; the story start
   assert.ok(p.includes('Write exactly 3 posts, in this order:'))
 })
 
+void test("angle rule: the facts on a post's point are listed with it only; a reply answers, never restates", () => {
+  // The shape of a real 2-3 loss (cast v2 dry run, 12-24, names replaced): three ids on one
+  // player's ended streak, which three posts repeated before the fix.
+  const f = oct12Facts('game')
+  const shape: [string, string, number, string | null][] = [
+    ['g9001:p2:pay:quiet', 'Pay vs play: Skater B, 0 points, a quiet night', 55, 'Skater B'],
+    [
+      'thread:player-hot:2@2026-12-18',
+      "Thread (closed tonight): Skater B's streak ended",
+      45,
+      'Skater B',
+    ],
+    ['g9001:p2:streak:points:ended', 'Skater B: 13-game point streak ended', 23, 'Skater B'],
+    ['g9001:rematch', 'Rematch with Opponent X: 1-0-0 before this game', 15, 'Opponent X'],
+    ['g9001:p2:streak:goals:ended', 'Skater B: 3-game goal streak ended', 11, 'Skater B'],
+    ['g9001:label:hitsAgainst', 'Team hits against 0: unusually low', 8, null],
+    ['g9001:p1:quiet:points', 'Skater A: 0 points, quiet for him', 8, 'Skater A'],
+  ]
+  f.topFacts = shape.map(([id, text, weight, subject]) => ({ id, text, weight, subject }))
+  const p = buildGameUserPrompt({
+    facts: f,
+    posts: [
+      { ...recap('barlow'), factId: 'g9001:p2:pay:quiet' },
+      {
+        reporter: 'bergstrom',
+        angle: 'history',
+        replyTo: null,
+        factId: 'g9001:rematch',
+        takeId: null,
+      },
+      {
+        reporter: 'vale',
+        angle: 'counterpoint',
+        replyTo: 0,
+        factId: 'g9001:label:hitsAgainst',
+        takeId: null,
+      },
+      {
+        reporter: 'rink',
+        angle: 'player',
+        replyTo: null,
+        factId: 'g9001:p1:quiet:points',
+        takeId: null,
+      },
+      { reporter: 'voss', angle: 'big picture', replyTo: null, factId: null, takeId: null },
+    ],
+  })
+  const lines = p.split('\n')
+  const recapLine = lines.find((l) => l.startsWith('1. The recap'))!
+  assert.ok(
+    recapLine.includes(
+      'Its key number comes from: "Pay vs play: Skater B, 0 points, a quiet night".',
+    ),
+  )
+  for (const t of [
+    '13-game point streak ended',
+    '3-game goal streak ended',
+    "Skater B's streak ended",
+  ]) {
+    assert.ok(recapLine.includes(t), t)
+    // Listed once in the post plan: never in the shared story or background facts.
+    const story = p.slice(p.indexOf('The story ('))
+    assert.ok(!story.slice(0, story.indexOf('Threads')).includes(t), `${t} in the shared story`)
+  }
+  const counter = lines.find((l) => l.startsWith('3. '))!
+  assert.ok(
+    counter.includes(
+      "It answers that post's point with its own fact; it does not restate that post's point or number.",
+    ),
+  )
+  assert.ok(lines.find((l) => l.startsWith('5. '))!.includes('It finds its own point on the sheet'))
+  assert.ok(!lines.find((l) => l.startsWith('2. '))!.includes('It finds its own point'))
+  assert.ok(p.includes("a post's fact and the facts listed with it are that post's alone"))
+})
+
 void test('C3a.3 threads and stances; takes only for the request reporters, mild for Go easy', () => {
   const f = oct12Facts('game')
   f.threads = [

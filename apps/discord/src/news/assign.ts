@@ -11,6 +11,7 @@ import {
   type NewsFacts,
   type NewsGameFacts,
   type NewsTake,
+  type NewsTopFact,
   type ReporterId,
 } from '@eanhl/db/news'
 import { classifyNight, type GameSituation, type NightSituation } from './situation.ts'
@@ -228,7 +229,7 @@ export interface PostAssignment {
   angle: PostAngle
   /** The index of the earlier post this one answers (reply, counterpoint), else null. */
   replyTo: number | null
-  /** The `topFacts` id this post builds on (distinct per post), else null. */
+  /** The `topFacts` id this post builds on (one point per post: `pointKeys`), else null. */
   factId: string | null
   /** The due take this post may voice (angle `take`, critics only), else null. */
   takeId: number | null
@@ -258,10 +259,78 @@ export function pairWeight(from: ReporterId, to: ReporterId, recent: ReadonlySet
   return w
 }
 
+/** Team stats that are one point, whatever the side (shots for and against are "the shots"). */
+const STAT_POINT: Record<string, string> = {
+  shotsFor: 'shots',
+  shotsAgainst: 'shots',
+  hitsFor: 'hits',
+  hitsAgainst: 'hits',
+}
+/** Words of a pattern fact ("the Boogeymen out-shot the opponent as usual") and their team stat. */
+const PATTERN_POINT: readonly [RegExp, string][] = [
+  [/time on attack/, 'timeOnAttack'],
+  [/shot/, 'shots'],
+  [/hit/, 'hits'],
+  [/power play|penalt/, 'powerPlay'],
+  [/faceoff/, 'faceoffs'],
+  [/pass/, 'passPct'],
+]
+
+/**
+ * The points a top fact makes (task 2026-12-24 angle rule). Two facts that share a key make one
+ * point, so no two posts of a game get them: one player (or opponent, or AI goalie) per post, one
+ * pay-vs-play story, one pair record, one team stat (a label and a pattern on the same stat), one
+ * result line (blowout, shutout, surprise). The keys come from the fact's `subject` and the stable
+ * id shapes of the web's fact ranker (`apps/web/src/lib/news/rank-facts.ts`); an id they do not know
+ * is its own point.
+ */
+export function pointKeys(f: NewsTopFact): string[] {
+  const keys: string[] = []
+  if (f.subject !== null) keys.push(`who:${f.subject}`)
+  const part = f.id.replace(/^g\d+:/, '')
+  const label = /^label:(\w+)$/.exec(part)
+  const pattern = /^pattern:(.*)$/.exec(part)
+  if (/(^|:)pay:|^contracts:|(^|:)contract-year$/.test(part)) keys.push('contracts')
+  else if (part.startsWith('chemistry:')) keys.push('chemistry')
+  else if (label !== null) keys.push(`stat:${STAT_POINT[label[1]!] ?? label[1]!}`)
+  else if (pattern !== null) {
+    const hit = PATTERN_POINT.find(([re]) => re.test(pattern[1]!))
+    keys.push(hit === undefined ? `pattern:${pattern[1]!}` : `stat:${hit[1]}`)
+  } else if (/^(blowout|shutout|surprise|result:\w+|ended-early)$/.test(part)) keys.push('result')
+  else if (part.startsWith('night:')) keys.push('night')
+  if (keys.length === 0) keys.push(`fact:${f.id}`)
+  return keys
+}
+
+/**
+ * For each post, the top facts on its point that no post was given (the same player, the same pay
+ * story...): they are that post's alone, so no other post repeats its point. In post order; an empty
+ * list for a post without a fact. A fact goes to the first post whose point it shares.
+ */
+export function samePointFacts(
+  facts: Pick<NewsFacts, 'topFacts'>,
+  posts: readonly Pick<PostAssignment, 'factId'>[],
+): string[][] {
+  const assigned = new Set(posts.flatMap((p) => (p.factId === null ? [] : [p.factId])))
+  const taken = new Set<string>()
+  return posts.map((p) => {
+    const own = facts.topFacts.find((f) => f.id === p.factId)
+    if (own === undefined) return []
+    const keys = new Set(pointKeys(own))
+    const out = facts.topFacts
+      .filter(
+        (f) => !assigned.has(f.id) && !taken.has(f.id) && pointKeys(f).some((k) => keys.has(k)),
+      )
+      .map((f) => f.id)
+    for (const id of out) taken.add(id)
+    return out
+  })
+}
+
 /**
  * The posts of one game (C3a.8): post 1 is the recap (rotation queue), posts
  * 2..N are distinct reporters drawn with weights (fit for the situation 2x,
- * Vale 1.5x), each with its own angle and top fact; a reply or counterpoint
+ * Vale 1.5x), each with its own angle and a top fact on its own point (`pointKeys`); a reply or counterpoint
  * answers an earlier post, its target drawn by pair weights (relationship
  * 3x, a pair used recently 0.2x). Mercer and Rink limits hold, except on a
  * historic game (all nine post); Rink is on a game's list only when historic.
@@ -286,12 +355,14 @@ export function assignGamePosts(args: {
   const historic = plan.level === 'historic'
   const disabled = args.disabled ?? []
   const rng = mulberry32((game.matchId * 2654435761) >>> 0)
-  const facts = args.facts.topFacts.map((f) => f.id)
-  const usedFacts = new Set<string>()
+  // One point per post (task 2026-12-24 angle rule): the next top fact whose point no earlier post
+  // has; none left ⇒ null (the post finds its own point on the sheet), never a used point again.
+  const usedPoints = new Set<string>()
   const nextFact = (): string | null => {
-    const id = facts.find((f) => !usedFacts.has(f)) ?? null
-    if (id !== null) usedFacts.add(id)
-    return id
+    const f = args.facts.topFacts.find((x) => !pointKeys(x).some((k) => usedPoints.has(k)))
+    if (f === undefined) return null
+    for (const k of pointKeys(f)) usedPoints.add(k)
+    return f.id
   }
 
   const recap = assignRecap(situation, now, night, activity, historic, disabled)

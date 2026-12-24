@@ -17,7 +17,9 @@ import {
   nextFeatureKind,
   withRetired,
   pairWeight,
+  pointKeys,
   predictionToJudge,
+  samePointFacts,
   type Activity,
   type ActivityKind,
 } from './assign.ts'
@@ -746,4 +748,145 @@ void test('retired: when every other reporter is switched off, June is not the f
 void test('retired: withRetired adds June once to a switched-off list', () => {
   assert.deepEqual(withRetired([]), ['halberd'])
   assert.deepEqual(withRetired(['vale', 'halberd']), ['vale', 'halberd'])
+})
+
+// ── One point per post (task 2026-12-24 angle rule) ─────────────────────────
+// The top-fact shapes of two real games of the cast v2 dry run (12-24), names replaced. Several
+// ids hold one point: 3 facts on one player's ended streak (game A), 3 "pay vs play" facts on two
+// players (game B). Before the fix each id went to a different post, so 2-3 posts made one point.
+
+type Shape = [id: string, weight: number, subject: string | null]
+const shapeFacts = (shape: readonly Shape[]): NewsFacts['topFacts'] =>
+  shape.map(([id, weight, subject]) => ({ id, text: `Fact ${id}`, weight, subject }))
+
+/** Game A (a 2-3 loss): the top-paid forward's 13-game point streak ended. */
+const SHAPE_STREAK_ENDED: readonly Shape[] = [
+  ['g9001:p2:pay:quiet', 55, 'Skater B'],
+  ['thread:player-hot:2@2026-12-18', 45, 'Skater B'],
+  ['g9001:p2:streak:points:ended', 23, 'Skater B'],
+  ['g9001:rematch', 15, 'Opponent X'],
+  ['g9001:p2:streak:goals:ended', 11, 'Skater B'],
+  ['g9001:label:hitsAgainst', 8, null],
+  ['g9001:label:timeOnAttack', 8, null],
+  ['g9001:chemistry:Skater B+Skater C', 8, null],
+  ['g9001:chemistry:Skater A+Skater C', 8, null],
+  ['g9001:chemistry:Skater A+Skater B', 8, null],
+  ['g9001:p1:quiet:points', 8, 'Skater A'],
+  ['g9001:p1:big:hits', 8, 'Skater A'],
+  ['g9001:p2:quiet:points', 8, 'Skater B'],
+  ['g9001:p1:quiet:shots', 4, 'Skater A'],
+  ['g9001:pattern:the Boogeymen out-shot the opponent as usual', 2, null],
+  ['g9001:pattern:the Boogeymen had more time on attack as usual', 2, null],
+]
+
+/** Game B (a 5-6 overtime loss): two top-paid forwards with 4 points each, the AI goalie at 73.9%. */
+const SHAPE_PAY_DELIVERED: readonly Shape[] = [
+  ['g9002:p2:hat-trick', 45, 'Skater B'],
+  ['g9002:p2:pay:big', 40, 'Skater B'],
+  ['g9002:p3:pay:big', 40, 'Skater C'],
+  ['g9002:contracts:best-value', 40, 'Skater C'],
+  ['g9002:p2:big:points', 36, 'Skater B'],
+  ['g9002:ai-goalie', 25, 'AI Goalie W'],
+  ['g9002:night:2nd loss of the night', 10, null],
+  ['g9002:label:hitsAgainst', 8, null],
+  ['g9002:label:shotsFor', 8, null],
+  ['g9002:label:shotsAgainst', 8, null],
+  ['g9002:label:timeOnAttack', 8, null],
+  ['g9002:chemistry:Skater B+Skater C', 8, null],
+  ['g9002:chemistry:Skater A+Skater C', 8, null],
+  ['g9002:chemistry:Skater A+Skater B', 8, null],
+  ['g9002:p2:big:shots', 8, 'Skater B'],
+  ['g9002:p3:big:shots', 8, 'Skater C'],
+  ['g9002:p1:quiet:points', 8, 'Skater A'],
+  ['g9002:pattern:the Boogeymen out-shot the opponent as usual', 2, null],
+  ['g9002:pattern:the Boogeymen had more time on attack as usual', 2, null],
+]
+
+/** What a fact is about, judged from the fact itself (not from `pointKeys`). */
+const isPay = (id: string) => /:pay:|:contracts:|contract-year/.test(id)
+const isChemistry = (id: string) => id.includes(':chemistry:')
+const statOf = (id: string): string | null => {
+  const m = /:label:(shots|hits|timeOnAttack)/.exec(id)
+  if (m !== null) return m[1]!
+  if (/:pattern:.*out-shot/.test(id)) return 'shots'
+  if (/:pattern:.*time on attack/.test(id)) return 'timeOnAttack'
+  return null
+}
+
+void test('one point per post: no two posts of a real game shape share a subject or a point', () => {
+  for (const [name, shape] of [
+    ['streak ended', SHAPE_STREAK_ENDED],
+    ['pay delivered', SHAPE_PAY_DELIVERED],
+  ] as const) {
+    for (let id = 1; id < 60; id++) {
+      const { facts, game } = gameSetup()
+      facts.topFacts = shapeFacts(shape)
+      const all = assignGamePosts({
+        game: { ...game, matchId: id },
+        facts,
+        situation: 'loss',
+        plan: { level: 'historic', posts: 8 },
+        now: NOW,
+        night: NIGHT,
+        activity: [],
+      })
+      assert.equal(all.length, 8, name)
+      const used = all.flatMap((p) =>
+        p.factId === null ? [] : [facts.topFacts.find((f) => f.id === p.factId)!],
+      )
+      const subjects = used.flatMap((f) => (f.subject === null ? [] : [f.subject]))
+      assert.equal(
+        new Set(subjects).size,
+        subjects.length,
+        `${name} ${String(id)}: a subject twice`,
+      )
+      assert.ok(used.filter((f) => isPay(f.id)).length <= 1, `${name}: two pay-vs-play posts`)
+      assert.ok(used.filter((f) => isChemistry(f.id)).length <= 1, `${name}: two pair records`)
+      const stats = used.flatMap((f) => (statOf(f.id) === null ? [] : [statOf(f.id)!]))
+      assert.equal(new Set(stats).size, stats.length, `${name}: one team stat twice`)
+      // The recap still builds on the top fact. Game A has 7 distinct points for 8 posts: the last
+      // post finds its own point on the sheet (null), never a second fact on a used point.
+      assert.equal(all[0]!.factId, shape[0]![0])
+      assert.ok(used.length >= 7, `${name}: ${String(used.length)} posts with a fact`)
+    }
+  }
+})
+
+void test('one point per post: the facts left on one point go with the post that owns it', () => {
+  const { facts, game } = gameSetup()
+  facts.topFacts = shapeFacts(SHAPE_STREAK_ENDED)
+  const all = assignGamePosts({
+    game,
+    facts,
+    situation: 'loss',
+    plan: { level: 'historic', posts: 8 },
+    now: NOW,
+    night: NIGHT,
+    activity: [],
+  })
+  const owned = samePointFacts(facts, all)
+  // The recap holds Skater B's quiet night: the ended streaks are its point, nobody else's.
+  assert.deepEqual(owned[0], [
+    'thread:player-hot:2@2026-12-18',
+    'g9001:p2:streak:points:ended',
+    'g9001:p2:streak:goals:ended',
+    'g9001:p2:quiet:points',
+  ])
+  const flat = owned.flat()
+  assert.equal(new Set(flat).size, flat.length, 'a fact belongs to one post only')
+  for (const p of all) assert.ok(p.factId === null || !flat.includes(p.factId))
+})
+
+void test('pointKeys: one player, one pay story, one pair record, one team stat, one result', () => {
+  const k = (id: string, subject: string | null = null) =>
+    pointKeys({ id, text: '', weight: 1, subject })
+  assert.deepEqual(k('g1:p2:pay:big', 'Skater B'), ['who:Skater B', 'contracts'])
+  assert.deepEqual(k('g1:contracts:best-value', 'Skater C'), ['who:Skater C', 'contracts'])
+  assert.deepEqual(k('g1:chemistry:Skater A+Skater B'), ['chemistry'])
+  assert.deepEqual(k('g1:label:shotsAgainst'), ['stat:shots'])
+  assert.deepEqual(k('g1:pattern:the Boogeymen out-shot the opponent as usual'), ['stat:shots'])
+  assert.deepEqual(k('g1:blowout'), ['result'])
+  assert.deepEqual(k('g1:shutout'), ['result'])
+  // A fact the rules do not know is its own point.
+  assert.deepEqual(k('f3'), ['fact:f3'])
 })
