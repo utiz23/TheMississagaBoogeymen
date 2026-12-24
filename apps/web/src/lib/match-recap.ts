@@ -687,7 +687,15 @@ export function buildAllTeamScores(
 // ─── Overtime derivation ──────────────────────────────────────────────────────
 //
 // No OT column exists in the schema; the hero's OT badge derives it from
-// whichever signal is present. Any one of:
+// whichever signal is present.
+//
+// Two facts rule overtime out first, whatever the other signals say:
+//   - result LOSS — EA reports an overtime loss with its own code (stored OTL),
+//   - a margin of two or more — overtime is sudden death.
+// They are needed because EA's TOI can run past 3600 in a regulation game
+// (match 3550, an 11-0 win: 3829; match 3538, a 1-2 loss: 3603).
+//
+// Otherwise any one of:
 //   - result OTL — an overtime loss by definition,
 //   - an OCR period summary past regulation (period 4+ = OT1..OT3; EASHL has
 //     no shootout — a tied OT3 ends as a tie, never SO) — but only when the
@@ -700,7 +708,7 @@ export function buildAllTeamScores(
 //     periods actually played, 3600 = a full three-period game).
 
 export function wentToOvertime(
-  match: Pick<Match, 'result'>,
+  match: Pick<Match, 'result' | 'scoreFor' | 'scoreAgainst'>,
   periodSummaries: Pick<
     MatchPeriodSummaryRow,
     | 'periodNumber'
@@ -714,6 +722,7 @@ export function wentToOvertime(
   playerToiSeconds: (number | null)[],
 ): boolean {
   if (match.result === 'OTL') return true
+  if (match.result === 'LOSS' || Math.abs(match.scoreFor - match.scoreAgainst) > 1) return false
   const otPlayed = periodSummaries.some(
     (r) =>
       r.periodNumber >= 4 &&

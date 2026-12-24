@@ -1,6 +1,6 @@
 # Task: Game 3550 (11-0 win) is marked "overtime" on the reporters' game sheet
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Web (`apps/web/src/lib/match-recap.ts` and its tests)
 - **Risk:** low (one function, read-only data; but it feeds every reporter post and the public game page)
 - **Slug:** overtime-flag (branch `work/overtime-flag`, worktree `.claude/worktrees/overtime-flag`)
@@ -40,5 +40,37 @@ cause is bad stored data rather than the code, say so and stop: a data fix is a 
 
 - 2026-12-24 01:53 CST: started (task agent). Worktree and branch made, install and db build done.
   Resume: query 3550 on live (SELECT only) and find the signal.
+- 2026-12-24 01:55 CST: fixed and checked; Report written. Resume: Lead checks and merges; `web` deploy is the operator's OK.
 
 ## Report (task agent fills when state = Verify)
+
+**Cause (code, not bad data).** The TOI signal fired. 3550 is `WIN` 11-0 with no period rows, and TOI
+up to 3829. The raw EA payload also has 3829, so the database stores what EA sent. EA's result code
+for 3550 is 1 (regulation win). So TOI over 3600 does not prove overtime. Live raw codes: all 31 OT
+wins (code 5) and 21 OT losses (code 6) are one-goal games with TOI 3646 or more. Why EA sends long
+TOI in a regulation game is not known.
+
+**Fix** (`wentToOvertime`). After the OTL check: a `LOSS` (EA gives an OT loss its own code, stored
+`OTL`) or a margin of 2 or more returns false. No TOI threshold was added.
+
+**Tests.** 3 new tests in `match-recap.test.ts`; the 2 regulation tests failed before the fix.
+match-recap 33/33, web unit tests 1366/1366, `web` typecheck and prettier pass. The other web test
+scripts (`test:http-*`) were not run.
+
+**Live side by side** (452 matches, old rule against new, SELECT only): flagged 54 → 52, none added.
+Falsely flagged before:
+
+| Game | Result   | TOI  |
+| ---- | -------- | ---- |
+| 3550 | WIN 11-0 | 3829 |
+| 3538 | LOSS 1-2 | 3603 |
+
+The sheet for 3550 takes `overtime` from this function, so it stops saying overtime after a `web`
+deploy. Not checked on a running server.
+
+**Limit.** A one-goal regulation _win_ with long TOI would still be flagged (none on live). Only the EA
+result code (5) can tell that; the database does not keep it, so this needs a schema and worker change.
+
+**Open, outside "May edit".** `apps/web/src/components/home/latest-result.tsx` (about line 63) has its
+own `maxToiSeconds > 3600` check. The home page card still shows "3 Periods · OT" when 3550 or 3538 is
+the latest result (3550 is not the latest now). Proposed follow-up: use the same rule there.

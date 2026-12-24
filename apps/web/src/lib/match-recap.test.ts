@@ -17,6 +17,7 @@ import {
   lineupsForMatch,
   scoreRowNames,
   starsForMatch,
+  wentToOvertime,
 } from './match-recap.ts'
 
 void test('hyphenated build names stay whole; only a spaced " - " marks a reference player', () => {
@@ -500,4 +501,52 @@ void test('scoreRowNames lists only rows whose name differs from the gamertag, k
   ] as unknown as Parameters<typeof scoreRowNames>[0]
   const names = scoreRowNames(entries, (e) => (e.playerId === 2 ? 'Z Wang' : e.gamertag))
   assert.deepEqual(names, { 'bgm:2': 'Z Wang' })
+})
+
+// ─── Overtime derivation ──────────────────────────────────────────────────────
+
+const overtimeFor = (
+  result: 'WIN' | 'LOSS' | 'OTL' | 'DNF',
+  scoreFor: number,
+  scoreAgainst: number,
+  toi: (number | null)[],
+) => wentToOvertime({ result, scoreFor, scoreAgainst }, [], toi)
+
+void test('a two-or-more-goal game is never overtime, even with TOI over 3600 (match 3550)', () => {
+  // EA reported a regulation win code and 3829 seconds for an 11-0 game.
+  assert.equal(overtimeFor('WIN', 11, 0, [3051, 3829, 3829, 3829, 2930, 3829, 3799]), false)
+  const playedOtRow = {
+    periodNumber: 4,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    shotsFor: 2,
+    shotsAgainst: 0,
+    faceoffsFor: 1,
+    faceoffsAgainst: 0,
+  }
+  assert.equal(
+    wentToOvertime({ result: 'WIN', scoreFor: 3, scoreAgainst: 1 }, [playedOtRow], [3600]),
+    false,
+  )
+})
+
+void test('a regulation LOSS is never overtime: an overtime loss is OTL (match 3538)', () => {
+  assert.equal(overtimeFor('LOSS', 1, 2, [3468, 3486, 3373, 3603, 3446]), false)
+})
+
+void test('real overtime games are still flagged', () => {
+  assert.equal(overtimeFor('OTL', 2, 3, [3648]), true)
+  assert.equal(overtimeFor('OTL', 2, 3, []), true)
+  assert.equal(overtimeFor('WIN', 3, 2, [3665, null]), true)
+  assert.equal(overtimeFor('WIN', 3, 2, [3600, null]), false)
+  const otGoal = {
+    periodNumber: 4,
+    goalsFor: 1,
+    goalsAgainst: 0,
+    shotsFor: 1,
+    shotsAgainst: 0,
+    faceoffsFor: 1,
+    faceoffsAgainst: 0,
+  }
+  assert.equal(wentToOvertime({ result: 'WIN', scoreFor: 3, scoreAgainst: 2 }, [otGoal], []), true)
 })
