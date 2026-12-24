@@ -1,6 +1,6 @@
 # Task: Game 3550 (11-0 win) is marked "overtime" on the reporters' game sheet
 
-- **State:** Ready (not started)
+- **State:** Running
 - **Lane:** Web (`apps/web/src/lib/match-recap.ts` and its tests)
 - **Risk:** low (one function, read-only data; but it feeds every reporter post and the public game page)
 - **Slug:** overtime-flag (branch `work/overtime-flag`, worktree `.claude/worktrees/overtime-flag`)
@@ -37,5 +37,8 @@ cause is bad stored data rather than the code, say so and stop: a data fix is a 
   overtime.
 
 ## Log
+
+- 2026-12-24 01:53 CST: started (task agent). Worktree and branch made, install and db build done.
+  Resume: query 3550 on live (SELECT only) and find the signal.
 
 ## Report (task agent fills when state = Verify)
