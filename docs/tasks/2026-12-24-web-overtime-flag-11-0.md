@@ -1,6 +1,6 @@
 # Task: Game 3550 (11-0 win) is marked "overtime" on the reporters' game sheet
 
-- **State:** Merged
+- **State:** Deployed 2026-12-24 02:16 (`web`)
 - **Lane:** Web (`apps/web/src/lib/match-recap.ts` and its tests)
 - **Risk:** low (one function, read-only data; but it feeds every reporter post and the public game page)
 - **Slug:** overtime-flag (branch `work/overtime-flag`, worktree `.claude/worktrees/overtime-flag`)
@@ -42,6 +42,7 @@ cause is bad stored data rather than the code, say so and stop: a data fix is a 
   Resume: query 3550 on live (SELECT only) and find the signal.
 - 2026-12-24 01:55 CST: fixed and checked; Report written. Resume: Lead checks and merges; `web` deploy is the operator's OK.
 - 2026-12-24 01:56 Lead5: checked. Paths OK (match-recap.ts, its test, this file). Re-run: web typecheck OK, web unit 1366/1366, prettier OK. Own read-only SELECT on live: games with TOI over 3600 that are a LOSS or won/lost by 2+ = exactly 3538 and 3550 (matches the Report). Callers of `wentToOvertime` (game page, news facts, Discord game result) all typecheck with the new score fields. Follow-up not in this task: `apps/web/src/components/home/latest-result.tsx` has its own TOI check. Merged; `web` deploy waits for the operator.
+- 2026-12-24 02:16 Lead5: operator "yes deploy it". HE pulled `709b09fa`; rollback `web:rollback-he-2026-12-24-pre-overtime`; built, restarted, 0 restarts. Live check: /games/3550 and /games/3538 show no OT badge; /games/3547 (a real OTL) still shows OT.
 
 ## Report (task agent fills when state = Verify)
 

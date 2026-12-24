@@ -69,6 +69,7 @@ Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-1
 
 ## 7. Decided (newest first, your words)
 
+- 2026-12-24 02:16 · "yes deploy it" → overtime fix LIVE on `web`; checked on the live game pages.
 - 2026-12-24 01:54 · "yes deploy it, and start the overtime task" → cast v2 LIVE (`press` + `news`); the [overtime flag](tasks/2026-12-24-web-overtime-flag-11-0.md) task agent started (read-only live queries, no password).
 - 2026-12-24 01:41 · "approved" (read-only link) + "2 fixes, merge" + follow-ups "Overtime data bug, Same-point fix" → [cast v2](tasks/2026-11-29-press-cast-v2-reporters.md) MERGED to main (Verifier: pass with notes; dry run $6.19 measured, best estimate $8.71, max $11.19). Lead fixes: Mercer stops when told, Gord no longer says "the sheet". Not met, accepted by you: two reporters can still make one point; [angle rule](tasks/2026-12-24-discord-press-angle-rule.md) and [overtime flag](tasks/2026-12-24-web-overtime-flag-11-0.md) tasks written. Deploy `press` + `news` waits for your OK.
 - 2026-12-24 00:10 · "finish cast v2" + "Full, about $12" → [cast v2](tasks/2026-11-29-press-cast-v2-reporters.md) restarted on a fresh branch from the 12-04 draft; dry run 3 nights before/after, hard stop $15. You read the samples before the merge.
