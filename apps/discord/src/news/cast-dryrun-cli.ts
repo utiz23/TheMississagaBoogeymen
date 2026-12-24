@@ -27,7 +27,7 @@
  *
  * The output file holds members' names and chat text: it must be outside the repo.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Anthropic from '@anthropic-ai/sdk'
@@ -93,7 +93,6 @@ globalThis.fetch = safeFetch
 
 let spent = spentBefore
 let calls = 0
-const costLines: string[] = []
 const real: ModelCall | null = fake
   ? null
   : (() => {
@@ -118,8 +117,8 @@ const call: ModelCall = async (req) => {
   const c = costUsd(r.model, r.usage)
   spent += c
   calls += 1
-  costLines.push(
-    `call ${String(calls)} ${req.purpose} ${r.model}: in ${String(r.usage.input_tokens)} out ${String(r.usage.output_tokens)} cache-read ${String(r.usage.cache_read_input_tokens ?? 0)} cache-write ${String(r.usage.cache_creation_input_tokens ?? 0)} $${c.toFixed(4)} (total $${spent.toFixed(4)})`,
+  say(
+    `cost: call ${String(calls)} ${req.purpose} ${r.model}: in ${String(r.usage.input_tokens)} out ${String(r.usage.output_tokens)} cache-read ${String(r.usage.cache_read_input_tokens ?? 0)} cache-write ${String(r.usage.cache_creation_input_tokens ?? 0)} $${c.toFixed(4)} (total $${spent.toFixed(4)})`,
   )
   return r
 }
@@ -130,8 +129,11 @@ const out: string[] = [
   `cast dry run, ${fake ? 'FAKE model (no calls)' : model}, ${new Date().toISOString()}`,
   `voices: ${LIVE.map((r) => `${r}=${String(REPORTERS[r].voice.length)}`).join(' ')}`,
 ]
+// The file is written as the run goes (mode 600), so a run that stops keeps its output and its costs.
+writeFileSync(outArg, out.join('\n') + '\n', { mode: 0o600 })
 const say = (s: string): void => {
   out.push(s)
+  appendFileSync(outArg, s + '\n')
 }
 const load = (file: string): NewsFactsResponse =>
   parseNewsFactsResponse(JSON.parse(readFileSync(file, 'utf8')))
@@ -143,8 +145,11 @@ function sevenOh(res: NewsFactsResponse): NewsFactsResponse {
   const skaters = g.players.filter((p) => !p.isGoalie)
   const goalie = g.players.find((p) => p.isGoalie)
   const [a, b, c, d] = skaters
-  if (a === undefined || b === undefined || c === undefined || d === undefined || !goalie) {
-    throw new Error('the 7-0 night needs 4 skaters and a goalie')
+  if (a === undefined || b === undefined || c === undefined || d === undefined) {
+    throw new Error('the 7-0 night needs 4 skaters')
+  }
+  if (goalie === undefined && g.aiGoalie === null) {
+    throw new Error('the 7-0 night needs a goalie (a member or the AI goalie)')
   }
   const line = (
     p: NewsGameFacts['players'][number],
@@ -159,7 +164,11 @@ function sevenOh(res: NewsFactsResponse): NewsFactsResponse {
   for (const p of skaters.slice(4)) line(p, 0, 1, 1)
   for (const p of g.players)
     Object.assign(p, { norm: null, bests: [], firsts: [], approaching: [] })
-  Object.assign(goalie, { saves: 28, goalsAgainst: 0, savePct: 1 })
+  // The goalie: 28 saves, a shutout (a member goalie, else the AI goalie's line).
+  if (goalie !== undefined) Object.assign(goalie, { saves: 28, goalsAgainst: 0, savePct: 100 })
+  else if (g.aiGoalie !== null) {
+    Object.assign(g.aiGoalie, { saves: 28, shotsAgainst: 28, goalsAgainst: 0, savePct: 100 })
+  }
   Object.assign(g, {
     gameMode: '6s',
     result: 'WIN',
@@ -296,11 +305,9 @@ for (const s of samples) {
     if (e instanceof Error && e.message.startsWith('hard stop')) break
   }
 }
-say(`\n--- cost ---\n${costLines.join('\n')}`)
 say(
   `this run $${(spent - spentBefore).toFixed(4)} in ${String(calls)} calls; task total $${spent.toFixed(4)} (stop $${String(maxUsd)})`,
 )
-writeFileSync(outArg, out.join('\n') + '\n', { mode: 0o600 })
 console.log(
   `wrote ${outArg}; this run $${(spent - spentBefore).toFixed(4)}; task total $${spent.toFixed(4)}`,
 )
