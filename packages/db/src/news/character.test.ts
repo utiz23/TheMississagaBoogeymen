@@ -82,10 +82,10 @@ void test('an override replaces only its own field; the rest keeps following the
   assert.ok(m.voice.startsWith('Dex Mercer is warm today.\n\nHe writes in plain sentences.\n\n'))
   assert.match(
     m.voice,
-    /His typical words and phrases are soft, fraud/,
+    /His typical words and phrases are premise, convenient/,
     'the code catchphrases stay',
   )
-  assert.doesNotMatch(m.voice, /confrontational and cynical/, 'the code notes are replaced')
+  assert.doesNotMatch(m.voice, /Sardonic and condescending/, 'the code notes are replaced')
 
   const r = characterOf('rink')
   assert.equal(r.bio, 'A late-night voice on the radio.')

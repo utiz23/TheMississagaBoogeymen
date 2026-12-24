@@ -1,7 +1,7 @@
 import {
   FEATURE_REPORTER,
   REPORTER_IDS,
-  RELATIONSHIPS,
+  likelyReplyPair,
   mulberry32,
   takeCritics,
   weightedPick,
@@ -239,9 +239,6 @@ export interface PostAssignment {
   pushesBack?: number
 }
 
-const hasRelationship = (from: ReporterId, to: ReporterId) =>
-  RELATIONSHIPS.some((r) => r.from === from && r.to === to)
-
 /** Reply pairs among the latest `RECENT_REPLY_PAIRS` replies of the activity. */
 export function recentPairs(activity: Activity): Set<string> {
   const replies = activity
@@ -251,9 +248,12 @@ export function recentPairs(activity: Activity): Set<string> {
   return new Set(replies.map((a) => `${a.reporter}>${a.replyTo!}`))
 }
 
-/** How much a reply from `from` to `to` weighs (spec §12.11). */
+/**
+ * How much a reply from `from` to `to` weighs (spec §12.11). Cast v2: every direction among the
+ * eight has a written line now, so the 3x goes to the pairs marked `likely` (`likelyReplyPair`).
+ */
 export function pairWeight(from: ReporterId, to: ReporterId, recent: ReadonlySet<string>): number {
-  let w = hasRelationship(from, to) ? PAIR_WEIGHT_RELATIONSHIP : 1
+  let w = likelyReplyPair(from, to) ? PAIR_WEIGHT_RELATIONSHIP : 1
   if (recent.has(`${from}>${to}`)) w *= PAIR_WEIGHT_RECENT
   return w
 }

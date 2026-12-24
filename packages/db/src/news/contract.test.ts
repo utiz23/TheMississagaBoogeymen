@@ -430,8 +430,8 @@ void test('feature kinds: five kinds, each with its reporter (rev 2, 12.3)', () 
 })
 
 void test('relationships: lines between known reporters; press levels re-exported', () => {
-  // 13 lines before June Halberd was retired (her two lines, Halberd-Quill and Vale-Halberd, are out).
-  assert.equal(RELATIONSHIPS.length, 11)
+  // Cast v2: one line per direction among the eight live reporters (reporters.test.ts has the detail).
+  assert.equal(RELATIONSHIPS.length, 56)
   assert.ok(
     RELATIONSHIPS.every((r) => r.from !== 'halberd' && r.to !== 'halberd'),
     'no relationship line names June Halberd',

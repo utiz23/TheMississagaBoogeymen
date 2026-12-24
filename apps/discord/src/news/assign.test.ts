@@ -231,10 +231,16 @@ void test('assignGamePosts: a due take gives its critic the take angle; at most 
   assert.equal(p[0]!.takeId, null)
 })
 
-void test('pair weights: a written relationship 3x, a recent pair 0.2x, others 1', () => {
+void test('pair weights: a likely pair 3x, a recent pair 0.2x, others 1', () => {
   const none = new Set<string>()
   assert.equal(pairWeight('barlow', 'mercer', none), PAIR_WEIGHT_RELATIONSHIP)
+  // Cast v2: the principal rivalries are likely pairs; a written line alone is not.
+  assert.equal(pairWeight('mercer', 'quill', none), PAIR_WEIGHT_RELATIONSHIP)
+  assert.equal(pairWeight('quill', 'mercer', none), PAIR_WEIGHT_RELATIONSHIP)
+  assert.equal(pairWeight('mercer', 'voss', none), PAIR_WEIGHT_RELATIONSHIP)
   assert.equal(pairWeight('voss', 'vale', none), 1)
+  assert.equal(pairWeight('vale', 'barlow', none), 1)
+  assert.equal(pairWeight('halberd', 'vale', none), 1)
   assert.equal(pairWeight('barlow', 'mercer', new Set(['barlow>mercer'])), 3 * PAIR_WEIGHT_RECENT)
   assert.equal(PAIR_WEIGHT_RELATIONSHIP, 3)
   assert.equal(PAIR_WEIGHT_RECENT, 0.2)
