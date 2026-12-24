@@ -1027,6 +1027,9 @@ function check(
   const allowedNames = new Set<string>([
     ...facts.people.map((p) => p.name),
     ...REPORTER_IDS.map((id) => REPORTERS[id].name),
+    // A reporter's id ("mercer") listed in mentions: a reporter, not a stranger. `mentionsOf`
+    // (cycle.ts) keeps only people of the sheet, so an id is never stored (angle rule, Lead OK 12-24).
+    ...REPORTER_IDS,
     ...aiGoalieNames(facts),
     // Club record holders (C2.4): members the sheet may name, also when they did not play.
     ...facts.records.flatMap((r) => (r.holder === null ? [] : [r.holder])),

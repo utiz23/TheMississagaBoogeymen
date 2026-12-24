@@ -1991,3 +1991,13 @@ void test('the front office cast may be listed in mentions; a stranger or a crit
     false,
   )
 })
+
+void test('mentions: a reporter id ("mercer") passes like the full name; a stranger is still refused (angle rule, 12-24)', () => {
+  const f = oct12Facts('game')
+  const out = (mentions: string[]) => ({ mentions, clubs: [] })
+  assert.deepEqual(problems(checkFacts('Easy, Dex.', f, FORBIDDEN, out(['mercer']))), [])
+  assert.deepEqual(problems(checkFacts('Easy, Dex.', f, FORBIDDEN, out(['Dex Mercer']))), [])
+  assert.deepEqual(problems(checkFacts('Easy, Igor.', f, FORBIDDEN, out(['Igor']))), [
+    '"Igor" is not a person on the fact sheet.',
+  ])
+})

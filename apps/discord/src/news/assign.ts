@@ -196,7 +196,7 @@ export const ANGLE_TEXT: Record<PostAngle, string> = {
   history: 'history: a record, a streak, a rematch or a milestone on the sheet',
   counterpoint:
     'a counterpoint to the post named below: the other side of the same game, with a number',
-  mode: "the game mode: the reporter's opinion of 3s or 6s, tied to this game's numbers",
+  mode: "the game mode: the reporter's opinion of 3s or 6s, tied to this game's numbers; the post stays about this game only and draws no rule or lesson about the mode",
   take: "the reporter's take on a player (listed below), backed by the take's data angle",
 }
 

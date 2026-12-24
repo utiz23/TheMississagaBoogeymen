@@ -552,7 +552,10 @@ export function buildGameUserPrompt(args: {
   // One point per post (task 2026-12-24 angle rule): the other facts on a post's point are listed
   // with that post only, never in the shared story, so no other post picks up its point.
   const owned = posts.length > 1 ? samePointFacts(facts, posts) : posts.map(() => [])
-  const hidden = new Set(owned.flat())
+  // A game that ended early: the recap gets the score only (no key number, no "may also use"
+  // line), so the facts it would own stay in the shared story.
+  const early = facts.games.some((g) => g.endedEarly)
+  const hidden = new Set(owned.flatMap((ids, i) => (early && i === 0 ? [] : ids)))
   const ownedLine = (i: number): string | null => {
     const texts = owned[i]!.flatMap((id) => {
       const t = factText(id)
@@ -562,8 +565,13 @@ export function buildGameUserPrompt(args: {
   }
   // The people and clubs the posts' facts are about: a post without a fact leaves them alone,
   // except the one of the post it answers (a reply may answer that point, never restate it).
-  const subjectOf = (p: PostAssignment | undefined): string | null =>
-    facts.topFacts.find((x) => x.id === p?.factId)?.subject ?? null
+  // Players only: an opponent (a rematch, a surprise) is no player another post has.
+  const opponents = new Set(facts.games.map((g) => g.opponentName))
+  const subjectOf = (p: PostAssignment | undefined): string | null => {
+    const f = facts.topFacts.find((x) => x.id === p?.factId)
+    if (f === undefined || f.subject === null || opponents.has(f.subject)) return null
+    return /(^|:)(rematch|surprise)$/.test(f.id) ? null : f.subject
+  }
   const takenFor = (p: PostAssignment): string[] => {
     const answered = p.replyTo === null ? null : subjectOf(posts[p.replyTo])
     return [
@@ -598,7 +606,6 @@ export function buildGameUserPrompt(args: {
       if (i === 0) {
         const parts = [`1. The recap, as ${r.name} (id "${r.id}") of ${r.outlet}.`]
         const fact = factText(p.factId)
-        const early = facts.games.some((g) => g.endedEarly)
         if (fact !== null && !early) parts.push(`Its key number comes from: "${fact}".`)
         const also = early ? null : ownedLine(i)
         if (also !== null) parts.push(also)
@@ -635,6 +642,7 @@ export function buildGameUserPrompt(args: {
     })
     lines.push(
       "Posts 2 and later do not repeat the score line or the list of scorers; each gives an opinion that follows from its own fact. No two posts make the same point: a post's fact and the facts listed with it are that post's alone, the recap's key number included.",
+      'In "mentions", write a person as in people[].name and a reporter by full name ("Dex Mercer"), never by id.',
     )
   }
   lines.push('', storyBlock(story, facts, hidden))

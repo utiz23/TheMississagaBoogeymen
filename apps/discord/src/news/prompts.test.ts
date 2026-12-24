@@ -41,7 +41,7 @@ import {
 } from './prompts.ts'
 import { MEMORY_END, MEMORY_START } from '../memory/format.ts'
 import { oct12Facts } from './test-fixtures.ts'
-import type { PostAssignment } from './assign.ts'
+import { ANGLE_TEXT, type PostAssignment } from './assign.ts'
 
 const recap = (reporter: PostAssignment['reporter']): PostAssignment => ({
   reporter,
@@ -715,7 +715,8 @@ void test("angle rule: the facts on a post's point are listed with it only; a re
   assert.ok(own.includes('It finds its own point on the sheet'))
   // A post without a fact is told whose stories the other posts have (game 3550: a second post on
   // the defenceman another post had).
-  assert.ok(own.includes('Not about Skater B, Opponent X, Skater A: other posts have them.'))
+  // Only players: the opponent of a rematch fact is no player another post "has".
+  assert.ok(own.includes('Not about Skater B, Skater A: other posts have them.'), own)
   // A reply without a fact may answer its target's player: that one is not on its list.
   const answering = buildGameUserPrompt({
     facts: f,
@@ -735,6 +736,63 @@ void test("angle rule: the facts on a post's point are listed with it only; a re
   assert.ok(third.includes('Not about Skater B: other posts have them.'), third)
   assert.ok(!lines.find((l) => l.startsWith('2. '))!.includes('It finds its own point'))
   assert.ok(p.includes("a post's fact and the facts listed with it are that post's alone"))
+})
+
+void test("angle rule: a game that ended early keeps the recap's same-point facts in the story", () => {
+  const f = oct12Facts('game')
+  f.games = f.games.map((g) => ({ ...g, endedEarly: true }))
+  f.topFacts = [
+    {
+      id: 'g1:p2:pay:quiet',
+      text: 'Pay vs play: Skater B, a quiet night',
+      weight: 55,
+      subject: 'Skater B',
+    },
+    {
+      id: 'g1:p2:streak:points:ended',
+      text: 'Skater B: point streak ended',
+      weight: 23,
+      subject: 'Skater B',
+    },
+    {
+      id: 'g1:label:hitsAgainst',
+      text: 'Team hits against 0: unusually low',
+      weight: 8,
+      subject: null,
+    },
+  ]
+  const p = buildGameUserPrompt({
+    facts: f,
+    posts: [
+      { ...recap('barlow'), factId: 'g1:p2:pay:quiet' },
+      {
+        reporter: 'vale',
+        angle: 'number',
+        replyTo: null,
+        factId: 'g1:label:hitsAgainst',
+        takeId: null,
+      },
+    ],
+  })
+  const recapLine = p.split('\n').find((l) => l.startsWith('1. The recap'))!
+  // The recap of an early end has the score only: no key number and no "may also use" line ...
+  assert.ok(!recapLine.includes('Skater B'), recapLine)
+  // ... so the facts it would own stay in the story, where the sheet's facts must be.
+  assert.ok(p.slice(p.indexOf('The story (')).includes('Skater B: point streak ended'))
+})
+
+void test('angle rule: mentions take full names, never a reporter id; the mode post draws no rule', () => {
+  const p = buildGameUserPrompt({
+    facts: oct12Facts('game'),
+    posts: [recap('barlow'), reply('vale', 0)],
+  })
+  assert.ok(
+    p.includes(
+      'In "mentions", write a person as in people[].name and a reporter by full name ("Dex Mercer"), never by id.',
+    ),
+  )
+  assert.ok(ANGLE_TEXT.mode.includes('about this game only'))
+  assert.ok(ANGLE_TEXT.mode.includes('no rule or lesson about the mode'))
 })
 
 void test('C3a.3 threads and stances; takes only for the request reporters, mild for Go easy', () => {

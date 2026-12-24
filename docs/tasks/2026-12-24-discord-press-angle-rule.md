@@ -46,7 +46,8 @@ possible (group facts by player and subject before handing out angles), and in t
 - 2026-12-24 02:36 task agent: started on `work/press-angle-rule` from main `98120600`. State Running.
 - 2026-12-24 02:54 task agent: cause found and fixed in code (`b6673f7b`): `pointKeys` groups top facts by subject and topic; failing tests first (3555 and 3547 shapes), now green; discord 2530/2530. Dry-run CLI prints each post's facts; `--verbose` shows drafts. Paid samples running (spend so far $0.8422).
 - 2026-12-24 03:15 task agent: samples done ($3.5196 in 40 calls), checks pass, Report written. State Verify. No rebase needed (main still `98120600`).
-  Resume: the Verifier checks the Report against `/tmp/claude-1000/s/058630686788/scratchpad/angle-after.txt`; the operator reads the before/after samples.
+- 2026-12-24 03:21 task agent: Verifier PASS WITH NOTES; operator "free fixes + re-run". Lead OK 12-24 for `apps/discord/src/news/fact-check.ts` (reporter ids in `allowedNames` only; its test in `fact-check.test.ts`). Fixes test-first: reporter ids pass in `mentions`; the mode angle draws no rule about the mode; the game prompt asks for full names in `mentions`; an early-ended game keeps the recap's facts in the story; the "Not about" line names players only. Discord 2533/2533.
+  Resume: paid re-run of the 4 sheets on the final code (left: $1.4804), then update the Report.
 
 ## Report (task agent fills when state = Verify)
 
