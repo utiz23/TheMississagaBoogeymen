@@ -1,6 +1,6 @@
 # Task: Cast v2 for the live press: new voices for 8 reporters, retire June Halberd
 
-- **State:** Verify
+- **State:** Merged
 - **Lane:** Discord (`apps/discord/src/press/`, `apps/discord/src/news/`) + Database (`packages/db/src/news/`)
 - **Risk:** medium (public bot text on every game night)
 - **Slug:** press-cast-v2 (branch `work/press-cast-v2`, worktree `.claude/worktrees/press-cast-v2`; the old draft is on `work/cast-v2`, see the Log)
@@ -149,6 +149,7 @@ only the latest Resume line).
 - 2026-12-24 00:55 task agent: one "before" run was lost when the session ended (it wrote its file only at the end): its spend is not measured. CLI now writes as it goes (`0de804e1`).
 - 2026-12-24 01:28 task agent: dry run done (3 real games + the 7-0 night, 21 scrum questions, 4 replays, before and after), swap test, Verifier checklist. State = Verify.
   Resume: the Verifier checks the side-by-side file against the checklist below; the operator reads the samples.
+- 2026-12-24 01:40 Lead5: Verifier PASS WITH NOTES (paths OK; db 515 + news 384/384, discord 2526/2526; facts: 0 hard errors from the voices, about 5 soft lines; the 3550 'overtime' is a sheet bug, `wentToOvertime` in apps/web/src/lib/match-recap.ts). "Done when" line 1 (no two posts on the same point) is NOT met, same as before: the operator accepted that and asked for a separate angle task, plus an overtime-bug task. Operator "2 fixes, merge": Lead fix in reporters.ts: Mercer stops when told to; Gord concedes a fact "the numbers prove wrong" (not "the sheet"); Mercer trimmed to stay at 2.00x. The "only from the fact sheet" line stays (contract test, spec 12.2). Two system-prompt hashes in memory-wiring.test.ts updated again. NEWS_RULES_VERSION 2026-12-24.1. Dry-run spend: $6.19 measured in 158 calls; best estimate $8.71, max $11.19. Merged; deploy press + news waits for the operator's OK.
 
 ## Report (task agent fills when state = Verify)
 

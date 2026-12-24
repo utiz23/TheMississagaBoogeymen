@@ -140,12 +140,12 @@ const occurrences = (s: string, sub: string): number => s.split(sub).length - 1
 
 // Cast v2 (2026-12-24) changed only the system hashes: the system prompt carries the reporter's
 // bio and voice. With the old Mercer and Pettibone text put back, the old hashes (scrum 52f53ca3...,
-// interview 4030a411...) came out exactly.
+// interview 4030a411...) came out exactly. Lead fix 12-24 (Mercer stop line, Gord wording) changed them again.
 const GOLDEN = {
   scrumUser: '5c78642203214578342fc6634333f10e9489698ccd20517d7bd0d8f7a6b5376f',
-  scrumSystem: '724f889cdd0711802633fbb01962dc0ae0c381b009ee4eec4abdae9fc0e2fcdf',
+  scrumSystem: '3ff6d03b4723112dbd1575f34b59e49f66a494979ca4070ab0a81af2caaf8bca',
   interviewUser: '6db1d1591d36cfaf8c621ee346216b176f69a8a000512c97c3f93a749af70415',
-  interviewSystem: '28e4a0510c6d4b5ed1a192f98bf83759a368bad8db04e6ff644075aa26629ca9',
+  interviewSystem: '7408627fdc3d75209bc84c9850d1aab8f535b1a9a558eeddc041a0da02e3a133',
   reply: '51b41e792a53d8a9253002d687b3be46b346d1fa4656fde0e63254d101a54300',
   addressed: 'dc6b05a91cd89b52b6146f5f7babea81ad9bf4621f36d51a89ca6e6976c42503',
 }

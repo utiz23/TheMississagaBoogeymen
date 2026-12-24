@@ -127,7 +127,7 @@ void test('cast v2: Gord never apologises for an opinion and always concedes a p
   assert.doesNotMatch(p.bio, /never apologises\b(?! for an opinion)/)
   assert.doesNotMatch(p.voice, /never apologises\b(?! for an opinion)/)
   assert.match(p.voice, /never apologises for an opinion/)
-  assert.match(p.voice, /always concedes a number or a fact that the sheet proves wrong/)
+  assert.match(p.voice, /always concedes a number or a fact that the numbers prove wrong/)
   assert.match(p.bio, /last honest man/)
   assert.match(p.voice, /last honest man/)
   assert.match(p.voice, /rare praise/)
