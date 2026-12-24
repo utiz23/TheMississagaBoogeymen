@@ -1,6 +1,6 @@
 # Task: Cast v2 for the live press: new voices for 8 reporters, retire June Halberd
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord (`apps/discord/src/press/`, `apps/discord/src/news/`) + Database (`packages/db/src/news/`)
 - **Risk:** medium (public bot text on every game night)
 - **Slug:** press-cast-v2 (branch `work/press-cast-v2`, worktree `.claude/worktrees/press-cast-v2`; the old draft is on `work/cast-v2`, see the Log)
@@ -145,19 +145,41 @@ only the latest Resume line).
 - 2026-12-24 00:12 task agent: started on `work/press-cast-v2` from main `72f818e4`.
 - 2026-12-24 00:25 task agent: step 1 done (`e606a5cc`): voices, bios, 56 pair lines, `likely` reply pairs, tests. Carried by hand from `1674d660`, not merged. Goal 5 checked on main: already done, not changed.
 - 2026-12-24 00:30 task agent: dry-run CLI `apps/discord/src/news/cast-dryrun-cli.ts` (+ `cast-dryrun` script) built and run with `--fake` only (0 paid calls, $0.00). **Blocked: need the read-only URL.** Auto mode refused reading Hotel-Echo's `POSTGRES_PASSWORD` for the tunnel; per the Lead's rule I did not work around it. Without it there are no real fact sheets (the web `/internal/news/*` routes need the database). No tunnel is open; no URL file was written.
-  Resume: the operator approves the read-only URL (or the Lead gives the agent a mode-600 file with it); then make 3 real game sheets + run the dry run (steps in the Report), swap test, Verifier inputs.
+- 2026-12-24 00:45 Lead: unblocked (operator OK; the Lead made the read-only URL file and the tunnel). Lead-accepted: the `likely` reply-pair weight, Halberd's retired bio, the two golden hashes in `press/memory-wiring.test.ts`.
+- 2026-12-24 00:55 task agent: one "before" run was lost when the session ended (it wrote its file only at the end): its spend is not measured. CLI now writes as it goes (`0de804e1`).
+- 2026-12-24 01:28 task agent: dry run done (3 real games + the 7-0 night, 21 scrum questions, 4 replays, before and after), swap test, Verifier checklist. State = Verify.
+  Resume: the Verifier checks the side-by-side file against the checklist below; the operator reads the samples.
 
 ## Report (task agent fills when state = Verify)
 
-(Partial: the paid dry run is blocked, see the Log.)
+- **What changed (visible effect):** new bio and voice brief for the 8 live reporters (`packages/db/src/news/reporters.ts`): what each one notices, one flaw line, one warm line, how a wrong fact and a missed prediction are admitted, one canon line per bio (age, years), the press-level line in every brief with favourites (Gord, Mercer, Rico, Talia, Mara, Lyle). Gord: "never apologises for an opinion, always concedes a number or fact the sheet proves wrong". Rink never feuds; his lowest note is a warning. Quill's bio names no shot quality or possession value. Halberd's bio says she is retired (her page changes at the `web` deploy). Mercer uses the bible's word list. 56 pair lines (one per direction among the 8) from the canon history; each jab word has a neutral `reply`. Reply weight 3x goes only to the 14 `likely` pairs (`assign.ts`). Voice length against the old: 1.71x to 2.00x (test: at most 2x). New read-only tool `apps/discord/src/news/cast-dryrun-cli.ts` (`cast-dryrun` script).
+- **How it was checked:** `pnpm --filter @eanhl/db build`; db `dist/news/**` tests 384/384 (370 before, +14 in `reporters.test.ts`); discord typecheck pass, tests 2526/2526; web typecheck pass; prettier on changed files pass. June: `addressed.test.ts` June tests pass (no answer from anyone); every dry-run plan has the 8 live reporters and no Halberd.
+- **Dry run (paid, live model `claude-opus-5-5`):** games 3555 (L 2-3), 3550 (W 11-0), 3547 (OTL 5-6), all 6s, from 3 nights (12-22, 12-21, 12-19); the 7-0 test night made from 3550; one scrum question per scrum reporter (7, Rink is not a scrum reporter) to one player of each game; 4 replays of pack exchanges (cross-position comparison, the gripe after a big win, a stop request, a repeated question). Before = detached `main` at `72f818e4` with the same CLI copied in; after = this branch. Nothing written to a database, nothing posted. Full side-by-side (holds member names, not in git): `/tmp/claude-1000/s/058630686788/scratchpad/cast-v2-side-by-side.txt`.
+- **Spend:** measured $6.1933 in 158 calls (before $2.7052, after $3.4881). One lost "before" run of the same samples: not measured; its re-run cost $2.5125, so the best estimate of the task total is **$8.71**, upper bound $11.19 (the guard counted $5.00 for it). Under the $15 stop.
+- **Results:**
+  - The posts of a game now differ more in voice and in focus: Gord owns his missed prediction ("Not my finest prediction. Moving on."), Mercer attacks a colleague's premise, Talia picks the overlooked defenceman, Mara says "no signal yet", Rico gets one caps punchline. No post recites the box score. Every accepted post passed the fact check and the review.
+  - **Still the same point (stop rule, an angle task in `prompts.ts`):** two reporters make the same point in each real game, and the same pairs did it before: 3555 Bergstrom and Rink (the ended point streak and his 7 shots); 3550 Barlow and Bergstrom (the tied club record), Mercer and Rink (the defenceman's 3 assists); 3547 Gord and Barlow (top cap hit earned), Mercer and Rico (the AI goalie's 73.9%). Cause: the post plan gives each post a different `topFacts` id, but several ids hold the same player fact. Not fixed here.
+  - 7-0 night: before was NOT ACCEPTED (a check failure in 3 writes); after: Wade concise news, Mercer broader inference (power play), Rico the spectacle (the shutout), Talia the overlooked player (12 hits from defence), Mara a verified outlier (attack time), Lyle a milestone, Rink spoke (allowed). Gord gave the record, not the bible's "physical disparity" line.
+  - Scrum questions: after, Talia asks how it felt, Mara asks "variance or design", Wade asks what is repeatable. Many questions still have the same shape ("what kept it from...") in both versions.
+  - Replays: the gripe: after, Gord credits the player's line and keeps the team point, without an apology for the opinion. Repeated question: after, Mercer answers the claim and says when he will concede. Cross-position comparison: no answer in both versions (a check failed twice), so the concession could not be shown. Stop request: before, Mercer jabbed the player who asked to stop; after, no answer (a check failed). That is silent, but it does not prove that he respects the stop.
+- **Swap test (R109):** the 8 posts of game 3555 (after), names removed, shuffled; one blind reader (a separate model session that got the bios only): **8 of 8 matched**, confidence medium (Barlow and Voss low).
+- **Not done:** no other paid calls. The angle overlap above is reported, not fixed (separate task). The worktree `.claude/worktrees/press-cast-v2-before` (detached, no commits, one untracked CLI copy) can be removed.
+- **Git state:** `work/press-cast-v2` at the commit of this Report; based on `main` `72f818e4` (main has not moved: no rebase needed); checks pass.
 
-- **What changed (visible effect):** new bio and voice brief for the 8 live reporters (`packages/db/src/news/reporters.ts`): what each one notices, one flaw line, one warm line, how a wrong fact and a missed prediction are admitted, one canon line per bio (age, years), the press-level line in every brief with favourites (Gord, Mercer, Rico, Talia, Mara, Lyle). Gord: "never apologises for an opinion, always concedes a number or fact the sheet proves wrong". Rink: never feuds, lowest note a warning. Quill's bio names no shot quality or possession value. Halberd's bio now says she is retired (her page shows it: a `web` deploy shows the new text). Mercer uses the bible's word list. 56 pair lines (one per direction among the 8), seeded from the canon history; each jab word has a neutral `reply`. Reply weight 3x now goes only to 14 pairs marked `likely` (`likelyReplyPair`; `assign.ts` `pairWeight`), because with every direction written the old "has a line" rule would weigh every pair the same. Voice length against the old: barlow 1.71x, voss 1.90x, mercer 2.00x, vale 1.98x, quill 1.99x, rink 1.99x, pettibone 1.96x, bergstrom 1.74x (test: at most 2x).
-- **How it was checked (commands, numbers):** `pnpm --filter @eanhl/db build`; db `dist/news/**` tests 384/384 (370 before, +14 in new `reporters.test.ts`); discord typecheck pass; discord tests 2526/2526; web typecheck pass; prettier on changed files pass. June check: `addressed.test.ts` June tests pass (a message to "June" gets no answer from anyone); the fake dry run's historic plan picks the 8 live reporters, no Halberd.
-- **Test outside the literal paths (Lead decision):** `apps/discord/src/press/memory-wiring.test.ts`: two golden system-prompt hashes (scrum, interview) changed only because the prompt carries Mercer's and Pettibone's text; with the old text put back the old hashes came out exactly.
-- **Tried, no gain:** none yet.
-- **Not done:** the paid dry run (3 nights before/after, 7-0 night, R111 replays), the swap test (R109) and the Verifier checklist inputs (R110): blocked on the read-only database URL. Spend so far: $0.00 (0 calls).
-- **Dry-run steps when unblocked:** (1) read-only tunnel + URL file; (2) local `next dev` in this worktree with that `DATABASE_URL` and a throw-away `DISCORD_INTERNAL_TOKEN`, GET `/internal/news/game/<id>` for 3 recent games into the scratch folder; (3) "before": a detached `main` worktree with this CLI file copied in (untracked), `node dist/news/cast-dryrun-cli.js --out <scratch>/before.txt game:... scrum:...:<playerId> seven-oh:... reply:...`; (4) "after": the same from this worktree with `CAST_DRYRUN_SPENT_USD` = the before total. The CLI stops before any call that could pass $15 and writes the cost of each call.
-- **Git state:** `work/press-cast-v2`, step 1 `e606a5cc`, CLI commit next; based on `main` `72f818e4`; checks pass.
+## Verifier checklist (R110, R39): one screen
+
+Check each post, question and reply in the side-by-side file (after side) for:
+
+- **Gord:** no mindless negativity, no repeated insult; rare praise has no "but"; he concedes a proved fact and owns a missed prediction; no apology for an opinion.
+- **Mercer:** no empty intellectualism, no contrarian loop; every argument has a point from the sheet; a jab hits a claim, never a person.
+- **Rico:** caps for one punchline only, never a whole post; no generic excitement; no invented crowd.
+- **Wade:** no constant recap or long post; one plain point.
+- **Talia:** no invented feelings; asks how it felt, never asserts it.
+- **Mara:** no unsupported certainty; like-for-like comparisons (position, mode); sample size said.
+- **Lyle:** no generic wisdom; no "back in my day" or invented anecdote.
+- **Rink:** no random proverb; no feud, grudge or anger; brief.
+- **All:** every number on the sheet; no box-score recital; no Halberd; mild swearing only from Gord, Mercer, Rico; no "Go easy" or "Leave me out" player criticised.
+- **Chemistry:** no forced fight; no designated winner; no instant reconciliation; no excessive cross-chatter (a reply to a colleague must still make a hockey point).
 
 ## Verifier result (Verifier fills)
 
