@@ -1,6 +1,6 @@
 # Task: Two reporters must not make the same point about one game
 
-- **State:** Running
+- **State:** Verify
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes what the 8 game posts say; paid samples needed to judge)
 - **Slug:** press-angle-rule (branch `work/press-angle-rule`, worktree `.claude/worktrees/press-angle-rule`)
@@ -45,6 +45,65 @@ possible (group facts by player and subject before handing out angles), and in t
 - 2026-12-24 02:35 Lead5: operator "start the angle rule task, budget $5". Reuse the cast v2 dry-run fact sheets (scratch folder, outside git); no live database needed. The 3550 sheet still says overtime (made before the 12-24 fix): ignore that fact.
 - 2026-12-24 02:36 task agent: started on `work/press-angle-rule` from main `98120600`. State Running.
 - 2026-12-24 02:54 task agent: cause found and fixed in code (`b6673f7b`): `pointKeys` groups top facts by subject and topic; failing tests first (3555 and 3547 shapes), now green; discord 2530/2530. Dry-run CLI prints each post's facts; `--verbose` shows drafts. Paid samples running (spend so far $0.8422).
-  Resume: finish the after-samples (3555, 3550 without overtime, 7-0 night), then Report.
+- 2026-12-24 03:15 task agent: samples done ($3.5196 in 40 calls), checks pass, Report written. State Verify. No rebase needed (main still `98120600`).
+  Resume: the Verifier checks the Report against `/tmp/claude-1000/s/058630686788/scratchpad/angle-after.txt`; the operator reads the before/after samples.
 
 ## Report (task agent fills when state = Verify)
+
+- **Cause:** `assignGamePosts` gave each post the next `topFacts` id, and the ids are distinct, but several
+  ids hold one point. Game 3555: 3 ids on one forward's ended streak (a closed thread, the point streak, the
+  goal streak) went to Bergstrom, Rink and Pettibone. Game 3547: 3 "pay vs play" ids on two forwards. Game
+  3550: two "tied club record" ids on one forward, two "career night" ids on one defenceman. The recap's free
+  "one key number" also took a later post's fact (3547: the AI goalie's 73.9%). The 7-0 test night has no top
+  facts at all, so every post chose freely and three chose the power play.
+- **Fix (code first, `assign.ts`):** `pointKeys(fact)` gives the points a fact makes: its subject (one
+  player, opponent or AI goalie per post), one pay-vs-play story, one pair record, one team stat (a label and
+  a pattern on the same stat; shots for and against are one stat), one result line (blowout, shutout,
+  season-best score), one team streak. Each post gets the next fact on a point that no earlier post has; none
+  left: no fact (never a used point again). `samePointFacts` lists, per post, the other facts on its point.
+- **Prompt (`prompts.ts`, the user prompt of game posts only; the system prompt and voices are unchanged):**
+  the facts on a post's point are listed with that post only ("Only this post may also use: ...") and are
+  taken out of the shared story and background lists; the recap gets "Its key number comes from: <its
+  fact>"; a reply or counterpoint "answers that post's point with its own fact; it does not restate that
+  post's point or number"; a post without a fact "finds its own point on the sheet" and is told the players
+  the other posts have ("Not about A, B: other posts have them"; a reply keeps its target's player). The
+  closing line now says a post's facts are that post's alone, the recap's key number included. These lines
+  are needed where code cannot decide: what the recap picks and what a post without a fact picks.
+- **Dry-run CLI:** prints each post's fact and its listed facts; `--verbose` prints every draft and review.
+- **Tests:** 4 new (3 in `assign.test.ts`, 1 in `prompts.test.ts`) with the 3555 and 3547 fact shapes
+  (ids, weights and subjects as on the real sheets, names replaced). The assign test failed on the old
+  picking ("streak ended 1: a subject twice") and passes now: over 59 seeds, no subject twice, at most one
+  pay post, one pair record, one post per team stat. Discord typecheck pass, tests 2530/2530 (2526 before);
+  db `dist/news` tests 384/384; prettier on the changed files pass. Repo-wide `pnpm format:check` fails on
+  8 old files outside this diff (worker test, `docs/archive`, `docs/calibration` json), not changed here.
+- **Samples (paid, `claude-opus-5-5`, whole live cast, as the news cycle writes them):** before = the cast v2
+  "after" column (main). Same-point pairs:
+  - 3555 (L 2-3): before 3 (Bergstrom, Rink and Pettibone all on the ended streak); after 0.
+  - 3547 (OTL 5-6): before 2 as the Verifier listed (Pettibone and Barlow "top pay delivered"; Mercer's recap
+    and Vale on the 73.9%), 5 by my reading (also Barlow and Voss on one forward's pay return, Barlow and
+    Bergstrom on his 4 points on 12 shots, Pettibone and Rink on the other forward's 4 points); after 0.
+  - 3550 (W 11-0, sheet copy without the overtime bug): before 2 (Barlow and Bergstrom on the tied club
+    record; Mercer and Rink on the defenceman's career night); after 0.
+  - 7-0 test night: before 3 posts on the power play (Barlow, Mercer, Vale); after 0 (Mercer on the power
+    play, Vale answers him with the hits, the others on 6 other points).
+  - The rejected drafts tell the same: all 3 drafts of 3555 on the final code and all 6 later drafts of 3550
+    have 8 different points. One 3550 draft before `e6a8ad02` put Pettibone and Voss on the same defenceman
+    (a post without a fact drifted to him): that is why the "Not about" line was added; the next drafts put
+    Voss on the goalie. A post sometimes names a recap scorer in passing; its point is another one.
+- **Acceptance (not met as well as before):** 4 of 9 samples accepted (cast v2 after: 4 of 4). No reject
+  was for a repeated point. Rejects: the review called a Mercer "mode" post a mode-wide lesson from one game
+  (3 drafts) and a Bergstrom rematch line unsupported (2); the fact check refused `"mercer"` in `mentions`
+  when Vale answers Mercer (2 samples: the same failure as the 7-0 "before" run, in `fact-check.ts`, not this
+  lane); one draft put two posts in the wrong order. The "mode" angle now often gets a fact that does not fit
+  it (the rematch, a scoring record); that may add to the review rejects. Possible follow-ups (not done):
+  give the "mode" angle a team number or no fact; accept a reporter id in `mentions` or ask for full names.
+- **Spend:** $3.5196 measured in 40 calls (5 runs: $0.8422, $0.7946, $0.6759, $0.3925, $0.8144). No "before"
+  runs. Under the $5.00 stop. No other paid calls.
+- **Samples file (holds member names, not in git):** `/tmp/claude-1000/s/058630686788/scratchpad/angle-after.txt`
+  (before and after per game, each post's facts, the rejected drafts, the spend). Raw runs:
+  `.../scratchpad/angle-after-run1.txt` to `angle-after-run5.txt`. The 3550 sheet copy:
+  `.../scratchpad/sheets/game-3550-no-ot.json`.
+- **Deploy note for the Lead:** `news` and `press` images; raise `NEWS_RULES_VERSION` (the user prompt of game
+  posts changed). Nothing written to a database, nothing posted, no tunnel, no `.env` read.
+- **Git state:** `work/press-angle-rule` at the commit of this Report, on main `98120600` (main has not
+  moved).
