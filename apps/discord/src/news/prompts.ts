@@ -560,15 +560,21 @@ export function buildGameUserPrompt(args: {
     })
     return texts.length === 0 ? null : `Only this post may also use: ${texts.join('; ')}.`
   }
-  // The people and clubs the posts' facts are about: a post without a fact leaves them alone.
-  const taken = [
-    ...new Set(
-      posts.flatMap((p) => {
-        const f = facts.topFacts.find((x) => x.id === p.factId)
-        return f === undefined || f.subject === null ? [] : [f.subject]
-      }),
-    ),
-  ]
+  // The people and clubs the posts' facts are about: a post without a fact leaves them alone,
+  // except the one of the post it answers (a reply may answer that point, never restate it).
+  const subjectOf = (p: PostAssignment | undefined): string | null =>
+    facts.topFacts.find((x) => x.id === p?.factId)?.subject ?? null
+  const takenFor = (p: PostAssignment): string[] => {
+    const answered = p.replyTo === null ? null : subjectOf(posts[p.replyTo])
+    return [
+      ...new Set(
+        posts.flatMap((q) => {
+          const who = subjectOf(q)
+          return who === null || who === answered ? [] : [who]
+        }),
+      ),
+    ]
+  }
   const story = [
     ...posts.flatMap((p) => {
       const f = facts.topFacts.find((x) => x.id === p.factId)
@@ -608,6 +614,7 @@ export function buildGameUserPrompt(args: {
       if (also !== null) parts.push(also)
       if (fact === null && p.takeId === null && p.pushesBack === undefined) {
         parts.push('It finds its own point on the sheet, one that no other post here makes.')
+        const taken = takenFor(p)
         if (taken.length > 0) {
           parts.push(`Not about ${taken.join(', ')}: other posts have them.`)
         }

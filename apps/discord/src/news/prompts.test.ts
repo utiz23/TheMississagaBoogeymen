@@ -716,6 +716,23 @@ void test("angle rule: the facts on a post's point are listed with it only; a re
   // A post without a fact is told whose stories the other posts have (game 3550: a second post on
   // the defenceman another post had).
   assert.ok(own.includes('Not about Skater B, Opponent X, Skater A: other posts have them.'))
+  // A reply without a fact may answer its target's player: that one is not on its list.
+  const answering = buildGameUserPrompt({
+    facts: f,
+    posts: [
+      { ...recap('barlow'), factId: 'g9001:p2:pay:quiet' },
+      {
+        reporter: 'vale',
+        angle: 'player',
+        replyTo: null,
+        factId: 'g9001:p1:quiet:points',
+        takeId: null,
+      },
+      { reporter: 'mercer', angle: 'reply', replyTo: 1, factId: null, takeId: null },
+    ],
+  })
+  const third = answering.split('\n').find((l) => l.startsWith('3. '))!
+  assert.ok(third.includes('Not about Skater B: other posts have them.'), third)
   assert.ok(!lines.find((l) => l.startsWith('2. '))!.includes('It finds its own point'))
   assert.ok(p.includes("a post's fact and the facts listed with it are that post's alone"))
 })
