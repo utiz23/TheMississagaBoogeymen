@@ -88,6 +88,7 @@ import {
   GAME_ARTICLE_FEATURE_KIND,
   stancesToStore,
   type Article,
+  type GamePost,
 } from './outputs.ts'
 import {
   OWN_RECENT_PIECES,
@@ -125,7 +126,9 @@ import {
   NewsRetryableError,
   NewsStopError,
   budgetLeft,
+  checkGamePost,
   writeChecked,
+  writePostsChecked,
   type ModelCall,
 } from './writer.ts'
 
@@ -885,6 +888,51 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
     }
   }
 
+  /**
+   * A game's posts (task 2026-12-24 rewrite one post): as `write`, but a post at fault is written
+   * again alone (`writePostsChecked`). Returns the posts, or 'failed' (job marked failed), or 'end'.
+   */
+  async function writePosts(
+    jobId: number,
+    tag: string,
+    args: Omit<Parameters<typeof writePostsChecked<GamePost>>[0], 'call' | 'system' | 'record'>,
+  ): Promise<{ out: { posts: GamePost[] } } | 'failed' | 'end'> {
+    try {
+      const r = await writePostsChecked<GamePost>({
+        call: deps.writer,
+        system: systemPrompt(),
+        ...args,
+        record: (purpose, model, usage) =>
+          store.recordNewsUsage({
+            jobId,
+            purpose,
+            model,
+            inputTokens: usage.input_tokens,
+            outputTokens: usage.output_tokens,
+            cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+            cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+            costUsd: costUsd(model, usage),
+          }),
+      })
+      if (r.ok) return { out: r.out }
+      await failJob(jobId, tag, r.reason)
+      return 'failed'
+    } catch (err: unknown) {
+      await failJob(jobId, tag, message(err))
+      if (err instanceof NewsStopError) {
+        state.pausedUntil = deps.now().getTime() + STOP_PAUSE_MS
+        log('the Claude API refused the key — writing paused for 1 hour; check ANTHROPIC_API_KEY')
+        return 'end'
+      }
+      if (err instanceof NewsRetryableError) {
+        state.pausedUntil = deps.now().getTime() + RETRYABLE_PAUSE_MS
+        log('the Claude API is unavailable — writing paused for 15 minutes')
+        return 'end'
+      }
+      return 'failed'
+    }
+  }
+
   // ── 1. Deletions ──────────────────────────────────────────────────────────
   for (const d of await store.listDiscordDeletions(DELETE_LIMIT)) {
     const tag = `news item ${String(d.id)}`
@@ -1268,7 +1316,7 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
       ...returnTrusted(returnEntries),
       ...memoryTrusted(memory),
     ]
-    const written = await write(jobId, tag, {
+    const written = await writePosts(jobId, tag, {
       // Only the takes offered to a post go into the prompt, not every due take (I3).
       user: buildGameUserPrompt({
         facts,
@@ -1283,18 +1331,16 @@ export async function runNewsCycle(deps: NewsDeps, opts: NewsCycleOptions): Prom
         },
       }),
       schema: GAME_POSTS_SCHEMA,
-      parse: (v) => parseGamePosts(v, order),
-      check: (out) =>
-        checkGamePosts(out.posts, facts, forbiddenNames, ctx.criticizedTonight, {
+      order,
+      parse: (v, reporters) => parseGamePosts(v, reporters),
+      check: (all, i) =>
+        checkGamePost(all, i, facts, forbiddenNames, ctx.criticizedTonight, {
           replies: posts.map((p) => p.replyTo !== null),
           zeroCalledTonight: ctx.zeroCalledTonight,
           zeroCalledPrevious: ctx.zeroCalledPrevious,
           offeredTakes: offered,
           ...extraNumbersField(finalsOnly, memory),
         }),
-      textForReview: (out) =>
-        out.posts.map((p) => `${REPORTERS[p.reporter].name}: ${p.text}`).join('\n\n'),
-      criticizedForReview: (out) => [...new Set(out.posts.flatMap((p) => p.criticized))],
       takesForReview: takes.filter((t) => offered.flat().includes(t.id)),
       ...(trustedLines.length === 0 ? {} : { trusted: { gmNotes: trustedLines, answers: [] } }),
       facts,

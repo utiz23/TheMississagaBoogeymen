@@ -1,6 +1,6 @@
 # Task: When the review rejects one game post, rewrite only that post
 
-- **State:** Ready (not started; waits for the operator's budget for paid samples)
+- **State:** Running
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes how the 8 game posts pass review; a fault can mean a game night with no reporter posts)
 - **Slug:** press-rewrite-one (branch `work/press-rewrite-one`, worktree `.claude/worktrees/press-rewrite-one`)
@@ -59,5 +59,12 @@ fail the game. Facts, voices and angles stay as they are.
   no database password) are at `/tmp/claude-1000/s/058630686788/scratchpad/sheets/facts-{3547,3550,3554,3555}.json`
   (mode 600; they hold members' names: keep every output outside the repo). API key file:
   `~/.config/eanhl/anthropic-news.key` (never print it).
+- 2026-12-24 task agent: started on `work/press-rewrite-one` (`21783e92`, on main `9ce33fef`). State Running. Plan: a
+  game-post writer in `writer.ts` that finds the faulty posts (code check per post, review problems that start
+  "Post N") and rewrites only those, with the other posts shown; same write and review limits as today.
+- 2026-12-24 task agent: tests first: the cycle test (review rejects post 2, post 2 rewritten alone, post 1 kept) failed
+  on the old path, passes now. `writePostsChecked` + `checkGamePost` (per-post program check, same problems as
+  `checkGamePosts`, so `fact-check.ts` is not changed) in `writer.ts`; game path in `cycle.ts` and the dry-run CLI use
+  it; review and rewrite lines in `prompts.ts`. Discord 2546/2546. Fake CLI run OK. Paid spend so far $0.
 
 ## Report (task agent fills when state = Verify)

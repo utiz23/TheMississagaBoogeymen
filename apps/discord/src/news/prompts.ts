@@ -951,6 +951,66 @@ export function buildRewritePrompt(user: string, problems: readonly string[]): s
   return `${user}\n\nYour previous attempt was rejected for these problems. Write it again and fix all of them:\n${problems.map((p) => `- ${p}`).join('\n')}`
 }
 
+/** A game post as the review and a post rewrite show it: "Post 3 (Dex Mercer)". */
+export function gamePostLabel(index: number, reporter: ReporterId): string {
+  return `Post ${String(index + 1)} (${REPORTERS[reporter].name})`
+}
+
+/**
+ * The review's extra lines for a game's posts (task 2026-12-24 rewrite one post): each problem
+ * names its post, so only that post is written again.
+ */
+export const GAME_POSTS_REVIEW_RULES: readonly string[] = [
+  'The text is a set of separate posts. Each post starts with its number and reporter, as "Post 3 (Name):".',
+  'Start each problem with the number of the post that has it, as "Post 3: ...". When two posts make the same point, name the later post.',
+]
+
+/**
+ * The review's line for a set where some posts were written again: the others passed this
+ * review before and are unchanged.
+ */
+export function unchangedPostsRule(
+  unchanged: readonly number[],
+  rewritten: readonly number[],
+): string {
+  const list = (xs: readonly number[]) => xs.map((i) => String(i + 1)).join(', ')
+  return `Posts ${list(unchanged)} passed this review before and are unchanged; posts ${list(rewritten)} are new. Check the new posts for every problem below. Name an unchanged post only when a new post now makes the same point as it, and then name the new post.`
+}
+
+/**
+ * The user prompt of a post rewrite (task 2026-12-24 rewrite one post): the first prompt, the
+ * posts that passed (they stay as they are), and the posts to write again with their problems.
+ * The answer has only the posts to write again, in order.
+ */
+export function buildPostsRewritePrompt(
+  user: string,
+  posts: readonly { reporter: ReporterId; text: string }[],
+  fix: readonly { index: number; problems: readonly string[] }[],
+): string {
+  const again = new Set(fix.map((f) => f.index))
+  const kept = posts.flatMap((p, i) =>
+    again.has(i) ? [] : [`${gamePostLabel(i, p.reporter)}: ${p.text}`],
+  )
+  const numbers = fix.map((f) => String(f.index + 1)).join(', ')
+  return [
+    user,
+    '',
+    `Your previous attempt was reviewed. These posts passed and stay as they are:`,
+    ...kept,
+    '',
+    `Write again only post${fix.length === 1 ? '' : 's'} ${numbers}. Each keeps its place, its reporter, its angle and its fact as given above, and fixes all of its problems:`,
+    ...fix.flatMap((f) => {
+      const p = posts[f.index]!
+      return [
+        `${gamePostLabel(f.index, p.reporter)}, rejected text: ${p.text}`,
+        ...f.problems.map((x) => `- ${x}`),
+      ]
+    }),
+    '',
+    `Each new post makes its own point: not a point that a post above already makes. This time "posts" has exactly ${String(fix.length)} post${fix.length === 1 ? '' : 's'}, in this order: ${fix.map((f) => `post ${String(f.index + 1)} with reporter "${posts[f.index]!.reporter}"`).join(', ')}.`,
+  ].join('\n')
+}
+
 /**
  * What the desk knows to be true beyond the sheet (news desk bots): GM notes
  * (events the desk saw) and the players' scrum answers. A joke answer may be

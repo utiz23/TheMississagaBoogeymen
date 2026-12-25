@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Anthropic from '@anthropic-ai/sdk'
+import type { ReporterId } from '@eanhl/db/news'
 import {
   NewsJobError,
   NewsRetryableError,
@@ -8,11 +9,16 @@ import {
   anthropicModelCall,
   budgetLeft,
   MAX_WRITES,
+  checkGamePost,
+  postsNamed,
+  problemsPerPost,
   writeChecked,
+  writePostsChecked,
   type ModelCall,
 } from './writer.ts'
 import { oct12Facts } from './test-fixtures.ts'
-import type { Usage } from './cost.ts'
+import { costUsd, type Usage } from './cost.ts'
+import { checkGamePosts } from './fact-check.ts'
 
 const USAGE: Usage = { input_tokens: 10, output_tokens: 5 }
 const MODEL = 'claude-opus-5-5'
@@ -429,4 +435,336 @@ void test('anthropicModelCall: a request may name its own model (the story edito
     bodies.map((b) => b['model']),
     [MODEL, 'claude-sonnet-5-5', MODEL],
   )
+})
+
+// ── Game posts: rewrite only the post at fault ──────────────────────────────────────────────────
+
+/**
+ * Task 2026-12-24 rewrite one post: a game's posts where the program check or the review faults
+ * one post rewrite that post only; the others keep their accepted text.
+ */
+
+type Post = { reporter: ReporterId; text: string; criticized: string[] }
+
+const ORDER: ReporterId[] = [
+  'mercer',
+  'vale',
+  'pettibone',
+  'barlow',
+  'voss',
+  'bergstrom',
+  'rink',
+  'mercer',
+]
+const NOT_ABOUT = '7. As Rink, angle "own": Not about Skater A, Skater B: other posts have them.'
+const USER = `Write exactly 8 posts.\n${NOT_ABOUT}`
+
+/** About 280 characters, as a real post. */
+const postBody = (i: number, tag = 'first') =>
+  `Post text number ${String(i + 1)} (${tag}). ` + 'The Boogeymen skated hard all night. '.repeat(7)
+
+/** Usage from the request and the answer, about 4 characters a token (for the cost test). */
+const postsUsage = (req: Req, json: unknown): Usage => ({
+  input_tokens: Math.ceil((req.system.length + req.user.length) / 4),
+  output_tokens: Math.ceil(JSON.stringify(json ?? '').length / 4),
+})
+
+/**
+ * A fake model. A write answers the posts the prompt asks for: the whole set, or for a post
+ * rewrite only the posts it names ("post 3 with reporter ..."). `writeText(i, round)` gives the
+ * text of post i in that write; `review(round)` the review's answer.
+ */
+function fakeModel(opts: {
+  writeText?: (i: number, round: number) => string
+  review: (round: number, user: string) => { ok: boolean; problems: string[] } | null
+  writeJson?: (round: number) => unknown
+}) {
+  const reqs: Req[] = []
+  let writes = 0
+  let reviews = 0
+  const call: ModelCall = (req) => {
+    reqs.push(req)
+    let json: unknown
+    if (req.purpose === 'write') {
+      const round = writes++
+      const asked = [...req.user.matchAll(/post (\d+) with reporter "(\w+)"/g)].map(
+        (m) => Number.parseInt(m[1]!, 10) - 1,
+      )
+      const idx = asked.length > 0 ? asked : ORDER.map((_, i) => i)
+      json = opts.writeJson?.(round) ?? {
+        posts: idx.map((i) => ({
+          reporter: ORDER[i],
+          text: (
+            opts.writeText ?? ((k, r) => postBody(k, r === 0 ? 'first' : `round ${String(r)}`))
+          )(i, round),
+          criticized: [],
+        })),
+      }
+    } else {
+      json = opts.review(reviews++, req.user)
+    }
+    return Promise.resolve({ json, refused: false, model: MODEL, usage: postsUsage(req, json) })
+  }
+  return { call, reqs }
+}
+
+const postsParse = (v: unknown, reporters: readonly ReporterId[]): { posts: Post[] } => {
+  const posts = (v as { posts?: Post[] }).posts
+  if (!Array.isArray(posts) || posts.length !== reporters.length) throw new Error('bad count')
+  posts.forEach((p, i) => {
+    if (p.reporter !== reporters[i]) throw new Error('wrong reporter')
+  })
+  return { posts }
+}
+
+/** The program check of post i: BAD fails; criticising one an earlier post criticised fails. */
+const postsCheck = (all: readonly Post[], i: number) => {
+  const p = all[i]!
+  const problems: string[] = []
+  if (p.text.includes('BAD')) problems.push(`post ${String(i + 1)} has BAD`)
+  const earlier = all.slice(0, i).flatMap((q) => q.criticized)
+  for (const c of p.criticized) if (earlier.includes(c)) problems.push(`${c} piled on`)
+  return problems.length === 0 ? { ok: true as const } : { ok: false as const, problems }
+}
+
+function postsArgs(call: ModelCall) {
+  const recorded: string[] = []
+  return {
+    recorded,
+    a: {
+      call,
+      system: 'SYS',
+      user: USER,
+      schema: { type: 'object' },
+      order: ORDER,
+      parse: postsParse,
+      check: postsCheck,
+      facts: oct12Facts('game'),
+      record: (purpose: 'write' | 'review') => {
+        recorded.push(purpose)
+        return Promise.resolve()
+      },
+    },
+  }
+}
+
+const POSTS_OK = { ok: true, problems: [] }
+
+void test('a review that rejects post 3 rewrites post 3 only; the other posts keep their text', async () => {
+  const { call, reqs } = fakeModel({
+    review: (r) =>
+      r === 0 ? { ok: false, problems: ['Post 3: "skated hard" is an invented event.'] } : POSTS_OK,
+  })
+  const { a, recorded } = postsArgs(call)
+  const r = await writePostsChecked(a)
+  assert.equal(r.ok, true)
+  if (!r.ok) return
+  assert.deepEqual(recorded, ['write', 'review', 'write', 'review'])
+  const texts = r.out.posts.map((p) => p.text)
+  texts.forEach((t, i) =>
+    assert.equal(t, i === 2 ? postBody(2, 'round 1') : postBody(i), `post ${i + 1}`),
+  )
+  // the rewrite: the first prompt (its "Not about" line too), the 7 kept posts, post 3 alone
+  const fix = reqs[2]!.user
+  assert.ok(fix.startsWith(USER))
+  assert.ok(fix.includes(NOT_ABOUT))
+  for (const i of [0, 1, 3, 4, 5, 6, 7]) assert.ok(fix.includes(postBody(i)), `kept post ${i + 1}`)
+  assert.ok(fix.includes('Write again only post 3.'))
+  assert.ok(fix.includes(`Post 3 (Gord Pettibone), rejected text: ${postBody(2)}`))
+  assert.ok(fix.includes('- Post 3: "skated hard" is an invented event.'))
+  assert.ok(fix.includes('exactly 1 post, in this order: post 3 with reporter "pettibone".'))
+  // the first review asks for post numbers; the second says which posts are unchanged
+  assert.ok(reqs[1]!.user.includes('Start each problem with the number of the post'))
+  assert.ok(reqs[1]!.user.includes(`Post 3 (Gord Pettibone): ${postBody(2)}`))
+  assert.ok(!reqs[1]!.user.includes('passed this review before'))
+  assert.ok(
+    reqs[3]!.user.includes(
+      'Posts 1, 2, 4, 5, 6, 7, 8 passed this review before and are unchanged; posts 3 are new.',
+    ),
+  )
+})
+
+void test('the program check faults post 5 only: post 5 is rewritten before any review', async () => {
+  const { call, reqs } = fakeModel({
+    writeText: (i, r) =>
+      r === 0 && i === 4 ? 'BAD text' : postBody(i, r === 0 ? 'first' : 'fixed'),
+    review: () => POSTS_OK,
+  })
+  const { a, recorded } = postsArgs(call)
+  const r = await writePostsChecked(a)
+  assert.equal(r.ok, true)
+  assert.deepEqual(recorded, ['write', 'write', 'review'])
+  assert.ok(reqs[1]!.user.includes('Write again only post 5.'))
+  assert.ok(reqs[1]!.user.includes('- post 5 has BAD'))
+  if (r.ok) assert.equal(r.out.posts[4]!.text, postBody(4, 'fixed'))
+  // no post passed a review yet: the review checks all 8 as new
+  assert.ok(!reqs[2]!.user.includes('passed this review before'))
+})
+
+void test('the pile-on limit counts earlier posts: the later post is the one at fault', () => {
+  const posts: Post[] = ORDER.slice(0, 3).map((reporter, i) => ({
+    reporter,
+    text: postBody(i),
+    criticized: i === 0 || i === 2 ? ['Skater A'] : [],
+  }))
+  assert.deepEqual([...problemsPerPost(posts, postsCheck).entries()], [[2, ['Skater A piled on']]])
+})
+
+void test('checkGamePost: the same problems as checkGamePosts, each with its post, repeats kept', () => {
+  const facts = oct12Facts('game')
+  const post = (text: string, criticized: string[] = [], zeroCalled: string[] = []) => ({
+    reporter: 'mercer' as const,
+    text,
+    mentions: [],
+    clubs: [],
+    criticized,
+    zeroCalled,
+  })
+  const posts = [
+    post('Skater A had a quiet one, 174 shots.', ['Skater A']),
+    post('The Boogeymen took 14 shots.'),
+    post('Skater A again, 174 shots.', ['Skater A']),
+    post('Zero from Goalie G, 174 times.', [], ['Goalie G']),
+    post('Zero again from Goalie G.', [], ['Goalie G']),
+  ]
+  const ctx = {
+    replies: [false, true, false, true, false],
+    zeroCalledTonight: [],
+    offeredTakes: posts.map(() => []),
+  }
+  const whole = checkGamePosts(posts, facts, [], ['Goalie G'], ctx)
+  const per = posts.map((_, i) => checkGamePost(posts, i, facts, [], ['Goalie G'], ctx))
+  const union = [...new Set(per.flatMap((r) => (r.ok ? [] : r.problems)))]
+  assert.equal(whole.ok, false)
+  assert.deepEqual(union.sort(), (whole.ok ? [] : whole.problems).sort())
+  // post 3 has the "174" problem of post 1 too: the whole list holds it once, per post twice
+  const p174 = per.map((r) => !r.ok && r.problems.some((x) => x.includes('174')))
+  assert.deepEqual(p174, [true, false, true, true, false])
+  assert.equal(per[1]!.ok, true)
+})
+
+void test('every post at fault: the whole set is written again, as before', async () => {
+  const { call, reqs } = fakeModel({
+    writeText: (i, r) => (r === 0 ? `BAD ${String(i)}` : postBody(i)),
+    review: () => POSTS_OK,
+  })
+  const { a, recorded } = postsArgs(call)
+  const r = await writePostsChecked(a)
+  assert.equal(r.ok, true)
+  assert.deepEqual(recorded, ['write', 'write', 'review'])
+  assert.ok(reqs[1]!.user.includes('Your previous attempt was rejected for these problems.'))
+  assert.ok(!reqs[1]!.user.includes('Write again only'))
+})
+
+void test('a review problem without a post number goes to the post with the words it quotes', async () => {
+  const { call, reqs } = fakeModel({
+    writeText: (i, r) =>
+      r === 0 && i === 5 ? `${postBody(i)} The sheet says so.` : postBody(i, `${r}`),
+    review: (r) =>
+      r === 0 ? { ok: false, problems: ['"The sheet says so" names the sheet.'] } : POSTS_OK,
+  })
+  const r = await writePostsChecked(postsArgs(call).a)
+  assert.equal(r.ok, true)
+  assert.ok(reqs[2]!.user.includes('Write again only post 6.'))
+})
+
+void test('a first review problem that names no post and quotes nothing: the whole set again', async () => {
+  const { call, reqs } = fakeModel({
+    review: (r) =>
+      r === 0 ? { ok: false, problems: ['Two posts make the same point.'] } : POSTS_OK,
+  })
+  const r = await writePostsChecked(postsArgs(call).a)
+  assert.equal(r.ok, true)
+  assert.ok(reqs[2]!.user.includes('Your previous attempt was rejected for these problems.'))
+})
+
+void test('post 3 still fails after its rewrites: the game fails after 3 writes and 3 reviews', async () => {
+  const { call } = fakeModel({
+    review: () => ({ ok: false, problems: ['Post 3: an invented event.'] }),
+  })
+  const { a, recorded } = postsArgs(call)
+  const r = await writePostsChecked(a)
+  assert.equal(MAX_WRITES, 3)
+  assert.deepEqual(recorded, ['write', 'review', 'write', 'review', 'write', 'review'])
+  assert.deepEqual(r, { ok: false, reason: 'failed after 3 writes: Post 3: an invented event.' })
+})
+
+void test('an unusable rewrite answer keeps the post at fault with its problems', async () => {
+  const { call, reqs } = fakeModel({
+    writeJson: (round) => (round === 1 ? { posts: [] } : undefined),
+    review: (r) => (r === 0 ? { ok: false, problems: ['Post 2: a wrong stat.'] } : POSTS_OK),
+  })
+  const { a, recorded } = postsArgs(call)
+  const r = await writePostsChecked(a)
+  assert.equal(r.ok, true)
+  assert.deepEqual(recorded, ['write', 'review', 'write', 'write', 'review'])
+  assert.ok(reqs[3]!.user.includes('Write again only post 2.'))
+  assert.ok(reqs[3]!.user.includes('- Post 2: a wrong stat.'))
+  assert.ok(reqs[3]!.user.includes('- bad count'))
+})
+
+void test('cost per game stays at or under the whole-set rewrite worst case', async () => {
+  const reject = () => ({ ok: false, problems: ['Post 3: an invented event.'] })
+  const spend = (reqs: Req[], answers: unknown[]) =>
+    reqs.reduce((s, q, i) => s + costUsd(MODEL, postsUsage(q, answers[i])), 0)
+
+  // today: the whole set, 3 writes and 3 reviews
+  const old = fakeModel({ review: reject })
+  const oldAnswers: unknown[] = []
+  const oldCall: ModelCall = async (req) => {
+    const res = await old.call(req)
+    oldAnswers.push(res.json)
+    return res
+  }
+  await writeChecked({
+    call: oldCall,
+    system: 'SYS',
+    user: USER,
+    schema: { type: 'object' },
+    parse: (v) => postsParse(v, ORDER),
+    check: (o) => {
+      const problems = o.posts.flatMap((_, i) => {
+        const r = postsCheck(o.posts, i)
+        return r.ok ? [] : r.problems
+      })
+      return problems.length === 0 ? { ok: true as const } : { ok: false as const, problems }
+    },
+    textForReview: (o) => o.posts.map((p) => p.text).join('\n\n'),
+    facts: oct12Facts('game'),
+    record: () => Promise.resolve(),
+  })
+
+  const now = fakeModel({ review: reject })
+  const nowAnswers: unknown[] = []
+  const nowCall: ModelCall = async (req) => {
+    const res = await now.call(req)
+    nowAnswers.push(res.json)
+    return res
+  }
+  await writePostsChecked({ ...postsArgs(nowCall).a })
+  assert.equal(now.reqs.length, old.reqs.length)
+  assert.ok(
+    spend(now.reqs, nowAnswers) <= spend(old.reqs, oldAnswers),
+    `${spend(now.reqs, nowAnswers)} > ${spend(old.reqs, oldAnswers)}`,
+  )
+})
+
+void test('postsNamed reads the post numbers at the start of a problem', () => {
+  assert.deepEqual(postsNamed('Post 3: a wrong stat.', 8), [2])
+  assert.deepEqual(postsNamed('Post 3 (Gord Pettibone): a wrong stat.', 8), [2])
+  assert.deepEqual(postsNamed('**Posts 2 and 5** make the same point.', 8), [1, 4])
+  assert.deepEqual(postsNamed('posts 4, 6 & 7: same point', 8), [3, 5, 6])
+  assert.deepEqual(postsNamed('Post 9: out of range', 8), [])
+  assert.deepEqual(postsNamed('The recap names post 3.', 8), [])
+})
+
+void test('a refusal ends at once', async () => {
+  const call: ModelCall = () =>
+    Promise.resolve({
+      json: null,
+      refused: true,
+      model: MODEL,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    })
+  assert.deepEqual(await writePostsChecked(postsArgs(call).a), { ok: false, reason: 'refused' })
 })

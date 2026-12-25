@@ -1464,6 +1464,66 @@ void test('game: the second post may not pile on the first post of the same game
   assert.match(job.error ?? '', /Goalie G was already criticised harshly tonight/)
 })
 
+void test('game: a review that rejects post 2 rewrites post 2 only; post 1 keeps its text (rewrite one post)', async () => {
+  const writes: string[] = []
+  const reviews: string[] = []
+  const h = harness({
+    candidates: [501],
+    deps: {
+      writer: async (req) => {
+        const base = {
+          refused: false,
+          model: 'claude-opus-5-5',
+          usage: { input_tokens: 1000, output_tokens: 100 },
+        }
+        if (req.purpose === 'review') {
+          reviews.push(req.user)
+          return {
+            ...base,
+            json:
+              reviews.length === 1
+                ? { ok: false, problems: ['Post 2: an invented event.'] }
+                : { ok: true, problems: [] },
+          }
+        }
+        writes.push(req.user)
+        // a post rewrite asks for its posts by number; the first write for all of them
+        const asked = [...req.user.matchAll(/post \d+ with reporter "(\w+)"/g)].map((m) => m[1])
+        const ids =
+          asked.length > 0 ? asked : [...req.user.matchAll(/\(id "(\w+)"\)/g)].map((m) => m[1])
+        return {
+          ...base,
+          json: {
+            posts: ids.map((id) => ({
+              reporter: id,
+              text: `The Boogeymen took 14 shots, says ${String(id)} (write ${String(writes.length)}).`,
+              mentions: [],
+              clubs: [],
+              criticized: [],
+              zeroCalled: [],
+              stances: [],
+              takesUsed: [],
+            })),
+          },
+        }
+      },
+    },
+  })
+  await runNewsCycle(h.deps, h.opts)
+  assert.equal(h.jobs.get('game:501')?.status, 'done')
+  assert.equal(writes.length, 2)
+  // the rewrite carries the whole first prompt (each post's angle and "Not about" line too)
+  assert.ok(writes[1]!.startsWith(writes[0]!))
+  assert.ok(writes[1]!.includes('Write again only post 2.'))
+  assert.ok(writes[1]!.includes('- Post 2: an invented event.'))
+  assert.ok(reviews[0]!.includes('Start each problem with the number of the post'))
+  assert.ok(reviews[1]!.includes('Posts 1 passed this review before and are unchanged'))
+  const stored = [...h.items.values()].map((i) => i.body)
+  assert.equal(stored.length, 2)
+  assert.match(stored[0]!, /\(write 1\)\.$/)
+  assert.match(stored[1]!, /\(write 2\)\.$/)
+})
+
 void test("night: the article's prompt carries the night's harsh list; criticized is stored", async () => {
   const prompts: string[] = []
   const h = harness({

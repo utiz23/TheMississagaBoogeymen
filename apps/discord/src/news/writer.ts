@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import type { NewsFacts, NewsTake } from '@eanhl/db/news'
+import type { NewsFacts, NewsTake, ReporterId } from '@eanhl/db/news'
 import {
   CRUDE_CHAT_PROBLEM,
   CRUDE_PROBLEM,
@@ -8,10 +8,15 @@ import {
   usableChatQuotes,
 } from './crude.ts'
 import type { Usage } from './cost.ts'
+import { checkGamePosts, type CheckResult, type GamePostsContext } from './fact-check.ts'
 import {
+  GAME_POSTS_REVIEW_RULES,
   REVIEW_SYSTEM_PROMPT,
+  buildPostsRewritePrompt,
   buildReviewPrompt,
   buildRewritePrompt,
+  gamePostLabel,
+  unchangedPostsRule,
   type TrustedMaterial,
 } from './prompts.ts'
 import { REVIEW_SCHEMA, parseReview } from './outputs.ts'
@@ -264,5 +269,247 @@ export async function writeChecked<T>(args: {
 
   // C3a fix I1: a take's words never reach the job's error or a log line.
   const reason = `failed after ${String(maxWrites)} writes: ${problems.join('; ')}`
+  return { ok: false, reason: redactTakes(reason, args.takesForReview ?? []) }
+}
+
+/**
+ * The post numbers a review problem names at its start ("Post 3: ...", "Posts 2 and 5 ..."),
+ * as 0-based indexes below `count`. None, or a number out of range: [].
+ */
+export function postsNamed(problem: string, count: number): number[] {
+  const m = /^[\s*_-]*posts?\s+(\d+(?:\s*(?:,|and|&|\/)\s*\d+)*)/i.exec(problem)
+  if (m === null) return []
+  const ids = [...m[1]!.matchAll(/\d+/g)].map((x) => Number.parseInt(x[0], 10) - 1)
+  return ids.every((i) => i >= 0 && i < count) ? [...new Set(ids)] : []
+}
+
+/** The posts whose text holds a phrase the problem quotes ("..." or curly quotes). */
+function postsQuoted(problem: string, texts: readonly string[]): number[] {
+  const quoted = [...problem.matchAll(/["\u201c\u201d]([^"\u201c\u201d]{3,})["\u201c\u201d]/g)].map(
+    (m) => m[1]!.trim().toLowerCase(),
+  )
+  if (quoted.length === 0) return []
+  return texts.flatMap((t, i) => (quoted.some((q) => t.toLowerCase().includes(q)) ? [i] : []))
+}
+
+/**
+ * The program check of post `i` of a game's set, with the posts before it. `checkGamePosts` checks
+ * each post with the posts before it too, but lists each problem once for the whole set; here the
+ * problems stay with their post, also when an earlier post has the same one.
+ */
+export function checkGamePost(
+  posts: Parameters<typeof checkGamePosts>[0],
+  i: number,
+  facts: NewsFacts,
+  forbiddenNames: string[],
+  criticizedTonight: readonly string[] = [],
+  ctx: GamePostsContext = {},
+): CheckResult {
+  const earlier = posts.slice(0, i)
+  return checkGamePosts(
+    [posts[i]!],
+    facts,
+    forbiddenNames,
+    [...criticizedTonight, ...earlier.flatMap((q) => q.criticized)],
+    {
+      ...ctx,
+      replies: [ctx.replies?.[i] === true],
+      zeroCalledTonight: [
+        ...(ctx.zeroCalledTonight ?? []),
+        ...earlier.flatMap((q) => q.zeroCalled ?? []),
+      ],
+      offeredTakes: [ctx.offeredTakes?.[i] ?? []],
+    },
+  )
+}
+
+/** Per post at fault: its problems from the program check (`check(posts, i)`). */
+export function problemsPerPost<P>(
+  posts: readonly P[],
+  check: (posts: readonly P[], i: number) => CheckResult,
+): Map<number, string[]> {
+  const out = new Map<number, string[]>()
+  posts.forEach((_, i) => {
+    const r = check(posts, i)
+    if (!r.ok) out.set(i, r.problems)
+  })
+  return out
+}
+
+/**
+ * The writer of a game's posts (task 2026-12-24 rewrite one post). As `writeChecked`, with the
+ * same limits (`MAX_WRITES` writes and as many reviews), but a post that the program check or the
+ * review faults is written again alone: the posts that passed stay as they are and are shown to
+ * the rewrite. A review problem names its post ("Post 3: ..."); one that names none goes to the
+ * post whose text holds the words it quotes, else to every post that has not passed a review. All
+ * posts at fault, or no usable posts: the whole set is written again, as before. A post that still
+ * fails after the last write fails the game.
+ */
+export async function writePostsChecked<
+  P extends { reporter: ReporterId; text: string; criticized: string[] },
+>(args: {
+  call: ModelCall
+  system: string
+  user: string
+  schema: object
+  /** The reporters in post order (the assignment). */
+  order: readonly ReporterId[]
+  /** Parses an answer with the posts of these reporters, in this order. */
+  parse: (v: unknown, reporters: readonly ReporterId[]) => { posts: P[] }
+  /** The program check of post `i` of the set, with the posts before it (`checkGamePost`). */
+  check: (posts: readonly P[], i: number) => CheckResult
+  takesForReview?: readonly NewsTake[]
+  trusted?: TrustedMaterial
+  maxWrites?: number
+  facts: NewsFacts
+  record: (purpose: 'write' | 'review', model: string, usage: Usage) => Promise<void>
+}): Promise<{ ok: true; out: { posts: P[] } } | { ok: false; reason: string }> {
+  const maxWrites = args.maxWrites ?? MAX_WRITES
+  const n = args.order.length
+  const all = args.order.map((_, i) => i)
+  /** The current set: null until a write gave usable posts. */
+  let posts: P[] | null = null
+  /** Problems of the whole set (no usable posts yet). */
+  let problems: string[] = []
+  /** Per post at fault: its problems. */
+  let faults = new Map<number, string[]>()
+  /** Posts that passed a review and are unchanged since. */
+  let passed = new Set<number>()
+  const fault = (i: number, p: string) => faults.set(i, [...(faults.get(i) ?? []), p])
+  const listed = (): string[] =>
+    posts === null || faults.size === 0
+      ? problems
+      : [...faults.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .flatMap(([i, ps]) =>
+            ps.map((p) =>
+              postsNamed(p, n).length > 0 ? p : `${gamePostLabel(i, args.order[i]!)}: ${p}`,
+            ),
+          )
+
+  for (let attempt = 0; attempt < maxWrites; attempt++) {
+    const partial = posts !== null && faults.size > 0 && faults.size < n
+    let candidate: P[]
+    if (partial) {
+      const current: P[] = posts!
+      const again = [...faults.keys()].sort((a, b) => a - b)
+      const written = await args.call({
+        purpose: 'write',
+        system: args.system,
+        user: buildPostsRewritePrompt(
+          args.user,
+          current,
+          again.map((i) => ({ index: i, problems: faults.get(i)! })),
+        ),
+        schema: args.schema,
+        effort: 'medium',
+      })
+      await args.record('write', written.model, written.usage)
+      if (written.refused) return { ok: false, reason: 'refused' }
+      let fresh: P[]
+      try {
+        if (written.json === null)
+          throw new Error('The answer was empty, cut off, or not valid JSON.')
+        fresh = args.parse(
+          written.json,
+          again.map((i) => args.order[i]!),
+        ).posts
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e)
+        // the posts stay at fault with their own problems, and the answer's problem
+        for (const i of again) faults.set(i, [...faults.get(i)!.filter((x) => x !== why), why])
+        continue
+      }
+      candidate = [...current]
+      again.forEach((i, k) => (candidate[i] = fresh[k]!))
+      for (const i of again) passed.delete(i)
+    } else {
+      const whole = listed()
+      const written = await args.call({
+        purpose: 'write',
+        system: args.system,
+        user: attempt === 0 ? args.user : buildRewritePrompt(args.user, whole),
+        schema: args.schema,
+        effort: 'medium',
+      })
+      await args.record('write', written.model, written.usage)
+      if (written.refused) return { ok: false, reason: 'refused' }
+      posts = null
+      faults = new Map()
+      passed = new Set()
+      if (written.json === null) {
+        problems = ['The answer was empty, cut off, or not valid JSON.']
+        continue
+      }
+      try {
+        candidate = args.parse(written.json, args.order).posts
+      } catch (e) {
+        problems = [e instanceof Error ? e.message : String(e)]
+        continue
+      }
+    }
+
+    // The program check and rule C (T5), post by post. The problem text never repeats the word.
+    posts = candidate
+    faults = problemsPerPost(candidate, args.check)
+    candidate.forEach((p, i) => {
+      if (crudeHitOutsideNames(p.text, args.facts)) fault(i, CRUDE_PROBLEM)
+    })
+    if (faults.size > 0) {
+      for (const i of faults.keys()) passed.delete(i)
+      continue
+    }
+
+    const fresh = all.filter((i) => !passed.has(i))
+    const reviewed = await args.call({
+      purpose: 'review',
+      system: REVIEW_SYSTEM_PROMPT,
+      user: buildReviewPrompt({
+        facts: args.facts,
+        text: candidate.map((p, i) => `${gamePostLabel(i, p.reporter)}: ${p.text}`).join('\n\n'),
+        criticized: [...new Set(candidate.flatMap((p) => p.criticized))],
+        takes: args.takesForReview ?? [],
+        ...(args.trusted === undefined ? {} : { trusted: args.trusted }),
+        rules: [
+          ...GAME_POSTS_REVIEW_RULES,
+          ...(passed.size === 0
+            ? []
+            : [
+                unchangedPostsRule(
+                  [...passed].sort((a, b) => a - b),
+                  fresh,
+                ),
+              ]),
+        ],
+      }),
+      schema: REVIEW_SCHEMA,
+      effort: 'low',
+    })
+    await args.record('review', reviewed.model, reviewed.usage)
+    if (reviewed.refused) return { ok: false, reason: 'refused' }
+    let verdict: { ok: boolean; problems: string[] }
+    try {
+      if (reviewed.json === null) throw new Error('The review gave no usable answer.')
+      verdict = parseReview(reviewed.json)
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e)
+      for (const i of fresh) fault(i, why)
+      continue
+    }
+    if (verdict.ok) return { ok: true, out: { posts: candidate } }
+    const texts = candidate.map((p) => p.text)
+    for (const p of verdict.problems.length > 0
+      ? verdict.problems
+      : ['The review rejected the text.']) {
+      const named = postsNamed(p, n)
+      const quoted = named.length > 0 ? [] : postsQuoted(p, texts)
+      const to = named.length > 0 ? named : quoted.length > 0 ? quoted : fresh
+      for (const i of to) fault(i, p)
+    }
+    passed = new Set(all.filter((i) => !faults.has(i)))
+  }
+
+  // C3a fix I1: a take's words never reach the job's error or a log line.
+  const reason = `failed after ${String(maxWrites)} writes: ${listed().join('; ')}`
   return { ok: false, reason: redactTakes(reason, args.takesForReview ?? []) }
 }

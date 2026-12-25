@@ -11,8 +11,8 @@
  *     reply:/abs/facts-game-1.json:/abs/exchange.json
  *
  * Samples:
- * - `game:<facts>`: the game's posts with the whole live cast (the "historic" plan), one model
- *   call plus the review, as the news cycle writes them.
+ * - `game:<facts>`: the game's posts with the whole live cast (the "historic" plan), as the news
+ *   cycle writes them: one write and a review, then only the posts at fault written again.
  * - `scrum:<facts>:<playerId>`: the first scrum question of each live scrum reporter to the player.
  * - `seven-oh:<facts>`: the bible's 7-0 test night made from the sheet's first game (A 4 G 1 A,
  *   B 4 A, C 12 hits, the goalie 28 saves), then its posts as `game`.
@@ -45,11 +45,10 @@ import { askQuestion } from '../press/asker.ts'
 import { writeWireReply } from '../press/wire-replies.ts'
 import { assignGamePosts, samePointFacts } from './assign.ts'
 import { costUsd } from './cost.ts'
-import { checkGamePosts } from './fact-check.ts'
 import { GAME_POSTS_SCHEMA, parseGamePosts } from './outputs.ts'
 import { buildGameUserPrompt, buildSystemPrompt } from './prompts.ts'
 import { classifyGame } from './situation.ts'
-import { anthropicModelCall, writeChecked, type ModelCall } from './writer.ts'
+import { anthropicModelCall, checkGamePost, writePostsChecked, type ModelCall } from './writer.ts'
 
 const fail = (m: string): never => {
   console.error(`cast-dryrun: ${m}`)
@@ -221,23 +220,27 @@ async function gamePosts(res: NewsFactsResponse, label: string): Promise<void> {
     takes: [],
   })
   const order = posts.map((p) => p.reporter)
-  const r = await writeChecked({
+  // Task 2026-12-24 rewrite one post: as the news cycle, a post at fault is written again alone.
+  const used = { write: 0, review: 0 }
+  const r = await writePostsChecked({
     call,
     system: buildSystemPrompt(Object.values(REPORTERS)),
     user: buildGameUserPrompt({ facts, posts }),
     schema: GAME_POSTS_SCHEMA,
-    parse: (v) => parseGamePosts(v, order),
-    check: (o) =>
-      checkGamePosts(o.posts, facts, forbiddenNames, [], {
+    order,
+    parse: (v, reporters) => parseGamePosts(v, reporters),
+    check: (all, i) =>
+      checkGamePost(all, i, facts, forbiddenNames, [], {
         replies: posts.map((p) => p.replyTo !== null),
         zeroCalledTonight: [],
         zeroCalledPrevious: [],
         offeredTakes: posts.map(() => []),
       }),
-    textForReview: (o) => o.posts.map((p) => p.text).join('\n'),
-    criticizedForReview: (o) => [...new Set(o.posts.flatMap((p) => p.criticized))],
     facts,
-    record,
+    record: (purpose) => {
+      used[purpose] += 1
+      return Promise.resolve()
+    },
   })
   say(
     `\n=== ${label}: match ${String(game.matchId)} ${game.result} ${String(game.scoreFor)}-${String(game.scoreAgainst)} (${game.gameMode ?? '?'})`,
@@ -254,6 +257,7 @@ async function gamePosts(res: NewsFactsResponse, label: string): Promise<void> {
       `  fact ${String(i + 1)} ${p.reporter}: ${p.factId === null ? '(none: own point)' : text(p.factId)}${also.length === 0 ? '' : ` | also: ${also.join(' / ')}`}`,
     )
   })
+  say(`writes ${String(used.write)}, reviews ${String(used.review)}`)
   if (r.ok) for (const p of r.out.posts) say(`[${p.reporter}] ${p.text}`)
   else say(`NOT ACCEPTED: ${r.reason}`)
 }
