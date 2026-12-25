@@ -79,6 +79,48 @@ function extractScore(clubData: Record<string, unknown>, clubId: string): number
   )
 }
 
+/** Sum of `skgoals` over one club's player lines; null when the lines are missing. */
+function playerGoalSum(players: unknown): number | null {
+  if (typeof players !== 'object' || players === null) return null
+  let sum = 0
+  for (const p of Object.values(players as Record<string, unknown>)) {
+    const g = parseIntMaybe((p as Record<string, unknown> | null)?.skgoals)
+    if (g === null) return null
+    sum += g
+  }
+  return sum
+}
+
+/**
+ * The score of a game where one team quit. EA's `score` can leave out the
+ * quitting player's goal (match 971: score 4-1; `gfraw`/`garaw` and the
+ * player lines 4-2). Operator decision 2026-12-24: use EA's raw count when
+ *   - either club has `winnerByDnf` = 1,
+ *   - EA's score is not a 3-0 / 0-3 forfeit (those stay EA's official result),
+ *   - and the raw count equals the player-line goals on both sides (match
+ *     2684: raw 5-4, player lines 5-2, so EA's 5-2 stays).
+ * Otherwise null: EA's score is kept.
+ */
+function quitGameRawScore(
+  ourClub: Record<string, unknown>,
+  opponentClub: Record<string, unknown>,
+  eaFor: number,
+  eaAgainst: number,
+  ourPlayerGoals: number | null,
+  oppPlayerGoals: number | null,
+): { for: number; against: number } | null {
+  const quit =
+    parseIntMaybe(ourClub.winnerByDnf) === 1 || parseIntMaybe(opponentClub.winnerByDnf) === 1
+  if (!quit) return null
+  if ((eaFor === 3 && eaAgainst === 0) || (eaFor === 0 && eaAgainst === 3)) return null
+  const rawFor = parseIntMaybe(ourClub.gfraw)
+  const rawAgainst = parseIntMaybe(ourClub.garaw)
+  if (rawFor === null || rawAgainst === null) return null
+  if (rawFor === eaFor && rawAgainst === eaAgainst) return null
+  if (rawFor !== ourPlayerGoals || rawAgainst !== oppPlayerGoals) return null
+  return { for: rawFor, against: rawAgainst }
+}
+
 /**
  * Parse the match timestamp into a Date.
  *
@@ -486,8 +528,18 @@ export function transformMatch(
   }
 
   // ── Scores and result ────────────────────────────────────────────────────────
-  const scoreFor = extractScore(ourClub, ourClubId)
-  const scoreAgainst = extractScore(opponentClub, opponentClubId)
+  const eaScoreFor = extractScore(ourClub, ourClubId)
+  const eaScoreAgainst = extractScore(opponentClub, opponentClubId)
+  const quitRaw = quitGameRawScore(
+    ourClub,
+    opponentClub,
+    eaScoreFor,
+    eaScoreAgainst,
+    playerGoalSum(match.players?.[ourClubId]),
+    playerGoalSum(match.players?.[opponentClubId]),
+  )
+  const scoreFor = quitRaw?.for ?? eaScoreFor
+  const scoreAgainst = quitRaw?.against ?? eaScoreAgainst
   const result = deriveResult(ourClub, opponentClub, scoreFor, scoreAgainst)
 
   // ── Opponent name ────────────────────────────────────────────────────────────
