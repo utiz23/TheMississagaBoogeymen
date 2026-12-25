@@ -1,6 +1,6 @@
 # Task: When the review rejects one game post, rewrite only that post
 
-- **State:** Verify
+- **State:** Merged (2026-12-24; deploy news + press)
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes how the 8 game posts pass review; a fault can mean a game night with no reporter posts)
 - **Slug:** press-rewrite-one (branch `work/press-rewrite-one`, worktree `.claude/worktrees/press-rewrite-one`)
@@ -81,6 +81,7 @@ fail the game. Facts, voices and angles stay as they are.
 - 2026-12-24 task agent: run 2: 4 of 4 accepted ($0.8454; total $1.6836). Dry-run CLI `--verbose` now also prints
   the program check's problems per post. Run 3: 4 of 4 ($0.9900; total $2.6736). Run 4: 4 of 4 ($0.7485; total
   $3.4221). Run 5 (3547, 3550 only, to stay under the stop): 2 of 2 ($0.3018; total $3.7239). Checks pass. State Verify.
+- 2026-12-24 22:53 Lead5: operator "Merge and deploy"; last-post rule stays (a game with a post that still fails gets no posts). `NEWS_RULES_VERSION` 2026-12-25.1. Merged with the angle rule. State Merged.
 
 ## Report (task agent fills when state = Verify)
 

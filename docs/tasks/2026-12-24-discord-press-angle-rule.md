@@ -1,6 +1,6 @@
 # Task: Two reporters must not make the same point about one game
 
-- **State:** Verify
+- **State:** Merged (2026-12-24; deploy news + press)
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes what the 8 game posts say; paid samples needed to judge)
 - **Slug:** press-angle-rule (branch `work/press-angle-rule`, worktree `.claude/worktrees/press-angle-rule`)
@@ -49,6 +49,7 @@ possible (group facts by player and subject before handing out angles), and in t
 - 2026-12-24 03:21 task agent: Verifier PASS WITH NOTES; operator "free fixes + re-run". Lead OK 12-24 for `apps/discord/src/news/fact-check.ts` (reporter ids in `allowedNames` only; its test in `fact-check.test.ts`). Fixes test-first: reporter ids pass in `mentions`; the mode angle draws no rule about the mode; the game prompt asks for full names in `mentions`; an early-ended game keeps the recap's facts in the story; the "Not about" line names players only. Discord 2533/2533.
 - 2026-12-24 03:30 task agent: re-run on the final code (`a955c81f`): 3555 accepted; 3547 and 3550 not accepted (review and fact-check reasons, none a repeated point); 3554 not judged (budget stop). Task total $4.8899 in 55 calls. Report updated; State Verify.
   Resume: the Lead reads the re-run; budget spent, no more paid calls in this task.
+- 2026-12-24 22:53 Lead5: merged together with [rewrite-one-post](2026-12-24-discord-press-rewrite-one-post.md) (its samples tested both: 18 of 18). State Merged.
 
 ## Report (task agent fills when state = Verify)
 
