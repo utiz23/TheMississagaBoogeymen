@@ -1,6 +1,6 @@
 # Task: Quit games: use EA's raw goal count when EA's score leaves out a goal
 
-- **State:** Merged
+- **State:** Deployed 2026-12-24 18:19 (`worker` + reprocess of 4 games)
 - **Lane:** Worker (`apps/worker/src/transform.ts`, `apps/worker/src/reprocess.ts`)
 - **Risk:** medium (changes stored scores; live write)
 - **Slug:** dnf-raw-score (branch `work/dnf-raw-score`), done by the Lead
@@ -28,3 +28,4 @@ payloads.
 
 - 2026-12-24 Lead5: history check: no earlier decision against the rule (09-12 handoff note on a forfeit-coded 4-1 game;
   D21 is Club Finals). First count (27 differ) used only the NHL 26 club id; corrected to 53 (48 forfeits, 5 real).
+- 2026-12-24 18:19 Lead5: operator "All 4 games". Backup `~/eanhl-backups/manual/eanhl-pre-quit-score-2026-12-24.dump` (31.3 MB, 119 tables). `worker` deployed at `5c50402b` (rollback `worker:rollback-he-2026-12-24-pre-quit-score`), 0 restarts. `reprocess --ea-match-id` for the 4 payloads: 4/4 success, aggregates for titles 1 and 7; `ai-goalie-sync-cli`; reprocess once more to rebuild totals after the goalie sync (stable). Before/after of all 452 stored scores: exactly 971 4-1→4-2, 3397 4-1→4-2, 3444 4-1→4-2, 3464 2-5→3-5. CPU goalie lines: 971, 3397, 3444 now 2 GA (one fewer save). Live pages show the new scores. Snapshots in HE `~/eanhl-oneoff/quit-score-2026-12-24/`.
