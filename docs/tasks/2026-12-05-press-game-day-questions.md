@@ -37,3 +37,4 @@
 - 2026-12-06 Lead3: built (`56660747`, `ab620f66`, `7cf2816b`; discord 2077 pass). New switch `PRESS_GAME_DAY=1` (off by
   default) + GM `/gm gameday`. Guard state in memory (restart recovery reads the channel). Next: Lead real-model dry
   run of 3 nights, operator read-through, press deploy with card A.
+- 2026-12-25 Lead5: operator "delete the old branches". `work/press-game-day` deleted; its commits are kept in the git bundle `_local/branch-archive/2026-12-25-old-branches.bundle` on the main PC (restore: `git fetch _local/branch-archive/2026-12-25-old-branches.bundle work/press-game-day:work/press-game-day`).

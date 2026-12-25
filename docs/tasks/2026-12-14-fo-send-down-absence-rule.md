@@ -51,6 +51,7 @@ is unclear; an operator decision is needed; a live write, deploy or anything irr
 
 - 2026-12-14 Lead4: written.
 - 2026-12-14 Lead4: checked Joey's last 10 on live (read-only): 3510-3520, all 12-12/13, 12 points. The Lead's claim (8 of 10 were the operator's games) was wrong. Parked; nothing to fix.
+- 2026-12-25 Lead5: operator "delete the old branches". `work/send-down-absence` deleted; its commits are kept in the git bundle `_local/branch-archive/2026-12-25-old-branches.bundle` on the main PC (restore: `git fetch _local/branch-archive/2026-12-25-old-branches.bundle work/send-down-absence:work/send-down-absence`).
 
 ## Report (task agent fills when state = Verify)
 

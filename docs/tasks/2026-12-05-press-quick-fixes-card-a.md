@@ -41,3 +41,4 @@
 - 2026-12-05 Lead3: live fixes built (`3d3c3a7f` job threat, `a787045b` greeting, `109ce37f` severe always reacts,
   `c889fb0c` apology, `87ad5aa8` name check, `b5e4d1d8` docs); discord 2038 pass; `PRESS_SCREEN_SYSTEM` pin
   `06a5fa60`→`70694537`. Limits and incident memory are in memory (a restart forgets). Next: Lead real-model run.
+- 2026-12-25 Lead5: operator "delete the old branches". `work/press-card-a` deleted; its commits are kept in the git bundle `_local/branch-archive/2026-12-25-old-branches.bundle` on the main PC (restore: `git fetch _local/branch-archive/2026-12-25-old-branches.bundle work/press-card-a:work/press-card-a`).
