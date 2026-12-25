@@ -41,8 +41,9 @@ fail the game. Facts, voices and angles stay as they are.
 - Tests first: a review that rejects post 3 rewrites post 3 only; posts 1-2 and 4-8 keep their text; the per-post
   rewrite still gets the angle rule's "not about" line; cost per game stays at or under today's worst case.
 - Build on top of `work/press-angle-rule` (rebase on it, or merge both in one review), so the samples test both.
-- Paid samples only after the operator sets a budget: the 4 cast v2 sheets in the Lead's scratch folder, pass rate
-  reported per run.
+- Paid samples only after the operator sets a budget, pass rate reported per run. The saved cast v2 sheets and samples
+  were lost when the Lead's scratch folder was cleared (12-24): make new sheets for games 3547, 3550, 3554 and 3555
+  through a read-only link the Lead gives you.
 
 ## Done when
 
