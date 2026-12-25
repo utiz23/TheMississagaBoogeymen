@@ -117,3 +117,25 @@ fail the game. Facts, voices and angles stay as they are.
 - **Spend:** task total **$3.7239 in 58 calls**, under the $5.00 stop. Run 1 failed before any call (old key, $0).
 - **Samples (hold member names, not in git):** `/tmp/claude-1000/s/058630686788/scratchpad/rw-run1.txt` to
   `rw-run5.txt` (same folder).
+
+## Verifier result (2026-12-24, Verifier on `5eeb4d4f`; written in by the Lead, the Verifier was detached)
+
+- **Verdict: PASS WITH NOTES.** Done-when met. Own checks: discord typecheck pass, tests 2546/2546; db `dist/news`
+  384/384; prettier on the 13 changed files pass. All 13 files inside the "May edit" of this task and the angle rule
+  task (`fact-check.ts` only in the angle task's `5c1d2f78`, Lead OK).
+- **Samples (counted from rw-run1..5, no paid calls):** 18 of 18 accepted on the first job try (4/4, 4/4, 4/4, 4/4,
+  2/2); 8 of 18 on the first write; writes/reviews per game as the Report; at most 3 writes, 2 reviews. 58 calls,
+  $3.7239. In all 10 games with a rewrite, only the posts at fault were written again; no post that passed a review
+  was rewritten.
+- **Repeated points:** 0 clear. Borderline: 3550 run 2 (Lehmann in Barlow's recap and Voss's post); 3555 runs 1-4
+  (Quill and Voss both: "we controlled the game and lost", different numbers).
+- **Facts:** every number in the 144 accepted posts is on its sheet. Differences from the Report: (1) 3554 run 1
+  Barlow "Clean work from start to finish" passed review (rejected in runs 2 and 3); (2) 3547 run 1 Vale "a wild
+  two-way 6s shootout" (an OT game; EASHL has no shootout: wording); (3) the review is not consistent on mode-wide
+  lessons (older than this task).
+- **Code notes:** (a) `postsNamed` read only the first number of "Post 3 and post 5" and "Posts 2-4", so a missed bad
+  post could be marked passed. (b) A passed post can still be rewritten later (pile-on/zero check change, or the review
+  names it): fails safe; "kept as they are" in the Report is stronger than the code.
+- **Lead fix after the Verifier:** (a) fixed test-first in `writer.ts`: every post a problem names counts (lists,
+  "post 3 and post 5", ranges 2-4 and 6–8, later mentions); out of range still gives []. 6 new asserts. Discord
+  typecheck pass, tests 2546/2546. Free, no paid call.

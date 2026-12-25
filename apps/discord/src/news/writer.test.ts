@@ -755,6 +755,12 @@ void test('postsNamed reads the post numbers at the start of a problem', () => {
   assert.deepEqual(postsNamed('**Posts 2 and 5** make the same point.', 8), [1, 4])
   assert.deepEqual(postsNamed('posts 4, 6 & 7: same point', 8), [3, 5, 6])
   assert.deepEqual(postsNamed('Post 9: out of range', 8), [])
+  assert.deepEqual(postsNamed('Post 3 and post 5 make the same point.', 8), [2, 4])
+  assert.deepEqual(postsNamed('Posts 2-4 repeat the score.', 8), [1, 2, 3])
+  assert.deepEqual(postsNamed('Posts 6\u20138: same lesson', 8), [5, 6, 7])
+  assert.deepEqual(postsNamed('Post 3 repeats the point of post 6.', 8), [2, 5])
+  assert.deepEqual(postsNamed('Posts 2-9: out of range', 8), [])
+  assert.deepEqual(postsNamed('The recap posted 3 goals wrong.', 8), [])
   assert.deepEqual(postsNamed('The recap names post 3.', 8), [])
 })
 

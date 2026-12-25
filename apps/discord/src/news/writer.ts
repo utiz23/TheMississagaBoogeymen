@@ -273,14 +273,25 @@ export async function writeChecked<T>(args: {
 }
 
 /**
- * The post numbers a review problem names at its start ("Post 3: ...", "Posts 2 and 5 ..."),
- * as 0-based indexes below `count`. None, or a number out of range: [].
+ * The posts a review problem names, as 0-based indexes below `count`. The problem must start with
+ * a post ("Post 3: ...", "Posts 2 and 5 ..."); then every post it names counts: lists ("posts 4, 6
+ * & 7", "post 3 and post 5"), ranges ("posts 2-4") and later mentions ("post 3 repeats post 6").
+ * Naming too many posts is safe (more are written again); missing one is not. None at the start,
+ * or a number out of range: [] (the caller then uses the quoted words, else every post not passed).
  */
 export function postsNamed(problem: string, count: number): number[] {
-  const m = /^[\s*_-]*posts?\s+(\d+(?:\s*(?:,|and|&|\/)\s*\d+)*)/i.exec(problem)
-  if (m === null) return []
-  const ids = [...m[1]!.matchAll(/\d+/g)].map((x) => Number.parseInt(x[0], 10) - 1)
-  return ids.every((i) => i >= 0 && i < count) ? [...new Set(ids)] : []
+  if (!/^[\s*_-]*posts?\s+\d/i.test(problem)) return []
+  const ids: number[] = []
+  const lists = /\bposts?\s+(\d+(?:\s*(?:,|and|or|&|\/|-|\u2013|to)\s*(?:posts?\s+)?\d+)*)/gi
+  for (const m of problem.matchAll(lists)) {
+    for (const r of m[1]!.matchAll(/(\d+)(?:\s*(?:-|\u2013|to)\s*(\d+))?/g)) {
+      const a = Number.parseInt(r[1]!, 10)
+      const b = r[2] === undefined ? a : Number.parseInt(r[2], 10)
+      if (b < a || b > count) return []
+      for (let k = a; k <= b; k++) ids.push(k - 1)
+    }
+  }
+  return ids.every((i) => i >= 0 && i < count) ? [...new Set(ids)].sort((x, y) => x - y) : []
 }
 
 /** The posts whose text holds a phrase the problem quotes ("..." or curly quotes). */
