@@ -23,6 +23,18 @@ import { skillStep, updateOveralls } from './skill.js'
 
 const isDryRun = process.argv.includes('--dry-run')
 const isAll = process.argv.includes('--all')
+// `--ea-match-id A,B,...`: reprocess only these stored payloads (any status).
+const idArgIndex = process.argv.indexOf('--ea-match-id')
+const onlyIds =
+  idArgIndex === -1
+    ? null
+    : (process.argv[idArgIndex + 1] ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => /^\d+$/.test(s))
+if (onlyIds !== null && onlyIds.length === 0) {
+  throw new Error('--ea-match-id needs a comma-separated list of EA match ids')
+}
 
 async function main(): Promise<void> {
   console.log(`[reprocess] Starting${isDryRun ? ' (dry run)' : ''}${isAll ? ' (--all mode)' : ''}`)
@@ -32,11 +44,22 @@ async function main(): Promise<void> {
   const titleMap = new Map(titleRows.map((t) => [t.id, t]))
 
   // In --all mode, reprocess every payload. Otherwise, only errors.
-  const targetPayloads = isAll
-    ? await db.select().from(rawMatchPayloads)
-    : await db.select().from(rawMatchPayloads).where(eq(rawMatchPayloads.transformStatus, 'error'))
+  const targetPayloads =
+    onlyIds !== null
+      ? await db.select().from(rawMatchPayloads).where(inArray(rawMatchPayloads.eaMatchId, onlyIds))
+      : isAll
+        ? await db.select().from(rawMatchPayloads)
+        : await db
+            .select()
+            .from(rawMatchPayloads)
+            .where(eq(rawMatchPayloads.transformStatus, 'error'))
 
-  const modeLabel = isAll ? 'total' : "with transform_status = 'error'"
+  const modeLabel =
+    onlyIds !== null
+      ? `for ${String(onlyIds.length)} named EA match id(s)`
+      : isAll
+        ? 'total'
+        : "with transform_status = 'error'"
   console.log(`[reprocess] Found ${String(targetPayloads.length)} payload(s) ${modeLabel}`)
 
   if (targetPayloads.length === 0) {
