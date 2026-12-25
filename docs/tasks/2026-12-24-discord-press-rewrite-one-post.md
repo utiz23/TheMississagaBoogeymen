@@ -1,6 +1,6 @@
 # Task: When the review rejects one game post, rewrite only that post
 
-- **State:** Blocked (code and tests done; paid samples blocked: the API key is refused)
+- **State:** Verify
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes how the 8 game posts pass review; a fault can mean a game night with no reporter posts)
 - **Slug:** press-rewrite-one (branch `work/press-rewrite-one`, worktree `.claude/worktrees/press-rewrite-one`)
@@ -73,5 +73,47 @@ fail the game. Facts, voices and angles stay as they are.
   on changed files pass (repo-wide `format:check` fails on old files outside this diff). Rebase: up to date with main.
   Open for the Lead: a post that still fails after the last write fails the game (today's rule); drop that one post
   instead? Not built.
+- 2026-12-24 22:18 Lead5: key replaced by the operator (a free test call returns 200). State back to Running; paid samples resume.
+- 2026-12-24 task agent: run 1 (`0bdeedf1`, 4 games): **4 of 4 accepted**, 0 repeated points. Writes/reviews: 3547 2/2
+  (review: post 1 mode-wide lesson, post 1 rewritten alone), 3550 1/1, 3554 3/2 (one post failed the code check, then
+  post 6 a team trend from one game, each rewritten alone), 3555 1/1. A one-post rewrite cost about $0.04 (a whole write
+  $0.13-0.17). Run $0.8382 in 13 calls; task total $0.8382.
+- 2026-12-24 task agent: run 2: 4 of 4 accepted ($0.8454; total $1.6836). Dry-run CLI `--verbose` now also prints
+  the program check's problems per post. Run 3: 4 of 4 ($0.9900; total $2.6736). Run 4: 4 of 4 ($0.7485; total
+  $3.4221). Run 5 (3547, 3550 only, to stay under the stop): 2 of 2 ($0.3018; total $3.7239). Checks pass. State Verify.
 
 ## Report (task agent fills when state = Verify)
+
+- **What changed:** a game's posts are written by `writePostsChecked` (`writer.ts`). The program check runs post by
+  post (`checkGamePost`: the same problems as `checkGamePosts`, but each stays with its post; a test pins that;
+  `fact-check.ts` not changed). The review is told to start each problem with "Post N:"; a problem without a number
+  goes to the post that holds the words it quotes, else to every post not yet passed. Only the posts at fault are
+  written again, in one call: the whole first prompt (each post's angle, fact and "Not about" line), the posts that
+  passed (kept as they are), and each post to rewrite with its rejected text and problems. The next review is told
+  which posts are unchanged. Every post at fault, or no usable posts: the whole set is written again, as before. The
+  limits stay: 3 writes and 3 reviews per job. `cycle.ts`: the game-post path only. `prompts.ts`: the review lines and
+  the rewrite prompt. Dry-run CLI: same path; prints writes and reviews per game; `--verbose` prints check problems.
+- **Tests (first):** the cycle test (review rejects post 2: post 2 rewritten alone, post 1 keeps its text, the rewrite
+  starts with the first prompt) failed on the old path and passes now. 11 writer tests: post 3 rejected, only post 3
+  rewritten, the other 7 kept and shown, the "Not about" line carried; a code-check fault on post 5; pile-on goes to
+  the later post; all posts at fault; a quoted phrase; no post named; post 3 still failing after 3 writes; an
+  unusable answer; post numbers parsed; refusal; cost at or under the whole-set worst case.
+- **Checks:** discord typecheck pass, tests 2546/2546 (2533 before); db `dist/news` 384/384; prettier on the changed
+  files pass (repo-wide `format:check` fails on old files outside this diff).
+- **Samples (paid, `claude-opus-5-5`, whole live cast):** accepted 18 of 18, every one on the first job try (the
+  angle rule alone: 5 of 12). Per run: run 1 4/4, run 2 4/4, run 3 4/4, run 4 4/4, run 5 2/2. Accepted on the first
+  write: 8 of 18. Writes/reviews per game (3547, 3550, 3554, 3555): run 1 2/2, 1/1, 3/2, 1/1; run 2 2/1, 1/1, 2/2,
+  3/1; run 3 2/2, 2/2, 3/2, 3/2; run 4 1/1, 2/2, 1/1, 1/1; run 5 1/1, 1/1. Rejects were still single phrases (a
+  mode-wide lesson, "from start to finish", "a 4-goal hat trick", "bargain", a zero without `zeroCalled`, "Convenient.").
+  The largest rewrite was 6 of 8 posts in one call (3550, run 4). A one-post rewrite costs about $0.04; a whole write
+  $0.09-0.17.
+- **Repeated points:** 0 clear pairs in 18 accepted sets. 1 borderline: 3550 run 2, the recap says Matteo Lehmann
+  kept the net clean and Voss's post is Lehmann's 9 of 9 (run 3 has a lighter echo: "the other net stayed clean").
+  Mercer's 3547 recap names Stick Menace "scored the rest" in passing each run; Pettibone has his 4 points.
+- **Seen, not in this lane:** the 3550 sheet says "hat trick (4 goals)", and the review rejected "4-goal hat trick"
+  once.
+- **Operator decision (not built):** a post that still fails after the last write fails the game, as today. Drop that
+  one post (7 posts) instead? Not seen in these samples.
+- **Spend:** task total **$3.7239 in 58 calls**, under the $5.00 stop. Run 1 failed before any call (old key, $0).
+- **Samples (hold member names, not in git):** `/tmp/claude-1000/s/058630686788/scratchpad/rw-run1.txt` to
+  `rw-run5.txt` (same folder).

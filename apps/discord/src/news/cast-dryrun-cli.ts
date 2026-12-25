@@ -127,6 +127,7 @@ const call: ModelCall = async (req) => {
       ok?: boolean
       problems?: string[]
     }
+    if (req.purpose === 'write' && !Array.isArray(j.posts)) say('    draft: no posts in the answer')
     if (req.purpose === 'write' && Array.isArray(j.posts)) {
       for (const p of j.posts) say(`    draft [${String(p.reporter)}] ${String(p.text)}`)
     } else if (req.purpose === 'review') {
@@ -229,13 +230,17 @@ async function gamePosts(res: NewsFactsResponse, label: string): Promise<void> {
     schema: GAME_POSTS_SCHEMA,
     order,
     parse: (v, reporters) => parseGamePosts(v, reporters),
-    check: (all, i) =>
-      checkGamePost(all, i, facts, forbiddenNames, [], {
+    check: (all, i) => {
+      const c = checkGamePost(all, i, facts, forbiddenNames, [], {
         replies: posts.map((p) => p.replyTo !== null),
         zeroCalledTonight: [],
         zeroCalledPrevious: [],
         offeredTakes: posts.map(() => []),
-      }),
+      })
+      // --verbose: the program check's problems, post by post
+      if (verbose && !c.ok) say(`    check post ${String(i + 1)}: ${c.problems.join(' | ')}`)
+      return c
+    },
     facts,
     record: (purpose) => {
       used[purpose] += 1
