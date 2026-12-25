@@ -70,6 +70,7 @@ Steps for the story editor rollout: [2026-12-23 morning rollout](planning/2026-1
 ## 7. Decided (newest first, your words)
 
 - 2026-12-24 18:19 · (voice, via the engine Lead) "Let's go with your suggestion" + here "All 4 games" → [quit-game score](tasks/2026-12-24-worker-quit-game-score.md) LIVE: 971, 3397, 3444 now 4-2, 3464 now 3-5; 2684 and the 48 forfeits unchanged; no other score changed.
+- 2026-12-24 21:26 · Lead5 found: the news API key (Hotel-Echo `.env` and the PC key file, the same key) is refused, 401 "invalid x-api-key", on a free test call. Last live model call 12-23 15:48. The key is not in git. **Operator:** make a new key in the Claude Console (workspace boogeymen-news-desk), then say so; the Lead puts it in place with your OK. Until then the bots write no posts or replies. Rewrite-one-post is Blocked on this (code done, $0 spent).
 - 2026-12-24 21:07 · "$5" → [rewrite-one-post](tasks/2026-12-24-discord-press-rewrite-one-post.md) started with a $5 hard stop.
 - 2026-12-24 03:32 · "free fixes + re-run", then "Hold + rewrite-one task" → [angle rule](tasks/2026-12-24-discord-press-angle-rule.md) HELD on its branch (no repeated points, but only 5 of 12 runs passed review; live today: 90 of 90). New task [rewrite only the failing post](tasks/2026-12-24-discord-press-rewrite-one-post.md) Ready; it needs a budget from you. Spend $4.89 of $5.
 - 2026-12-24 02:35 · "start the angle rule task, budget $5" → [angle rule](tasks/2026-12-24-discord-press-angle-rule.md) task agent started; hard stop $5; you read the samples before the merge.
