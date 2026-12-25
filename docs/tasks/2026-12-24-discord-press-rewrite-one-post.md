@@ -1,6 +1,6 @@
 # Task: When the review rejects one game post, rewrite only that post
 
-- **State:** Running
+- **State:** Blocked (code and tests done; paid samples blocked: the API key is refused)
 - **Lane:** Discord news (`apps/discord/src/news/`)
 - **Risk:** medium (changes how the 8 game posts pass review; a fault can mean a game night with no reporter posts)
 - **Slug:** press-rewrite-one (branch `work/press-rewrite-one`, worktree `.claude/worktrees/press-rewrite-one`)
@@ -66,5 +66,12 @@ fail the game. Facts, voices and angles stay as they are.
   on the old path, passes now. `writePostsChecked` + `checkGamePost` (per-post program check, same problems as
   `checkGamePosts`, so `fact-check.ts` is not changed) in `writer.ts`; game path in `cycle.ts` and the dry-run CLI use
   it; review and rewrite lines in `prompts.ts`. Discord 2546/2546. Fake CLI run OK. Paid spend so far $0.
+- 2026-12-25 03:21 UTC task agent: paid run 1 (4 games) stopped at the first call: the API answered 401 "invalid
+  x-api-key" for `~/.config/eanhl/anthropic-news.key` (no env key set; file is one `sk-ant-` line). 0 calls billed,
+  spend $0. A hash check against Hotel-Echo's key was blocked by auto mode (not retried). Blocked: needs a working key
+  from the operator. Checks on `0bdeedf1`: discord typecheck pass, tests 2546/2546; db `dist/news` 384/384; prettier
+  on changed files pass (repo-wide `format:check` fails on old files outside this diff). Rebase: up to date with main.
+  Open for the Lead: a post that still fails after the last write fails the game (today's rule); drop that one post
+  instead? Not built.
 
 ## Report (task agent fills when state = Verify)
