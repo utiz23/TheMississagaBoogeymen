@@ -8,7 +8,8 @@
 - **Operator gate before merge:** yes: the operator reads samples and the pass rate
 - **Needs a deploy:** yes: `news` and `press`, together with the [angle rule](2026-12-24-discord-press-angle-rule.md)
   branch; raise `NEWS_RULES_VERSION` (the Lead, at merge). Always the operator's OK
-- **Paid model spend:** none until the operator gives a number. Ask the Lead before any paid call
+- **Paid model spend:** hard stop **$5** for the whole task (operator, 2026-12-24 21:07). Set `CAST_DRYRUN_MAX_USD=5` and carry
+  `CAST_DRYRUN_SPENT_USD` across runs. Use fakes first; paid calls only for the samples
 - **Model:** Opus
 
 ## Goal and visible result
@@ -53,5 +54,10 @@ fail the game. Facts, voices and angles stay as they are.
 ## Log
 
 - 2026-12-24 Lead5: written after the operator's "Hold + rewrite-one task". Angle rule held at `26c8f7ff`.
+- 2026-12-24 21:07 Lead5: operator set the budget, $5. Branch `work/press-rewrite-one` and its worktree are made by the Lead:
+  the angle rule's 8 commits rebased on main. New sheets (from the website's internal news endpoint on Hotel-Echo,
+  no database password) are at `/tmp/claude-1000/s/058630686788/scratchpad/sheets/facts-{3547,3550,3554,3555}.json`
+  (mode 600; they hold members' names: keep every output outside the repo). API key file:
+  `~/.config/eanhl/anthropic-news.key` (never print it).
 
 ## Report (task agent fills when state = Verify)
