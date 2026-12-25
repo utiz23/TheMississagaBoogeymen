@@ -147,8 +147,7 @@ Lead: **Lead5** since 12-21 23:30; the next Lead updates the `docs/board.md` fir
    `news`/`press`/`frontoffice`; reads #chel, posts nothing). After one game night the operator reads its list on
    `/admin/press-box/memory` and decides `on`. Operator to-do: Server Members Intent for Barlow. Credit cycle resets
    about the 16th; about $70 left to 01-16 (no spare).
-3. **LIVE 12-24:** cast v2 voices (`press`/`news`, rules 2026-12-24.1) and the overtime fix (`web`, game page + home
-   card). Angle rule (no repeated points) HELD on `work/press-angle-rule`: only 5 of 12 runs passed review; next is
-   the rewrite-one-post task (needs a budget). Credit about $55 left to 01-16. No paid call without the operator's OK.
-   Unbuilt Overall parts: Stats ranking (E), card A1/K3 (short design with the operator).
+3. **LIVE 12-24:** cast v2, overtime fix, home card fix, quit-game scores (971, 3397, 3444, 3464), new news API key
+   (old one refused 401), rewrite-one-post + angle rule (news + press, rules 2026-12-25.1). Story editor in log
+   mode; Barlow Server Members Intent on. Watch the next game night.
 4. **Lead next:** Card A + game-day questions (real-model run, then deploy OK).
